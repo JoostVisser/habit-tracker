@@ -1,0 +1,73 @@
+# Decision records
+
+Decision records (ADRs) keep the significant choices: what was decided, why, and what was
+rejected. They stay short and are not rewritten once accepted.
+
+## Index
+
+### System-wide (`docs/decisions/`)
+
+- [0003](0003-panel-via-raspberry-pi.md): The panel reaches the backend through the Raspberry Pi. Accepted.
+
+### Backend (`backend/docs/decisions/`)
+
+- [0001](../../backend/docs/decisions/0001-fastapi-sqlalchemy-sqlite.md): FastAPI, SQLAlchemy and SQLite. Accepted.
+
+### Watch (`watch/docs/decisions/`)
+
+- [0002](../../watch/docs/decisions/0002-alloy-on-pebble.md): Alloy on the Pebble. Accepted, pending its spike.
+
+### Display (`display/docs/decisions/`)
+
+- [0004](../../display/docs/decisions/0004-rust-esp-idf-slint.md): Rust on ESP-IDF with Slint, on the ESP32-S3 board. Accepted.
+
+## When to write one
+
+Write an ADR only for a choice that:
+- is hard to undo,
+- affects several components, or
+- someone (or an agent) might reasonably propose the opposite of later.
+
+Everything else goes elsewhere:
+- how a module is built now goes in its `docs/architecture.md`;
+- rules for agents go in a `CLAUDE.md`;
+- small choices go in a commit message or a code comment.
+
+## Rules
+
+- **Numbers are global**, across all folders: the next one is one higher than the highest
+  in the index. File name: `NNNN-short-title.md`.
+- **Location:** system-wide decisions go in `docs/decisions/`. A decision that concerns
+  one module goes in `<module>/docs/decisions/`. A decision that changes how modules talk
+  to each other is system-wide.
+- **Short by default:** the decision, why, and the options rejected, in a few lines. Add
+  context and consequences only for decisions that are big and hard to undo.
+- **Accepted ADRs are not rewritten.** To change a decision, write a new ADR. Set the old
+  one's status to `superseded by NNNN`; the status line is the only edit allowed.
+- **Statuses:**
+  - `proposed`: still being discussed
+  - `accepted`
+  - `superseded by NNNN`
+  - `deprecated`: no longer relevant, nothing replaces it
+- **Keep this index up to date** when adding an ADR or changing a status.
+
+## Template
+
+```markdown
+# NNNN: Title
+
+- Status: accepted
+- Date: YYYY-MM-DD
+
+## Decision
+
+What was decided, in one or two sentences.
+
+## Why
+
+The reasons, briefly.
+
+## Rejected
+
+- Option: why not.
+```

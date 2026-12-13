@@ -1,0 +1,33 @@
+# Habit Tracker
+
+A personal habit tracker: a FastAPI backend with two clients, a Pebble Round 2 watch app
+and a dedicated ESP32 touch panel. It is co-developed so I can learn from it: explain and
+review rather than just write code, unless asked to implement something.
+
+## Modules
+
+- `backend/`: the API and database (Python, FastAPI, SQLAlchemy, SQLite)
+- `watch/`: the Pebble Round 2 app (Alloy)
+- `display/`: the ESP32-4848S040 touch panel firmware (Rust, ESP-IDF, Slint)
+- `infra/`: deployment and network config: `pi/` (LAN gateway), `server/` (backend host)
+- `docs/`: the whole system: `architecture.md`, and system-wide decisions in `decisions/`
+- `briefs/`: work-package briefs for agents (Herdr)
+
+Each module has its own `CLAUDE.md` and `docs/`. Work in a module needs the root `docs/`
+and that module's `docs/` only; skip the other modules.
+
+## Documentation
+
+- **`docs/architecture.md` and `<module>/docs/architecture.md`** describe the system and
+  each module as they are now. Update them in place when something changes.
+- **ADRs (decision records)** keep the significant choices and why they were made. Read the
+  index and rules in `docs/decisions/README.md` before writing one. In short:
+  - Write one only for a choice that is hard to undo, affects several components, or that
+    someone might reasonably propose the opposite of later.
+  - Keep it short: the decision, why, and what was rejected.
+  - Never rewrite an accepted ADR: supersede it with a new one.
+- **Rules for agents** go in the relevant `CLAUDE.md`.
+
+## Build and test
+
+No code yet. Each module's `CLAUDE.md` will hold its commands.
