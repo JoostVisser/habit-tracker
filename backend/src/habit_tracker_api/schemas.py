@@ -1,0 +1,41 @@
+from datetime import datetime
+from typing import ClassVar
+
+from pydantic import BaseModel, ConfigDict, Field
+from pydantic.alias_generators import to_camel
+
+from habit_tracker_api.models import Color
+
+
+class Schema(BaseModel):
+    model_config: ClassVar[ConfigDict] = ConfigDict(
+        alias_generator=to_camel,
+        validate_by_name=True,  # Python code may still use snake_case names
+        from_attributes=True,  # build from SQLAlchemy objects
+        frozen=True
+    )
+
+
+class HabitBase(Schema):
+    name: str = Field(min_length=1)
+
+
+class HabitCreate(HabitBase):
+    max_level: int = Field(default=1, ge=1)
+    color: Color | None = None
+
+
+class HabitUpdate(Schema):
+    name: str | None = Field(default=None, min_length=1)
+    max_level: int | None = Field(default=None, ge=1)
+    color: Color | None = None
+    archived: bool | None = None
+
+
+class HabitRead(HabitBase):
+    id: int
+    max_level: int
+    color: Color
+    display_order: int
+    created_at: datetime
+    archived_at: datetime | None

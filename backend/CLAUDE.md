@@ -8,7 +8,8 @@ in `docs/architecture.md`, and its decisions are in `docs/decisions/`.
 - **Learning module.** I write the core (models, the first endpoints, the first tests)
   myself. Explain, review and write boilerplate; implement core parts only when asked.
 - **Every schema change goes through an Alembic migration.** Never change the database
-  by hand.
+  by hand. The same commit updates the ER diagram and table notes in
+  `docs/architecture.md`.
 
 ## Build and test
 

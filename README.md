@@ -3,12 +3,12 @@
 Habit trackers that are always at hand, without reaching for the phone: a Pebble Round 2
 watch app and a dedicated 4" ESP32 touch panel, both backed by a small self-hosted API.
 
-| Folder | What |
-|---|---|
-| `backend/` | API and database: Python, FastAPI, SQLAlchemy, SQLite |
-| `watch/` | Pebble Round 2 app: Alloy |
+| Folder     | What                                                      |
+| ---------- | --------------------------------------------------------- |
+| `backend/` | API and database: Python, FastAPI, SQLAlchemy, SQLite     |
+| `watch/`   | Pebble Round 2 app: Alloy                                 |
 | `display/` | ESP32-4848S040 touch panel firmware: Rust, ESP-IDF, Slint |
-| `infra/` | Raspberry Pi gateway and server setup |
-| `docs/` | System architecture and decisions |
+| `infra/`   | Raspberry Pi gateway and server setup                     |
+| `docs/`    | System architecture and decisions                         |
 
 Start with [`docs/architecture.md`](docs/architecture.md).

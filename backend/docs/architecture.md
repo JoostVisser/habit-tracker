@@ -1,18 +1,71 @@
 # Backend architecture
 
 How the backend is built now. The stack choice is in
-[0001](decisions/0001-fastapi-sqlalchemy-sqlite.md). Open design questions (day boundary,
-levels, endpoints, authentication) are in the [system architecture](../../docs/architecture.md).
+[0001](decisions/0001-fastapi-sqlalchemy-sqlite.md). The rules every component shares (dates,
+check-ins, freshness, authentication) and the open questions are in the
+[system architecture](../../docs/architecture.md).
 
 ## Stack
 
 - Python, managed with uv. The uv project lives in `backend/`, not at the repository root.
   Standalone helper scripts declare their own dependencies inline (PEP 723).
-- FastAPI for the API, pydantic for request and response schemas.
+- FastAPI for the API, pydantic for request and response schemas. The schemas use an
+  `alias_generator` so the JSON is camelCase while the Python stays snake_case
+  ([0007](../../docs/decisions/0007-resource-and-view-endpoints.md)).
 - SQLAlchemy (2.0 style) for the database layer.
 - SQLite as the database.
 
 ## Database
+
+### Tables (planned)
+
+Every column is `NOT NULL` unless marked `"nullable"`. Update this diagram in the same
+commit as the migration that changes the schema.
+
+```mermaid
+erDiagram
+    habit ||--o{ check_in : has
+    habit {
+        int id PK
+        string name
+        int max_level "CHECK >= 1"
+        int display_order
+        string color
+        datetime created_at
+        datetime updated_at
+        datetime archived_at "nullable"
+    }
+    check_in {
+        int habit_id PK, FK
+        date check_in_date PK
+        int level "CHECK >= 0"
+        datetime created_at
+        datetime updated_at
+    }
+```
+
+- **Ids are integers, not UUIDs:** one database and no client creates ids offline, so
+  UUIDs would only make URLs and watch payloads longer. In SQLite an `INTEGER PRIMARY KEY`
+  is the table's own row id, the fastest key there is.
+- **`habit`:** `id` (integer primary key), `name`, `max_level`, `display_order`, `color`,
+  `created_at`, `updated_at`, `archived_at` (nullable: set means archived). Only
+  `archived_at` may be null.
+- **`check_in`:** the current state only, one row per habit and day, overwritten on each
+  `PUT` ([0006](../../docs/decisions/0006-check-ins-are-set-levels.md)). Primary key
+  `(habit_id, check_in_date)`, with `habit_id` first so it also serves "check-ins of a
+  habit between two dates". Plus `level`, `created_at` and `updated_at`.
+- **Constraints:** `CHECK (max_level >= 1)` and `CHECK (level >= 0)`. A SQLite `CHECK`
+  can't look at another table, so `level <= max_level` is checked by the API on write;
+  reads cap the level instead.
+- **Order:** `display_order` is renumbered 0..n-1 by `PUT /habits/order`, in one
+  transaction. No unique constraint on it: SQLite checks uniqueness row by row during an
+  `UPDATE`, so renumbering would collide halfway. Sort by `display_order, created_at`.
+- **Timestamps** are UTC. SQLite has no timezone type, so values read back are naive and
+  treated as UTC.
+- **The `PUT` on a check-in** is an upsert: `INSERT … ON CONFLICT (habit_id,
+check_in_date) DO UPDATE`.
+
+### Running
 
 - **Migrations:** every schema change is an Alembic migration, from the first table on.
 - **WAL mode:** SQLite runs with `journal_mode=WAL` and `synchronous=NORMAL`. Changes are
@@ -23,7 +76,8 @@ levels, endpoints, authentication) are in the [system architecture](../../docs/a
 ## Layout
 
 Not yet created. Planned:
-- `src/habit_tracker/`: the app package
+
+- `src/habit_tracker_api/`: the app package
 - `alembic/`: migrations
 - `tests/`
 - `scripts/`

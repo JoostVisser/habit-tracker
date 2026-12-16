@@ -24,12 +24,12 @@ the big choices were made is in the decision records ([index](decisions/README.m
                          (Tailscale)
 ```
 
-| Component | Folder | Hardware | Stack | Decision |
-|---|---|---|---|---|
-| Backend | `backend/` | OpenClaw server | Python, uv, FastAPI, SQLAlchemy, Alembic, SQLite | [0001](../backend/docs/decisions/0001-fastapi-sqlalchemy-sqlite.md) |
-| Watch app | `watch/` | Pebble Round 2 | Alloy (JavaScript) | [0002](../watch/docs/decisions/0002-alloy-on-pebble.md) |
-| Display app | `display/` | Guition ESP32-4848S040 (ESP32-S3, 4" 480×480 touch) | Rust, ESP-IDF, Slint | [0004](../display/docs/decisions/0004-rust-esp-idf-slint.md) |
-| LAN gateway | `infra/pi/` | Raspberry Pi on the panel's network | Reverse proxy or Tailscale subnet router | [0003](decisions/0003-panel-via-raspberry-pi.md) |
+| Component   | Folder      | Hardware                                            | Stack                                            | Decision                                                            |
+| ----------- | ----------- | --------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------- |
+| Backend     | `backend/`  | OpenClaw server                                     | Python, uv, FastAPI, SQLAlchemy, Alembic, SQLite | [0001](../backend/docs/decisions/0001-fastapi-sqlalchemy-sqlite.md) |
+| Watch app   | `watch/`    | Pebble Round 2                                      | Alloy (JavaScript)                               | [0002](../watch/docs/decisions/0002-alloy-on-pebble.md)             |
+| Display app | `display/`  | Guition ESP32-4848S040 (ESP32-S3, 4" 480×480 touch) | Rust, ESP-IDF, Slint                             | [0004](../display/docs/decisions/0004-rust-esp-idf-slint.md)        |
+| LAN gateway | `infra/pi/` | Raspberry Pi on the panel's network                 | Reverse proxy or Tailscale subnet router         | [0003](decisions/0003-panel-via-raspberry-pi.md)                    |
 
 ## Build order
 
@@ -41,22 +41,63 @@ Each one starts with a small trial run (a spike) of whatever is riskiest, before
 build. Where possible, build thin end-to-end slices: a minimal backend that a minimal client
 uses, then grow both.
 
+## Design rules
+
+- **Dates:** clients work out the habit date (rollover at 04:00 local time) and send it;
+  the server has no timezone ([0005](decisions/0005-day-boundary-on-the-client.md)).
+- **Check-ins:** a level per habit and date, set with an idempotent `PUT`; undo sets 0.
+  Streaks and stats are computed from the check-ins, and a half keeps a streak going
+  ([0006](decisions/0006-check-ins-are-set-levels.md)).
+- **Freshness:** the watch fetches when the app opens. The panel polls on a timer, with a
+  version number or ETag so an unchanged answer is a cheap `304`. SSE may come later; the
+  same version number would drive it.
+- **Authentication:** a bearer token per device (`Authorization: Bearer <token>`), stored
+  hashed on the server.
+
+## API
+
+Resources, plus one view per screen ([0007](decisions/0007-resource-and-view-endpoints.md)).
+JSON is camelCase. Every request carries the device's bearer token.
+
+| Layer    | Endpoint                               | What                                                                                                                                                          | Used by        |
+| -------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| Resource | `GET /habits`                          | Active habits, in display order                                                                                                                               | management UI  |
+| Resource | `POST /habits`                         | Create: `{"name", "maxLevel", "color"}` (`maxLevel` defaults to 1, `color` to the next in the palette); `201` with the habit; it goes to the end of the order | management UI  |
+| Resource | `GET /habits/{id}`                     | The plain habit                                                                                                                                               | management UI  |
+| Resource | `PATCH /habits/{id}`                   | Rename, change `maxLevel` or `color`, archive with `{"archived": true}`                                                                                       | management UI  |
+| Resource | `PUT /habits/order`                    | Replace the order: a list of exactly the active habit ids, else `422`                                                                                         | management UI  |
+| Resource | `PUT /habits/{id}/check-ins/{date}`    | Set the level: `{"level"}`; `0` undoes. Returns the habit's overview row                                                                                      | short press    |
+| Resource | `GET /habits/{id}/check-ins?from&to`   | Check-ins in a range, sparse: `[{date, level}]`                                                                                                               | history        |
+| View     | `GET /overview?date&days`              | Per habit, in display order: name, `maxLevel`, `color`, today's level, the last `days` levels as a dense array, current streak. ETag for polling              | main screen    |
+| View     | `GET /habits/{id}/detail?date&from&to` | The habit, its stats, and its levels in the range as a dense array                                                                                            | detail screens |
+
+- **Dates** come from the client: in the path for a check-in, as `date` ("today") in the
+  query for views ([0005](decisions/0005-day-boundary-on-the-client.md)). A GET is
+  described by its URL alone; no request bodies on GETs.
+- **Validation:** `level` above the habit's `maxLevel`, or a date in the future, is a `422`.
+  Past dates are allowed, so a missed day can be fixed; no client screen offers that yet.
+- **Levels are capped when read.** Lowering `maxLevel` leaves stored check-ins alone;
+  every response shows `min(level, maxLevel)`, so raising it again restores them.
+- **Order:** arrays in `GET /habits` and the views are in display order; clients never see
+  a position number. Only `PUT /habits/order` changes it, so no request quietly moves other
+  habits. New and unarchived habits go to the end.
+- **Color** is a name from a small fixed palette (e.g. `"blue"`), not an RGB value: each
+  client draws each name in whatever looks best on its screen, and needs a fallback for a
+  name it doesn't know. The palette is `red`, `orange`, `yellow`, `green`, `teal`, `blue`,
+  `purple`, `pink` ([0008](decisions/0008-colors-are-hue-names.md)).
+- **Archiving** is a soft delete: the habit and its check-ins stay, and it drops out of
+  `GET /habits` and the views. There is no `DELETE`.
+- **No client screen for creating habits yet:** until there is one, FastAPI's `/docs` page
+  is the management UI.
+
 ## Open design questions
 
-Raised on 2026-12-13, to discuss before building the backend:
+- **`openapi.json` in the repo?** Committing the generated schema lets client work read
+  the API without running the backend.
+- **Panel→Pi encryption.** The LAN leg is outside Tailscale, so the panel's token travels
+  in plain HTTP unless the Pi serves HTTPS. Accept that on a home LAN, or not?
 
-- **Day boundary and timezone.** When does a day roll over (e.g. 4 am)? Store timestamps in
-  UTC and key check-ins by local date.
-- **Habit levels.** A `max_level` per habit (1 or 2, maybe more later) instead of a
-  half/full flag. Check-in = `(habit, date, level)`.
-- **Set, don't toggle.** Updates are idempotent, e.g. `PUT /habits/{id}/days/{date}` with a
-  level, so that retries are safe. The last write wins.
-- **Derived data.** Streaks and stats are computed from the check-in log, not stored.
-- **Client endpoints.** Small payloads made for the watch and display, e.g. `GET /today`.
-  Maybe commit the generated `openapi.json` so client work can read the API without running
-  the backend.
-- **Freshness.** The display polls, using a version number or ETag; maybe SSE later.
-- **Authentication.** A bearer token per device. Needed at least for the LAN path (see
-  [0003](decisions/0003-panel-via-raspberry-pi.md)).
-- **Backups.** SQLite's backup API or Litestream; a plain file copy can miss changes still in
-  the WAL file.
+## Later
+
+- **Backups** (should-have): SQLite's backup API or Litestream; a plain file copy can miss
+  changes still in the WAL file.

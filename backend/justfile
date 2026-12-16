@@ -1,0 +1,32 @@
+# backend/justfile
+default:
+    @just --list --unsorted
+
+# Run the API with auto-reload
+dev:
+    uv run fastapi dev src/habit_tracker_api/main.py
+
+# Run the tests
+test:
+    uv run pytest
+
+# Apply pending migrations; extra arguments go to alembic: just migrate --sql
+[group('db')]
+[positional-arguments]
+migrate *args: _data
+    uv run alembic upgrade head "$@"
+
+# Generate a migration from the model changes: just new-migration "add color to habit"
+[group('db')]
+[positional-arguments]
+new-migration name: _data
+    uv run alembic revision --autogenerate -m "$1"
+
+# List migrations; everything above (current) is pending
+[group('db')]
+migration-status: _data
+    uv run alembic history -i
+
+# SQLite creates the database file, but not its folder
+_data:
+    @mkdir -p data

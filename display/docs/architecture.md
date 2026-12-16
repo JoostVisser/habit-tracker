@@ -33,6 +33,12 @@ Firmware for the Guition ESP32-4848S040. Why this stack:
 The panel reaches the backend through the Raspberry Pi on the LAN
 ([0003](../../docs/decisions/0003-panel-via-raspberry-pi.md)).
 
+## Time
+
+The clock is set over SNTP. The panel uses a fixed home timezone from its config (a POSIX
+`TZ` string, as ESP-IDF expects), not the timezone I'm in when I travel. The habit date is
+its local time minus 4 hours ([0005](../../docs/decisions/0005-day-boundary-on-the-client.md)).
+
 ## Spike
 
 One checkpoint per step:
