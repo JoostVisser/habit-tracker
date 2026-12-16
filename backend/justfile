@@ -10,6 +10,25 @@ dev:
 test:
     uv run pytest
 
+# Format the code and apply safe lint fixes
+[group('quality')]
+fmt:
+    uv run ruff check --fix
+    uv run ruff format
+
+# Check formatting, lint and types; changes nothing
+[group('quality')]
+lint:
+    uv run ruff format --check
+    uv run ruff check
+    uv run basedpyright -p ../pyrightconfig.json
+
+# Everything before a commit: lint, migrations in sync with the models, tests
+[group('quality')]
+check: lint _data
+    uv run alembic check
+    uv run pytest
+
 # Apply pending migrations; extra arguments go to alembic: just migrate --sql
 [group('db')]
 [positional-arguments]

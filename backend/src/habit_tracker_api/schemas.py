@@ -12,7 +12,7 @@ class Schema(BaseModel):
         alias_generator=to_camel,
         validate_by_name=True,  # Python code may still use snake_case names
         from_attributes=True,  # build from SQLAlchemy objects
-        frozen=True
+        frozen=True,
     )
 
 
