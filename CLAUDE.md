@@ -30,4 +30,10 @@ and that module's `docs/` only; skip the other modules.
 
 ## Build and test
 
-No code yet. Each module's `CLAUDE.md` will hold its commands.
+Run `just setup` once (installs the git hooks with prek). Run `just backend check` before
+pushing. prek runs ruff, the lock check and gitleaks at commit and `just backend check` at
+push; CI (`.github/workflows/backend.yml`) runs the same check. Each module's `CLAUDE.md`
+holds its commands.
+
+- Spokes of this repo stay local: commit, never push or pull; the orchestrator lands them
+  on main with `land` after review.

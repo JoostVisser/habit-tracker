@@ -13,4 +13,7 @@ in `docs/architecture.md`, and its decisions are in `docs/decisions/`.
 
 ## Build and test
 
-No code yet.
+Commands: `just backend dev|test|fmt|lint|check|migrate|new-migration`. `check` is the full
+gate (lint, types, migrations applied to a temporary DB and in sync with the models, tests).
+
+- If a hook rewrites files, `git add` them and commit again; never `--no-verify`.
