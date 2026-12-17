@@ -20,6 +20,12 @@ def engine(tmp_path: Path) -> Iterator[Engine]:
 
 
 @pytest.fixture
+def session(engine: Engine) -> Iterator[Session]:
+    with Session(engine) as session:
+        yield session
+
+
+@pytest.fixture
 def client(engine: Engine) -> Iterator[TestClient]:
     def session_override() -> Iterator[Session]:
         with Session(engine) as session:

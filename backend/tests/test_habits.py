@@ -1,6 +1,8 @@
 from unittest.mock import ANY
 
+from factories import make_habit
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
 
 def test_create_habit(client: TestClient) -> None:
@@ -19,3 +21,13 @@ def test_create_habit(client: TestClient) -> None:
         "archivedAt": None,
     }
     assert body["createdAt"].endswith("Z")
+
+
+def test_update_habit(client: TestClient, session: Session) -> None:
+    habit = make_habit(session, name="Old", max_level=3)
+    response = client.patch(f"/habits/{habit.id}", json={"name": "Updated Habit"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["name"] == "Updated Habit"
+    assert body["maxLevel"] == 3
