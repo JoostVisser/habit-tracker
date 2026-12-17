@@ -1,9 +1,22 @@
+from typing import cast
+
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.openapi.utils import get_openapi
 from scalar_fastapi import add_scalar_reference
+from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 
-from habit_tracker_api.errors import NotFoundError
+from habit_tracker_api.errors import (
+    PROBLEM_MEDIA_TYPE,
+    NotFoundError,
+    UnprocessableError,
+    problem,
+)
 from habit_tracker_api.routers import habits
+from habit_tracker_api.schemas import Problem
+
+type Json = dict[str, object]
 
 app = FastAPI(docs_url=None, redoc_url=None)
 
@@ -14,4 +27,52 @@ app.include_router(habits.router)
 
 @app.exception_handler(NotFoundError)
 async def not_found(_request: Request, exc: NotFoundError) -> JSONResponse:
-    return JSONResponse(status_code=404, content={"detail": str(exc)})
+    return problem(404, str(exc))
+
+
+@app.exception_handler(UnprocessableError)
+async def unprocessable(_request: Request, exc: UnprocessableError) -> JSONResponse:
+    return problem(422, str(exc))
+
+
+@app.exception_handler(HTTPException)
+async def http_error(_request: Request, exc: HTTPException) -> JSONResponse:
+    """FastAPI's own errors: unknown routes, wrong methods, `raise HTTPException`."""
+    return problem(exc.status_code, str(exc.detail), headers=dict(exc.headers or {}))
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(
+    _request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    # Only where and what: `input` and `ctx` would echo the request back.
+    errors = [
+        {key: cast(Json, error)[key] for key in ("loc", "msg", "type")}
+        for error in cast(list[object], exc.errors())
+    ]
+    return problem(422, "Request validation failed.", errors=errors)
+
+
+def openapi() -> Json:
+    """The OpenAPI schema, with every error response documented as a `Problem`."""
+    if app.openapi_schema is None:
+        schema = get_openapi(title=app.title, version=app.version, routes=app.routes)
+        paths = cast(dict[str, dict[str, Json]], schema["paths"])
+        problem_content = {
+            PROBLEM_MEDIA_TYPE: {"schema": {"$ref": "#/components/schemas/Problem"}}
+        }
+        for operations in paths.values():
+            for operation in operations.values():
+                responses = cast(dict[str, Json], operation.get("responses", {}))
+                for code, response in responses.items():
+                    if code.startswith(("4", "5")):
+                        response["content"] = problem_content
+        components = cast(dict[str, Json], cast(Json, schema["components"])["schemas"])
+        components["Problem"] = Problem.model_json_schema()
+        for unused in ("HTTPValidationError", "ValidationError"):
+            _ = components.pop(unused, None)
+        app.openapi_schema = schema
+    return app.openapi_schema
+
+
+app.openapi = openapi

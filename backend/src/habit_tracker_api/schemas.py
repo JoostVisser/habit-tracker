@@ -39,3 +39,14 @@ class HabitRead(HabitBase):
     display_order: int
     created_at: datetime
     archived_at: datetime | None
+
+
+class Problem(BaseModel):
+    """An error, as RFC 9457 problem details (ADR 0009). Request validation errors add `errors`."""
+
+    model_config: ClassVar[ConfigDict] = ConfigDict(extra="allow")
+
+    type: str = "about:blank"
+    title: str
+    status: int
+    detail: str

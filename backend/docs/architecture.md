@@ -17,7 +17,7 @@ check-ins, freshness, authentication) and the open questions are in the
 
 ## Database
 
-### Tables (planned)
+### Tables
 
 Every column is `NOT NULL` unless marked `"nullable"`. Update this diagram in the same
 commit as the migration that changes the schema.
@@ -59,10 +59,10 @@ erDiagram
   reads cap the level instead.
 - **Order:** `display_order` is renumbered 0..n-1 by `PUT /habits/order`, in one
   transaction. No unique constraint on it: SQLite checks uniqueness row by row during an
-  `UPDATE`, so renumbering would collide halfway. Sort by `display_order, created_at`.
-- **Timestamps** are UTC. SQLite has no timezone type, so values read back are naive and
-  treated as UTC.
-- **The `PUT` on a check-in** is an upsert: `INSERT … ON CONFLICT (habit_id,
+  `UPDATE`, so renumbering would collide halfway. Sort by `display_order, created_at, id`.
+- **Timestamps** are UTC. SQLite has no timezone type: `UtcDateTime` stores them as naive
+  UTC and reads them back UTC-aware, so the JSON ends in `Z`.
+- **The `PUT` on a check-in** (planned, BE-2) is an upsert: `INSERT … ON CONFLICT (habit_id,
 check_in_date) DO UPDATE`.
 
 ### Running
@@ -75,9 +75,8 @@ check_in_date) DO UPDATE`.
 
 ## Layout
 
-Not yet created. Planned:
-
-- `src/habit_tracker_api/`: the app package
-- `alembic/`: migrations
-- `tests/`
-- `scripts/`
+- `src/habit_tracker_api/`: the app package: `main` (app and error handlers), `routers/`,
+  `services`, `schemas`, `models`, `db`, `config`, `errors`
+- `alembic/versions/YYYY/MM/`: migrations
+- `tests/`: `conftest.py` fixtures, `factories.py`, `test_*.py`
+- `data/`: the local database, gitignored
