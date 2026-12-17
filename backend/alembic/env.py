@@ -18,8 +18,9 @@ if config.config_file_name is not None:
 # My model's metadata for autogenerate support.
 target_metadata = Base.metadata
 
-# Database URL, acquired not from alembic.ini, but from HABITS_DATABASE_URL
-url = Settings().database_url
+# Database URL: sqlalchemy.url from the Alembic config when set (tests set it), else
+# HABITS_DATABASE_URL via Settings. alembic.ini sets none, so the CLI uses Settings.
+url = config.get_main_option("sqlalchemy.url") or Settings().database_url
 
 
 def run_migrations_offline() -> None:

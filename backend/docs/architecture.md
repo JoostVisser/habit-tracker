@@ -73,6 +73,19 @@ check_in_date) DO UPDATE`.
 - **Backups** must use SQLite's backup API (`sqlite3 db ".backup file"`) or Litestream. A
   plain copy of the database file can miss changes that are still in the `-wal` file.
 
+## Tests
+
+- **Migrated schema:** `tests/conftest.py` builds a template database with `alembic upgrade
+  head` once per test session and copies it per test, so tests run on the schema the
+  migrations make, CHECK constraints included (`alembic check` doesn't compare those).
+- **Per-test engine:** each copy is opened with `create_db_engine`, so the pragmas
+  (`foreign_keys`, WAL) are on as in the app.
+- **Overrides:** the app gets its engine from the `get_engine` dependency (built on first
+  use and cached, nothing at import). The `client` fixture overrides `get_engine`, so
+  requests and the `session` fixture share the test database.
+- **No real database:** the suite never reads `HABITS_DATABASE_URL`; Alembic takes the
+  template's URL from `sqlalchemy.url` in its config.
+
 ## Layout
 
 Not yet created. Planned:
