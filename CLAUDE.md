@@ -33,7 +33,8 @@ and that module's `docs/` only; skip the other modules.
 Run `just setup` once (installs the git hooks with prek). Run `just backend check` before
 pushing. prek runs file checks (merge markers, YAML/TOML, large files, whitespace), ruff, the lock
 check, gitleaks and actionlint at commit, and `just backend check` at push. CI
-(`.github/workflows/backend.yml`) runs the same check plus all commit-stage hooks. The hooks
+(`.github/workflows/backend.yml`) runs the same check, the commit-stage hooks on all files,
+and gitleaks over the full git history (its hook only scans staged changes). The hooks
 need only uv, just and prek: prek fetches its own Go toolchain for gitleaks and actionlint. Each module's `CLAUDE.md`
 holds its commands.
 
