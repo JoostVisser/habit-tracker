@@ -39,3 +39,5 @@ need only uv, just and prek: prek fetches its own Go toolchain for gitleaks and 
 holds its commands.
 
 - Spokes push a feature/<KEY>-<slug> branch (`git push -u origin spoke/<KEY>:feature/<KEY>-<slug>`) and open a PR; Joost reviews and merges; agents never merge.
+- PR descriptions follow `.github/pull_request_template.md`. The implementer writes everything
+  except Reviews 2 and later, which the orchestrator fills in after each review round.
