@@ -1,8 +1,7 @@
 # Habit Tracker
 
 A personal habit tracker: a FastAPI backend with two clients, a Pebble Round 2 watch app
-and a dedicated ESP32 touch panel. It is co-developed so I can learn from it: explain and
-review rather than just write code, unless asked to implement something.
+and a dedicated ESP32 touch panel.
 
 ## Modules
 
@@ -30,14 +29,15 @@ and that module's `docs/` only; skip the other modules.
 
 ## Build and test
 
-Run `just setup` once (installs the git hooks with prek). Run `just backend check` before
-pushing. prek runs file checks (merge markers, YAML/TOML, large files, whitespace), ruff, the lock
-check, gitleaks and actionlint at commit, and `just backend check` at push. CI
-(`.github/workflows/ci.yml`) runs the same check, the commit-stage hooks on all files,
-and gitleaks over the full git history (its hook only scans staged changes). The hooks
-need only uv, just and prek: prek fetches its own Go toolchain for gitleaks and actionlint. Each module's `CLAUDE.md`
-holds its commands.
+Run `just setup` once (installs the git hooks with prek). Run `just backend check` before pushing.
+prek runs file checks (merge markers, YAML/TOML, large files, whitespace), ruff, the lock check,
+gitleaks and actionlint at commit, and `just backend check` at push. CI (`.github/workflows/ci.yml`)
+runs the same check, the commit-stage hooks on all files, and gitleaks over the full git history
+(its hook only scans staged changes). The hooks need only uv, just and prek: prek fetches its own Go
+toolchain for gitleaks and actionlint. Each module's `CLAUDE.md` holds its commands.
 
-- Spokes push a feature/<KEY>-<slug> branch (`git push -u origin spoke/<KEY>:feature/<KEY>-<slug>`) and open a PR; Joost reviews and merges; agents never merge.
+- Spokes push a feature/<KEY>-<slug> branch (`git push -u origin spoke/<KEY>:feature/<KEY>-<slug>`)
+  and open a PR; the maintainer reviews and merges; agents never merge.
 - PR descriptions follow `.github/pull_request_template.md`. The implementer writes everything
-  except Reviews 2 and later, which the orchestrator fills in after each review round.
+  except Reviews 2 and later, which the orchestrator fills in after each review round. The
+  footer's "Planned by" part is copied from the first line of the ticket's plan.

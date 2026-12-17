@@ -38,13 +38,8 @@
 
 </details>
 
-<details>
-<summary>Automated checks</summary>
-
-<!-- One line each: what ran and the result. -->
-
-</details>
-
 ---
 
-Planned by Claude Opus 5.5 (medium effort) · Implemented by Claude <model> (<effort> effort) · [Claude Code](https://claude.com/claude-code)
+<!-- "Planned by": copy it from the first line of the plan. -->
+
+Planned by Claude <model> (<effort> effort) · Implemented by Claude <model> (<effort> effort)
