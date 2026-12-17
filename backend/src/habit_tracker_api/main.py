@@ -2,7 +2,6 @@ from typing import cast
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.openapi.utils import get_openapi
 from scalar_fastapi import add_scalar_reference
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
@@ -53,10 +52,16 @@ async def validation_error(
     return problem(422, "Request validation failed.", errors=errors)
 
 
+@app.exception_handler(Exception)
+async def server_error(_request: Request, _exc: Exception) -> JSONResponse:
+    """Anything unhandled: a 500 that gives nothing away (the error still reaches the log)."""
+    return problem(500, "Something went wrong on the server.")
+
+
 def openapi() -> Json:
     """The OpenAPI schema, with every error response documented as a `Problem`."""
     if app.openapi_schema is None:
-        schema = get_openapi(title=app.title, version=app.version, routes=app.routes)
+        schema = FastAPI.openapi(app)
         paths = cast(dict[str, dict[str, Json]], schema["paths"])
         problem_content = {
             PROBLEM_MEDIA_TYPE: {"schema": {"$ref": "#/components/schemas/Problem"}}

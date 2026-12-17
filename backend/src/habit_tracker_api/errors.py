@@ -24,7 +24,7 @@ def problem(
     """A problem+json response: `type`, `title`, `status`, `detail`, plus extension members."""
     body = {
         "type": "about:blank",
-        "title": HTTPStatus(status).phrase,
+        "title": _phrase(status),
         "status": status,
         "detail": detail,
         **extensions,
@@ -32,3 +32,10 @@ def problem(
     return JSONResponse(
         body, status_code=status, headers=headers, media_type=PROBLEM_MEDIA_TYPE
     )
+
+
+def _phrase(status: int) -> str:
+    try:
+        return HTTPStatus(status).phrase
+    except ValueError:  # a non-standard code
+        return "Error"

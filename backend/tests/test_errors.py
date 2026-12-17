@@ -1,5 +1,9 @@
+import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
+
+from habit_tracker_api import services
+from habit_tracker_api.main import app
 
 
 def _assert_problem(response: Response, status: int) -> None:
@@ -49,3 +53,16 @@ def test_openapi_documents_problem(client: TestClient) -> None:
     not_found = schema["paths"]["/habits/{habit_id}"]["get"]["responses"]["404"]
     ref = not_found["content"]["application/problem+json"]["schema"]["$ref"]
     assert ref == "#/components/schemas/Problem"
+
+
+@pytest.mark.usefixtures("client")  # the test DB
+def test_unhandled_error_is_500_problem(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(*_args: object) -> None:
+        raise RuntimeError("secret internals")
+
+    monkeypatch.setattr(services, "list_habits", fail)
+    with TestClient(app, raise_server_exceptions=False) as server:
+        response = server.get("/habits")
+
+    _assert_problem(response, 500)
+    assert "secret" not in response.text

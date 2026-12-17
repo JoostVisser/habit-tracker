@@ -166,12 +166,12 @@ def test_reorder_rejects_wrong_ids(
     c = make_habit(session, name="C", display_order=2)
     w = make_habit(session, name="W", display_order=3, archived_at=ARCHIVED)
     ids = {
-        "missing": [a.id, b.id],
-        "duplicate": [a.id, b.id, c.id, c.id],
-        "unknown": [a.id, b.id, c.id, 999],
-        "archived": [a.id, b.id, c.id, w.id],
+        "missing": [c.id, b.id],
+        "duplicate": [c.id, b.id, a.id, a.id],
+        "unknown": [c.id, b.id, a.id, 999],
+        "archived": [c.id, b.id, a.id, w.id],
     }[case]
-    named = {"missing": c.id, "duplicate": c.id, "unknown": 999, "archived": w.id}[case]
+    named = {"missing": a.id, "duplicate": a.id, "unknown": 999, "archived": w.id}[case]
 
     response = client.put("/habits/order", json=ids)
 
@@ -180,7 +180,7 @@ def test_reorder_rejects_wrong_ids(
     assert body["title"] == "Unprocessable Content"
     assert str(named) in body["detail"]
     assert "errors" not in body
-    assert _orders(session, a, b, c) == [0, 1, 2]
+    assert _orders(session, a, b, c, w) == [0, 1, 2, 3]
 
 
 def test_reorder_empty(client: TestClient, session: Session) -> None:
