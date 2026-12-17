@@ -13,4 +13,9 @@ in `docs/architecture.md`, and its decisions are in `docs/decisions/`.
 
 ## Build and test
 
-No code yet.
+Commands: `just backend dev|test|fmt|lint|check|migrate|new-migration|migration-status`. `check` is the full
+gate (lint, types, migrations applied to a temporary DB and in sync with the models, tests).
+
+- The pre-push hook checks the working tree, not the commits being pushed: uncommitted
+  changes count, and a push from a stale checkout checks old code.
+- If a hook rewrites files, `git add` them and commit again; never `--no-verify`.

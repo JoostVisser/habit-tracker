@@ -12,3 +12,5 @@ watch app and a dedicated 4" ESP32 touch panel, both backed by a small self-host
 | `docs/`    | System architecture and decisions                         |
 
 Start with [`docs/architecture.md`](docs/architecture.md).
+
+After cloning: `just setup` (needs uv, just and prek: `uv tool install prek`).

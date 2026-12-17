@@ -1,3 +1,6 @@
 *.pyc
 __pycache__
 .env
+
+# Personal agent instructions
+CLAUDE.local.md

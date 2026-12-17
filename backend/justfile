@@ -23,9 +23,14 @@ lint:
     uv run ruff check
     uv run basedpyright -p ../pyrightconfig.json
 
-# Everything before a commit: lint, migrations in sync with the models, tests
+# The full gate, run before a push: lint, migrations in sync with the models, tests
 [group('quality')]
-check: lint _data
+check: lint
+    #!/usr/bin/env bash
+    set -euo pipefail
+    db="$(mktemp -d)"; trap 'rm -rf "$db"' EXIT
+    export HABITS_DATABASE_URL="sqlite:///$db/check.db"
+    uv run alembic upgrade head
     uv run alembic check
     uv run pytest
 
