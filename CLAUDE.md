@@ -35,5 +35,4 @@ pushing. prek runs ruff, the lock check and gitleaks at commit and `just backend
 push; CI (`.github/workflows/backend.yml`) runs the same check. Each module's `CLAUDE.md`
 holds its commands.
 
-- Spokes of this repo stay local: commit, never push or pull; the orchestrator lands them
-  on main with `land` after review.
+- Spokes push a feature/<KEY>-<slug> branch and open a PR; Joost reviews and merges; agents never merge.
