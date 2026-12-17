@@ -67,16 +67,20 @@ check_in_date) DO UPDATE`.
 
 ### Running
 
-- **Migrations:** every schema change is an Alembic migration, from the first table on.
+- **Migrations:** every schema change is an Alembic migration, from the first table on,
+  in `alembic/versions/YYYY/MM/`.
+- **Local database:** `data/`, gitignored.
 - **WAL mode:** SQLite runs with `journal_mode=WAL` and `synchronous=NORMAL`. Changes are
   appended to a separate `-wal` file first, so reads don't wait for writes.
 - **Backups** must use SQLite's backup API (`sqlite3 db ".backup file"`) or Litestream. A
   plain copy of the database file can miss changes that are still in the `-wal` file.
 
-## Layout
+## Code structure
 
-- `src/habit_tracker_api/`: the app package: `main` (app and error handlers), `routers/`,
-  `services`, `schemas`, `models`, `db`, `config`, `errors`
-- `alembic/versions/YYYY/MM/`: migrations
-- `tests/`: `conftest.py` fixtures, `factories.py`, `test_*.py`
-- `data/`: the local database, gitignored
+The app package is `src/habit_tracker_api/`.
+
+- **Routers are thin:** `routers/` validate the request with `schemas` and call `services`.
+- **Services hold the rules** and raise `NotFoundError` or `UnprocessableError` (`errors`);
+  `main` turns those, and FastAPI's own errors, into problem+json.
+- **Flat for now.** Once a module mixes features, split it into one package per feature
+  (`habits/` with its router, service and schemas), not per layer.

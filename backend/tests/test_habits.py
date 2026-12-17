@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from sqlalchemy.orm import Session
 
-from habit_tracker_api.models import Habit
+from habit_tracker_api.models import Color, Habit
 
 
 def test_create_habit(client: TestClient) -> None:
@@ -21,21 +21,70 @@ def test_create_habit(client: TestClient) -> None:
         "name": "New Habit",
         "maxLevel": 1,
         "color": "red",
-        "displayOrder": 0,
         "createdAt": ANY,
         "archivedAt": None,
     }
     assert body["createdAt"].endswith("Z")
 
 
+def test_create_habit_goes_to_end(client: TestClient, session: Session) -> None:
+    _ = make_habit(session, name="A", display_order=4)
+    _ = make_habit(session, name="W", display_order=9, archived_at=ARCHIVED)
+
+    response = client.post("/habits", json={"name": "New"})
+
+    assert response.status_code == 201
+    new = session.get(Habit, response.json()["id"])
+    assert new is not None
+    assert new.display_order == 5
+    assert client.get("/habits").json()[-1]["id"] == new.id
+
+
 def test_update_habit(client: TestClient, session: Session) -> None:
-    habit = make_habit(session, name="Old", max_level=3)
+    habit = make_habit(session, name="Old", max_level=3, color=Color.BLUE)
+
     response = client.patch(f"/habits/{habit.id}", json={"name": "Updated Habit"})
 
     assert response.status_code == 200
-    body = response.json()
-    assert body["name"] == "Updated Habit"
-    assert body["maxLevel"] == 3
+    assert response.json() == {
+        "id": habit.id,
+        "name": "Updated Habit",
+        "maxLevel": 3,
+        "color": "blue",
+        "createdAt": ANY,
+        "archivedAt": None,
+    }
+    session.expire_all()
+    assert (habit.name, habit.max_level, habit.color) == (
+        "Updated Habit",
+        3,
+        Color.BLUE,
+    )
+
+
+def test_update_habit_max_level_and_color(client: TestClient, session: Session) -> None:
+    habit = make_habit(session, name="Read", max_level=1, color=Color.RED)
+
+    body = client.patch(
+        f"/habits/{habit.id}", json={"maxLevel": 3, "color": "green"}
+    ).json()
+
+    assert (body["name"], body["maxLevel"], body["color"]) == ("Read", 3, "green")
+    session.expire_all()
+    assert (habit.max_level, habit.color) == (3, Color.GREEN)
+
+
+@pytest.mark.parametrize("change", [{"name": ""}, {"maxLevel": 0}, {"color": "beige"}])
+def test_update_habit_rejects_invalid_fields(
+    client: TestClient, session: Session, change: dict[str, object]
+) -> None:
+    habit = make_habit(session, name="Read", max_level=2)
+
+    response = client.patch(f"/habits/{habit.id}", json=change)
+
+    _assert_problem(response, 422)
+    session.expire_all()
+    assert (habit.name, habit.max_level, habit.color) == ("Read", 2, Color.RED)
 
 
 ARCHIVED = datetime(2026, 1, 1, tzinfo=UTC)
@@ -44,7 +93,6 @@ HABIT_KEYS = {
     "name",
     "maxLevel",
     "color",
-    "displayOrder",
     "createdAt",
     "archivedAt",
 }
@@ -138,7 +186,7 @@ def test_reorder_habits(client: TestClient, session: Session) -> None:
     assert response.status_code == 200
     body = response.json()
     assert [h["id"] for h in body] == [c.id, a.id, b.id]
-    assert [h["displayOrder"] for h in body] == [0, 1, 2]
+    assert _orders(session, c, a, b) == [0, 1, 2]
     assert client.get("/habits").json() == body
 
 
@@ -153,7 +201,7 @@ def test_reorder_closes_gaps_and_skips_archived(
     response = client.put("/habits/order", json=[z.id, x.id, y.id])
 
     assert response.status_code == 200
-    assert [h["displayOrder"] for h in response.json()] == [0, 1, 2]
+    assert [h["id"] for h in response.json()] == [z.id, x.id, y.id]
     assert _orders(session, z, x, y, w) == [0, 1, 2, 3]
 
 
@@ -202,9 +250,8 @@ def test_unarchive_goes_to_end(client: TestClient, session: Session) -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["archivedAt"] is None
-    assert body["displayOrder"] == 5
+    assert _orders(session, a, c) == [0, 5]
     assert client.get("/habits").json()[-1]["id"] == c.id
-    assert _orders(session, a) == [0]
 
 
 def test_unarchive_only_habit_goes_to_zero(
@@ -214,22 +261,22 @@ def test_unarchive_only_habit_goes_to_zero(
 
     response = client.patch(f"/habits/{c.id}", json={"archived": False})
 
-    assert response.json()["displayOrder"] == 0
+    assert response.json()["archivedAt"] is None
+    assert _orders(session, c) == [0]
 
 
 def test_patch_without_real_change_moves_nothing(
     client: TestClient, session: Session
 ) -> None:
-    _ = make_habit(session, name="A", display_order=0)
+    a = make_habit(session, name="A", display_order=0)
     b = make_habit(session, name="B", display_order=1)
     c = make_habit(session, name="C", display_order=1, archived_at=ARCHIVED)
 
     b_body = client.patch(f"/habits/{b.id}", json={"archived": False}).json()
     c_body = client.patch(f"/habits/{c.id}", json={"name": "X"}).json()
 
-    assert b_body["displayOrder"] == 1
+    assert _orders(session, a, b, c) == [0, 1, 1]
     assert b_body["archivedAt"] is None
-    assert c_body["displayOrder"] == 1
     assert c_body["archivedAt"] == "2026-01-01T00:00:00Z"
 
 
@@ -242,7 +289,6 @@ def test_archive_keeps_orders(client: TestClient, session: Session) -> None:
 
     body = response.json()
     assert body["archivedAt"] is not None
-    assert body["displayOrder"] == 1
     assert _orders(session, a, b, c) == [0, 1, 2]
     assert [h["id"] for h in client.get("/habits").json()] == [a.id, c.id]
 

@@ -15,13 +15,6 @@ is_active = Habit.archived_at.is_(None)
 def create_habit(session: Session, data: HabitCreate) -> Habit:
     """Creates a new habit inside the database"""
 
-    highest_active_display_order = session.scalar(
-        select(func.max(Habit.display_order)).where(is_active)
-    )
-    new_display_order = (
-        0 if highest_active_display_order is None else highest_active_display_order + 1
-    )
-
     colors = session.scalars(select(Habit.color).where(is_active))
     new_color = data.color or _least_used_color(colors)
 
@@ -30,7 +23,7 @@ def create_habit(session: Session, data: HabitCreate) -> Habit:
         name=data.name,
         max_level=data.max_level,
         color=new_color,
-        display_order=new_display_order,
+        display_order=_next_display_order(session),
     )
     session.add(habit)
     session.commit()
@@ -54,7 +47,8 @@ def get_habit(session: Session, habit_id: int) -> Habit:
     return habit
 
 
-def update_habit(habit_id: int, session: Session, data: HabitUpdate) -> Habit:
+def update_habit(session: Session, habit_id: int, data: HabitUpdate) -> Habit:
+    """Change the given fields; archiving keeps the position, unarchiving moves to the end."""
     habit = get_habit(session, habit_id)
 
     if data.name is not None:

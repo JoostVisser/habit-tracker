@@ -21,11 +21,24 @@ class HabitBase(Schema):
 
 
 class HabitCreate(HabitBase):
+    model_config: ClassVar[ConfigDict] = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {"name": "Read", "maxLevel": 3, "color": "blue"},
+                {"name": "Floss"},
+            ]
+        }
+    )
+
     max_level: int = Field(default=1, ge=1)
     color: Color | None = None
 
 
 class HabitUpdate(Schema):
+    model_config: ClassVar[ConfigDict] = ConfigDict(
+        json_schema_extra={"examples": [{"name": "Read 20 pages"}, {"archived": True}]}
+    )
+
     name: str | None = Field(default=None, min_length=1)
     max_level: int | None = Field(default=None, ge=1)
     color: Color | None = None
@@ -33,10 +46,24 @@ class HabitUpdate(Schema):
 
 
 class HabitRead(HabitBase):
+    model_config: ClassVar[ConfigDict] = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "id": 3,
+                    "name": "Read",
+                    "maxLevel": 3,
+                    "color": "blue",
+                    "createdAt": "2026-12-17T08:30:00Z",
+                    "archivedAt": None,
+                }
+            ]
+        }
+    )
+
     id: int
     max_level: int
     color: Color
-    display_order: int
     created_at: datetime
     archived_at: datetime | None
 

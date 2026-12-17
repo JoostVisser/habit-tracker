@@ -1,10 +1,20 @@
-from fastapi import APIRouter, status
+from typing import Annotated
+
+from fastapi import APIRouter, Body, status
+from fastapi.openapi.models import Example
 
 from habit_tracker_api import services
 from habit_tracker_api.db import SessionDep
 from habit_tracker_api.schemas import HabitCreate, HabitRead, HabitUpdate, Problem
 
 router = APIRouter(prefix="/habits", tags=["habits"])
+
+UPDATE_EXAMPLES: dict[str, Example] = {
+    "rename": {"summary": "Rename", "value": {"name": "Read 20 pages"}},
+    "archive": {"summary": "Archive", "value": {"archived": True}},
+    "unarchive": {"summary": "Unarchive", "value": {"archived": False}},
+    "color": {"summary": "Change color", "value": {"color": "green"}},
+}
 
 
 @router.get("")
@@ -29,7 +39,9 @@ def create_habit(body: HabitCreate, session: SessionDep) -> HabitRead:
         422: {"model": Problem, "description": "Not exactly the active habit ids"}
     },
 )
-def reorder_habits(body: list[int], session: SessionDep) -> list[HabitRead]:
+def reorder_habits(
+    body: Annotated[list[int], Body(examples=[[3, 1, 2]])], session: SessionDep
+) -> list[HabitRead]:
     """Replace the order with a list of exactly the active habit ids; returns them in that order."""
     habits = services.reorder_habits(session, body)
     return [HabitRead.model_validate(habit) for habit in habits]
@@ -49,7 +61,15 @@ def get_habit(habit_id: int, session: SessionDep) -> HabitRead:
     status_code=status.HTTP_200_OK,
     responses={404: {"model": Problem, "description": "Habit not found"}},
 )
-def update_habit(habit_id: int, body: HabitUpdate, session: SessionDep) -> HabitRead:
-    """Updates an existing habit."""
-    habit = services.update_habit(habit_id, session, body)
+def update_habit(
+    habit_id: int,
+    body: Annotated[HabitUpdate, Body(openapi_examples=UPDATE_EXAMPLES)],
+    session: SessionDep,
+) -> HabitRead:
+    """Change a habit's name, max level or color, or archive or unarchive it.
+
+    Only the fields sent change. An archived habit keeps its position; an unarchived one
+    goes to the end of the list.
+    """
+    habit = services.update_habit(session, habit_id, body)
     return HabitRead.model_validate(habit)

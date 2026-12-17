@@ -19,7 +19,8 @@ type Json = dict[str, object]
 
 app = FastAPI(docs_url=None, redoc_url=None)
 
-_ = add_scalar_reference(app)
+# fastapi-cli always prints `/docs`, so Scalar lives there.
+_ = add_scalar_reference(app, route="/docs")
 
 app.include_router(habits.router)
 
