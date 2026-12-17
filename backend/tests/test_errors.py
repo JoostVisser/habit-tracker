@@ -72,8 +72,17 @@ def test_unhandled_error_is_500_problem(monkeypatch: pytest.MonkeyPatch) -> None
     assert "secret" not in response.text
 
 
-@pytest.mark.parametrize("detail", [{"code": "x"}, ["x"]])
-def test_structured_http_detail_becomes_generic(detail: object) -> None:
+@pytest.mark.parametrize(
+    ("detail", "expected"),
+    [
+        ("Gone", "Gone"),
+        ({"code": "x"}, "The request could not be completed."),
+        (["x"], "The request could not be completed."),
+    ],
+)
+def test_http_detail_string_kept_structured_generic(
+    detail: object, expected: str
+) -> None:
     """A dict or list detail would show as a Python repr; a string detail is kept as is."""
     exc = HTTPException(status_code=409, detail=detail)
 
@@ -81,4 +90,4 @@ def test_structured_http_detail_becomes_generic(detail: object) -> None:
 
     body = json.loads(bytes(response.body))
     assert body["status"] == 409
-    assert body["detail"] == "The request could not be completed."
+    assert body["detail"] == expected
