@@ -1,4 +1,4 @@
-name: backend
+name: ci
 
 on:
   pull_request:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: backend-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -34,7 +34,7 @@ jobs:
       # The gitleaks hook only scans staged changes, so scan the full history here
       - run: go run github.com/zricethezav/gitleaks/v8@v8.30.1 git .
 
-  check:
+  backend:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
