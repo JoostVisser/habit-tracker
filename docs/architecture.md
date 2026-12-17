@@ -63,9 +63,9 @@ JSON is camelCase. Every request carries the device's bearer token.
 | -------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
 | Resource | `GET /habits`                          | Active habits, in display order                                                                                                                               | management UI  |
 | Resource | `POST /habits`                         | Create: `{"name", "maxLevel", "color"}` (`maxLevel` defaults to 1, `color` to the next in the palette); `201` with the habit; it goes to the end of the order | management UI  |
-| Resource | `GET /habits/{id}`                     | The plain habit                                                                                                                                               | management UI  |
+| Resource | `GET /habits/{id}`                     | The plain habit, archived ones too                                                                                                                            | management UI  |
 | Resource | `PATCH /habits/{id}`                   | Rename, change `maxLevel` or `color`, archive with `{"archived": true}`                                                                                       | management UI  |
-| Resource | `PUT /habits/order`                    | Replace the order: a list of exactly the active habit ids, else `422`                                                                                         | management UI  |
+| Resource | `PUT /habits/order`                    | Replace the order: a JSON array of exactly the active habit ids, else `422`; returns the habits in the new order                                              | management UI  |
 | Resource | `PUT /habits/{id}/check-ins/{date}`    | Set the level: `{"level"}`; `0` undoes. Returns the habit's overview row                                                                                      | short press    |
 | Resource | `GET /habits/{id}/check-ins?from&to`   | Check-ins in a range, sparse: `[{date, level}]`                                                                                                               | history        |
 | View     | `GET /overview?date&days`              | Per habit, in display order: name, `maxLevel`, `color`, today's level, the last `days` levels as a dense array, current streak. ETag for polling              | main screen    |
@@ -74,6 +74,9 @@ JSON is camelCase. Every request carries the device's bearer token.
 - **Dates** come from the client: in the path for a check-in, as `date` ("today") in the
   query for views ([0005](decisions/0005-day-boundary-on-the-client.md)). A GET is
   described by its URL alone; no request bodies on GETs.
+- **Errors** are RFC 9457 problem details: `application/problem+json` with `type`, `title`,
+  `status` and `detail`; request validation errors add an `errors` list
+  ([0009](decisions/0009-errors-as-problem-details.md)).
 - **Validation:** `level` above the habit's `maxLevel`, or a date in the future, is a `422`.
   Past dates are allowed, so a missed day can be fixed; no client screen offers that yet.
 - **Levels are capped when read.** Lowering `maxLevel` leaves stored check-ins alone;

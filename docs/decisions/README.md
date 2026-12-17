@@ -12,6 +12,7 @@ rejected. They stay short and are not rewritten once accepted.
 - [0006](0006-check-ins-are-set-levels.md): Check-ins are levels that are set; stats are derived. Accepted.
 - [0007](0007-resource-and-view-endpoints.md): Resource endpoints plus one view endpoint per screen; camelCase JSON. Accepted.
 - [0008](0008-colors-are-hue-names.md): Habit colors are hue names, drawn by each client. Accepted.
+- [0009](0009-errors-as-problem-details.md): Every error is RFC 9457 problem+json. Accepted.
 
 ### Backend (`backend/docs/decisions/`)
 

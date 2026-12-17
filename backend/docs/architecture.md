@@ -17,7 +17,7 @@ check-ins, freshness, authentication) and the open questions are in the
 
 ## Database
 
-### Tables (planned)
+### Tables
 
 Every column is `NOT NULL` unless marked `"nullable"`. Update this diagram in the same
 commit as the migration that changes the schema.
@@ -59,15 +59,17 @@ erDiagram
   reads cap the level instead.
 - **Order:** `display_order` is renumbered 0..n-1 by `PUT /habits/order`, in one
   transaction. No unique constraint on it: SQLite checks uniqueness row by row during an
-  `UPDATE`, so renumbering would collide halfway. Sort by `display_order, created_at`.
-- **Timestamps** are UTC. SQLite has no timezone type, so values read back are naive and
-  treated as UTC.
-- **The `PUT` on a check-in** is an upsert: `INSERT … ON CONFLICT (habit_id,
+  `UPDATE`, so renumbering would collide halfway. Sort by `display_order, created_at, id`.
+- **Timestamps** are UTC. SQLite has no timezone type: `UtcDateTime` stores them as naive
+  UTC and reads them back UTC-aware, so the JSON ends in `Z`.
+- **The `PUT` on a check-in** (planned, BE-2) is an upsert: `INSERT … ON CONFLICT (habit_id,
 check_in_date) DO UPDATE`.
 
 ### Running
 
-- **Migrations:** every schema change is an Alembic migration, from the first table on.
+- **Migrations:** every schema change is an Alembic migration, from the first table on,
+  in `alembic/versions/YYYY/MM/`.
+- **Local database:** `data/`, gitignored.
 - **WAL mode:** SQLite runs with `journal_mode=WAL` and `synchronous=NORMAL`. Changes are
   appended to a separate `-wal` file first, so reads don't wait for writes.
 - **Backups** must use SQLite's backup API (`sqlite3 db ".backup file"`) or Litestream. A
@@ -86,11 +88,12 @@ check_in_date) DO UPDATE`.
 - **No real database:** the suite never uses the developer's `HABITS_DATABASE_URL`; Alembic takes the
   template's URL from `sqlalchemy.url` in its config.
 
-## Layout
+## Code structure
 
-Not yet created. Planned:
+The app package is `src/habit_tracker_api/`.
 
-- `src/habit_tracker_api/`: the app package
-- `alembic/`: migrations
-- `tests/`
-- `scripts/`
+- **Routers are thin:** `routers/` validate the request with `schemas` and call `services`.
+- **Services hold the rules** and raise `NotFoundError` or `UnprocessableError` (`errors`);
+  `main` turns those, and FastAPI's own errors, into problem+json.
+- **Flat for now.** Once a module mixes features, split it into one package per feature
+  (`habits/` with its router, service and schemas), not per layer.
