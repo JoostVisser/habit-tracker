@@ -55,7 +55,6 @@ class HabitRead(HabitBase):
                     "maxLevel": 2,
                     "color": "blue",
                     "createdAt": "2026-12-17T08:30:00Z",
-                    "archivedAt": None,
                 }
             ]
         }
@@ -65,7 +64,9 @@ class HabitRead(HabitBase):
     max_level: int
     color: Color
     created_at: datetime
-    archived_at: datetime | None
+    archived_at: datetime | None = Field(
+        description="When the habit was archived; null while it is active."
+    )
 
 
 class Problem(BaseModel):

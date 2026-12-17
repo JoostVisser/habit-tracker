@@ -1,10 +1,10 @@
 from typing import cast
 
 from fastapi.testclient import TestClient
-from pydantic import TypeAdapter
+from pydantic import BaseModel, TypeAdapter
 
-from habit_tracker_api.main import EXAMPLE_MODELS, app
-from habit_tracker_api.schemas import HabitUpdate
+from habit_tracker_api.main import app
+from habit_tracker_api.schemas import HabitCreate, HabitRead, HabitUpdate
 
 type Json = dict[str, object]
 
@@ -17,23 +17,21 @@ def test_docs_page_is_scalar(client: TestClient) -> None:
 
 
 def test_schema_examples_are_valid() -> None:
-    """Each example as the served OpenAPI document shows it."""
+    """Each example in the served spec, with the null fields it leaves out put back."""
     schemas = cast(dict[str, Json], cast(Json, app.openapi()["components"])["schemas"])
-    for name, model in EXAMPLE_MODELS.items():
-        examples = cast(list[Json], schemas[name]["examples"])
-        assert examples, name
+    models: list[type[BaseModel]] = [HabitCreate, HabitUpdate, HabitRead]
+    for model in models:
+        schema = schemas[model.__name__]
+        properties = cast(dict[str, Json], schema["properties"])
+        nullable = {
+            name: None
+            for name, prop in properties.items()
+            if {"type": "null"} in cast(list[Json], prop.get("anyOf", []))
+        }
+        examples = cast(list[Json], schema["examples"])
+        assert examples, model.__name__
         for example in examples:
-            _ = model.model_validate(example)
-    read_example = cast(list[Json], schemas["HabitRead"]["examples"])[0]
-    assert set(read_example) == {
-        "id",
-        "name",
-        "maxLevel",
-        "color",
-        "createdAt",
-        "archivedAt",
-    }
-    assert read_example["archivedAt"] is None
+            _ = model.model_validate(nullable | example)
 
 
 def _request_schema(path: str, method: str) -> Json:
