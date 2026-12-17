@@ -2,6 +2,7 @@ from typing import cast
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from pydantic import BaseModel
 from scalar_fastapi import add_scalar_reference
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
@@ -13,7 +14,7 @@ from habit_tracker_api.errors import (
     problem,
 )
 from habit_tracker_api.routers import habits
-from habit_tracker_api.schemas import Problem
+from habit_tracker_api.schemas import HabitCreate, HabitRead, HabitUpdate, Problem
 
 type Json = dict[str, object]
 
@@ -59,6 +60,15 @@ async def server_error(_request: Request, _exc: Exception) -> JSONResponse:
     return problem(500, "Something went wrong on the server.")
 
 
+# Component name -> model, listed by hand: FastAPI may rename a component
+# (the same name in two modules, or an `-Output` variant).
+EXAMPLE_MODELS: dict[str, type[BaseModel]] = {
+    "HabitCreate": HabitCreate,
+    "HabitUpdate": HabitUpdate,
+    "HabitRead": HabitRead,
+}
+
+
 def openapi() -> Json:
     """The OpenAPI schema, with every error response documented as a `Problem`."""
     if app.openapi_schema is None:
@@ -77,6 +87,11 @@ def openapi() -> Json:
         components["Problem"] = Problem.model_json_schema()
         for unused in ("HTTPValidationError", "ValidationError"):
             _ = components.pop(unused, None)
+        # FastAPI drops null values from the document; put the examples back as written.
+        for name, model in EXAMPLE_MODELS.items():
+            components[name]["examples"] = model.model_json_schema(by_alias=True)[
+                "examples"
+            ]
         app.openapi_schema = schema
     return app.openapi_schema
 

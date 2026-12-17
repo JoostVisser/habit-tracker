@@ -24,7 +24,7 @@ class HabitCreate(HabitBase):
     model_config: ClassVar[ConfigDict] = ConfigDict(
         json_schema_extra={
             "examples": [
-                {"name": "Read", "maxLevel": 3, "color": "blue"},
+                {"name": "Read", "maxLevel": 2, "color": "blue"},
                 {"name": "Floss"},
             ]
         }
@@ -52,11 +52,10 @@ class HabitRead(HabitBase):
                 {
                     "id": 3,
                     "name": "Read",
-                    "maxLevel": 3,
+                    "maxLevel": 2,
                     "color": "blue",
                     "createdAt": "2026-12-17T08:30:00Z",
-                    # Not null: FastAPI drops null values from OpenAPI examples.
-                    "archivedAt": "2026-12-20T19:05:00Z",
+                    "archivedAt": None,
                 }
             ]
         }

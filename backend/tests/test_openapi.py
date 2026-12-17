@@ -17,7 +17,7 @@ def test_docs_page_is_scalar(client: TestClient) -> None:
 
 
 def test_schema_examples_are_valid() -> None:
-    """Each example as the OpenAPI document shows it, which drops null values."""
+    """Each example as the served OpenAPI document shows it."""
     schemas = cast(dict[str, Json], cast(Json, app.openapi()["components"])["schemas"])
     models: list[type[BaseModel]] = [HabitCreate, HabitUpdate, HabitRead]
     for model in models:
@@ -34,6 +34,7 @@ def test_schema_examples_are_valid() -> None:
         "createdAt",
         "archivedAt",
     }
+    assert read_example["archivedAt"] is None
 
 
 def _request_schema(path: str, method: str) -> Json:
