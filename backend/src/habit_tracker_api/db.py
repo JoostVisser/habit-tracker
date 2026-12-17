@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+from functools import lru_cache
 from typing import Annotated
 
 from fastapi import Depends
@@ -6,7 +8,7 @@ from sqlalchemy.engine.interfaces import DBAPIConnection
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import ConnectionPoolEntry
 
-from habit_tracker_api.config import Settings
+from habit_tracker_api.config import get_settings
 
 
 def create_db_engine(url: str) -> Engine:
@@ -27,10 +29,14 @@ def _sqlite_pragmas(dbapi_conn: DBAPIConnection, _record: ConnectionPoolEntry) -
     cur.close()
 
 
-engine = create_db_engine(Settings().database_url)
+# Built on first use, not at import, so the settings of that moment count. Tests
+# override this dependency to point the app at their own database.
+@lru_cache
+def get_engine() -> Engine:
+    return create_db_engine(get_settings().database_url)
 
 
-def get_session():
+def get_session(engine: Annotated[Engine, Depends(get_engine)]) -> Iterator[Session]:
     with Session(engine) as session:
         yield session
 
