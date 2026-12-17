@@ -2,23 +2,36 @@ name: backend
 
 on:
   pull_request:
-    paths: &paths
-      - backend/**
-      - justfile
-      - pyrightconfig.json
-      - .github/workflows/backend.yml
   push:
     branches: [main]
-    paths: *paths
 
 permissions:
   contents: read
 
 concurrency:
   group: backend-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  hooks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          working-directory: backend
+          enable-cache: true
+      - name: Install dependencies
+        working-directory: backend
+        run: uv sync --locked
+      - run: uv tool install rust-just==1.43.0
+      - uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
+        with:
+          extra-args: --all-files
+
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 10

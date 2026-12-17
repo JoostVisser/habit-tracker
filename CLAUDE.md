@@ -31,8 +31,10 @@ and that module's `docs/` only; skip the other modules.
 ## Build and test
 
 Run `just setup` once (installs the git hooks with prek). Run `just backend check` before
-pushing. prek runs ruff, the lock check and gitleaks at commit and `just backend check` at
-push; CI (`.github/workflows/backend.yml`) runs the same check. Each module's `CLAUDE.md`
+pushing. prek runs file checks (merge markers, YAML/TOML, large files, whitespace), ruff, the lock
+check, gitleaks and actionlint at commit, and `just backend check` at push. CI
+(`.github/workflows/backend.yml`) runs the same check plus all commit-stage hooks. The hooks
+need only uv, just and prek: prek fetches its own Go toolchain for gitleaks and actionlint. Each module's `CLAUDE.md`
 holds its commands.
 
-- Spokes push a feature/<KEY>-<slug> branch and open a PR; Joost reviews and merges; agents never merge.
+- Spokes push a feature/<KEY>-<slug> branch (`git push -u origin spoke/<KEY>:feature/<KEY>-<slug>`) and open a PR; Joost reviews and merges; agents never merge.
