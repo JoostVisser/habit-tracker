@@ -83,7 +83,7 @@ check_in_date) DO UPDATE`.
 - **Overrides:** the app gets its engine from the `get_engine` dependency (built on first
   use and cached, nothing at import). The `client` fixture overrides `get_engine`, so
   requests and the `session` fixture share the test database.
-- **No real database:** the suite never reads `HABITS_DATABASE_URL`; Alembic takes the
+- **No real database:** the suite never uses the developer's `HABITS_DATABASE_URL`; Alembic takes the
   template's URL from `sqlalchemy.url` in its config.
 
 ## Layout
