@@ -1,10 +1,10 @@
 from typing import cast
 
 from fastapi.testclient import TestClient
-from pydantic import BaseModel, TypeAdapter
+from pydantic import TypeAdapter
 
-from habit_tracker_api.main import app
-from habit_tracker_api.schemas import HabitCreate, HabitRead, HabitUpdate
+from habit_tracker_api.main import EXAMPLE_MODELS, app
+from habit_tracker_api.schemas import HabitUpdate
 
 type Json = dict[str, object]
 
@@ -19,10 +19,9 @@ def test_docs_page_is_scalar(client: TestClient) -> None:
 def test_schema_examples_are_valid() -> None:
     """Each example as the served OpenAPI document shows it."""
     schemas = cast(dict[str, Json], cast(Json, app.openapi()["components"])["schemas"])
-    models: list[type[BaseModel]] = [HabitCreate, HabitUpdate, HabitRead]
-    for model in models:
-        examples = cast(list[Json], schemas[model.__name__]["examples"])
-        assert examples, model.__name__
+    for name, model in EXAMPLE_MODELS.items():
+        examples = cast(list[Json], schemas[name]["examples"])
+        assert examples, name
         for example in examples:
             _ = model.model_validate(example)
     read_example = cast(list[Json], schemas["HabitRead"]["examples"])[0]
