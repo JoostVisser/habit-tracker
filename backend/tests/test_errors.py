@@ -1,9 +1,13 @@
+import asyncio
+import json
+
 import pytest
+from fastapi import HTTPException, Request
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
 from habit_tracker_api import services
-from habit_tracker_api.main import app
+from habit_tracker_api.main import app, http_error
 
 
 def _assert_problem(response: Response, status: int) -> None:
@@ -66,3 +70,15 @@ def test_unhandled_error_is_500_problem(monkeypatch: pytest.MonkeyPatch) -> None
 
     _assert_problem(response, 500)
     assert "secret" not in response.text
+
+
+@pytest.mark.parametrize("detail", [{"code": "x"}, ["x"]])
+def test_structured_http_detail_becomes_generic(detail: object) -> None:
+    """A dict or list detail would show as a Python repr; a string detail is kept as is."""
+    exc = HTTPException(status_code=409, detail=detail)
+
+    response = asyncio.run(http_error(Request({"type": "http"}), exc))
+
+    body = json.loads(bytes(response.body))
+    assert body["status"] == 409
+    assert body["detail"] == "The request could not be completed."

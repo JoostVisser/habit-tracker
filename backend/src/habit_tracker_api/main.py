@@ -36,10 +36,17 @@ async def unprocessable(_request: Request, exc: UnprocessableError) -> JSONRespo
     return problem(422, str(exc))
 
 
+GENERIC_DETAIL = "The request could not be completed."
+
+
 @app.exception_handler(HTTPException)
 async def http_error(_request: Request, exc: HTTPException) -> JSONResponse:
     """FastAPI's own errors: unknown routes, wrong methods, `raise HTTPException`."""
-    return problem(exc.status_code, str(exc.detail), headers=dict(exc.headers or {}))
+    # Starlette types detail as str, but FastAPI's HTTPException takes any value,
+    # and a dict or list would show as a Python repr.
+    raw = cast(object, exc.detail)
+    detail = raw if isinstance(raw, str) else GENERIC_DETAIL
+    return problem(exc.status_code, detail, headers=dict(exc.headers or {}))
 
 
 @app.exception_handler(RequestValidationError)
