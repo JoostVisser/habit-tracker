@@ -103,7 +103,3 @@ JSON is camelCase. Every request carries the device's bearer token.
   changes still in the WAL file.
 - **Streak allowing single skip days** (no two misses in a row; needs a better name).
 - **Changelog or release notes.**
-- **Tests on the migrated schema:** build the test DB with `alembic upgrade head` (once per
-  session, or a template DB copied per test) instead of `Base.metadata.create_all`, so tests
-  run on the schema the migrations make, CHECK constraints included (`alembic check`
-  doesn't compare those).
