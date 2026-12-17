@@ -1,5 +1,8 @@
 """The test database is the migrated schema, per test, and the engine is lazy."""
 
+import os
+import subprocess
+import sys
 from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
@@ -93,3 +96,23 @@ def test_engine_is_built_on_first_use_and_cached(
     assert engine.url.database is not None
     assert engine.url.database.endswith("lazy.db")
     assert get_engine() is engine
+
+
+def test_import_reads_no_settings_and_builds_no_engine() -> None:
+    # A fresh interpreter: in this process the caches may already be filled or cleared.
+    code = (
+        "import habit_tracker_api.main, habit_tracker_api.db as d; "
+        "assert d.get_settings.cache_info().currsize == 0; "
+        "assert d.get_engine.cache_info().currsize == 0"
+    )
+    env = os.environ | {"HABITS_DATABASE_URL": "sqlite:////nonexistent/dir/x.db"}
+
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        check=False,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
