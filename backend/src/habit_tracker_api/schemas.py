@@ -55,7 +55,8 @@ class HabitRead(HabitBase):
                     "maxLevel": 3,
                     "color": "blue",
                     "createdAt": "2026-12-17T08:30:00Z",
-                    "archivedAt": None,
+                    # Not null: FastAPI drops null values from OpenAPI examples.
+                    "archivedAt": "2026-12-20T19:05:00Z",
                 }
             ]
         }

@@ -17,13 +17,23 @@ def test_docs_page_is_scalar(client: TestClient) -> None:
 
 
 def test_schema_examples_are_valid() -> None:
+    """Each example as the OpenAPI document shows it, which drops null values."""
+    schemas = cast(dict[str, Json], cast(Json, app.openapi()["components"])["schemas"])
     models: list[type[BaseModel]] = [HabitCreate, HabitUpdate, HabitRead]
     for model in models:
-        examples = cast(list[Json], model.model_json_schema()["examples"])
+        examples = cast(list[Json], schemas[model.__name__]["examples"])
         assert examples, model.__name__
         for example in examples:
             _ = model.model_validate(example)
-    assert "displayOrder" not in str(HabitRead.model_json_schema())
+    read_example = cast(list[Json], schemas["HabitRead"]["examples"])[0]
+    assert set(read_example) == {
+        "id",
+        "name",
+        "maxLevel",
+        "color",
+        "createdAt",
+        "archivedAt",
+    }
 
 
 def _request_schema(path: str, method: str) -> Json:
