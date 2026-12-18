@@ -5,9 +5,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from habit_tracker_api.check_ins.router import server_today
 from habit_tracker_api.main import app
 from habit_tracker_api.models import CheckIn, Color, Habit
-from habit_tracker_api.routers.check_ins import server_today
 from tests.assertions import assert_problem
 from tests.factories import make_check_in, make_habit
 
