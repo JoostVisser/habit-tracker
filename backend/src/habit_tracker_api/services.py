@@ -188,6 +188,9 @@ def list_check_ins(
 def overview(session: Session, today: dt.date, days: int) -> Overview:
     """The active habits in display order, each with its levels of the `days` days ending
     at `today` and its current streak."""
+    # The window and the day before it must exist: date.min minus a day overflows.
+    if (today - dt.date.min).days < days:
+        raise UnprocessableError(f"date ({today}) is too early for {days} days.")
     # ONE SELECT: sqlite3 starts no transaction for reads, so a second query could see a
     # PUT or PATCH the first didn't. Plain columns, not Habit entities: an object already
     # in the session isn't refreshed from the row. The CheckIn conditions are in the ON

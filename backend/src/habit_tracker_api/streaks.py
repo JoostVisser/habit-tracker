@@ -39,5 +39,7 @@ def current_streak(check_ins: CheckIns, max_level: int, today: dt.date) -> int:
     streak = 0
     while day in done:
         streak += 1
+        if day == dt.date.min:
+            break
         day -= dt.timedelta(days=1)
     return streak

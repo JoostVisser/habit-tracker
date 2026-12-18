@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from habit_tracker_api.models import Color, Habit
+from tests.assertions import assert_problem
 from tests.factories import make_check_in, make_habit
 from tests.streak_cases import CASE_IDS, STREAK_CASES, StreakCase, case_check_ins
 
@@ -89,8 +90,26 @@ def test_overview_days(client: TestClient, days: int, length: int) -> None:
 def test_overview_validation(client: TestClient, query: str, loc: list[str]) -> None:
     response = client.get(f"/overview?{query}")
 
-    assert response.status_code == 422
+    assert_problem(response, 422)
     assert response.json()["errors"][0]["loc"] == loc
+
+
+@pytest.mark.parametrize(
+    ("query", "detail"),
+    [
+        ("date=0001-01-01", "date (0001-01-01) is too early for 7 days."),
+        ("date=0001-01-03&days=3", "date (0001-01-03) is too early for 3 days."),
+    ],
+)
+def test_overview_date_too_early(
+    client: TestClient, session: Session, query: str, detail: str
+) -> None:
+    _ = make_habit(session)
+
+    response = client.get(f"/overview?{query}")
+
+    assert_problem(response, 422)
+    assert response.json()["detail"] == detail
 
 
 def test_streak_runs_past_the_window(client: TestClient, session: Session) -> None:

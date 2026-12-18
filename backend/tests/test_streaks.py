@@ -32,3 +32,10 @@ def test_dense_levels_oldest_first_and_capped() -> None:
     levels = dense_levels(check_ins, 2, dt.date(2026, 12, 18), 4)
 
     assert levels == [1, 0, 0, 2]
+
+
+def test_streak_stops_at_the_first_date() -> None:
+    first = dt.date.min
+    check_ins = [(first, 1), (first + dt.timedelta(days=1), 1)]
+
+    assert current_streak(check_ins, 1, first + dt.timedelta(days=1)) == 2

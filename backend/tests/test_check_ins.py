@@ -146,10 +146,16 @@ def test_put_refused(
     assert _rows(session, habit) == []
 
 
-def test_put_refused_on_archived_habit(client: TestClient, session: Session) -> None:
+@pytest.mark.parametrize("level", [1, 2], ids=["valid-level", "level-above-max-too"])
+def test_put_refused_on_archived_habit(
+    client: TestClient, session: Session, level: int
+) -> None:
     habit = make_habit(session, archived_at=ARCHIVED)
 
-    response = client.put(f"/habits/{habit.id}/check-ins/2026-12-18", json={"level": 1})
+    # Day and level are both refused too: being archived is checked first.
+    response = client.put(
+        f"/habits/{habit.id}/check-ins/2026-12-20", json={"level": level}
+    )
 
     assert_problem(response, 422)
     assert response.json()["detail"] == f"Habit {habit.id} is archived."

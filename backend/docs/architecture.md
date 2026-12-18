@@ -97,8 +97,8 @@ erDiagram
 - **No real database:** the suite never uses the developer's `HABITS_DATABASE_URL`; Alembic takes the
   template's URL from `sqlalchemy.url` in its config.
 - **Helpers:** `tests/` is a package; plain helpers are modules imported as `tests.<module>`
-  (`assertions`, `factories`, `migrations`, `streak_cases`), fixtures live in `conftest.py`. pytest runs in
-  importlib mode, so test files never import each other or `conftest`.
+  (`assertions`, `factories`, `migrations`, `streak_cases`), fixtures live in `conftest.py`.
+  pytest runs in importlib mode, so test files never import each other or `conftest`.
 - **Streak cases as data:** `tests/streak_cases.json` holds the streak rule as cases ("these
   check-ins and maxLevel, this `date`, this streak"), in the API's camelCase `{date, level}`
   shape. `test_streaks.py` runs them against `streaks.py`, `test_overview.py` through
