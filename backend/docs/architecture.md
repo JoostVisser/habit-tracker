@@ -99,9 +99,11 @@ erDiagram
 - **Helpers:** `tests/` is a package; plain helpers are modules imported as `tests.<module>`
   (`assertions`, `factories`, `migrations`, `streak_cases`), fixtures live in `conftest.py`.
   pytest runs in importlib mode, so test files never import each other or `conftest`.
+- **Feature tests** live in `tests/<feature>/` (packages, so importlib mode names them
+  `tests.<feature>.test_*`); helpers, fixtures and the cross-cutting tests stay at the top.
 - **Streak cases as data:** `tests/streak_cases.json` holds the streak rule as cases ("these
   check-ins and maxLevel, this `date`, this streak"), in the API's camelCase `{date, level}`
-  shape. `test_streaks.py` runs them against `streaks.py`, `test_overview.py` through
+  shape. `test_streaks.py` runs them against `streaks.py`, `overview/test_overview.py` through
   `/overview`; a standalone watch app's JS copy of the rule runs the same file
   ([0010](../../docs/decisions/0010-streaks-on-the-server-and-in-a-standalone-watch.md)).
 - **Server clock:** the check-in `PUT` gets the server's date from the `server_today`
@@ -111,11 +113,13 @@ erDiagram
 
 The app package is `src/habit_tracker_api/`.
 
-- **Routers are thin:** `routers/` validate the request with `schemas` and call `services`.
-  One router per resource or view: `habits`, `check_ins`, `overview`.
+- **One package per feature:** `habits/`, `check_ins/`, `overview/`, each with `router.py`
+  (thin: validates with its `schemas.py` and calls its `service.py`), `service.py` (the rules;
+  raises `NotFoundError` or `UnprocessableError`) and `schemas.py`.
+- **Shared at the top:** `models.py` (one metadata for Alembic), `schemas.py` (the `Schema`
+  base, `Problem`), `db.py`, `errors.py`, `config.py`, `streaks.py`.
+- **Imports go one way:** a feature imports shared modules and, where needed, another
+  feature's service (`get_habit`, `is_active` from `habits.service`), never its router; only
+  `main` imports routers, and it turns those errors, and FastAPI's own, into problem+json.
 - **`streaks.py` is pure:** levels and streaks from (day, level) pairs, no database or
   FastAPI, so the rule is tested on its own.
-- **Services hold the rules** and raise `NotFoundError` or `UnprocessableError` (`errors`);
-  `main` turns those, and FastAPI's own errors, into problem+json.
-- **Flat for now.** Once a module mixes features, split it into one package per feature
-  (`habits/` with its router, service and schemas), not per layer.
