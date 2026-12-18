@@ -2,12 +2,12 @@ from datetime import UTC, datetime
 from unittest.mock import ANY
 
 import pytest
-from factories import make_habit
 from fastapi.testclient import TestClient
-from httpx2 import Response
 from sqlalchemy.orm import Session
 
 from habit_tracker_api.models import Color, Habit
+from tests.assertions import assert_problem
+from tests.factories import make_habit
 
 
 def test_create_habit(client: TestClient) -> None:
@@ -82,7 +82,7 @@ def test_update_habit_rejects_invalid_fields(
 
     response = client.patch(f"/habits/{habit.id}", json=change)
 
-    _assert_problem(response, 422)
+    assert_problem(response, 422)
     session.expire_all()
     assert (habit.name, habit.max_level, habit.color) == ("Read", 2, Color.RED)
 
@@ -101,16 +101,6 @@ HABIT_KEYS = {
 def _orders(session: Session, *habits: Habit) -> list[int]:
     session.expire_all()
     return [h.display_order for h in habits]
-
-
-def _assert_problem(response: Response, status: int) -> None:
-    assert response.status_code == status
-    assert response.headers["content-type"].startswith("application/problem+json")
-    body = response.json()
-    assert body["type"] == "about:blank"
-    assert body["status"] == status
-    assert isinstance(body["title"], str)
-    assert isinstance(body["detail"], str)
 
 
 def test_list_habits_active_in_display_order(
@@ -167,7 +157,7 @@ def test_get_archived_habit(client: TestClient, session: Session) -> None:
 def test_get_unknown_habit_is_404_problem(client: TestClient) -> None:
     response = client.get("/habits/999")
 
-    _assert_problem(response, 404)
+    assert_problem(response, 404)
     assert response.json() == {
         "type": "about:blank",
         "title": "Not Found",
@@ -223,7 +213,7 @@ def test_reorder_rejects_wrong_ids(
 
     response = client.put("/habits/order", json=ids)
 
-    _assert_problem(response, 422)
+    assert_problem(response, 422)
     body = response.json()
     assert body["title"] == "Unprocessable Content"
     assert str(named) in body["detail"]
@@ -237,7 +227,7 @@ def test_reorder_empty(client: TestClient, session: Session) -> None:
     assert response.json() == []
 
     _ = make_habit(session, name="A")
-    _assert_problem(client.put("/habits/order", json=[]), 422)
+    assert_problem(client.put("/habits/order", json=[]), 422)
 
 
 def test_unarchive_goes_to_end(client: TestClient, session: Session) -> None:

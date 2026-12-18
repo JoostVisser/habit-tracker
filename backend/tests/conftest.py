@@ -4,23 +4,13 @@ from pathlib import Path
 
 import pytest
 from alembic import command
-from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from habit_tracker_api.db import create_db_engine, get_engine
 from habit_tracker_api.main import app
-
-BACKEND = Path(__file__).parents[1]
-
-
-def alembic_config(db: Path) -> Config:
-    """An Alembic config (from pyproject.toml) that migrates the given SQLite file"""
-    cfg = Config(toml_file=str(BACKEND / "pyproject.toml"))
-    # set_main_option interpolates "%"; pytest's tmp paths contain none.
-    cfg.set_main_option("sqlalchemy.url", f"sqlite:///{db}")
-    return cfg
+from tests.migrations import alembic_config
 
 
 @pytest.fixture(scope="session")
