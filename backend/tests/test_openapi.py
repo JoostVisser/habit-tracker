@@ -107,7 +107,7 @@ def test_overview_documents_the_envelope_and_304() -> None:
         "$ref": "#/components/schemas/Overview"
     }
     assert habits["items"] == {"$ref": "#/components/schemas/HabitOverview"}
-    assert "304" in cast(Json, operation["responses"])
+    assert {"304", "422"} <= set(cast(Json, operation["responses"]))
 
 
 def test_check_in_put_documents_the_stored_check_in() -> None:

@@ -149,7 +149,8 @@ def test_etag_is_the_body_hash(client: TestClient, session: Session) -> None:
 
 
 @pytest.mark.parametrize(
-    "if_none_match", ["{etag}", "W/{etag}", '"other", {etag}', '"other",W/{etag}']
+    "if_none_match",
+    ["{etag}", "W/{etag}", '"other", {etag}', '"other",W/{etag}', "*"],
 )
 def test_matching_etag_gives_304(
     client: TestClient, session: Session, if_none_match: str

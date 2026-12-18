@@ -194,7 +194,8 @@ def overview(session: Session, today: dt.date, days: int) -> Overview:
     # ONE SELECT: sqlite3 starts no transaction for reads, so a second query could see a
     # PUT or PATCH the first didn't. Plain columns, not Habit entities: an object already
     # in the session isn't refreshed from the row. The CheckIn conditions are in the ON
-    # clause, so habits without check-ins still get a row.
+    # clause, so habits without check-ins still get a row. No lower date bound on purpose:
+    # the streak can run back past the window, so it needs the whole history.
     query = (
         select(
             Habit.id,
