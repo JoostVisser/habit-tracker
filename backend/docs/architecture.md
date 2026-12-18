@@ -69,7 +69,9 @@ check_in_date) DO UPDATE`.
 
 - **Migrations:** every schema change is an Alembic migration, from the first table on,
   in `alembic/versions/YYYY/MM/`.
-- **Local database:** `data/`, gitignored.
+- **Local database:** `data/habits.db`, gitignored. It and `.env` resolve from the working
+  directory, so commands run from `backend/`; a deployment sets an absolute
+  `HABITS_DATABASE_URL`.
 - **WAL mode:** SQLite runs with `journal_mode=WAL` and `synchronous=NORMAL`. Changes are
   appended to a separate `-wal` file first, so reads don't wait for writes.
 - **Backups** must use SQLite's backup API (`sqlite3 db ".backup file"`) or Litestream. A
@@ -87,6 +89,9 @@ check_in_date) DO UPDATE`.
   requests and the `session` fixture share the test database.
 - **No real database:** the suite never uses the developer's `HABITS_DATABASE_URL`; Alembic takes the
   template's URL from `sqlalchemy.url` in its config.
+- **Helpers:** `tests/` is a package; plain helpers are modules imported as `tests.<module>`
+  (`assertions`, `factories`, `migrations`), fixtures live in `conftest.py`. pytest runs in
+  importlib mode, so test files never import each other or `conftest`.
 
 ## Code structure
 

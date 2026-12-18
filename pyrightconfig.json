@@ -4,7 +4,7 @@
   "extraPaths": ["backend/src"],
   "pythonVersion": "3.14",
   "executionEnvironments": [
-    { "root": "backend/tests", "extraPaths": ["backend/src"], "reportAny": "none" },
+    { "root": "backend/tests", "extraPaths": ["backend/src", "backend"], "reportAny": "none" },
     {
       "root": "backend/alembic",
       "extraPaths": ["backend/src"],

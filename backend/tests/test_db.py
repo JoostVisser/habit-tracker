@@ -9,8 +9,6 @@ from pathlib import Path
 
 import pytest
 from alembic.script import ScriptDirectory
-from conftest import alembic_config
-from factories import make_habit
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, func, select, text
 from sqlalchemy.exc import IntegrityError
@@ -19,6 +17,8 @@ from sqlalchemy.orm import Session
 from habit_tracker_api.config import get_settings
 from habit_tracker_api.db import get_engine
 from habit_tracker_api.models import CheckIn, Color, Habit
+from tests.factories import make_habit
+from tests.migrations import alembic_config
 
 
 def test_db_is_at_head_revision(session: Session, tmp_path: Path) -> None:

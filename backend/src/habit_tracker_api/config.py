@@ -5,6 +5,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    # `.env` and the default database path resolve from the working directory: run from
+    # `backend/` (the just recipes and CI do); a deployment sets `HABITS_DATABASE_URL`
+    # to an absolute path.
     model_config: ClassVar[SettingsConfigDict] = SettingsConfigDict(
         env_prefix="HABITS_", env_file=".env"
     )
