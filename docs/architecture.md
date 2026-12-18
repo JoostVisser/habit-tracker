@@ -81,9 +81,9 @@ JSON is camelCase. Every request carries the device's bearer token.
   Past dates are allowed, so a missed day can be fixed; no client screen offers that yet.
 - **Levels are capped when read.** Lowering `maxLevel` leaves stored check-ins alone;
   every response shows `min(level, maxLevel)`, so raising it again restores them.
-- **Order:** arrays in `GET /habits` and the views are in display order; clients never see
-  a position number. Only `PUT /habits/order` changes it, so no request quietly moves other
-  habits. New and unarchived habits go to the end.
+- **Order:** the active habits in `GET /habits` and the views are in display order; clients
+  never see a position number. Only `PUT /habits/order` changes it, so no request quietly
+  moves other habits. New and unarchived habits go to the end.
 - **Color** is a name from a small fixed palette (e.g. `"blue"`), not an RGB value: each
   client draws each name in whatever looks best on its screen, and needs a fallback for a
   name it doesn't know. The palette is `red`, `orange`, `yellow`, `green`, `teal`, `blue`,
