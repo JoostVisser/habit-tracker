@@ -10,12 +10,23 @@ from habit_tracker_api.schemas import Overview, Problem
 
 router = APIRouter(tags=["views"])
 
+ETAG_HEADER = {
+    "ETag": {
+        "description": "A hash of the body; send it back in If-None-Match.",
+        "schema": {"type": "string"},
+    }
+}
+
 
 @router.get(
     "/overview",
     response_model=Overview,
     responses={
-        304: {"description": "Not modified: the ETag in If-None-Match still matches."},
+        200: {"headers": ETAG_HEADER},
+        304: {
+            "description": "Not modified: the ETag in If-None-Match still matches.",
+            "headers": ETAG_HEADER,
+        },
         422: {
             "model": Problem,
             "description": "Invalid query, or date too early for the days asked",

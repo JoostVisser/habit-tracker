@@ -98,7 +98,7 @@ def _response_schema(operation: Json, code: str) -> Json:
     return cast(Json, content["application/json"]["schema"])
 
 
-def test_overview_documents_the_envelope_and_304() -> None:
+def test_overview_documents_the_envelope_etag_and_304() -> None:
     operation = _operation("/overview", "get")
     schemas = cast(dict[str, Json], cast(Json, app.openapi()["components"])["schemas"])
     habits = cast(dict[str, Json], schemas["Overview"]["properties"])["habits"]
@@ -107,7 +107,10 @@ def test_overview_documents_the_envelope_and_304() -> None:
         "$ref": "#/components/schemas/Overview"
     }
     assert habits["items"] == {"$ref": "#/components/schemas/HabitOverview"}
-    assert {"304", "422"} <= set(cast(Json, operation["responses"]))
+    responses = cast(dict[str, Json], operation["responses"])
+    assert {"304", "422"} <= set(responses)
+    for code in ("200", "304"):
+        assert "ETag" in cast(Json, responses[code]["headers"]), code
 
 
 def test_check_in_put_documents_the_stored_check_in() -> None:

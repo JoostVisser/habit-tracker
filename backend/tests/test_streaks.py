@@ -34,6 +34,10 @@ def test_dense_levels_oldest_first_and_capped() -> None:
     assert levels == [1, 0, 0, 2]
 
 
+def test_streak_on_the_first_date_without_check_in() -> None:
+    assert current_streak([], 1, dt.date.min) == 0
+
+
 def test_streak_stops_at_the_first_date() -> None:
     first = dt.date.min
     check_ins = [(first, 1), (first + dt.timedelta(days=1), 1)]

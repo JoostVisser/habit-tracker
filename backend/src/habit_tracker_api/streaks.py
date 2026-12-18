@@ -35,7 +35,11 @@ def current_streak(check_ins: CheckIns, max_level: int, today: dt.date) -> int:
         for day, level in check_ins
         if day <= today and capped(level, max_level) >= 1
     }
-    day = today if today in done else today - dt.timedelta(days=1)
+    day = today
+    if day not in done:  # today is still open: count back from yesterday
+        if day == dt.date.min:
+            return 0
+        day -= dt.timedelta(days=1)
     streak = 0
     while day in done:
         streak += 1
