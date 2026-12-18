@@ -2,7 +2,7 @@
 from collections import Counter
 from collections.abc import Iterable, Sequence
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from habit_tracker_api.errors import NotFoundError, UnprocessableError
@@ -36,20 +36,23 @@ def list_habits(
 ) -> Sequence[Habit]:
     """The active habits in display order, the archived ones most recently archived
     first, or all: the active ones followed by the archived ones."""
-    habits: list[Habit] = []
-    if status != HabitStatus.ARCHIVED:
-        habits += session.scalars(
-            select(Habit)
-            .where(is_active)
-            .order_by(Habit.display_order, Habit.created_at, Habit.id)
-        )
-    if status != HabitStatus.ACTIVE:
-        habits += session.scalars(
-            select(Habit)
-            .where(is_archived)
-            .order_by(Habit.archived_at.desc(), Habit.id.desc())
-        )
-    return habits
+    by_display = (Habit.display_order, Habit.created_at, Habit.id)
+    by_archiving = (Habit.archived_at.desc(), Habit.id.desc())
+    query = select(Habit)
+    match status:
+        case HabitStatus.ACTIVE:
+            query = query.where(is_active).order_by(*by_display)
+        case HabitStatus.ARCHIVED:
+            query = query.where(is_archived).order_by(*by_archiving)
+        case HabitStatus.ALL:
+            # One SELECT, so a habit (un)archived meanwhile is listed exactly once.
+            # The CASEs are NULL for archived habits, which leaves them to by_archiving.
+            query = query.order_by(
+                is_archived,
+                *(case((is_active, column)) for column in by_display),
+                *by_archiving,
+            )
+    return session.scalars(query).all()
 
 
 def get_habit(session: Session, habit_id: int) -> Habit:
