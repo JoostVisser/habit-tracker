@@ -12,7 +12,7 @@ from habit_tracker_api.errors import (
     UnprocessableError,
     problem,
 )
-from habit_tracker_api.routers import habits
+from habit_tracker_api.routers import check_ins, habits, overview
 from habit_tracker_api.schemas import Problem
 
 type Json = dict[str, object]
@@ -30,6 +30,8 @@ app = FastAPI(
 _ = add_scalar_reference(app, route="/docs")
 
 app.include_router(habits.router)
+app.include_router(check_ins.router)
+app.include_router(overview.router)
 
 
 @app.exception_handler(NotFoundError)

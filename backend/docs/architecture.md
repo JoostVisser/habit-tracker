@@ -62,8 +62,15 @@ erDiagram
   `UPDATE`, so renumbering would collide halfway. Sort by `display_order, created_at, id`.
 - **Timestamps** are UTC. SQLite has no timezone type: `UtcDateTime` stores them as naive
   UTC and reads them back UTC-aware, so the JSON ends in `Z`.
-- **The `PUT` on a check-in** (planned, BE-2) is an upsert: `INSERT … ON CONFLICT (habit_id,
-check_in_date) DO UPDATE`.
+- **The `PUT` on a check-in** is an upsert: `INSERT … ON CONFLICT (habit_id, check_in_date)
+  DO UPDATE`, one statement, so two `PUT`s at once can't both insert. A core statement
+  skips the ORM's `onupdate`, so it sets `updated_at` itself. The level is stored as sent
+  and capped on read.
+- **Reads in one SELECT:** sqlite3 sends no `BEGIN` for a `SELECT` and `db.py` doesn't
+  change that, so two queries in one request can see different states. `/overview` and the
+  check-ins list each come from one statement, so `max_level`, the levels and the streak
+  agree. The overview's conditions on `check_in` sit in the outer join's `ON`, so a habit
+  without check-ins still gets its row.
 
 ### Running
 
@@ -90,14 +97,23 @@ check_in_date) DO UPDATE`.
 - **No real database:** the suite never uses the developer's `HABITS_DATABASE_URL`; Alembic takes the
   template's URL from `sqlalchemy.url` in its config.
 - **Helpers:** `tests/` is a package; plain helpers are modules imported as `tests.<module>`
-  (`assertions`, `factories`, `migrations`), fixtures live in `conftest.py`. pytest runs in
+  (`assertions`, `factories`, `migrations`, `streak_cases`), fixtures live in `conftest.py`. pytest runs in
   importlib mode, so test files never import each other or `conftest`.
+- **Streak cases as data:** `tests/streak_cases.json` holds the streak rule as cases ("these
+  check-ins and maxLevel, this `date`, this streak"), in the API's camelCase `{date, level}`
+  shape. `test_streaks.py` runs them against `streaks.py`, `test_overview.py` through
+  `/overview`; a JS port of the rule (the watch) can read the same file.
+- **Server clock:** the check-in `PUT` gets the server's date from the `server_today`
+  dependency; tests override it, never the real clock.
 
 ## Code structure
 
 The app package is `src/habit_tracker_api/`.
 
 - **Routers are thin:** `routers/` validate the request with `schemas` and call `services`.
+  One router per resource or view: `habits`, `check_ins`, `overview`.
+- **`streaks.py` is pure:** levels and streaks from (day, level) pairs, no database or
+  FastAPI, so the rule is tested on its own.
 - **Services hold the rules** and raise `NotFoundError` or `UnprocessableError` (`errors`);
   `main` turns those, and FastAPI's own errors, into problem+json.
 - **Flat for now.** Once a module mixes features, split it into one package per feature

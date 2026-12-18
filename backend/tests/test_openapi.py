@@ -4,7 +4,15 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel, TypeAdapter
 
 from habit_tracker_api.main import app
-from habit_tracker_api.schemas import HabitCreate, HabitRead, HabitUpdate
+from habit_tracker_api.schemas import (
+    CheckInRead,
+    CheckInUpdate,
+    HabitCreate,
+    HabitOverview,
+    HabitRead,
+    HabitUpdate,
+    Overview,
+)
 
 type Json = dict[str, object]
 
@@ -19,7 +27,15 @@ def test_docs_page_is_scalar(client: TestClient) -> None:
 def test_schema_examples_are_valid() -> None:
     """Each example in the served spec, with the null fields it leaves out put back."""
     schemas = cast(dict[str, Json], cast(Json, app.openapi()["components"])["schemas"])
-    models: list[type[BaseModel]] = [HabitCreate, HabitUpdate, HabitRead]
+    models: list[type[BaseModel]] = [
+        HabitCreate,
+        HabitUpdate,
+        HabitRead,
+        CheckInUpdate,
+        CheckInRead,
+        HabitOverview,
+        Overview,
+    ]
     for model in models:
         schema = schemas[model.__name__]
         properties = cast(dict[str, Json], schema["properties"])
@@ -69,3 +85,41 @@ def test_list_habits_status_query_parameter() -> None:
     assert parameter["required"] is False
     assert cast(Json, parameter["schema"])["default"] == "active"
     assert schemas["HabitStatus"]["enum"] == ["active", "archived", "all"]
+
+
+def _operation(path: str, method: str) -> Json:
+    paths = cast(dict[str, dict[str, Json]], app.openapi()["paths"])
+    return paths[path][method]
+
+
+def _response_schema(operation: Json, code: str) -> Json:
+    response = cast(dict[str, Json], operation["responses"])[code]
+    content = cast(dict[str, Json], response["content"])
+    return cast(Json, content["application/json"]["schema"])
+
+
+def test_overview_documents_the_envelope_and_304() -> None:
+    operation = _operation("/overview", "get")
+    schemas = cast(dict[str, Json], cast(Json, app.openapi()["components"])["schemas"])
+    habits = cast(dict[str, Json], schemas["Overview"]["properties"])["habits"]
+
+    assert _response_schema(operation, "200") == {
+        "$ref": "#/components/schemas/Overview"
+    }
+    assert habits["items"] == {"$ref": "#/components/schemas/HabitOverview"}
+    assert "304" in cast(Json, operation["responses"])
+
+
+def test_check_in_put_documents_the_stored_check_in() -> None:
+    path = "/habits/{habit_id}/check-ins/{day}"
+    operation = _operation(path, "put")
+    parameters = cast(list[Json], operation["parameters"])
+    body = cast(Json, _request_schema(path, "put")["schema"])
+
+    assert _response_schema(operation, "200") == {
+        "$ref": "#/components/schemas/CheckInRead"
+    }
+    assert {p["in"] for p in parameters} == {"path"}
+    assert body == {"$ref": "#/components/schemas/CheckInUpdate"}
+    schemas = cast(dict[str, Json], cast(Json, app.openapi()["components"])["schemas"])
+    assert schemas["CheckInUpdate"]["examples"] == [{"level": 1}]
