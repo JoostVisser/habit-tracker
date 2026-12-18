@@ -3,15 +3,15 @@ from typing import Annotated
 from fastapi import APIRouter, Body, Query, status
 from fastapi.openapi.models import Example
 
-from habit_tracker_api import services
 from habit_tracker_api.db import SessionDep
-from habit_tracker_api.schemas import (
+from habit_tracker_api.habits import service
+from habit_tracker_api.habits.schemas import (
     HabitCreate,
     HabitRead,
     HabitStatus,
     HabitUpdate,
-    Problem,
 )
+from habit_tracker_api.schemas import Problem
 
 router = APIRouter(prefix="/habits", tags=["habits"])
 
@@ -33,7 +33,7 @@ def list_habits(
 ) -> list[HabitRead]:
     """List the habits: the active ones in display order (the default), the archived ones
     most recently archived first, or all: active, then archived."""
-    habits = services.list_habits(session, status=habit_status)
+    habits = service.list_habits(session, status=habit_status)
     return [HabitRead.model_validate(habit) for habit in habits]
 
 
@@ -41,7 +41,7 @@ def list_habits(
 def create_habit(body: HabitCreate, session: SessionDep) -> HabitRead:
     """Create a habit at the end of the list. Without a color, it gets the least-used one."""
     # Store new habit
-    habit = services.create_habit(session, body)
+    habit = service.create_habit(session, body)
 
     # Return new habit
     return HabitRead.model_validate(habit)
@@ -57,7 +57,7 @@ def reorder_habits(
     body: Annotated[list[int], Body(examples=[[3, 1, 2]])], session: SessionDep
 ) -> list[HabitRead]:
     """Replace the order with a list of exactly the active habit ids; returns them in that order."""
-    habits = services.reorder_habits(session, body)
+    habits = service.reorder_habits(session, body)
     return [HabitRead.model_validate(habit) for habit in habits]
 
 
@@ -67,7 +67,7 @@ def reorder_habits(
 )
 def get_habit(habit_id: int, session: SessionDep) -> HabitRead:
     """Get a habit, archived ones too."""
-    return HabitRead.model_validate(services.get_habit(session, habit_id))
+    return HabitRead.model_validate(service.get_habit(session, habit_id))
 
 
 @router.patch(
@@ -85,5 +85,5 @@ def update_habit(
     Only the fields sent change. An archived habit keeps its position; an unarchived one
     goes to the end of the list.
     """
-    habit = services.update_habit(session, habit_id, body)
+    habit = service.update_habit(session, habit_id, body)
     return HabitRead.model_validate(habit)

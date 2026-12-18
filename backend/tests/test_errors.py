@@ -5,7 +5,7 @@ import pytest
 from fastapi import HTTPException, Request
 from fastapi.testclient import TestClient
 
-from habit_tracker_api import services
+from habit_tracker_api.habits import service
 from habit_tracker_api.main import app, http_error
 from tests.assertions import assert_problem
 
@@ -54,7 +54,7 @@ def test_unhandled_error_is_500_problem(monkeypatch: pytest.MonkeyPatch) -> None
     def fail(*_args: object) -> None:
         raise RuntimeError("secret internals")
 
-    monkeypatch.setattr(services, "list_habits", fail)
+    monkeypatch.setattr(service, "list_habits", fail)
     with TestClient(app, raise_server_exceptions=False) as server:
         response = server.get("/habits")
 
