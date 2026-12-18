@@ -119,7 +119,8 @@ The app package is `src/habit_tracker_api/`.
 - **Shared at the top:** `models.py` (one metadata for Alembic), `schemas.py` (the `Schema`
   base, `Problem`), `db.py`, `errors.py`, `config.py`, `streaks.py`.
 - **Imports go one way:** a feature imports shared modules and, where needed, another
-  feature's service (`get_habit`, `is_active` from `habits.service`), never its router; only
-  `main` imports routers, and it turns those errors, and FastAPI's own, into problem+json.
+  feature's service (from `habits.service`: `get_habit`, and the `is_active` filter), never
+  its router; only `main` imports routers, and it turns those errors, and FastAPI's own, into
+  problem+json.
 - **`streaks.py` is pure:** levels and streaks from (day, level) pairs, no database or
   FastAPI, so the rule is tested on its own.

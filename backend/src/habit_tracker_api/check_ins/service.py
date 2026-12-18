@@ -55,7 +55,7 @@ def list_check_ins(
     if start > end:
         raise UnprocessableError(f"from ({start}) is after to ({end}).")
 
-    # One SELECT, so max_level and the levels come from one snapshot (see overview/service.py).
+    # One SELECT, so max_level and the levels come from one snapshot (see the overview).
     query = (
         select(CheckIn.check_in_date, CheckIn.level, Habit.max_level)
         .join(Habit, CheckIn.habit_id == Habit.id)
