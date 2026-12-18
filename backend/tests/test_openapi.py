@@ -56,3 +56,16 @@ def test_patch_named_examples_are_valid() -> None:
     assert set(examples) == {"rename", "archive", "unarchive", "color"}
     for example in examples.values():
         _ = HabitUpdate.model_validate(example["value"])
+
+
+def test_list_habits_status_query_parameter() -> None:
+    spec = app.openapi()
+    paths = cast(dict[str, dict[str, Json]], spec["paths"])
+    parameters = cast(list[Json], paths["/habits"]["get"]["parameters"])
+    (parameter,) = parameters
+    schemas = cast(dict[str, Json], cast(Json, spec["components"])["schemas"])
+
+    assert (parameter["name"], parameter["in"]) == ("status", "query")
+    assert parameter["required"] is False
+    assert cast(Json, parameter["schema"])["default"] == "active"
+    assert schemas["HabitStatus"]["enum"] == ["active", "archived", "all"]

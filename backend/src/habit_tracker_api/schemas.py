@@ -1,4 +1,5 @@
 from datetime import datetime
+from enum import StrEnum
 from typing import ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -14,6 +15,14 @@ class Schema(BaseModel):
         from_attributes=True,  # build from SQLAlchemy objects
         frozen=True,
     )
+
+
+class HabitStatus(StrEnum):
+    """Which habits to list."""
+
+    ACTIVE = "active"
+    ARCHIVED = "archived"
+    ALL = "all"
 
 
 class HabitBase(Schema):

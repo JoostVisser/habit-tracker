@@ -61,7 +61,7 @@ JSON is camelCase. Every request carries the device's bearer token.
 
 | Layer    | Endpoint                               | What                                                                                                                                                          | Used by        |
 | -------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| Resource | `GET /habits`                          | Active habits, in display order                                                                                                                               | management UI  |
+| Resource | `GET /habits?status`                   | Habits in `status`: `active` (default), `archived` or `all`                                                                                                   | management UI  |
 | Resource | `POST /habits`                         | Create: `{"name", "maxLevel", "color"}` (`maxLevel` defaults to 1, `color` to the next in the palette); `201` with the habit; it goes to the end of the order | management UI  |
 | Resource | `GET /habits/{id}`                     | The plain habit, archived ones too                                                                                                                            | management UI  |
 | Resource | `PATCH /habits/{id}`                   | Rename, change `maxLevel` or `color`, archive with `{"archived": true}`                                                                                       | management UI  |
@@ -81,15 +81,17 @@ JSON is camelCase. Every request carries the device's bearer token.
   Past dates are allowed, so a missed day can be fixed; no client screen offers that yet.
 - **Levels are capped when read.** Lowering `maxLevel` leaves stored check-ins alone;
   every response shows `min(level, maxLevel)`, so raising it again restores them.
-- **Order:** arrays in `GET /habits` and the views are in display order; clients never see
-  a position number. Only `PUT /habits/order` changes it, so no request quietly moves other
-  habits. New and unarchived habits go to the end.
+- **Order:** the active habits in `GET /habits` (any `status`) and the views are in display
+  order; clients never see a position number. Only `PUT /habits/order` changes it, so no
+  request quietly moves other habits. New and unarchived habits go to the end.
 - **Color** is a name from a small fixed palette (e.g. `"blue"`), not an RGB value: each
   client draws each name in whatever looks best on its screen, and needs a fallback for a
   name it doesn't know. The palette is `red`, `orange`, `yellow`, `green`, `teal`, `blue`,
   `purple`, `pink` ([0008](decisions/0008-colors-are-hue-names.md)).
 - **Archiving** is a soft delete: the habit and its check-ins stay, and it drops out of
-  `GET /habits` and the views. There is no `DELETE`.
+  `GET /habits` and the views. `GET /habits?status=archived` lists the archived habits, most
+  recently archived first; `status=all` lists the active habits, then the archived ones.
+  There is no `DELETE`.
 - **No client screen for creating habits yet:** until there is one, FastAPI's `/docs` page
   is the management UI.
 

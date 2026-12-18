@@ -136,6 +136,101 @@ def test_list_habits_ties_in_creation_order(
     assert [h["id"] for h in body] == [first.id, second.id]
 
 
+def test_list_archived_newest_first(client: TestClient, session: Session) -> None:
+    a = make_habit(session, name="A", display_order=0, archived_at=ARCHIVED)
+    b = make_habit(
+        session,
+        name="B",
+        display_order=5,
+        archived_at=datetime(2026, 3, 1, tzinfo=UTC),
+    )
+    _ = make_habit(session, name="C")
+
+    response = client.get("/habits?status=archived")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert [h["id"] for h in body] == [b.id, a.id]
+    assert all(set(h) == HABIT_KEYS for h in body)
+    assert body[0]["archivedAt"] == "2026-03-01T00:00:00Z"
+
+
+def test_list_archived_ties_by_higher_id(client: TestClient, session: Session) -> None:
+    first = make_habit(session, name="First", archived_at=ARCHIVED)
+    second = make_habit(session, name="Second", archived_at=ARCHIVED)
+
+    body = client.get("/habits?status=archived").json()
+
+    assert [h["id"] for h in body] == [second.id, first.id]
+
+
+def test_list_archived_empty(client: TestClient, session: Session) -> None:
+    _ = make_habit(session)
+
+    response = client.get("/habits?status=archived")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_list_status_active_is_default(client: TestClient, session: Session) -> None:
+    a = make_habit(session, name="A", display_order=1)
+    b = make_habit(session, name="B", display_order=0)
+    _ = make_habit(session, name="C", archived_at=ARCHIVED)
+
+    response = client.get("/habits?status=active")
+
+    assert response.status_code == 200
+    assert response.json() == client.get("/habits").json()
+    assert [h["id"] for h in response.json()] == [b.id, a.id]
+
+
+def test_list_status_all_active_then_archived(
+    client: TestClient, session: Session
+) -> None:
+    a = make_habit(session, name="A", display_order=1)
+    old = make_habit(session, name="Old", display_order=0, archived_at=ARCHIVED)
+    b = make_habit(session, name="B", display_order=0)
+    new = make_habit(
+        session,
+        name="New",
+        display_order=5,
+        archived_at=datetime(2026, 3, 1, tzinfo=UTC),
+    )
+
+    response = client.get("/habits?status=all")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert [h["id"] for h in body] == [b.id, a.id, new.id, old.id]
+    assert all(set(h) == HABIT_KEYS for h in body)
+
+
+def test_list_status_invalid_value(client: TestClient) -> None:
+    response = client.get("/habits?status=maybe")
+
+    assert_problem(response, 422)
+    body = response.json()
+    assert body["detail"] == "Request validation failed."
+    assert body["errors"][0]["loc"] == ["query", "status"]
+
+
+def test_list_archived_round_trip(client: TestClient, session: Session) -> None:
+    habit = make_habit(session, name="A", display_order=0)
+    other = make_habit(session, name="B", display_order=1)
+
+    _ = client.patch(f"/habits/{habit.id}", json={"archived": True})
+    archived = client.get("/habits?status=archived").json()
+
+    assert [h["id"] for h in archived] == [habit.id]
+    assert archived[0]["archivedAt"] is not None
+
+    _ = client.patch(f"/habits/{habit.id}", json={"archived": False})
+
+    assert client.get("/habits?status=archived").json() == []
+    assert [h["id"] for h in client.get("/habits").json()] == [other.id, habit.id]
+
+
 def test_get_habit_same_as_list_item(client: TestClient, session: Session) -> None:
     a = make_habit(session, name="A")
 
