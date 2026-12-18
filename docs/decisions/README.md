@@ -10,9 +10,10 @@ rejected. They stay short and are not rewritten once accepted.
 - [0003](0003-panel-via-raspberry-pi.md): The panel reaches the backend through the Raspberry Pi. Accepted.
 - [0005](0005-day-boundary-on-the-client.md): Clients work out the habit date; the server has no timezone. Accepted.
 - [0006](0006-check-ins-are-set-levels.md): Check-ins are levels that are set; stats are derived. Accepted.
-- [0007](0007-resource-and-view-endpoints.md): Resource endpoints plus one view endpoint per screen; camelCase JSON. Accepted.
+- [0007](0007-resource-and-view-endpoints.md): Resource endpoints plus one view endpoint per screen; camelCase JSON. Superseded by 0010.
 - [0008](0008-colors-are-hue-names.md): Habit colors are hue names, drawn by each client. Accepted.
 - [0009](0009-errors-as-problem-details.md): Every error is RFC 9457 problem+json. Accepted.
+- [0010](0010-streaks-on-the-server-and-in-a-standalone-watch.md): 0007's endpoints, plus streaks computed in a standalone watch app, kept in step by shared cases. Accepted.
 
 ### Backend (`backend/docs/decisions/`)
 

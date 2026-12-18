@@ -57,7 +57,7 @@ uses, then grow both.
 
 ## API
 
-Resources, plus one view per screen ([0007](decisions/0007-resource-and-view-endpoints.md)).
+Resources, plus one view per screen ([0010](decisions/0010-streaks-on-the-server-and-in-a-standalone-watch.md)).
 JSON is camelCase. Every request carries the device's bearer token.
 
 | Layer    | Endpoint                               | What                                                                                                                                                                                                                              | Used by        |

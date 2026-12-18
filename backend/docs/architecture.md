@@ -11,7 +11,7 @@ check-ins, freshness, authentication) and the open questions are in the
   Standalone helper scripts declare their own dependencies inline (PEP 723).
 - FastAPI for the API, pydantic for request and response schemas. The schemas use an
   `alias_generator` so the JSON is camelCase while the Python stays snake_case
-  ([0007](../../docs/decisions/0007-resource-and-view-endpoints.md)).
+  ([0010](../../docs/decisions/0010-streaks-on-the-server-and-in-a-standalone-watch.md)).
 - SQLAlchemy (2.0 style) for the database layer.
 - SQLite as the database.
 
@@ -102,7 +102,8 @@ erDiagram
 - **Streak cases as data:** `tests/streak_cases.json` holds the streak rule as cases ("these
   check-ins and maxLevel, this `date`, this streak"), in the API's camelCase `{date, level}`
   shape. `test_streaks.py` runs them against `streaks.py`, `test_overview.py` through
-  `/overview`; a JS port of the rule (the watch) can read the same file.
+  `/overview`; a standalone watch app's JS copy of the rule runs the same file
+  ([0010](../../docs/decisions/0010-streaks-on-the-server-and-in-a-standalone-watch.md)).
 - **Server clock:** the check-in `PUT` gets the server's date from the `server_today`
   dependency; tests override it, never the real clock.
 
