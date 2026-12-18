@@ -6,13 +6,15 @@ from scalar_fastapi import add_scalar_reference
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 
+from habit_tracker_api.check_ins import router as check_ins
 from habit_tracker_api.errors import (
     PROBLEM_MEDIA_TYPE,
     NotFoundError,
     UnprocessableError,
     problem,
 )
-from habit_tracker_api.routers import check_ins, habits, overview
+from habit_tracker_api.habits import router as habits
+from habit_tracker_api.overview import router as overview
 from habit_tracker_api.schemas import Problem
 
 type Json = dict[str, object]

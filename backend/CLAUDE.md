@@ -10,6 +10,10 @@ in `docs/architecture.md`, and its decisions are in `docs/decisions/`.
 - **Every schema change goes through an Alembic migration.** Never change the database
   by hand. The same commit updates the ER diagram and table notes in
   `docs/architecture.md`.
+- **One package per feature** (`router.py`, `service.py`, `schemas.py`). A feature may import
+  another feature's service, never its router; only `main.py` imports routers. Models stay in
+  the shared `models.py` (Alembic reads one metadata). Detail: "Code structure" in
+  `docs/architecture.md`.
 
 ## Build and test
 

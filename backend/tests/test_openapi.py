@@ -3,16 +3,10 @@ from typing import cast
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, TypeAdapter
 
+from habit_tracker_api.check_ins.schemas import CheckInRead, CheckInUpdate
+from habit_tracker_api.habits.schemas import HabitCreate, HabitRead, HabitUpdate
 from habit_tracker_api.main import app
-from habit_tracker_api.schemas import (
-    CheckInRead,
-    CheckInUpdate,
-    HabitCreate,
-    HabitOverview,
-    HabitRead,
-    HabitUpdate,
-    Overview,
-)
+from habit_tracker_api.overview.schemas import HabitOverview, Overview
 
 type Json = dict[str, object]
 
