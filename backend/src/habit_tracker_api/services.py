@@ -30,8 +30,15 @@ def create_habit(session: Session, data: HabitCreate) -> Habit:
     return habit
 
 
-def list_habits(session: Session) -> Sequence[Habit]:
-    """The active habits, in display order."""
+def list_habits(session: Session, *, archived: bool = False) -> Sequence[Habit]:
+    """The active habits in display order, or the archived ones,
+    most recently archived first."""
+    if archived:
+        return session.scalars(
+            select(Habit)
+            .where(Habit.archived_at.is_not(None))
+            .order_by(Habit.archived_at.desc(), Habit.id.desc())
+        ).all()
     return session.scalars(
         select(Habit)
         .where(is_active)

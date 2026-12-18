@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, status
+from fastapi import APIRouter, Body, Query, status
 from fastapi.openapi.models import Example
 
 from habit_tracker_api import services
@@ -18,9 +18,17 @@ UPDATE_EXAMPLES: dict[str, Example] = {
 
 
 @router.get("")
-def list_habits(session: SessionDep) -> list[HabitRead]:
-    """List the active habits, in display order."""
-    return [HabitRead.model_validate(habit) for habit in services.list_habits(session)]
+def list_habits(
+    session: SessionDep,
+    archived: Annotated[
+        bool,
+        Query(description="true: the archived habits, most recently archived first."),
+    ] = False,
+) -> list[HabitRead]:
+    """List the active habits, in display order; with `archived=true`, the archived ones,
+    most recently archived first."""
+    habits = services.list_habits(session, archived=archived)
+    return [HabitRead.model_validate(habit) for habit in habits]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

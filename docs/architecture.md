@@ -89,7 +89,8 @@ JSON is camelCase. Every request carries the device's bearer token.
   name it doesn't know. The palette is `red`, `orange`, `yellow`, `green`, `teal`, `blue`,
   `purple`, `pink` ([0008](decisions/0008-colors-are-hue-names.md)).
 - **Archiving** is a soft delete: the habit and its check-ins stay, and it drops out of
-  `GET /habits` and the views. There is no `DELETE`.
+  `GET /habits` and the views; `GET /habits?archived=true` lists the archived habits, most
+  recently archived first. There is no `DELETE`.
 - **No client screen for creating habits yet:** until there is one, FastAPI's `/docs` page
   is the management UI.
 
