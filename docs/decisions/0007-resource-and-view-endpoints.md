@@ -1,6 +1,6 @@
 # 0007: Resource endpoints plus one view endpoint per screen
 
-- Status: accepted
+- Status: superseded by 0010
 - Date: 2026-12-14
 
 ## Decision
