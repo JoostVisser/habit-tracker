@@ -5,7 +5,13 @@ from fastapi.openapi.models import Example
 
 from habit_tracker_api import services
 from habit_tracker_api.db import SessionDep
-from habit_tracker_api.schemas import HabitCreate, HabitRead, HabitUpdate, Problem
+from habit_tracker_api.schemas import (
+    HabitCreate,
+    HabitRead,
+    HabitStatus,
+    HabitUpdate,
+    Problem,
+)
 
 router = APIRouter(prefix="/habits", tags=["habits"])
 
@@ -20,14 +26,14 @@ UPDATE_EXAMPLES: dict[str, Example] = {
 @router.get("")
 def list_habits(
     session: SessionDep,
-    archived: Annotated[
-        bool,
-        Query(description="true: the archived habits, most recently archived first."),
-    ] = False,
+    habit_status: Annotated[
+        HabitStatus,
+        Query(alias="status", description="Which habits to list."),
+    ] = HabitStatus.ACTIVE,
 ) -> list[HabitRead]:
-    """List the active habits, in display order; with `archived=true`, the archived ones,
-    most recently archived first."""
-    habits = services.list_habits(session, archived=archived)
+    """List the habits: the active ones in display order (the default), the archived ones
+    most recently archived first, or all: active, then archived."""
+    habits = services.list_habits(session, status=habit_status)
     return [HabitRead.model_validate(habit) for habit in habits]
 
 

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from habit_tracker_api.errors import NotFoundError, UnprocessableError
 from habit_tracker_api.models import Color, Habit
-from habit_tracker_api.schemas import HabitCreate, HabitUpdate
+from habit_tracker_api.schemas import HabitCreate, HabitStatus, HabitUpdate
 
 is_active = Habit.archived_at.is_(None)
 is_archived = Habit.archived_at.is_not(None)
@@ -31,20 +31,25 @@ def create_habit(session: Session, data: HabitCreate) -> Habit:
     return habit
 
 
-def list_habits(session: Session, *, archived: bool = False) -> Sequence[Habit]:
-    """The active habits in display order, or the archived ones,
-    most recently archived first."""
-    if archived:
-        return session.scalars(
+def list_habits(
+    session: Session, *, status: HabitStatus = HabitStatus.ACTIVE
+) -> Sequence[Habit]:
+    """The active habits in display order, the archived ones most recently archived
+    first, or all: the active ones followed by the archived ones."""
+    habits: list[Habit] = []
+    if status != HabitStatus.ARCHIVED:
+        habits += session.scalars(
+            select(Habit)
+            .where(is_active)
+            .order_by(Habit.display_order, Habit.created_at, Habit.id)
+        )
+    if status != HabitStatus.ACTIVE:
+        habits += session.scalars(
             select(Habit)
             .where(is_archived)
             .order_by(Habit.archived_at.desc(), Habit.id.desc())
-        ).all()
-    return session.scalars(
-        select(Habit)
-        .where(is_active)
-        .order_by(Habit.display_order, Habit.created_at, Habit.id)
-    ).all()
+        )
+    return habits
 
 
 def get_habit(session: Session, habit_id: int) -> Habit:
