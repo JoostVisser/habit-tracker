@@ -13,6 +13,12 @@ from habit_tracker_api.streaks import (
 from tests.streak_cases import CASE_IDS, STREAK_CASES, StreakCase, case_check_ins
 
 
+def test_streak_case_names() -> None:
+    """pytest would quietly number duplicate names; "date" is the old name of today."""
+    assert len(set(CASE_IDS)) == len(CASE_IDS)
+    assert [name for name in CASE_IDS if "date" in name] == []
+
+
 @pytest.mark.parametrize("case", STREAK_CASES, ids=CASE_IDS)
 def test_streak_case(case: StreakCase) -> None:
     today = dt.date.fromisoformat(case["today"])

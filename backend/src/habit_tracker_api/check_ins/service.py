@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from habit_tracker_api import streaks
 from habit_tracker_api.check_ins.schemas import CheckInRead
-from habit_tracker_api.clock import check_not_future
+from habit_tracker_api.clock import check_not_future, check_range
 from habit_tracker_api.errors import UnprocessableError
 from habit_tracker_api.habits.service import get_habit
 from habit_tracker_api.models import CheckIn, Habit
@@ -22,7 +22,7 @@ def set_check_in(
     habit = get_habit(session, habit_id)
     if habit.archived_at is not None:
         raise UnprocessableError(f"Habit {habit_id} is archived.")
-    check_not_future(day, server_today)
+    check_not_future(day, server_today, "day")
     if level > habit.max_level:
         raise UnprocessableError(
             f"Level {level} is above the habit's maxLevel ({habit.max_level})."
@@ -48,8 +48,7 @@ def list_check_ins(
     Archived habits too.
     """
     _ = get_habit(session, habit_id)
-    if start > end:
-        raise UnprocessableError(f"from ({start}) is after to ({end}).")
+    check_range(start, end)
 
     # One SELECT, so max_level and the levels come from one snapshot (see the overview).
     query = (
