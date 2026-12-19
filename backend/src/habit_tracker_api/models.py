@@ -10,6 +10,7 @@ from sqlalchemy import (
     ForeignKey,
     MetaData,
     TypeDecorator,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -123,3 +124,17 @@ class CheckIn(TimestampMixin, Base):
     level: Mapped[int] = mapped_column()
 
     habit: Mapped[Habit] = relationship(back_populates="check_ins")
+
+
+class Device(TimestampMixin, Base):
+    __tablename__: str = "device"
+
+    __table_args__: tuple[UniqueConstraint, UniqueConstraint] = (
+        UniqueConstraint("name"),
+        UniqueConstraint("device_token_hash"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column()
+    device_token_hash: Mapped[str] = mapped_column()
+    revoked_at: Mapped[datetime | None] = mapped_column()
