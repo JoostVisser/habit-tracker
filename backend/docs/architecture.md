@@ -103,13 +103,14 @@ erDiagram
 - **Feature tests** live in `tests/<feature>/` (packages, so importlib mode names them
   `tests.<feature>.test_*`); helpers, fixtures and the cross-cutting tests stay at the top.
 - **Streak cases as data:** `tests/streak_cases.json` holds the streak rule as cases ("these
-  check-ins and maxLevel, this `date`, this streak and longest streak"), in the API's
-  camelCase `{date, level}` shape. `test_streaks.py` runs them against `streaks.py`,
+  check-ins and maxLevel, this `today`, this streak and longest streak"), in the API's
+  camelCase `{date, level}` shape for check-ins. `test_streaks.py` runs them against `streaks.py`,
   `overview/test_overview.py` through `/overview` and `detail/test_detail.py` through
   `/habits/{id}/detail`; a standalone watch app's JS copy of the rule runs the same file
   ([0010](../../docs/decisions/0010-streaks-on-the-server-and-in-a-standalone-watch.md)).
-- **Server clock:** the check-in `PUT` gets the server's date from the `server_today`
-  dependency; tests override it, never the real clock.
+- **Server clock:** the check-in `PUT` and the views get the server's date from the
+  `clock.server_today` dependency (for the bound on a client's day); tests override it,
+  never the real clock.
 
 ## Code structure
 
@@ -119,7 +120,8 @@ The app package is `src/habit_tracker_api/`.
   (thin: validates with its `schemas.py` and calls its `service.py`), `service.py` (the rules;
   raises `NotFoundError` or `UnprocessableError`) and `schemas.py`.
 - **Shared at the top:** `models.py` (one metadata for Alembic), `schemas.py` (the `Schema`
-  base, `Problem`), `db.py`, `errors.py`, `config.py`, `streaks.py`, and `etag.py` (the
+  base, `Problem`), `db.py`, `errors.py`, `config.py`, `streaks.py`, `clock.py` (the server's UTC date
+  and the bound on a client's day), and `etag.py` (the
   views' ETag, the SHA-256 of the body, and the `304` on a matching `If-None-Match`).
 - **Imports go one way:** a feature imports shared modules and, where needed, another
   feature's service (from `habits.service`: `get_habit`, and the `is_active` filter), never

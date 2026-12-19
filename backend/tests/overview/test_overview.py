@@ -5,14 +5,24 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from habit_tracker_api.clock import server_today
+from habit_tracker_api.main import app
 from habit_tracker_api.models import Color, Habit
 from tests.assertions import assert_problem
 from tests.factories import make_check_in, make_habit
 from tests.streak_cases import CASE_IDS, STREAK_CASES, StreakCase, case_check_ins
 
+SERVER_TODAY = dt.date(2026, 12, 18)
 ARCHIVED = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
-OVERVIEW = "/overview?date=2026-12-18"
+OVERVIEW = "/overview?today=2026-12-18"
 ITEM_KEYS = {"id", "name", "maxLevel", "color", "level", "levels", "currentStreak"}
+
+
+@pytest.fixture(autouse=True)
+def fixed_server_date(client: TestClient) -> None:
+    """The server's UTC date is 2026-12-18."""
+    _ = client  # its teardown clears the override
+    app.dependency_overrides[server_today] = lambda: SERVER_TODAY
 
 
 def _days(first: dt.date, count: int) -> list[dt.date]:
@@ -28,8 +38,8 @@ def test_overview_shape(client: TestClient, session: Session) -> None:
 
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"date", "days", "habits"}
-    assert (body["date"], body["days"]) == ("2026-12-18", 7)
+    assert set(body) == {"today", "days", "habits"}
+    assert (body["today"], body["days"]) == ("2026-12-18", 7)
     assert [item["id"] for item in body["habits"]] == [b.id, a.id]
     for item in body["habits"]:
         assert set(item) == ITEM_KEYS
@@ -49,7 +59,7 @@ def test_overview_empty(client: TestClient) -> None:
     response = client.get(OVERVIEW)
 
     assert response.status_code == 200
-    assert response.json() == {"date": "2026-12-18", "days": 7, "habits": []}
+    assert response.json() == {"today": "2026-12-18", "days": 7, "habits": []}
 
 
 @pytest.fixture
@@ -82,9 +92,9 @@ def test_overview_days(client: TestClient, days: int, length: int) -> None:
 @pytest.mark.parametrize(
     ("query", "loc"),
     [
-        ("date=2026-12-18&days=0", ["query", "days"]),
-        ("date=2026-12-18&days=367", ["query", "days"]),
-        ("days=7", ["query", "date"]),
+        ("today=2026-12-18&days=0", ["query", "days"]),
+        ("today=2026-12-18&days=367", ["query", "days"]),
+        ("days=7", ["query", "today"]),
     ],
 )
 def test_overview_validation(client: TestClient, query: str, loc: list[str]) -> None:
@@ -97,11 +107,11 @@ def test_overview_validation(client: TestClient, query: str, loc: list[str]) -> 
 @pytest.mark.parametrize(
     ("query", "detail"),
     [
-        ("date=0001-01-01", "date (0001-01-01) is too early for 7 days."),
-        ("date=0001-01-03&days=3", "date (0001-01-03) is too early for 3 days."),
+        ("today=0001-01-01", "today (0001-01-01) is too early for 7 days."),
+        ("today=0001-01-03&days=3", "today (0001-01-03) is too early for 3 days."),
     ],
 )
-def test_overview_date_too_early(
+def test_overview_today_too_early(
     client: TestClient, session: Session, query: str, detail: str
 ) -> None:
     _ = make_habit(session)
@@ -110,6 +120,25 @@ def test_overview_date_too_early(
 
     assert_problem(response, 422)
     assert response.json()["detail"] == detail
+
+
+def test_overview_today_bound(client: TestClient) -> None:
+    """today may be one day after the server's UTC date (2026-12-18), not two."""
+    assert client.get("/overview?today=2026-12-19").status_code == 200
+
+    response = client.get("/overview?today=2026-12-20")
+
+    assert_problem(response, 422)
+    assert response.json()["detail"] == (
+        "2026-12-20 is in the future (the latest day allowed is 2026-12-19)."
+    )
+
+
+def test_overview_old_date_name_is_rejected(client: TestClient) -> None:
+    response = client.get("/overview?date=2026-12-18")
+
+    assert_problem(response, 422)
+    assert response.json()["errors"][0]["loc"] == ["query", "today"]
 
 
 def test_streak_runs_past_the_window(client: TestClient, session: Session) -> None:
@@ -129,8 +158,12 @@ def test_streak_case_via_overview(
     habit = make_habit(session, max_level=case["maxLevel"])
     for day, level in case_check_ins(case):
         _ = make_check_in(session, habit, day, level)
+    # The server's date follows the case, so a case past 2026-12-18 isn't refused.
+    app.dependency_overrides[server_today] = lambda: dt.date.fromisoformat(
+        case["today"]
+    )
 
-    [item] = client.get(f"/overview?date={case['date']}").json()["habits"]
+    [item] = client.get(f"/overview?today={case['today']}").json()["habits"]
 
     assert item["currentStreak"] == case["streak"]
 

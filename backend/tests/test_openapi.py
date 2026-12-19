@@ -120,6 +120,8 @@ def test_overview_documents_the_envelope_etag_and_304() -> None:
     assert {"304", "422"} <= set(responses)
     for code in ("200", "304"):
         assert "ETag" in cast(Json, responses[code]["headers"]), code
+    parameters = cast(list[Json], operation["parameters"])
+    assert {p["name"] for p in parameters if p["in"] == "query"} == {"today", "days"}
 
 
 def test_check_in_put_documents_the_stored_check_in() -> None:
@@ -149,4 +151,4 @@ def test_detail_documents_the_body_etag_304_and_parameters() -> None:
         assert "ETag" in cast(Json, responses[code]["headers"]), code
     parameters = cast(list[Json], operation["parameters"])
     query = {p["name"] for p in parameters if p["in"] == "query"}
-    assert query == {"date", "from", "to"}
+    assert query == {"today", "from", "to"}

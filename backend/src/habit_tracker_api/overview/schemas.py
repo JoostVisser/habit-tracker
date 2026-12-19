@@ -27,14 +27,14 @@ class HabitOverview(Schema):
     name: str
     max_level: int
     color: Color
-    level: int = Field(description="The level on `date`, capped at maxLevel.")
+    level: int = Field(description="The level on `today`, capped at maxLevel.")
     levels: list[int] = Field(
-        description="The capped levels of the `days` days ending at `date`, oldest first."
+        description="The capped levels of the `days` days ending at `today`, oldest first."
     )
     current_streak: int = Field(
         description=(
-            "Consecutive days with a level of 1 or more, ending at `date`; "
-            "while `date` has none yet, ending the day before."
+            "Consecutive days with a level of 1 or more, ending at `today`; "
+            "while `today` has none yet, ending the day before."
         )
     )
 
@@ -43,12 +43,12 @@ class Overview(Schema):
     model_config: ClassVar[ConfigDict] = ConfigDict(
         json_schema_extra={
             "examples": [
-                {"date": "2026-12-18", "days": 7, "habits": [HABIT_OVERVIEW_EXAMPLE]}
+                {"today": "2026-12-18", "days": 7, "habits": [HABIT_OVERVIEW_EXAMPLE]}
             ]
         }
     )
 
-    date: dt.date
+    today: dt.date
     days: int
     habits: list[HabitOverview] = Field(
         description="The active habits, in display order."

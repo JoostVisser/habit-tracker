@@ -15,7 +15,7 @@ from tests.streak_cases import CASE_IDS, STREAK_CASES, StreakCase, case_check_in
 
 @pytest.mark.parametrize("case", STREAK_CASES, ids=CASE_IDS)
 def test_streak_case(case: StreakCase) -> None:
-    today = dt.date.fromisoformat(case["date"])
+    today = dt.date.fromisoformat(case["today"])
 
     assert (
         current_streak(case_check_ins(case), case["maxLevel"], today) == case["streak"]
@@ -24,7 +24,7 @@ def test_streak_case(case: StreakCase) -> None:
 
 @pytest.mark.parametrize("case", STREAK_CASES, ids=CASE_IDS)
 def test_longest_streak_case(case: StreakCase) -> None:
-    today = dt.date.fromisoformat(case["date"])
+    today = dt.date.fromisoformat(case["today"])
 
     assert (
         longest_streak(case_check_ins(case), case["maxLevel"], today)

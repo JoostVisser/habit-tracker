@@ -38,14 +38,14 @@ class DetailStats(Schema):
 
     current_streak: int = Field(
         description=(
-            "Consecutive days with a level of 1 or more, ending at `date`; "
-            "while `date` has none yet, ending the day before."
+            "Consecutive days with a level of 1 or more, ending at `today`; "
+            "while `today` has none yet, ending the day before."
         )
     )
     longest_streak: int = Field(
         description=(
             "The longest run of consecutive days with a level of 1 or more, up to "
-            "`date`, over all history; never less than currentStreak."
+            "`today`, over all history; never less than currentStreak."
         )
     )
 
@@ -55,7 +55,7 @@ class HabitDetail(Schema):
         json_schema_extra={
             "examples": [
                 {
-                    "date": "2026-12-18",
+                    "today": "2026-12-18",
                     "from": "2026-12-12",
                     "to": "2026-12-18",
                     "habit": DETAIL_HABIT_EXAMPLE,
@@ -66,7 +66,7 @@ class HabitDetail(Schema):
         }
     )
 
-    date: dt.date
+    today: dt.date
     # Not alias=: the type checker would then want from=/to= in the constructor.
     start: dt.date = Field(
         validation_alias="from",
@@ -83,6 +83,6 @@ class HabitDetail(Schema):
     levels: list[int] = Field(
         description=(
             "The capped levels from `from` to `to`, oldest first; 0 without a check-in. "
-            "Days after `date` show too, but never count for a streak."
+            "Days after `today` show too, but never count for a streak."
         )
     )

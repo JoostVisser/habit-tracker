@@ -4,6 +4,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from habit_tracker_api import streaks
+from habit_tracker_api.clock import check_not_future
 from habit_tracker_api.detail.schemas import DetailHabit, DetailStats, HabitDetail
 from habit_tracker_api.errors import NotFoundError, UnprocessableError
 from habit_tracker_api.models import CheckIn, Habit
@@ -12,7 +13,12 @@ MAX_DAYS = 366
 
 
 def habit_detail(
-    session: Session, habit_id: int, today: dt.date, start: dt.date, end: dt.date
+    session: Session,
+    habit_id: int,
+    today: dt.date,
+    start: dt.date,
+    end: dt.date,
+    server_today: dt.date,
 ) -> HabitDetail:
     """One habit, archived too, with its levels from start to end and its streaks up to
     `today`."""
@@ -36,6 +42,7 @@ def habit_detail(
     rows = session.execute(query).all()
     if not rows:
         raise NotFoundError(f"Habit {habit_id} not found.")
+    check_not_future(today, server_today)
     if start > end:
         raise UnprocessableError(f"from ({start}) is after to ({end}).")
     # Checked before dense_levels, which would build a list of every day asked.
@@ -53,7 +60,7 @@ def habit_detail(
         if day is not None  # pyright: ignore[reportUnnecessaryComparison]
     ]
     return HabitDetail(
-        date=today,
+        today=today,
         start=start,
         end=end,
         habit=DetailHabit(

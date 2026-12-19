@@ -13,7 +13,7 @@ class CheckInCase(TypedDict):
 
 class StreakCase(TypedDict):
     name: str
-    date: str
+    today: str
     maxLevel: int
     checkIns: list[CheckInCase]
     streak: int

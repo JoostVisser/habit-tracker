@@ -5,13 +5,23 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from habit_tracker_api.clock import server_today
+from habit_tracker_api.main import app
 from habit_tracker_api.models import Habit
 from tests.assertions import assert_problem
 from tests.factories import make_check_in, make_habit
 from tests.streak_cases import CASE_IDS, STREAK_CASES, StreakCase, case_check_ins
 
+SERVER_TODAY = dt.date(2026, 12, 18)
 ARCHIVED = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
-Q = "date=2026-12-18&from=2026-12-12&to=2026-12-18"
+Q = "today=2026-12-18&from=2026-12-12&to=2026-12-18"
+
+
+@pytest.fixture(autouse=True)
+def fixed_server_date(client: TestClient) -> None:
+    """The server's UTC date is 2026-12-18."""
+    _ = client  # its teardown clears the override
+    app.dependency_overrides[server_today] = lambda: SERVER_TODAY
 
 
 def _url(habit_id: int | str, query: str = Q) -> str:
@@ -21,7 +31,7 @@ def _url(habit_id: int | str, query: str = Q) -> str:
 @pytest.fixture
 def habit(session: Session) -> Habit:
     """Fixture H: a run of 5 before the usual range, a capped level, a level 0 and a
-    check-in after the usual date."""
+    check-in after the usual today."""
     habit = make_habit(session, max_level=2)
     check_ins = [(day, 1) for day in range(1, 6)]
     check_ins += [(10, 3), (12, 1), (13, 1), (15, 0), (17, 1), (18, 1), (20, 1)]
@@ -35,7 +45,7 @@ def test_detail_shape(client: TestClient, habit: Habit) -> None:
 
     assert response.status_code == 200
     assert response.json() == {
-        "date": "2026-12-18",
+        "today": "2026-12-18",
         "from": "2026-12-12",
         "to": "2026-12-18",
         "habit": {
@@ -53,8 +63,8 @@ def test_detail_shape(client: TestClient, habit: Habit) -> None:
 @pytest.mark.parametrize(
     ("query", "levels"),
     [
-        ("date=2026-12-18&from=2026-12-12&to=2026-12-20", [1, 1, 0, 0, 0, 1, 1, 0, 1]),
-        ("date=2026-12-18&from=2026-12-10&to=2026-12-10", [2]),
+        ("today=2026-12-18&from=2026-12-12&to=2026-12-20", [1, 1, 0, 0, 0, 1, 1, 0, 1]),
+        ("today=2026-12-18&from=2026-12-10&to=2026-12-10", [2]),
     ],
 )
 def test_detail_levels(
@@ -73,9 +83,11 @@ def test_streak_case_via_detail(
     habit = make_habit(session, max_level=case["maxLevel"])
     for day, level in case_check_ins(case):
         _ = make_check_in(session, habit, day, level)
-    day = case["date"]
+    day = case["today"]
+    # The server's date follows the case, so a case past 2026-12-18 isn't refused.
+    app.dependency_overrides[server_today] = lambda: dt.date.fromisoformat(day)
 
-    body = client.get(_url(habit.id, f"date={day}&from={day}&to={day}")).json()
+    body = client.get(_url(habit.id, f"today={day}&from={day}&to={day}")).json()
 
     assert body["stats"] == {
         "currentStreak": case["streak"],
@@ -87,11 +99,11 @@ def test_streak_case_via_detail(
     ("query", "stats"),
     [
         (
-            "date=2026-12-18&from=2026-12-03&to=2026-12-04",
+            "today=2026-12-18&from=2026-12-03&to=2026-12-04",
             {"currentStreak": 2, "longestStreak": 5},
         ),
         (
-            "date=2026-12-04&from=2026-12-03&to=2026-12-04",
+            "today=2026-12-04&from=2026-12-03&to=2026-12-04",
             {"currentStreak": 4, "longestStreak": 4},
         ),
     ],
@@ -127,8 +139,8 @@ def test_detail_archived_habit(client: TestClient, session: Session) -> None:
     "query",
     [
         Q,
-        "date=2026-12-18&from=2026-12-19&to=2026-12-18",
-        "date=2026-12-18&from=2025-01-01&to=2026-01-02",
+        "today=2026-12-18&from=2026-12-19&to=2026-12-18",
+        "today=2026-12-18&from=2025-01-01&to=2026-01-02",
     ],
 )
 def test_detail_unknown_habit(client: TestClient, query: str) -> None:
@@ -149,11 +161,11 @@ def test_detail_unknown_habit_with_star_etag(client: TestClient) -> None:
     ("query", "detail"),
     [
         (
-            "date=2026-12-18&from=2026-12-19&to=2026-12-18",
+            "today=2026-12-18&from=2026-12-19&to=2026-12-18",
             "from (2026-12-19) is after to (2026-12-18).",
         ),
         (
-            "date=2026-12-18&from=2025-01-01&to=2026-01-02",
+            "today=2026-12-18&from=2025-01-01&to=2026-01-02",
             "The range from 2025-01-01 to 2026-01-02 is 367 days; at most 366.",
         ),
     ],
@@ -167,11 +179,60 @@ def test_detail_range_errors(
     assert response.json()["detail"] == detail
 
 
+def test_detail_today_bound(client: TestClient, habit: Habit) -> None:
+    """today may be one day after the server's UTC date (2026-12-18), not two; `to` may
+    run past it."""
+    ok = client.get(_url(habit.id, "today=2026-12-19&from=2026-12-12&to=2027-01-31"))
+    assert ok.status_code == 200
+
+    response = client.get(
+        _url(habit.id, "today=2026-12-20&from=2026-12-12&to=2026-12-18")
+    )
+
+    assert_problem(response, 422)
+    assert response.json()["detail"] == (
+        "2026-12-20 is in the future (the latest day allowed is 2026-12-19)."
+    )
+
+
+def test_detail_old_date_name_is_rejected(client: TestClient, habit: Habit) -> None:
+    response = client.get(
+        _url(habit.id, "date=2026-12-18&from=2026-12-12&to=2026-12-18")
+    )
+
+    assert_problem(response, 422)
+    assert response.json()["errors"][0]["loc"] == ["query", "today"]
+
+
+@pytest.mark.parametrize(
+    ("habit_id", "query", "status", "detail"),
+    [
+        # 404 before the today bound.
+        (999, "today=2026-12-20&from=2026-12-19&to=2026-12-18", 404, "Habit 999"),
+        # The today bound before from-after-to and the range cap.
+        (None, "today=2026-12-20&from=2026-12-19&to=2026-12-18", 422, "in the future"),
+        (None, "today=2026-12-20&from=2025-01-01&to=2026-01-02", 422, "in the future"),
+    ],
+)
+def test_detail_error_order(
+    client: TestClient,
+    habit: Habit,
+    habit_id: int | None,
+    query: str,
+    status: int,
+    detail: str,
+) -> None:
+    response = client.get(_url(habit_id or habit.id, query))
+
+    assert_problem(response, status)
+    assert detail in response.json()["detail"]
+
+
 @pytest.mark.parametrize(
     ("query", "length"),
     [
-        ("date=2026-12-18&from=2024-01-01&to=2024-12-31", 366),
-        ("date=0001-01-01&from=0001-01-01&to=0001-01-01", 1),
+        ("today=2026-12-18&from=2024-01-01&to=2024-12-31", 366),
+        ("today=0001-01-01&from=0001-01-01&to=0001-01-01", 1),
     ],
 )
 def test_detail_range(
@@ -186,10 +247,10 @@ def test_detail_range(
 @pytest.mark.parametrize(
     ("path", "query", "loc"),
     [
-        ("1", "from=2026-12-12&to=2026-12-18", ["query", "date"]),
-        ("1", "date=2026-12-18&to=2026-12-18", ["query", "from"]),
-        ("1", "date=2026-12-18&from=2026-12-12", ["query", "to"]),
-        ("1", "date=2026-12-18&from=x&to=2026-12-18", ["query", "from"]),
+        ("1", "from=2026-12-12&to=2026-12-18", ["query", "today"]),
+        ("1", "today=2026-12-18&to=2026-12-18", ["query", "from"]),
+        ("1", "today=2026-12-18&from=2026-12-12", ["query", "to"]),
+        ("1", "today=2026-12-18&from=x&to=2026-12-18", ["query", "from"]),
         ("abc", Q, ["path", "habit_id"]),
     ],
 )
@@ -257,7 +318,7 @@ def test_detail_etag_follows_the_data(client: TestClient, habit: Habit) -> None:
     etag = renamed.headers["etag"]
 
     other_range = client.get(
-        _url(habit.id, "date=2026-12-18&from=2026-12-12&to=2026-12-19"),
+        _url(habit.id, "today=2026-12-18&from=2026-12-12&to=2026-12-19"),
         headers={"If-None-Match": etag},
     )
 
