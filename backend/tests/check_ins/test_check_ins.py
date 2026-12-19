@@ -221,6 +221,7 @@ def test_list_check_ins(
     ]
     assert client.get(f"{url}?from=2026-12-02&to=2026-12-04").json() == []
     one_day = client.get(f"{url}?from=2026-12-10&to=2026-12-10")
+    assert one_day.status_code == 200
     assert one_day.json() == [{"date": "2026-12-10", "level": 2}]
 
 
