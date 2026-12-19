@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from habit_tracker_api import streaks
 from habit_tracker_api.check_ins.schemas import CheckInRead
+from habit_tracker_api.clock import check_not_future
 from habit_tracker_api.errors import UnprocessableError
 from habit_tracker_api.habits.service import get_habit
 from habit_tracker_api.models import CheckIn, Habit
@@ -16,17 +17,12 @@ def set_check_in(
 ) -> CheckInRead:
     """Store the level for the day (0 undoes it, keeping the row); returns what was stored.
 
-    The day may be at most one day after the server's UTC date: a client's date is never
-    further ahead, whatever its time zone (ADR 0005).
+    The day may be at most one day after the server's UTC date (`clock.check_not_future`).
     """
     habit = get_habit(session, habit_id)
     if habit.archived_at is not None:
         raise UnprocessableError(f"Habit {habit_id} is archived.")
-    latest = server_today + dt.timedelta(days=1)
-    if day > latest:
-        raise UnprocessableError(
-            f"{day} is in the future (the latest day allowed is {latest})."
-        )
+    check_not_future(day, server_today)
     if level > habit.max_level:
         raise UnprocessableError(
             f"Level {level} is above the habit's maxLevel ({habit.max_level})."

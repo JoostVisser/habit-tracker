@@ -5,15 +5,11 @@ from fastapi import APIRouter, Depends, Query
 
 from habit_tracker_api.check_ins import service
 from habit_tracker_api.check_ins.schemas import CheckInRead, CheckInUpdate
+from habit_tracker_api.clock import server_today
 from habit_tracker_api.db import SessionDep
 from habit_tracker_api.schemas import Problem
 
 router = APIRouter(prefix="/habits/{habit_id}/check-ins", tags=["check-ins"])
-
-
-def server_today() -> dt.date:
-    """The server's UTC date; a dependency, so tests can fix it."""
-    return dt.datetime.now(dt.UTC).date()
 
 
 @router.put(

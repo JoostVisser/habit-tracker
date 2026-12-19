@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from habit_tracker_api.check_ins.router import server_today
+from habit_tracker_api.clock import server_today
 from habit_tracker_api.main import app
 from habit_tracker_api.models import CheckIn, Color, Habit
 from tests.assertions import assert_problem
@@ -46,7 +46,7 @@ def test_put_first_check_in(client: TestClient, session: Session) -> None:
     assert response.status_code == 200
     assert response.json() == {"date": "2026-12-18", "level": 1}
     assert _rows(session, habit) == [(TODAY, 1)]
-    assert _overview_item(client, habit, "date=2026-12-18&days=3") == {
+    assert _overview_item(client, habit, "today=2026-12-18&days=3") == {
         "id": habit.id,
         "name": "Read",
         "maxLevel": 2,
@@ -82,7 +82,7 @@ def test_put_overwrites_and_undoes(client: TestClient, session: Session) -> None
     assert undo.status_code == 200
     assert undo.json() == {"date": "2026-12-18", "level": 0}
     assert _rows(session, habit) == [(TODAY, 0)]
-    item = _overview_item(client, habit, "date=2026-12-18&days=3")
+    item = _overview_item(client, habit, "today=2026-12-18&days=3")
     assert (item["level"], item["levels"], item["currentStreak"]) == (0, [0, 0, 0], 0)
 
 
@@ -94,8 +94,8 @@ def test_put_allows_the_servers_tomorrow(client: TestClient, session: Session) -
     assert response.status_code == 200
     assert response.json() == {"date": "2026-12-19", "level": 1}
     assert _rows(session, habit) == [(dt.date(2026, 12, 19), 1)]
-    assert _overview_item(client, habit, "date=2026-12-18")["level"] == 0
-    tomorrow = _overview_item(client, habit, "date=2026-12-19")
+    assert _overview_item(client, habit, "today=2026-12-18")["level"] == 0
+    tomorrow = _overview_item(client, habit, "today=2026-12-19")
     assert (tomorrow["level"], tomorrow["currentStreak"]) == (1, 1)
 
 
@@ -107,7 +107,7 @@ def test_put_past_day(client: TestClient, session: Session) -> None:
     assert response.status_code == 200
     assert response.json() == {"date": "2026-12-10", "level": 1}
     assert _rows(session, habit) == [(dt.date(2026, 12, 10), 1)]
-    item = _overview_item(client, habit, "date=2026-12-18")
+    item = _overview_item(client, habit, "today=2026-12-18")
     assert (item["level"], item["levels"], item["currentStreak"]) == (0, [0] * 7, 0)
 
 
@@ -189,7 +189,7 @@ def test_levels_capped_on_read(client: TestClient, session: Session) -> None:
 
     assert client.patch(f"/habits/{habit.id}", json={"maxLevel": 1}).status_code == 200
 
-    item = _overview_item(client, habit, "date=2026-12-18")
+    item = _overview_item(client, habit, "today=2026-12-18")
     assert item["level"] == 1
     assert item["levels"] == [0, 0, 0, 0, 0, 0, 1]
     assert client.get(check_ins).json() == [{"date": "2026-12-18", "level": 1}]
@@ -197,7 +197,7 @@ def test_levels_capped_on_read(client: TestClient, session: Session) -> None:
 
     assert client.patch(f"/habits/{habit.id}", json={"maxLevel": 3}).status_code == 200
 
-    assert _overview_item(client, habit, "date=2026-12-18")["level"] == 3
+    assert _overview_item(client, habit, "today=2026-12-18")["level"] == 3
     assert client.get(check_ins).json() == [{"date": "2026-12-18", "level": 3}]
 
 

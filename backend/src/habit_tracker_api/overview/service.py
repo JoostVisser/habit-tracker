@@ -5,18 +5,22 @@ from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from habit_tracker_api import streaks
+from habit_tracker_api.clock import check_not_future
 from habit_tracker_api.errors import UnprocessableError
 from habit_tracker_api.habits.service import is_active
 from habit_tracker_api.models import CheckIn, Habit
 from habit_tracker_api.overview.schemas import HabitOverview, Overview
 
 
-def overview(session: Session, today: dt.date, days: int) -> Overview:
+def overview(
+    session: Session, today: dt.date, days: int, server_today: dt.date
+) -> Overview:
     """The active habits in display order, each with its levels of the `days` days ending
     at `today` and its current streak."""
     # The window and the day before it must exist: date.min minus a day overflows.
     if (today - dt.date.min).days < days:
-        raise UnprocessableError(f"date ({today}) is too early for {days} days.")
+        raise UnprocessableError(f"today ({today}) is too early for {days} days.")
+    check_not_future(today, server_today)
     # ONE SELECT: sqlite3 starts no transaction for reads, so a second query could see a
     # PUT or PATCH the first didn't. Plain columns, not Habit entities: an object already
     # in the session isn't refreshed from the row. The CheckIn conditions are in the ON
@@ -64,4 +68,4 @@ def overview(session: Session, today: dt.date, days: int) -> Overview:
                 current_streak=streaks.current_streak(check_ins, max_level, today),
             )
         )
-    return Overview(date=today, days=days, habits=habits)
+    return Overview(today=today, days=days, habits=habits)
