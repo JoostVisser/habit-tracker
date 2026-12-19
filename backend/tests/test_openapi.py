@@ -152,3 +152,19 @@ def test_detail_documents_the_body_etag_304_and_parameters() -> None:
     parameters = cast(list[Json], operation["parameters"])
     query = {p["name"] for p in parameters if p["in"] == "query"}
     assert query == {"today", "from", "to"}
+
+
+def test_views_document_the_same_200_and_304() -> None:
+    overview = cast(dict[str, Json], _operation("/overview", "get")["responses"])
+    path = "/habits/{habit_id}/detail"
+    detail = cast(dict[str, Json], _operation(path, "get")["responses"])
+
+    assert overview["304"] == detail["304"]
+    assert overview["200"]["headers"] == detail["200"]["headers"]
+
+
+def test_overview_documents_the_days_range() -> None:
+    parameters = cast(list[Json], _operation("/overview", "get")["parameters"])
+    schema = next(cast(Json, p["schema"]) for p in parameters if p["name"] == "days")
+
+    assert (schema["minimum"], schema["maximum"]) == (1, 366)

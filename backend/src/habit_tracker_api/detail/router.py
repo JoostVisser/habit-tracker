@@ -7,7 +7,7 @@ from habit_tracker_api.clock import server_today
 from habit_tracker_api.db import SessionDep
 from habit_tracker_api.detail import service
 from habit_tracker_api.detail.schemas import HabitDetail
-from habit_tracker_api.etag import ETAG_HEADER, etag_response
+from habit_tracker_api.etag import VIEW_RESPONSES, etag_response
 from habit_tracker_api.schemas import Problem
 
 router = APIRouter(tags=["views"])
@@ -17,11 +17,7 @@ router = APIRouter(tags=["views"])
     "/habits/{habit_id}/detail",
     response_model=HabitDetail,
     responses={
-        200: {"headers": ETAG_HEADER},
-        304: {
-            "description": "Not modified: the ETag in If-None-Match still matches.",
-            "headers": ETAG_HEADER,
-        },
+        **VIEW_RESPONSES,
         404: {"model": Problem, "description": "Habit not found"},
         422: {
             "model": Problem,

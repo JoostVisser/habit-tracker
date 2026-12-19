@@ -8,8 +8,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
+from habit_tracker_api.clock import server_today
 from habit_tracker_api.db import create_db_engine, get_engine
 from habit_tracker_api.main import app
+from tests.factories import SERVER_TODAY
 from tests.migrations import alembic_config
 
 
@@ -19,6 +21,13 @@ def template_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
     db = tmp_path_factory.mktemp("template") / "template.db"
     command.upgrade(alembic_config(db), "head")
     return db
+
+
+@pytest.fixture
+def fixed_server_date(client: TestClient) -> None:
+    """The server's UTC date is SERVER_TODAY."""
+    _ = client  # its teardown clears the override
+    app.dependency_overrides[server_today] = lambda: SERVER_TODAY
 
 
 @pytest.fixture

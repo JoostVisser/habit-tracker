@@ -3,9 +3,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Query, Response
 
-from habit_tracker_api.clock import server_today
+from habit_tracker_api.clock import MAX_DAYS, server_today
 from habit_tracker_api.db import SessionDep
-from habit_tracker_api.etag import ETAG_HEADER, etag_response
+from habit_tracker_api.etag import VIEW_RESPONSES, etag_response
 from habit_tracker_api.overview import service
 from habit_tracker_api.overview.schemas import Overview
 from habit_tracker_api.schemas import Problem
@@ -17,11 +17,7 @@ router = APIRouter(tags=["views"])
     "/overview",
     response_model=Overview,
     responses={
-        200: {"headers": ETAG_HEADER},
-        304: {
-            "description": "Not modified: the ETag in If-None-Match still matches.",
-            "headers": ETAG_HEADER,
-        },
+        **VIEW_RESPONSES,
         422: {
             "model": Problem,
             "description": "Invalid query, or today too early for the days asked or in the future",
@@ -42,7 +38,9 @@ def get_overview(
     session: SessionDep,
     days: Annotated[
         int,
-        Query(ge=1, le=366, description="How many days of levels, ending at today."),
+        Query(
+            ge=1, le=MAX_DAYS, description="How many days of levels, ending at today."
+        ),
     ] = 7,
     if_none_match: Annotated[str | None, Header()] = None,
 ) -> Response:

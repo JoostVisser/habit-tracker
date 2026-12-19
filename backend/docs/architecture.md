@@ -106,11 +106,12 @@ erDiagram
   check-ins and maxLevel, this `today`, this streak and longest streak"), with check-ins in
   the API's camelCase `{date, level}` shape. `test_streaks.py` runs them against
   `streaks.py`, `overview/test_overview.py` through `/overview` and `detail/test_detail.py`
-  through `/habits/{id}/detail`; a standalone watch app's JS copy of the rule runs the same file
+  through `/habits/{habit_id}/detail`; a standalone watch app's JS copy of the rule runs the same file
   ([0010](../../docs/decisions/0010-streaks-on-the-server-and-in-a-standalone-watch.md)).
 - **Server clock:** the check-in `PUT` and the views get the server's date from the
   `clock.server_today` dependency (for the bound on a client's day); tests override it,
-  never the real clock.
+  never the real clock, with the `conftest.fixed_server_date` fixture (2026-12-18,
+  `tests.factories.SERVER_TODAY`).
 
 ## Code structure
 
@@ -121,8 +122,9 @@ The app package is `src/habit_tracker_api/`.
   raises `NotFoundError` or `UnprocessableError`) and `schemas.py`.
 - **Shared at the top:** `models.py` (one metadata for Alembic), `schemas.py` (the `Schema`
   base, `Problem`), `db.py`, `errors.py`, `config.py`, `streaks.py`, `clock.py`
-  (the server's UTC date and the bound on a client's day), and `etag.py` (the views' ETag,
-  the SHA-256 of the body, and the `304` on a matching `If-None-Match`).
+  (the server's UTC date, the bound on a client's day, the from/to check and `MAX_DAYS`),
+  and `etag.py` (the views' ETag, the SHA-256 of the body, the `304` on a matching
+  `If-None-Match`, and the `200`/`304` docs both views share).
 - **Imports go one way:** a feature imports shared modules and, where needed, another
   feature's service (from `habits.service`: `get_habit`, and the `is_active` filter), never
   its router; only `main` imports routers, and it turns those errors, and FastAPI's own, into

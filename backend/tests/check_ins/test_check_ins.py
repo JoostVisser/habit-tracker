@@ -5,22 +5,14 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from habit_tracker_api.clock import server_today
-from habit_tracker_api.main import app
 from habit_tracker_api.models import CheckIn, Color, Habit
 from tests.assertions import assert_problem
-from tests.factories import make_check_in, make_habit
+from tests.factories import SERVER_TODAY, make_check_in, make_habit
 
-TODAY = dt.date(2026, 12, 18)
 ARCHIVED = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
 OLD = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
 
-
-@pytest.fixture(autouse=True)
-def fixed_server_date(client: TestClient) -> None:
-    """The server's UTC date is 2026-12-18."""
-    _ = client  # its teardown clears the override
-    app.dependency_overrides[server_today] = lambda: TODAY
+pytestmark = pytest.mark.usefixtures("fixed_server_date")
 
 
 def _rows(session: Session, habit: Habit) -> list[tuple[dt.date, int]]:
@@ -45,7 +37,7 @@ def test_put_first_check_in(client: TestClient, session: Session) -> None:
 
     assert response.status_code == 200
     assert response.json() == {"date": "2026-12-18", "level": 1}
-    assert _rows(session, habit) == [(TODAY, 1)]
+    assert _rows(session, habit) == [(SERVER_TODAY, 1)]
     assert _overview_item(client, habit, "today=2026-12-18&days=3") == {
         "id": habit.id,
         "name": "Read",
@@ -59,14 +51,14 @@ def test_put_first_check_in(client: TestClient, session: Session) -> None:
 
 def test_put_overwrites_and_undoes(client: TestClient, session: Session) -> None:
     habit = make_habit(session, max_level=2)
-    _ = make_check_in(session, habit, TODAY, 1, created_at=OLD, updated_at=OLD)
+    _ = make_check_in(session, habit, SERVER_TODAY, 1, created_at=OLD, updated_at=OLD)
     url = f"/habits/{habit.id}/check-ins/2026-12-18"
 
     response = client.put(url, json={"level": 2})
 
     assert response.status_code == 200
     assert response.json() == {"date": "2026-12-18", "level": 2}
-    assert _rows(session, habit) == [(TODAY, 2)]
+    assert _rows(session, habit) == [(SERVER_TODAY, 2)]
     stored = session.scalars(select(CheckIn).where(CheckIn.habit_id == habit.id)).one()
     assert stored.created_at == OLD
     assert stored.updated_at > OLD
@@ -75,13 +67,13 @@ def test_put_overwrites_and_undoes(client: TestClient, session: Session) -> None
 
     assert again.status_code == 200
     assert again.json() == {"date": "2026-12-18", "level": 2}
-    assert _rows(session, habit) == [(TODAY, 2)]
+    assert _rows(session, habit) == [(SERVER_TODAY, 2)]
 
     undo = client.put(url, json={"level": 0})
 
     assert undo.status_code == 200
     assert undo.json() == {"date": "2026-12-18", "level": 0}
-    assert _rows(session, habit) == [(TODAY, 0)]
+    assert _rows(session, habit) == [(SERVER_TODAY, 0)]
     item = _overview_item(client, habit, "today=2026-12-18&days=3")
     assert (item["level"], item["levels"], item["currentStreak"]) == (0, [0, 0, 0], 0)
 
@@ -120,7 +112,7 @@ def test_put_past_day(client: TestClient, session: Session) -> None:
             "2026-12-20",
             1,
             422,
-            "2026-12-20 is in the future (the latest day allowed is 2026-12-19).",
+            "day (2026-12-20) is in the future (the latest day allowed is 2026-12-19).",
         ),
         (999, "2026-12-18", 1, 404, "Habit 999 not found."),
     ],
@@ -184,7 +176,7 @@ def test_put_validation_errors(
 
 def test_levels_capped_on_read(client: TestClient, session: Session) -> None:
     habit = make_habit(session, max_level=3)
-    _ = make_check_in(session, habit, TODAY, 3)
+    _ = make_check_in(session, habit, SERVER_TODAY, 3)
     check_ins = f"/habits/{habit.id}/check-ins?from=2026-12-18&to=2026-12-18"
 
     assert client.patch(f"/habits/{habit.id}", json={"maxLevel": 1}).status_code == 200
@@ -193,7 +185,7 @@ def test_levels_capped_on_read(client: TestClient, session: Session) -> None:
     assert item["level"] == 1
     assert item["levels"] == [0, 0, 0, 0, 0, 0, 1]
     assert client.get(check_ins).json() == [{"date": "2026-12-18", "level": 1}]
-    assert _rows(session, habit) == [(TODAY, 3)]
+    assert _rows(session, habit) == [(SERVER_TODAY, 3)]
 
     assert client.patch(f"/habits/{habit.id}", json={"maxLevel": 3}).status_code == 200
 
@@ -228,6 +220,8 @@ def test_list_check_ins(
         {"date": "2026-12-10", "level": 2},
     ]
     assert client.get(f"{url}?from=2026-12-02&to=2026-12-04").json() == []
+    one_day = client.get(f"{url}?from=2026-12-10&to=2026-12-10")
+    assert one_day.json() == [{"date": "2026-12-10", "level": 2}]
 
 
 def test_list_check_ins_from_after_to(client: TestClient, session: Session) -> None:

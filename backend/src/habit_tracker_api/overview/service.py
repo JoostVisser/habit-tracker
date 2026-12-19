@@ -20,7 +20,7 @@ def overview(
     # The window and the day before it must exist: date.min minus a day overflows.
     if (today - dt.date.min).days < days:
         raise UnprocessableError(f"today ({today}) is too early for {days} days.")
-    check_not_future(today, server_today)
+    check_not_future(today, server_today, "today")
     # ONE SELECT: sqlite3 starts no transaction for reads, so a second query could see a
     # PUT or PATCH the first didn't. Plain columns, not Habit entities: an object already
     # in the session isn't refreshed from the row. The CheckIn conditions are in the ON
