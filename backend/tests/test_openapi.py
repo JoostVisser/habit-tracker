@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel, TypeAdapter
 
 from habit_tracker_api.check_ins.schemas import CheckInRead, CheckInUpdate
+from habit_tracker_api.detail.schemas import DetailHabit, DetailStats, HabitDetail
 from habit_tracker_api.habits.schemas import HabitCreate, HabitRead, HabitUpdate
 from habit_tracker_api.main import app
 from habit_tracker_api.overview.schemas import HabitOverview, Overview
@@ -29,19 +30,33 @@ def test_schema_examples_are_valid() -> None:
         CheckInRead,
         HabitOverview,
         Overview,
+        DetailHabit,
+        DetailStats,
+        HabitDetail,
     ]
     for model in models:
         schema = schemas[model.__name__]
-        properties = cast(dict[str, Json], schema["properties"])
-        nullable = {
-            name: None
-            for name, prop in properties.items()
-            if {"type": "null"} in cast(list[Json], prop.get("anyOf", []))
-        }
         examples = cast(list[Json], schema["examples"])
         assert examples, model.__name__
         for example in examples:
-            _ = model.model_validate(nullable | example)
+            _ = model.model_validate(_with_nulls(schemas, schema, example))
+
+
+def _with_nulls(schemas: dict[str, Json], schema: Json, example: Json) -> Json:
+    """The example with the null fields it leaves out put back, in nested objects too."""
+    properties = cast(dict[str, Json], schema["properties"])
+    filled: Json = {
+        name: None
+        for name, prop in properties.items()
+        if {"type": "null"} in cast(list[Json], prop.get("anyOf", []))
+    }
+    for name, value in example.items():
+        ref = properties.get(name, {}).get("$ref")
+        if isinstance(ref, str) and isinstance(value, dict):
+            nested = schemas[ref.rsplit("/", 1)[-1]]
+            value = _with_nulls(schemas, nested, cast(Json, value))
+        filled[name] = value
+    return filled
 
 
 def _request_schema(path: str, method: str) -> Json:
@@ -105,6 +120,8 @@ def test_overview_documents_the_envelope_etag_and_304() -> None:
     assert {"304", "422"} <= set(responses)
     for code in ("200", "304"):
         assert "ETag" in cast(Json, responses[code]["headers"]), code
+    parameters = cast(list[Json], operation["parameters"])
+    assert {p["name"] for p in parameters if p["in"] == "query"} == {"today", "days"}
 
 
 def test_check_in_put_documents_the_stored_check_in() -> None:
@@ -120,3 +137,18 @@ def test_check_in_put_documents_the_stored_check_in() -> None:
     assert body == {"$ref": "#/components/schemas/CheckInUpdate"}
     schemas = cast(dict[str, Json], cast(Json, app.openapi()["components"])["schemas"])
     assert schemas["CheckInUpdate"]["examples"] == [{"level": 1}]
+
+
+def test_detail_documents_the_body_etag_304_and_parameters() -> None:
+    operation = _operation("/habits/{habit_id}/detail", "get")
+
+    assert _response_schema(operation, "200") == {
+        "$ref": "#/components/schemas/HabitDetail"
+    }
+    responses = cast(dict[str, Json], operation["responses"])
+    assert {"304", "404", "422"} <= set(responses)
+    for code in ("200", "304"):
+        assert "ETag" in cast(Json, responses[code]["headers"]), code
+    parameters = cast(list[Json], operation["parameters"])
+    query = {p["name"] for p in parameters if p["in"] == "query"}
+    assert query == {"today", "from", "to"}

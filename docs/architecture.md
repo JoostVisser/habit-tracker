@@ -48,7 +48,8 @@ uses, then grow both.
 - **Check-ins:** a level per habit and date, set with an idempotent `PUT`; undo sets 0.
   Streaks and stats are computed from the check-ins, and a half keeps a streak going
   ([0006](decisions/0006-check-ins-are-set-levels.md)). The current streak counts back from
-  yesterday while today has no check-in yet: today is still open.
+  yesterday while today has no check-in yet: today is still open. The longest streak is
+  the longest such run up to `today`, over all history.
 - **Freshness:** the watch fetches when the app opens. The panel polls on a timer, with an
   ETag (a hash of the body), so an unchanged answer is a cheap `304`. SSE may come later,
   with a version number.
@@ -60,29 +61,29 @@ uses, then grow both.
 Resources, plus one view per screen ([0010](decisions/0010-streaks-on-the-server-and-in-a-standalone-watch.md)).
 JSON is camelCase. Every request carries the device's bearer token.
 
-| Layer    | Endpoint                               | What                                                                                                                                                                                                                              | Used by        |
-| -------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| Resource | `GET /habits?status`                   | Habits in `status`: `active` (default), `archived` or `all`                                                                                                                                                                       | management UI  |
-| Resource | `POST /habits`                         | Create: `{"name", "maxLevel", "color"}` (`maxLevel` defaults to 1, `color` to the next in the palette); `201` with the habit; it goes to the end of the order                                                                     | management UI  |
-| Resource | `GET /habits/{id}`                     | The plain habit, archived ones too                                                                                                                                                                                                | management UI  |
-| Resource | `PATCH /habits/{id}`                   | Rename, change `maxLevel` or `color`, archive with `{"archived": true}`                                                                                                                                                           | management UI  |
-| Resource | `PUT /habits/order`                    | Replace the order: a JSON array of exactly the active habit ids, else `422`; returns the habits in the new order                                                                                                                  | management UI  |
-| Resource | `PUT /habits/{id}/check-ins/{day}`     | Set the level: `{"level"}`; `0` undoes. Returns the stored check-in `{date, level}`; clients fetch `/overview` again                                                                                                              | short press    |
-| Resource | `GET /habits/{id}/check-ins?from&to`   | Check-ins in a range, both ends included, sparse: `[{date, level}]`, level 0 left out; archived habits too                                                                                                                        | history        |
-| View     | `GET /overview?date&days`              | `{date, days, habits}`: the active habits in display order, each with name, `maxLevel`, `color`, the `level` at `date`, the last `days` levels as a dense array (`days` 7 by default, 1..366) and the current streak. ETag, `304` | main screen    |
-| View     | `GET /habits/{id}/detail?date&from&to` | The habit, its stats, and its levels in the range as a dense array                                                                                                                                                                | detail screens |
+| Layer    | Endpoint                                | What                                                                                                                                                                                                                                                                                                           | Used by        |
+| -------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| Resource | `GET /habits?status`                    | Habits in `status`: `active` (default), `archived` or `all`                                                                                                                                                                                                                                                    | management UI  |
+| Resource | `POST /habits`                          | Create: `{"name", "maxLevel", "color"}` (`maxLevel` defaults to 1, `color` to the next in the palette); `201` with the habit; it goes to the end of the order                                                                                                                                                  | management UI  |
+| Resource | `GET /habits/{id}`                      | The plain habit, archived ones too                                                                                                                                                                                                                                                                             | management UI  |
+| Resource | `PATCH /habits/{id}`                    | Rename, change `maxLevel` or `color`, archive with `{"archived": true}`                                                                                                                                                                                                                                        | management UI  |
+| Resource | `PUT /habits/order`                     | Replace the order: a JSON array of exactly the active habit ids, else `422`; returns the habits in the new order                                                                                                                                                                                               | management UI  |
+| Resource | `PUT /habits/{id}/check-ins/{day}`      | Set the level: `{"level"}`; `0` undoes. Returns the stored check-in `{date, level}`; clients fetch `/overview` again                                                                                                                                                                                           | short press    |
+| Resource | `GET /habits/{id}/check-ins?from&to`    | Check-ins in a range, both ends included, sparse: `[{date, level}]`, level 0 left out; archived habits too                                                                                                                                                                                                     | history        |
+| View     | `GET /overview?today&days`              | `{today, days, habits}`: the active habits in display order, each with name, `maxLevel`, `color`, the `level` at `today`, the last `days` levels as a dense array (`days` 7 by default, 1..366) and the current streak. ETag, `304`                                                                            | main screen    |
+| View     | `GET /habits/{id}/detail?today&from&to` | `{today, from, to, habit: {id, name, maxLevel, color, archivedAt}, stats: {currentStreak, longestStreak}, levels}`: the levels from `from` to `to` as a dense array (both required, at most 366 days; days after `today` show but never count) and the streaks up to `today`. Archived habits too. ETag, `304` | detail screens |
 
-- **Dates** come from the client: in the path (`{day}`) for a check-in, as `date`
-  ("today") in the query for views ([0005](decisions/0005-day-boundary-on-the-client.md)).
+- **Dates** come from the client: in the path (`{day}`) for a check-in, as `today`
+  in the query for views ([0005](decisions/0005-day-boundary-on-the-client.md)).
   A GET is described by its URL alone; no request bodies on GETs.
 - **Errors** are RFC 9457 problem details: `application/problem+json` with `type`, `title`,
   `status` and `detail`; request validation errors add an `errors` list
   ([0009](decisions/0009-errors-as-problem-details.md)).
-- **Validation:** `level` above the habit's `maxLevel`, a `day` more than one day after the
-  server's UTC date, or a check-in on an archived habit is a `422`. The day bound is loose
-  on purpose: with the 04:00 rollover, no client's date is further ahead, whatever its time
-  zone. Past days are allowed, so a missed day can be fixed; no client screen offers that
-  yet.
+- **Validation:** `level` above the habit's `maxLevel`, a `day` (or a view's `today`) more
+  than one day after the server's UTC date, or a check-in on an archived habit is a `422`.
+  A view's `to` may run past `today`. The day bound is loose on purpose: with the 04:00
+  rollover, no client's date is further ahead, whatever its time zone. Past days are
+  allowed, so a missed day can be fixed; no client screen offers that yet.
 - **Levels are capped when read.** Lowering `maxLevel` leaves stored check-ins alone;
   every response shows `min(level, maxLevel)`, so raising it again restores them.
 - **Order:** the active habits in `GET /habits` (any `status`) and the views are in display
@@ -93,8 +94,9 @@ JSON is camelCase. Every request carries the device's bearer token.
   name it doesn't know. The palette is `red`, `orange`, `yellow`, `green`, `teal`, `blue`,
   `purple`, `pink` ([0008](decisions/0008-colors-are-hue-names.md)).
 - **Archiving** is a soft delete: the habit and its check-ins stay, and it drops out of
-  `GET /habits` and the views. `GET /habits?status=archived` lists the archived habits, most
-  recently archived first; `status=all` lists the active habits, then the archived ones.
+  `GET /habits` and `/overview` (the detail view still serves it, with `archivedAt`).
+  `GET /habits?status=archived` lists the archived habits, most recently archived first;
+  `status=all` lists the active habits, then the archived ones.
   There is no `DELETE`.
 - **No client screen for creating habits yet:** until there is one, FastAPI's `/docs` page
   is the management UI.

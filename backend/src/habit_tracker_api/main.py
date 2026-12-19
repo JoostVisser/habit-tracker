@@ -7,6 +7,7 @@ from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 
 from habit_tracker_api.check_ins import router as check_ins
+from habit_tracker_api.detail import router as detail
 from habit_tracker_api.errors import (
     PROBLEM_MEDIA_TYPE,
     NotFoundError,
@@ -34,6 +35,7 @@ _ = add_scalar_reference(app, route="/docs")
 app.include_router(habits.router)
 app.include_router(check_ins.router)
 app.include_router(overview.router)
+app.include_router(detail.router)
 
 
 @app.exception_handler(NotFoundError)
