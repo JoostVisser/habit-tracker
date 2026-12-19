@@ -123,7 +123,14 @@ def test_detail_archived_habit(client: TestClient, session: Session) -> None:
     assert response.json()["habit"]["archivedAt"] == "2026-01-01T00:00:00Z"
 
 
-@pytest.mark.parametrize("query", [Q, "date=2026-12-18&from=2026-12-19&to=2026-12-18"])
+@pytest.mark.parametrize(
+    "query",
+    [
+        Q,
+        "date=2026-12-18&from=2026-12-19&to=2026-12-18",
+        "date=2026-12-18&from=2025-01-01&to=2026-01-02",
+    ],
+)
 def test_detail_unknown_habit(client: TestClient, query: str) -> None:
     response = client.get(_url(999, query))
 

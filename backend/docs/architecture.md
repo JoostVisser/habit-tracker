@@ -70,8 +70,8 @@ erDiagram
   change that, so two queries in one request can see different states. `/overview`, the
   detail view and the check-ins list each come from one statement, so `max_level`, the
   levels and the streaks agree; the detail view's one statement also gives the habit (a
-  404 when it has no row). The overview's conditions on `check_in` sit in the outer join's `ON`, so a habit
-  without check-ins still gets its row.
+  404 when it has no row). The overview's and the detail view's conditions on `check_in`
+  sit in the outer join's `ON`, so a habit without check-ins still gets its row.
 
 ### Running
 
