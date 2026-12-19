@@ -67,9 +67,10 @@ erDiagram
   skips the ORM's `onupdate`, so it sets `updated_at` itself. The level is stored as sent
   and capped on read.
 - **Reads in one SELECT:** sqlite3 sends no `BEGIN` for a `SELECT` and `db.py` doesn't
-  change that, so two queries in one request can see different states. `/overview` and the
-  check-ins list each come from one statement, so `max_level`, the levels and the streak
-  agree. The overview's conditions on `check_in` sit in the outer join's `ON`, so a habit
+  change that, so two queries in one request can see different states. `/overview`, the
+  detail view and the check-ins list each come from one statement, so `max_level`, the
+  levels and the streaks agree; the detail view's one statement also gives the habit (a
+  404 when it has no row). The overview's conditions on `check_in` sit in the outer join's `ON`, so a habit
   without check-ins still gets its row.
 
 ### Running
@@ -102,9 +103,10 @@ erDiagram
 - **Feature tests** live in `tests/<feature>/` (packages, so importlib mode names them
   `tests.<feature>.test_*`); helpers, fixtures and the cross-cutting tests stay at the top.
 - **Streak cases as data:** `tests/streak_cases.json` holds the streak rule as cases ("these
-  check-ins and maxLevel, this `date`, this streak"), in the API's camelCase `{date, level}`
-  shape. `test_streaks.py` runs them against `streaks.py`, `overview/test_overview.py` through
-  `/overview`; a standalone watch app's JS copy of the rule runs the same file
+  check-ins and maxLevel, this `date`, this streak and longest streak"), in the API's
+  camelCase `{date, level}` shape. `test_streaks.py` runs them against `streaks.py`,
+  `overview/test_overview.py` through `/overview` and `detail/test_detail.py` through
+  `/habits/{id}/detail`; a standalone watch app's JS copy of the rule runs the same file
   ([0010](../../docs/decisions/0010-streaks-on-the-server-and-in-a-standalone-watch.md)).
 - **Server clock:** the check-in `PUT` gets the server's date from the `server_today`
   dependency; tests override it, never the real clock.
@@ -113,11 +115,12 @@ erDiagram
 
 The app package is `src/habit_tracker_api/`.
 
-- **One package per feature:** `habits/`, `check_ins/`, `overview/`, each with `router.py`
+- **One package per feature:** `habits/`, `check_ins/`, `overview/`, `detail/`, each with `router.py`
   (thin: validates with its `schemas.py` and calls its `service.py`), `service.py` (the rules;
   raises `NotFoundError` or `UnprocessableError`) and `schemas.py`.
 - **Shared at the top:** `models.py` (one metadata for Alembic), `schemas.py` (the `Schema`
-  base, `Problem`), `db.py`, `errors.py`, `config.py`, `streaks.py`.
+  base, `Problem`), `db.py`, `errors.py`, `config.py`, `streaks.py`, and `etag.py` (the
+  views' ETag, the SHA-256 of the body, and the `304` on a matching `If-None-Match`).
 - **Imports go one way:** a feature imports shared modules and, where needed, another
   feature's service (from `habits.service`: `get_habit`, and the `is_active` filter), never
   its router; only `main` imports routers, and it turns those errors, and FastAPI's own, into

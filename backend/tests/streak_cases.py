@@ -17,6 +17,7 @@ class StreakCase(TypedDict):
     maxLevel: int
     checkIns: list[CheckInCase]
     streak: int
+    longestStreak: int
 
 
 def _load() -> list[StreakCase]:

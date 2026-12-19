@@ -47,3 +47,28 @@ def current_streak(check_ins: CheckIns, max_level: int, today: dt.date) -> int:
             break
         day -= dt.timedelta(days=1)
     return streak
+
+
+def longest_streak(check_ins: CheckIns, max_level: int, today: dt.date) -> int:
+    """The longest run of consecutive done days up to today, over all history; 0 without one.
+
+    Never less than current_streak: that run is one of these.
+    """
+    done = sorted(
+        {
+            day
+            for day, level in check_ins
+            if day <= today and capped(level, max_level) >= 1
+        }
+    )
+    longest = run = 0
+    previous: dt.date | None = None
+    for day in done:
+        # The ordinal, not day - 1: date.min has no day before it.
+        consecutive = (
+            previous is not None and day.toordinal() - previous.toordinal() == 1
+        )
+        run = run + 1 if consecutive else 1
+        longest = max(longest, run)
+        previous = day
+    return longest

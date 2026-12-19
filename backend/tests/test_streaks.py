@@ -4,7 +4,12 @@ import datetime as dt
 
 import pytest
 
-from habit_tracker_api.streaks import capped, current_streak, dense_levels
+from habit_tracker_api.streaks import (
+    capped,
+    current_streak,
+    dense_levels,
+    longest_streak,
+)
 from tests.streak_cases import CASE_IDS, STREAK_CASES, StreakCase, case_check_ins
 
 
@@ -15,6 +20,20 @@ def test_streak_case(case: StreakCase) -> None:
     assert (
         current_streak(case_check_ins(case), case["maxLevel"], today) == case["streak"]
     )
+
+
+@pytest.mark.parametrize("case", STREAK_CASES, ids=CASE_IDS)
+def test_longest_streak_case(case: StreakCase) -> None:
+    today = dt.date.fromisoformat(case["date"])
+
+    assert (
+        longest_streak(case_check_ins(case), case["maxLevel"], today)
+        == case["longestStreak"]
+    )
+
+
+def test_longest_streak_on_the_first_date_without_check_in() -> None:
+    assert longest_streak([], 1, dt.date.min) == 0
 
 
 def test_capped() -> None:
