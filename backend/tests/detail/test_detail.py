@@ -207,7 +207,7 @@ def test_detail_old_date_name_is_rejected(client: TestClient, habit: Habit) -> N
 @pytest.mark.parametrize(
     ("habit_id", "query", "status", "detail"),
     [
-        # 404 before the today bound.
+        # 404 before the today bound: with the habit, this query would be a 422.
         (999, "today=2026-12-20&from=2026-12-19&to=2026-12-18", 404, "Habit 999"),
         # The today bound before from-after-to and the range cap.
         (None, "today=2026-12-20&from=2026-12-19&to=2026-12-18", 422, "in the future"),
