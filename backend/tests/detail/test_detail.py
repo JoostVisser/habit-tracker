@@ -12,16 +12,10 @@ from tests.assertions import assert_problem
 from tests.factories import make_check_in, make_habit
 from tests.streak_cases import CASE_IDS, STREAK_CASES, StreakCase, case_check_ins
 
-SERVER_TODAY = dt.date(2026, 12, 18)
 ARCHIVED = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
 Q = "today=2026-12-18&from=2026-12-12&to=2026-12-18"
 
-
-@pytest.fixture(autouse=True)
-def fixed_server_date(client: TestClient) -> None:
-    """The server's UTC date is 2026-12-18."""
-    _ = client  # its teardown clears the override
-    app.dependency_overrides[server_today] = lambda: SERVER_TODAY
+pytestmark = pytest.mark.usefixtures("fixed_server_date")
 
 
 def _url(habit_id: int | str, query: str = Q) -> str:
@@ -177,6 +171,7 @@ def test_detail_range_errors(
 
     assert_problem(response, 422)
     assert response.json()["detail"] == detail
+    assert "errors" not in response.json()
 
 
 def test_detail_today_bound(client: TestClient, habit: Habit) -> None:
@@ -191,7 +186,7 @@ def test_detail_today_bound(client: TestClient, habit: Habit) -> None:
 
     assert_problem(response, 422)
     assert response.json()["detail"] == (
-        "2026-12-20 is in the future (the latest day allowed is 2026-12-19)."
+        "today (2026-12-20) is in the future (the latest day allowed is 2026-12-19)."
     )
 
 

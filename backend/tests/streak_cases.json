@@ -98,7 +98,7 @@
       "longestStreak": 2
     },
     {
-      "name": "check-ins after date are ignored",
+      "name": "check-ins after today are ignored",
       "today": "2026-12-18",
       "maxLevel": 1,
       "checkIns": [
@@ -110,7 +110,7 @@
       "longestStreak": 1
     },
     {
-      "name": "only a check-in after date",
+      "name": "only a check-in after today",
       "today": "2026-12-18",
       "maxLevel": 1,
       "checkIns": [{"date": "2026-12-19", "level": 1}],
@@ -199,7 +199,7 @@
       "longestStreak": 3
     },
     {
-      "name": "longest ignores days after date",
+      "name": "longest ignores days after today",
       "today": "2026-12-10",
       "maxLevel": 1,
       "checkIns": [
