@@ -138,6 +138,13 @@ def test_detail_unknown_habit(client: TestClient, query: str) -> None:
     assert response.json()["detail"] == "Habit 999 not found."
 
 
+def test_detail_unknown_habit_with_star_etag(client: TestClient) -> None:
+    """`*` matches only an existing resource: an unknown habit is a 404, not a 304."""
+    response = client.get(_url(999), headers={"If-None-Match": "*"})
+
+    assert_problem(response, 404)
+
+
 @pytest.mark.parametrize(
     ("query", "detail"),
     [

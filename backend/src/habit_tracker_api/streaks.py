@@ -17,13 +17,13 @@ def capped(level: int, max_level: int) -> int:
 
 
 def dense_levels(
-    check_ins: CheckIns, max_level: int, today: dt.date, days: int
+    check_ins: CheckIns, max_level: int, last: dt.date, days: int
 ) -> list[int]:
-    """The capped levels of the `days` days ending at `today`, oldest first; 0 without a check-in."""
-    first = today - dt.timedelta(days=days - 1)
+    """The capped levels of the `days` days ending at `last`, oldest first; 0 without a check-in."""
+    first = last - dt.timedelta(days=days - 1)
     levels = [0] * days
     for day, level in check_ins:
-        if first <= day <= today:
+        if first <= day <= last:
             levels[(day - first).days] = capped(level, max_level)
     return levels
 
