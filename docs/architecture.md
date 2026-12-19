@@ -78,9 +78,10 @@ JSON is camelCase. Every request carries the device's bearer token.
   A GET is described by its URL alone; no request bodies on GETs.
 - **Errors** are RFC 9457 problem details: `application/problem+json` with `type`, `title`,
   `status` and `detail`; request validation errors add an `errors` list
-  ([0009](decisions/0009-errors-as-problem-details.md)). So one parameter outside its own
-  range (`days`) has `errors`, but a rule over several parameters (the detail view's 366-day
-  range) gives `detail` only.
+  ([0009](decisions/0009-errors-as-problem-details.md)). A value that the parameter's
+  declared type or schema rejects (`days=367`) gives a validation `422` with `errors`; a
+  rule that needs more than that (other parameters, the server date, stored data) gives a
+  problem with `detail` only.
 - **Validation:** `level` above the habit's `maxLevel`, a `day` (or a view's `today`) more
   than one day after the server's UTC date, or a check-in on an archived habit is a `422`.
   A view's `to` may run past `today`. The day bound is loose on purpose: with the 04:00

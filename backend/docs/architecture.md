@@ -98,7 +98,7 @@ erDiagram
 - **No real database:** the suite never uses the developer's `HABITS_DATABASE_URL`; Alembic takes the
   template's URL from `sqlalchemy.url` in its config.
 - **Helpers:** `tests/` is a package; plain helpers are modules imported as `tests.<module>`
-  (`assertions`, `factories`, `migrations`, `streak_cases`), fixtures live in `conftest.py`.
+  (`assertions`, `clock`, `factories`, `migrations`, `streak_cases`), fixtures live in `conftest.py`.
   pytest runs in importlib mode, so test files never import each other or `conftest`.
 - **Feature tests** live in `tests/<feature>/` (packages, so importlib mode names them
   `tests.<feature>.test_*`); helpers, fixtures and the cross-cutting tests stay at the top.
@@ -111,7 +111,7 @@ erDiagram
 - **Server clock:** the check-in `PUT` and the views get the server's date from the
   `clock.server_today` dependency (for the bound on a client's day); tests override it,
   never the real clock, with the `conftest.fixed_server_date` fixture (2026-12-18,
-  `tests.factories.SERVER_TODAY`).
+  `tests.clock.SERVER_TODAY`).
 
 ## Code structure
 

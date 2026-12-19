@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 
 from habit_tracker_api.models import CheckIn, Color, Habit
 from tests.assertions import assert_problem
-from tests.factories import SERVER_TODAY, make_check_in, make_habit
+from tests.clock import SERVER_TODAY
+from tests.factories import make_check_in, make_habit
 
 ARCHIVED = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
 OLD = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)

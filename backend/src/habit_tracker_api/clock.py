@@ -1,3 +1,5 @@
+"""The server's date, and the rules for a client's days and ranges."""
+
 import datetime as dt
 
 from habit_tracker_api.errors import UnprocessableError

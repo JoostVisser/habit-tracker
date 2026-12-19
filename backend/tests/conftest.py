@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from habit_tracker_api.clock import server_today
 from habit_tracker_api.db import create_db_engine, get_engine
 from habit_tracker_api.main import app
-from tests.factories import SERVER_TODAY
+from tests.clock import SERVER_TODAY
 from tests.migrations import alembic_config
 
 

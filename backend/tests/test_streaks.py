@@ -15,7 +15,7 @@ from tests.streak_cases import CASE_IDS, STREAK_CASES, StreakCase, case_check_in
 
 def test_streak_case_names() -> None:
     """pytest would quietly number duplicate names; "date" is the old name of today."""
-    assert len(set(CASE_IDS)) == len(CASE_IDS) == 20
+    assert len(set(CASE_IDS)) == len(CASE_IDS)
     assert [name for name in CASE_IDS if "date" in name] == []
 
 

@@ -4,8 +4,6 @@ from sqlalchemy.orm import Session
 
 from habit_tracker_api.models import CheckIn, Color, Habit
 
-SERVER_TODAY = date(2026, 12, 18)  # the server's UTC date in tests
-
 
 def make_habit(
     session: Session,
