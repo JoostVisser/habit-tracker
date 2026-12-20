@@ -10,8 +10,10 @@ dependencies = [
     "fastapi[standard]>=0.168.1",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "rich>=15.0.0",
     "scalar-fastapi>=1.14.0",
     "sqlalchemy>=2.1.10",
+    "typer>=0.29.3",
 ]
 
 
@@ -25,6 +27,9 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.7",
 ]
+
+[project.scripts]
+habits = "habit_tracker_api.cli:main"
 
 
 [tool.pytest.ini_options]

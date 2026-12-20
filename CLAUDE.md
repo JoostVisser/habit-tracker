@@ -27,6 +27,10 @@ and that module's `docs/` only; skip the other modules.
   - Never rewrite an accepted ADR: supersede it with a new one.
 - **Rules for agents** go in the relevant `CLAUDE.md`.
 
+## Code
+
+Code reads top to bottom: callers first, the helpers they call below them.
+
 ## Build and test
 
 Run `just setup` once (installs the git hooks with prek). Run `just backend check` before pushing.

@@ -7,6 +7,10 @@ from starlette.responses import JSONResponse
 PROBLEM_MEDIA_TYPE = "application/problem+json"
 
 
+class UnauthorizedError(Exception):
+    pass
+
+
 class NotFoundError(Exception):
     pass
 

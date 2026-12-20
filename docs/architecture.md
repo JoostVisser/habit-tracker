@@ -54,7 +54,8 @@ uses, then grow both.
   ETag (a hash of the body), so an unchanged answer is a cheap `304`. SSE may come later,
   with a version number.
 - **Authentication:** a bearer token per device (`Authorization: Bearer <token>`), stored
-  hashed on the server.
+  hashed on the server; a missing or bad token is a `401`
+  ([0011](../backend/docs/decisions/0011-bearer-auth.md)).
 
 ## API
 
@@ -102,7 +103,8 @@ JSON is camelCase. Every request carries the device's bearer token.
   `status=all` lists the active habits, then the archived ones.
   There is no `DELETE`.
 - **No client screen for creating habits yet:** until there is one, FastAPI's `/docs` page
-  is the management UI.
+  is the management UI. It needs a device token in its Authorize field (Scalar's auth
+  field), made with `just backend device-create <name>`.
 
 ## Open design questions
 

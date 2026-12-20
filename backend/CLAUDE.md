@@ -17,7 +17,8 @@ in `docs/architecture.md`, and its decisions are in `docs/decisions/`.
 
 ## Build and test
 
-Commands: `just backend dev|test|fmt|lint|check|migrate|new-migration|migration-status`. `check` is the full
+Commands: `just backend dev|test|fmt|lint|check|migrate|new-migration|migration-status|device-create|device-list|device-revoke`
+(the device recipes run `uv run habits device …` against `HABITS_DATABASE_URL`; run `migrate` first). `check` is the full
 gate (lint, types, migrations applied to a temporary DB and in sync with the models, tests).
 
 - The pre-push hook checks the working tree, not the commits being pushed: uncommitted

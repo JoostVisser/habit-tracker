@@ -51,6 +51,23 @@ new-migration name: _data
 migration-status: _data
     uv run alembic history -i
 
+# Make a device and print its bearer token, once: just device-create panel
+[group('devices')]
+[positional-arguments]
+device-create name: _data
+    uv run habits device create "$1"
+
+# List every device, revoked ones included
+[group('devices')]
+device-list: _data
+    uv run habits device list
+
+# Revoke a device by id or active name; its token gets 401 from then on
+[group('devices')]
+[positional-arguments]
+device-revoke ref: _data
+    uv run habits device revoke "$1"
+
 # SQLite creates the database file, but not its folder
 _data:
     @mkdir -p data

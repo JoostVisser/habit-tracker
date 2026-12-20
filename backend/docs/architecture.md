@@ -42,6 +42,14 @@ erDiagram
         datetime created_at
         datetime updated_at
     }
+    device {
+        int id PK
+        string name "unique among active"
+        string device_token_hash UK
+        datetime created_at
+        datetime updated_at
+        datetime revoked_at "nullable"
+    }
 ```
 
 - **Ids are integers, not UUIDs:** one database and no client creates ids offline, so
@@ -54,6 +62,11 @@ erDiagram
   `PUT` ([0006](../../docs/decisions/0006-check-ins-are-set-levels.md)). Primary key
   `(habit_id, check_in_date)`, with `habit_id` first so it also serves "check-ins of a
   habit between two dates". Plus `level`, `created_at` and `updated_at`.
+- **`device`:** one row per client (the watch, the panel) that may call the API: `id`, `name`,
+  `device_token_hash` (the SHA-256 hex of its token; never the token), `created_at`,
+  `updated_at`, `revoked_at` (nullable: set means revoked; the row stays as history). Names are
+  unique among active devices only (partial unique index `uq_device_name_active`, `WHERE
+  revoked_at IS NULL`); the hash is unique. No link to the other tables.
 - **Constraints:** `CHECK (max_level >= 1)` and `CHECK (level >= 0)`. A SQLite `CHECK`
   can't look at another table, so `level <= max_level` is checked by the API on write;
   reads cap the level instead.
@@ -85,6 +98,30 @@ erDiagram
 - **Backups** must use SQLite's backup API (`sqlite3 db ".backup file"`) or Litestream. A
   plain copy of the database file can miss changes that are still in the `-wal` file.
 
+## Authentication
+
+Every API route needs a device's bearer token
+([0011](decisions/0011-bearer-auth.md)).
+
+- **Tokens:** `ht_` + `secrets.token_urlsafe(32)` (256 random bits), shown once when the device
+  is made (`just backend device-create <name>`) and stored only as a plain SHA-256 hex digest. A
+  random 256-bit token can't be guessed, so a slow, salted hash would add nothing, and a fast,
+  deterministic one lets the lookup be one indexed `WHERE device_token_hash = ? AND revoked_at IS
+  NULL`: no secret is ever compared in Python. `.gitleaks.toml` flags a committed token.
+- **The check:** `device/auth.py`'s `require_device` reads the header with `HTTPBearer(auto_error=False)`
+  and raises `UnauthorizedError` for a missing header, another scheme, an unknown or a revoked
+  token, all with one detail. `main` turns it into a problem+json `401` with `WWW-Authenticate:
+  Bearer`.
+- **Where it applies:** `main` includes every feature router into one protected parent router
+  (`auth_router`, `dependencies=[Depends(require_device)]`), and that into `app`. Only `/docs`
+  and `/openapi.json` sit on `app` itself, open. A new router goes into `auth_router`;
+  `tests/test_auth_coverage.py` fails when a route answers without a token.
+- **OpenAPI:** `HTTPBearer` adds the `HTTPBearer` security scheme (Scalar's Authorize field) and
+  `auth_router` documents the `401` on every protected operation, as a `Problem`.
+- **Devices:** made, listed and revoked from the command line (`cli.py`, a typer app installed
+  as `habits`; `just backend device-create|device-list|device-revoke`), never over HTTP. The CLI
+  uses `HABITS_DATABASE_URL`, so on the server it writes the real database.
+
 ## Tests
 
 - **Migrated schema:** `tests/conftest.py` builds a template database with `alembic upgrade
@@ -94,7 +131,9 @@ erDiagram
   (`foreign_keys`, WAL) are on as in the app.
 - **Overrides:** the app gets its engine from the `get_engine` dependency (built on first
   use and cached, nothing at import). The `client` fixture overrides `get_engine`, so
-  requests and the `session` fixture share the test database.
+  requests and the `session` fixture share the test database. It also makes a device and
+  sends its token on every request, so the real auth check always runs (never overridden);
+  `unauthorized_client` sends none, for the 401 tests.
 - **No real database:** the suite never uses the developer's `HABITS_DATABASE_URL`; Alembic takes the
   template's URL from `sqlalchemy.url` in its config.
 - **Helpers:** `tests/` is a package; plain helpers are modules imported as `tests.<module>`
@@ -120,8 +159,11 @@ The app package is `src/habit_tracker_api/`.
 - **One package per feature:** `habits/`, `check_ins/`, `overview/`, `detail/`, each with `router.py`
   (thin: validates with its `schemas.py` and calls its `service.py`), `service.py` (the rules;
   raises `NotFoundError` or `UnprocessableError`) and `schemas.py`.
+- **`device/`** has no router or schemas (devices aren't managed over HTTP): `service.py` (tokens,
+  create, revoke, list) and `auth.py` (`require_device`, which `main` puts on the protected
+  router). `cli.py`, at the top, is the `habits` command line; it calls `device.service`.
 - **Shared at the top:** `models.py` (one metadata for Alembic), `schemas.py` (the `Schema`
-  base, `Problem`), `db.py`, `errors.py`, `config.py`, `streaks.py`, `clock.py`
+  base, `Problem`), `db.py`, `errors.py` (`UnauthorizedError` too), `config.py`, `streaks.py`, `clock.py`
   (the server's UTC date, the bound on a client's day, the from/to check and `MAX_DAYS`),
   and `etag.py` (the views' ETag, the SHA-256 of the body, the `304` on a matching
   `If-None-Match`, and the `200`/`304` docs both views share).
