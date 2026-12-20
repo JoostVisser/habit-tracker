@@ -1,11 +1,14 @@
 import re
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine
+from sqlalchemy import Engine, update
+from sqlalchemy.orm import Session
 from typer.testing import CliRunner
 
 from habit_tracker_api import cli
+from habit_tracker_api.models import Device
 from tests.assertions import assert_problem
 
 runner = CliRunner()
@@ -82,20 +85,27 @@ def test_create_duplicate_name_is_a_clear_error() -> None:
     assert "Token" not in result.output
 
 
-def test_list_shows_every_device() -> None:
+def test_list_shows_every_device(engine: Engine) -> None:
     _ = create("panel")
     _ = create("watch")
     _ = runner.invoke(cli.app, ["device", "revoke", "watch"])
+    with Session(engine) as session:
+        created_at = datetime(2026, 1, 2, 3, 4, 56, tzinfo=UTC)
+        _ = session.execute(update(Device).values(created_at=created_at))
+        session.commit()
 
     result = runner.invoke(cli.app, ["device", "list"])
 
     assert result.exit_code == 0, result.output
     rows = {
-        cells[1]: cells[2]
+        cells[1]: cells[2:]
         for line in result.output.splitlines()
-        if len(cells := line.replace("│", " ").split()) == 3 and cells[0].isdecimal()
+        if len(cells := [c.strip() for c in line.strip("│").split("│")]) == 4
     }
-    assert rows == {"panel": "False", "watch": "True"}
+    assert rows == {
+        "panel": ["2026-01-02 03:04", "False"],
+        "watch": ["2026-01-02 03:04", "True"],
+    }
     assert "ht_" not in result.output
 
 

@@ -63,10 +63,13 @@ def list_command():
         if not devices:
             console.print("No devices currently found in the database.")
             raise typer.Exit()
-        table = Table("id", "Name", "Revoked")
+        table = Table("id", "Name", "Created", "Revoked")
         for device in devices:
             table.add_row(
-                str(device.id), escape(device.name), str(device.revoked_at is not None)
+                str(device.id),
+                escape(device.name),
+                f"{device.created_at:%Y-%m-%d %H:%M}",
+                str(device.revoked_at is not None),
             )
         console.print(table)
 
