@@ -168,3 +168,18 @@ def test_overview_documents_the_days_range() -> None:
     schema = next(cast(Json, p["schema"]) for p in parameters if p["name"] == "days")
 
     assert (schema["minimum"], schema["maximum"]) == (1, 366)
+
+
+def test_protected_operations_document_bearer_and_401() -> None:
+    spec = app.openapi()
+    schemes = cast(Json, cast(Json, spec["components"])["securitySchemes"])
+    paths = cast(dict[str, dict[str, Json]], spec["paths"])
+
+    assert cast(Json, schemes["HTTPBearer"])["scheme"] == "bearer"
+    for path, operations in paths.items():
+        for method, operation in operations.items():
+            assert operation["security"] == [{"HTTPBearer": []}], (method, path)
+            response = cast(dict[str, Json], operation["responses"])["401"]
+            content = cast(dict[str, Json], response["content"])
+            schema = content["application/problem+json"]["schema"]
+            assert schema == {"$ref": "#/components/schemas/Problem"}, (method, path)

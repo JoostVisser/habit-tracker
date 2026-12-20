@@ -57,7 +57,7 @@ def test_unhandled_error_is_500_problem(
 
     monkeypatch.setattr(service, "list_habits", fail)
     with TestClient(
-        app, raise_server_exceptions=False, headers=client.headers
+        app, raise_server_exceptions=False, headers=dict(client.headers)
     ) as server:
         response = server.get("/habits")
 
