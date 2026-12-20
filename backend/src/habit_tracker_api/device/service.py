@@ -50,7 +50,7 @@ def get_device(session: Session, device_id: int) -> Device:
     """Gets the device by id."""
     device = session.get(Device, device_id)
     if device is None:
-        raise NotFoundError(f"Device {device_id} not found")
+        raise NotFoundError(f"Device {device_id} not found.")
     return device
 
 
@@ -87,7 +87,7 @@ def revoke_device(session: Session, device_id: int) -> Device:
     device = get_device(session, device_id)
 
     if device.revoked_at is not None:
-        raise UnprocessableError(f"Device '{device.name}' has already been revoked")
+        raise UnprocessableError(f"Device '{device.name}' has already been revoked.")
 
     device.revoked_at = datetime.now(UTC)
     session.commit()

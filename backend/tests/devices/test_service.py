@@ -61,7 +61,7 @@ def test_revoking_twice_is_unprocessable(session: Session) -> None:
     device, _ = service.create_device(session, "panel")
     _ = service.revoke_device(session, device.id)
 
-    with pytest.raises(UnprocessableError, match="already been revoked"):
+    with pytest.raises(UnprocessableError, match=r"already been revoked\.$"):
         _ = service.revoke_device(session, device.id)
 
 
@@ -113,7 +113,7 @@ def test_resolve_by_id_or_name(session: Session) -> None:
 def test_resolve_unknown_is_not_found(session: Session) -> None:
     with pytest.raises(NotFoundError, match="No active device named 'nope'"):
         _ = service.resolve_device(session, "nope")
-    with pytest.raises(NotFoundError, match="Device 999 not found"):
+    with pytest.raises(NotFoundError, match=r"Device 999 not found\.$"):
         _ = service.resolve_device(session, "999")
 
 
