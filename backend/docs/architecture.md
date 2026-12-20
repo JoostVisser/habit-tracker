@@ -89,7 +89,7 @@ erDiagram
 ### Running
 
 - **Migrations:** every schema change is an Alembic migration, from the first table on,
-  in `alembic/versions/YYYY/MM/`.
+  in `migrations/versions/YYYY/MM/`.
 - **Local database:** `data/habits.db`, gitignored. It and `.env` resolve from the working
   directory, so commands run from `backend/`; a deployment sets an absolute
   `HABITS_DATABASE_URL`.
