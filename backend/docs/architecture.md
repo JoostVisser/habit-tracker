@@ -113,9 +113,11 @@ Every API route needs a device's bearer token
   token, all with one detail. `main` turns it into a problem+json `401` with `WWW-Authenticate:
   Bearer`.
 - **Where it applies:** `main` includes every feature router into one protected parent router
-  (`auth_router`, `dependencies=[Depends(require_device)]`), and that into `app`. Only `/docs`
-  and `/openapi.json` sit on `app` itself, open. A new router goes into `auth_router`;
+  (`auth_router`, `dependencies=[Depends(require_device)]`), and that into `app`. Only `/docs`,
+  `/openapi.json` and `/health` sit on `app` itself, open. A new router goes into `auth_router`;
   `tests/test_auth_coverage.py` fails when a route answers without a token.
+- **Health:** `GET /health` is liveness only (`{"status": "ok"}`, no database) and is left out of
+  the OpenAPI schema.
 - **OpenAPI:** `HTTPBearer` adds the `HTTPBearer` security scheme (Scalar's Authorize field) and
   `auth_router` documents the `401` on every protected operation, as a `Problem`.
 - **Devices:** made, listed and revoked from the command line (`cli.py`, a typer app installed
