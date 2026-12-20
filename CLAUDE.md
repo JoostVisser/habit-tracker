@@ -29,9 +29,7 @@ and that module's `docs/` only; skip the other modules.
 
 ## Code
 
-Files read top to bottom: what a reader comes for (public functions, routes, tests) first, the
-private helpers they call below. Imports, constants and whatever Python needs defined before use
-(decorator arguments, defaults, base classes) stay on top; pytest fixtures may too.
+Code reads top to bottom: callers first, the helpers they call below them.
 
 ## Build and test
 
