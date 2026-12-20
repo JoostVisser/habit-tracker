@@ -4,6 +4,7 @@ from typing import Annotated
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 from sqlalchemy.orm import Session
 
@@ -21,7 +22,8 @@ device_app = typer.Typer()
 app.add_typer(device_app, name="device")
 
 
-console = Console()
+# No emoji codes or auto-highlighting: device names are shown as typed.
+console = Console(emoji=False, highlight=False)
 
 
 def main():
@@ -38,12 +40,12 @@ def create_command(
         with _session() as session:
             device, token = create_device(session, name)
             console.print(
-                f"[bold green]Success[/bold green]! New token for '{device.name}'."
+                f"[bold green]Success[/bold green]! New token for '{escape(device.name)}'."
             )
             console.print()
-            console.print(f"Device {device.id} ({device.name})")
+            console.print(f"Device {device.id} ({escape(device.name)})")
     except UnprocessableError as exc:
-        console.print(str(exc))
+        console.print(escape(str(exc)))
         raise typer.Exit(1) from exc
     # Plain print: rich would soft-wrap the token in a narrow terminal.
     print(f"Token: {token}")
@@ -64,7 +66,7 @@ def list_command():
         table = Table("id", "Name", "Revoked")
         for device in devices:
             table.add_row(
-                str(device.id), device.name, str(device.revoked_at is not None)
+                str(device.id), escape(device.name), str(device.revoked_at is not None)
             )
         console.print(table)
 
@@ -80,18 +82,18 @@ def revoke_command(
     ],
 ):
     """Revoke a device by id or active name."""
-    console.print(f"Revoking device '{device_ref}'...")
+    console.print(f"Revoking device '{escape(device_ref)}'...")
     try:
         with _session() as session:
             target = resolve_device(session, device_ref)
             _ = revoke_device(session, target.id)
             name = str(target.name)
     except (NotFoundError, UnprocessableError) as exc:
-        console.print(str(exc))
+        console.print(escape(str(exc)))
         raise typer.Exit(1) from exc
 
     console.print(
-        f"[bold green]Success![/bold green] Device '{name}' has been revoked."
+        f"[bold green]Success![/bold green] Device '{escape(name)}' has been revoked."
     )
 
 

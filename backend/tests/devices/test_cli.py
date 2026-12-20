@@ -104,3 +104,22 @@ def test_list_without_devices() -> None:
 
     assert result.exit_code == 0
     assert "No devices" in result.output
+
+
+@pytest.mark.parametrize("name", ["x[/]", "[red]x", "a[b]", ":smile:"])
+def test_names_are_shown_literally_not_as_rich_markup(name: str) -> None:
+    created = runner.invoke(cli.app, ["device", "create", name])
+    assert created.exit_code == 0, created.output
+    assert f"Device 1 ({name})" in created.output
+
+    listed = runner.invoke(cli.app, ["device", "list"])
+    assert listed.exit_code == 0, listed.output
+    assert name in listed.output
+
+    duplicate = runner.invoke(cli.app, ["device", "create", name])
+    assert duplicate.exit_code == 1, duplicate.output
+    assert f"An active device named '{name}' already exists." in duplicate.output
+
+    revoked = runner.invoke(cli.app, ["device", "revoke", name])
+    assert revoked.exit_code == 0, revoked.output
+    assert f"Device '{name}' has been revoked." in revoked.output
