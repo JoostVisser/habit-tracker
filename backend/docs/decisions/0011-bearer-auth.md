@@ -1,4 +1,4 @@
-# 0011: Use bearer tokens for authentication, with sha-256 hash
+# 0011: Use bearer tokens for authentication, with a SHA-256 hash
 
 - Status: accepted
 - Date: 2026-12-19

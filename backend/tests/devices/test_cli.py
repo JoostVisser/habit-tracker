@@ -22,7 +22,9 @@ def create(name: str) -> str:
     assert result.exit_code == 0, result.output
     match = re.search(r"^Token: (ht_\S+)$", result.output, re.MULTILINE)
     assert match, result.output
-    return match.group(1)
+    token = match.group(1)
+    assert result.output.count(token) == 1
+    return token
 
 
 def test_create_prints_a_working_token_once(unauthorized_client: TestClient) -> None:
@@ -45,6 +47,14 @@ def test_revoke_makes_the_token_401(unauthorized_client: TestClient) -> None:
         "/habits", headers={"Authorization": f"Bearer {token}"}
     )
     assert_problem(response, 401)
+
+
+def test_revoke_strips_the_name() -> None:
+    _ = create("panel")
+
+    result = runner.invoke(cli.app, ["device", "revoke", " panel "])
+
+    assert result.exit_code == 0, result.output
 
 
 def test_revoke_unknown_name_is_a_clear_error() -> None:

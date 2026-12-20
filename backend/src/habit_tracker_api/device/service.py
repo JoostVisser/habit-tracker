@@ -73,6 +73,7 @@ def find_device_by_token(session: Session, token: str) -> Device | None:
 
 def resolve_device(session: Session, ref: str) -> Device:
     """A device by numeric id, or by name among active devices."""
+    ref = ref.strip()
     if ref.isdecimal():
         return get_device(session, int(ref))
     device = find_device_by_name(session, ref)
