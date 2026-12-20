@@ -18,6 +18,7 @@ rejected. They stay short and are not rewritten once accepted.
 ### Backend (`backend/docs/decisions/`)
 
 - [0001](../../backend/docs/decisions/0001-fastapi-sqlalchemy-sqlite.md): FastAPI, SQLAlchemy and SQLite. Accepted.
+- [0011](../../backend/docs/decisions/0011-bearer-auth.md): Device bearer tokens (`ht_` + 256 random bits), stored as a plain SHA-256 hash and revoked with `revoked_at`. Accepted.
 
 ### Watch (`watch/docs/decisions/`)
 

@@ -54,7 +54,8 @@ uses, then grow both.
   ETag (a hash of the body), so an unchanged answer is a cheap `304`. SSE may come later,
   with a version number.
 - **Authentication:** a bearer token per device (`Authorization: Bearer <token>`), stored
-  hashed on the server.
+  hashed on the server; a missing or bad token is a `401`
+  ([0011](../backend/docs/decisions/0011-bearer-auth.md)).
 
 ## API
 
