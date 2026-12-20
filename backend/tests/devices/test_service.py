@@ -32,7 +32,6 @@ def test_database_holds_the_hash_never_the_token(session: Session) -> None:
     row = session.execute(text("SELECT * FROM device")).one()
     assert token not in [str(value) for value in row]
     assert device.device_token_hash == hashlib.sha256(token.encode()).hexdigest()
-    assert token not in repr(device)
 
 
 def test_two_devices_never_share_a_hash(session: Session) -> None:

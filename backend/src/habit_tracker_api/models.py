@@ -132,6 +132,8 @@ class Device(TimestampMixin, Base):
     __tablename__: str = "device"
 
     __table_args__: tuple[Index, UniqueConstraint] = (
+        # Unique among active devices only (SQLite partial index), so a revoked
+        # device's name can be reused.
         Index(
             "uq_device_name_active",
             "name",

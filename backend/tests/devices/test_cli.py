@@ -49,6 +49,14 @@ def test_revoke_makes_the_token_401(unauthorized_client: TestClient) -> None:
     assert_problem(response, 401)
 
 
+def test_create_shows_the_stripped_name() -> None:
+    result = runner.invoke(cli.app, ["device", "create", " panel "])
+
+    assert result.exit_code == 0, result.output
+    assert "Device 1 (panel)" in result.output
+    assert " panel " not in result.output
+
+
 def test_revoke_strips_the_name() -> None:
     _ = create("panel")
 
@@ -82,8 +90,12 @@ def test_list_shows_every_device() -> None:
     result = runner.invoke(cli.app, ["device", "list"])
 
     assert result.exit_code == 0, result.output
-    assert "panel" in result.output
-    assert "watch" in result.output
+    rows = {
+        cells[1]: cells[2]
+        for line in result.output.splitlines()
+        if len(cells := line.replace("│", " ").split()) == 3 and cells[0].isdecimal()
+    }
+    assert rows == {"panel": "False", "watch": "True"}
     assert "ht_" not in result.output
 
 

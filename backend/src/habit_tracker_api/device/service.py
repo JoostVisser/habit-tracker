@@ -36,8 +36,8 @@ def create_device(session: Session, name: str) -> tuple[Device, str]:
     try:
         session.commit()
     except IntegrityError as exc:
-        # The partial unique index is the real guard; this catches a race or a
-        # revoked_at NULL check both at once.
+        # The partial unique index is the real guard: this catches a second
+        # active device with this name made between the check above and the commit.
         session.rollback()
         raise UnprocessableError(
             f"An active device named '{name}' already exists."

@@ -34,11 +34,12 @@ def create_command(
     name: Annotated[str, typer.Argument(help="Unique name of the device")],
 ):
     """Creates a new bearer token for given device."""
-    console.print(f"Creating new token for device with name '{name}'")
     try:
         with _session() as session:
             device, token = create_device(session, name)
-            console.print("[bold green]Success[/bold green]!")
+            console.print(
+                f"[bold green]Success[/bold green]! New token for '{device.name}'."
+            )
             console.print()
             console.print(f"Device {device.id} ({device.name})")
     except UnprocessableError as exc:
