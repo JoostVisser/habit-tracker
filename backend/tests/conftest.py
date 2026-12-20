@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from habit_tracker_api.clock import server_today
 from habit_tracker_api.db import create_db_engine, get_engine
+from habit_tracker_api.device.service import create_device
 from habit_tracker_api.main import app
 from tests.clock import SERVER_TODAY
 from tests.migrations import alembic_config
@@ -47,7 +48,17 @@ def session(engine: Engine) -> Iterator[Session]:
 
 
 @pytest.fixture
-def client(engine: Engine) -> Iterator[TestClient]:
+def client(session: Session, engine: Engine) -> Iterator[TestClient]:
+    app.dependency_overrides[get_engine] = lambda: engine
+    _, token = create_device(session, "TestDevice")
+    with TestClient(app) as client:
+        client.headers["Authorization"] = f"Bearer {token}"
+        yield client
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def unauthorized_client(engine: Engine) -> Iterator[TestClient]:
     app.dependency_overrides[get_engine] = lambda: engine
     with TestClient(app) as client:
         yield client
