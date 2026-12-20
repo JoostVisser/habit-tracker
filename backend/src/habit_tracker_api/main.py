@@ -35,7 +35,10 @@ app = FastAPI(
 _ = add_scalar_reference(app, route="/docs")
 
 # All endpoints that require authorization.
-auth_router = APIRouter(dependencies=[Depends(require_device)])
+auth_router = APIRouter(
+    dependencies=[Depends(require_device)],
+    responses={401: {"description": "Missing, unknown or revoked device token."}},
+)
 
 auth_router.include_router(habits.router)
 auth_router.include_router(check_ins.router)

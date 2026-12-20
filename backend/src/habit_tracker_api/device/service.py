@@ -1,9 +1,9 @@
 import hashlib
 import secrets
 from datetime import UTC, datetime
-from sqlite3 import IntegrityError
 
 from sqlalchemy import and_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from habit_tracker_api.errors import NotFoundError, UnprocessableError
@@ -93,9 +93,9 @@ def revoke_device(session: Session, device_id: int) -> Device:
     return device
 
 
-def list_devices(session: Session):
+def list_devices(session: Session) -> list[Device]:
     """Returns all devices, revoked and unrevoked."""
-    return session.scalars(select(Device))
+    return list(session.scalars(select(Device).order_by(Device.id)))
 
 
 def _generate_token() -> tuple[str, str]:

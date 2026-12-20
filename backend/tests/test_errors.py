@@ -49,13 +49,16 @@ def test_openapi_documents_problem(client: TestClient) -> None:
     assert ref == "#/components/schemas/Problem"
 
 
-@pytest.mark.usefixtures("client")  # the test DB
-def test_unhandled_error_is_500_problem(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_unhandled_error_is_500_problem(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     def fail(*_args: object) -> None:
         raise RuntimeError("secret internals")
 
     monkeypatch.setattr(service, "list_habits", fail)
-    with TestClient(app, raise_server_exceptions=False) as server:
+    with TestClient(
+        app, raise_server_exceptions=False, headers=client.headers
+    ) as server:
         response = server.get("/habits")
 
     assert_problem(response, 500)

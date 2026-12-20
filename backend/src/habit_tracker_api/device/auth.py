@@ -8,7 +8,10 @@ from habit_tracker_api.device import service
 from habit_tracker_api.errors import UnauthorizedError
 from habit_tracker_api.models import Device
 
-bearer = HTTPBearer(auto_error=False)
+bearer = HTTPBearer(
+    auto_error=False,
+    description="A device token from `just backend device-create <name>`.",
+)
 
 INVALID = "Invalid or missing device token."
 

@@ -35,12 +35,17 @@ def create_command(
 ):
     """Creates a new bearer token for given device."""
     console.print(f"Creating new token for device with name '{name}'")
-    with _session() as session:
-        device, token = create_device(session, name)
-        console.print("[bold green]Success[/bold green]!")
-        console.print()
-        console.print(f"Device {device.id} ({device.name})")
-        console.print(f"Token: {token}")
+    try:
+        with _session() as session:
+            device, token = create_device(session, name)
+            console.print("[bold green]Success[/bold green]!")
+            console.print()
+            console.print(f"Device {device.id} ({device.name})")
+    except UnprocessableError as exc:
+        console.print(str(exc))
+        raise typer.Exit(1) from exc
+    # Plain print: rich would soft-wrap the token in a narrow terminal.
+    print(f"Token: {token}")
     console.print()
     console.print("Store it now, [bold]it can't ever be shown again.[/bold]")
     console.print("Used for HTTP header authorization:")
@@ -52,7 +57,7 @@ def list_command():
     """List all devices inside the database"""
     with _session() as session:
         devices = list_devices(session)
-        if not any(devices):
+        if not devices:
             console.print("No devices currently found in the database.")
             raise typer.Exit()
         table = Table("id", "Name", "Revoked")
@@ -79,7 +84,6 @@ def revoke_command(
         with _session() as session:
             target = resolve_device(session, device_ref)
             _ = revoke_device(session, target.id)
-            session.commit()
             name = str(target.name)
     except (NotFoundError, UnprocessableError) as exc:
         console.print(str(exc))

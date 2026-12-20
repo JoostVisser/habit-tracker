@@ -29,7 +29,7 @@ dev = [
 ]
 
 [project.scripts]
-cli = "habit_tracker_api.cli:main"
+habits = "habit_tracker_api.cli:main"
 
 
 [tool.pytest.ini_options]
