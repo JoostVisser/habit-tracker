@@ -43,7 +43,7 @@ addopts = ["--import-mode=importlib"]
 # this is typically a path given in POSIX (e.g. forward slashes)
 # format, relative to the token %(here)s which refers to the location of this
 # ini file
-script_location = "%(here)s/alembic"
+script_location = "%(here)s/migrations"
 
 # template used to generate migration file names; The default value is %%(rev)s_%%(slug)s
 # Uncomment the line below if you want the files to be prepended with date and time
@@ -80,7 +80,7 @@ file_template = "%%(year)d/%%(month).2d/%%(day).2d_%%(hour).2d%%(minute).2d_%%(s
 # to <script_location>/versions.  When using multiple version
 # directories, initial revisions must be specified with --version-path.
 # version_locations = [
-#    "%(here)s/alembic/versions",
+#    "%(here)s/migrations/versions",
 #    "%(here)s/foo/bar"
 # ]
 
@@ -112,8 +112,3 @@ options = "format REVISION_SCRIPT_FILENAME"
 # On top of the defaults: sorted imports, modern syntax for our Python version,
 # and common bug patterns.
 extend-select = ["I", "UP", "B"]
-
-[tool.ruff.lint.isort]
-# Our migrations folder is called alembic/ too; without this, Ruff takes the
-# alembic package for our own code and sorts it with the first-party imports.
-known-third-party = ["alembic"]

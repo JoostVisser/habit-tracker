@@ -4,11 +4,10 @@
   "extraPaths": ["backend/src"],
   "pythonVersion": "3.14",
   "executionEnvironments": [
-    // "backend" resolves `tests.*`. It also exposes `backend/alembic/` as a namespace package;
-    // the real library wins, but an __init__.py there would break `from alembic import ...`.
+    // "backend" resolves `tests.*`.
     { "root": "backend/tests", "extraPaths": ["backend/src", "backend"], "reportAny": "none" },
     {
-      "root": "backend/alembic",
+      "root": "backend/migrations",
       "extraPaths": ["backend/src"],
       "reportUnusedCallResult": "none"
     }
