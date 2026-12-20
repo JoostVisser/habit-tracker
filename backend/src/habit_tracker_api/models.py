@@ -8,10 +8,12 @@ from sqlalchemy import (
     Dialect,
     Enum,
     ForeignKey,
+    Index,
     MetaData,
     TypeDecorator,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -129,8 +131,13 @@ class CheckIn(TimestampMixin, Base):
 class Device(TimestampMixin, Base):
     __tablename__: str = "device"
 
-    __table_args__: tuple[UniqueConstraint, UniqueConstraint] = (
-        UniqueConstraint("name"),
+    __table_args__: tuple[Index, UniqueConstraint] = (
+        Index(
+            "uq_device_name_active",
+            "name",
+            unique=True,
+            sqlite_where=text("revoked_at IS NULL"),
+        ),
         UniqueConstraint("device_token_hash"),
     )
 

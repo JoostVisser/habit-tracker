@@ -1,6 +1,6 @@
 from typing import cast
 
-from fastapi import FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from scalar_fastapi import add_scalar_reference
 from starlette.exceptions import HTTPException
@@ -8,9 +8,11 @@ from starlette.responses import JSONResponse
 
 from habit_tracker_api.check_ins import router as check_ins
 from habit_tracker_api.detail import router as detail
+from habit_tracker_api.device.auth import require_device
 from habit_tracker_api.errors import (
     PROBLEM_MEDIA_TYPE,
     NotFoundError,
+    UnauthorizedError,
     UnprocessableError,
     problem,
 )
@@ -32,10 +34,20 @@ app = FastAPI(
 # fastapi-cli always prints `/docs`, so Scalar lives there.
 _ = add_scalar_reference(app, route="/docs")
 
-app.include_router(habits.router)
-app.include_router(check_ins.router)
-app.include_router(overview.router)
-app.include_router(detail.router)
+# All endpoints that require authorization.
+auth_router = APIRouter(dependencies=[Depends(require_device)])
+
+auth_router.include_router(habits.router)
+auth_router.include_router(check_ins.router)
+auth_router.include_router(overview.router)
+auth_router.include_router(detail.router)
+
+app.include_router(auth_router)
+
+
+@app.exception_handler(UnauthorizedError)
+async def unauthorized(_request: Request, exc: UnauthorizedError) -> JSONResponse:
+    return problem(401, str(exc), headers={"WWW-Authenticate": "Bearer"})
 
 
 @app.exception_handler(NotFoundError)
