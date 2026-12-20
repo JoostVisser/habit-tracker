@@ -4,12 +4,10 @@ from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from habit_tracker_api import streaks
-from habit_tracker_api.clock import check_not_future
+from habit_tracker_api.clock import MAX_DAYS, check_not_future, check_range
 from habit_tracker_api.detail.schemas import DetailHabit, DetailStats, HabitDetail
 from habit_tracker_api.errors import NotFoundError, UnprocessableError
 from habit_tracker_api.models import CheckIn, Habit
-
-MAX_DAYS = 366
 
 
 def habit_detail(
@@ -42,9 +40,8 @@ def habit_detail(
     rows = session.execute(query).all()
     if not rows:
         raise NotFoundError(f"Habit {habit_id} not found.")
-    check_not_future(today, server_today)
-    if start > end:
-        raise UnprocessableError(f"from ({start}) is after to ({end}).")
+    check_not_future(today, server_today, "today")
+    check_range(start, end)
     # Checked before dense_levels, which would build a list of every day asked.
     days = (end - start).days + 1
     if days > MAX_DAYS:

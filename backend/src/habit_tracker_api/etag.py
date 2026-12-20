@@ -1,4 +1,5 @@
-"""ETags for the views: the SHA-256 of the exact body, and a 304 while it still matches."""
+"""ETags for the views: the SHA-256 of the exact body, a 304 while it still matches, and
+the docs of both."""
 
 import hashlib
 
@@ -9,6 +10,15 @@ ETAG_HEADER = {
         "description": "A hash of the body; send it back in If-None-Match.",
         "schema": {"type": "string"},
     }
+}
+
+# The 200 and 304 of a view's `responses`.
+VIEW_RESPONSES: dict[int | str, dict[str, object]] = {
+    200: {"headers": ETAG_HEADER},
+    304: {
+        "description": "Not modified: the ETag in If-None-Match still matches.",
+        "headers": ETAG_HEADER,
+    },
 }
 
 
