@@ -8,14 +8,6 @@ from tests.assertions import assert_problem
 DETAIL = "Invalid or missing device token."
 
 
-def assert_unauthorized(client: TestClient, headers: dict[str, str]) -> None:
-    response = client.get("/habits", headers=headers)
-
-    assert_problem(response, 401)
-    assert response.headers["www-authenticate"] == "Bearer"
-    assert response.json()["detail"] == DETAIL
-
-
 def test_no_header_is_401(unauthorized_client: TestClient) -> None:
     assert_unauthorized(unauthorized_client, {})
 
@@ -52,3 +44,11 @@ def test_valid_token_is_accepted(
     )
 
     assert response.status_code == 200
+
+
+def assert_unauthorized(client: TestClient, headers: dict[str, str]) -> None:
+    response = client.get("/habits", headers=headers)
+
+    assert_problem(response, 401)
+    assert response.headers["www-authenticate"] == "Bearer"
+    assert response.json()["detail"] == DETAIL

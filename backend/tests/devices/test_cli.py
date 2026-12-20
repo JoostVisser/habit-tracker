@@ -20,16 +20,6 @@ def test_engine(engine: Engine, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cli, "get_engine", lambda: engine)
 
 
-def create(name: str) -> str:
-    result = runner.invoke(cli.app, ["device", "create", name])
-    assert result.exit_code == 0, result.output
-    match = re.search(r"^Token: (ht_\S+)$", result.output, re.MULTILINE)
-    assert match, result.output
-    token = match.group(1)
-    assert result.output.count(token) == 1
-    return token
-
-
 def test_create_prints_a_working_token_once(unauthorized_client: TestClient) -> None:
     token = create("panel")
 
@@ -133,3 +123,13 @@ def test_names_are_shown_literally_not_as_rich_markup(name: str) -> None:
     revoked = runner.invoke(cli.app, ["device", "revoke", name])
     assert revoked.exit_code == 0, revoked.output
     assert f"Device '{name}' has been revoked." in revoked.output
+
+
+def create(name: str) -> str:
+    result = runner.invoke(cli.app, ["device", "create", name])
+    assert result.exit_code == 0, result.output
+    match = re.search(r"^Token: (ht_\S+)$", result.output, re.MULTILINE)
+    assert match, result.output
+    token = match.group(1)
+    assert result.output.count(token) == 1
+    return token

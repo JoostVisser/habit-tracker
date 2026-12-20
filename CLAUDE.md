@@ -27,6 +27,12 @@ and that module's `docs/` only; skip the other modules.
   - Never rewrite an accepted ADR: supersede it with a new one.
 - **Rules for agents** go in the relevant `CLAUDE.md`.
 
+## Code
+
+Files read top to bottom: what a reader comes for (public functions, routes, tests) first, the
+private helpers they call below. Imports, constants and whatever Python needs defined before use
+(decorator arguments, defaults, base classes) stay on top; pytest fixtures may too.
+
 ## Build and test
 
 Run `just setup` once (installs the git hooks with prek). Run `just backend check` before pushing.
