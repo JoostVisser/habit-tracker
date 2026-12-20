@@ -48,6 +48,12 @@ auth_router.include_router(detail.router)
 app.include_router(auth_router)
 
 
+# Open, like /docs: for health checks by the server, the Pi or a monitor. No database.
+@app.get("/health", include_in_schema=False)
+async def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
 @app.exception_handler(UnauthorizedError)
 async def unauthorized(_request: Request, exc: UnauthorizedError) -> JSONResponse:
     return problem(401, str(exc), headers={"WWW-Authenticate": "Bearer"})

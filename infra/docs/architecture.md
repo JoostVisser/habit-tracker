@@ -8,6 +8,9 @@
   requests to the backend ([0003](../../docs/decisions/0003-panel-via-raspberry-pi.md)).
   It does that either as a reverse proxy or as a Tailscale subnet router; still open.
 
+The backend answers `GET /health` (200, `{"status": "ok"}`) without a token, for a host or Pi
+health check.
+
 ## Paths to the backend
 
 - Watch: Pebble ─BT→ phone (Tailscale) → server

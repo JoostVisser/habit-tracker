@@ -10,7 +10,7 @@ from starlette.routing import BaseRoute, Route
 from habit_tracker_api.main import app
 from tests.assertions import assert_problem
 
-OPEN = {"/docs", "/openapi.json"}
+OPEN = {"/docs", "/openapi.json", "/health"}
 
 
 def test_top_level_routes_are_only_the_open_ones() -> None:
