@@ -27,7 +27,7 @@ def test_health_is_ok_with_a_valid_token(client: TestClient) -> None:
 
 
 @pytest.mark.usefixtures("no_database")
-def test_health_is_ok_without_a_database(unauthorized_client: TestClient) -> None:
+def test_health_needs_no_database_dependency(unauthorized_client: TestClient) -> None:
     assert_ok(unauthorized_client.get("/health"))
 
 
@@ -39,7 +39,10 @@ def test_post_is_405_problem(unauthorized_client: TestClient) -> None:
 
 
 def test_head_is_405(unauthorized_client: TestClient) -> None:
-    assert unauthorized_client.head("/health").status_code == 405
+    response = unauthorized_client.head("/health")
+
+    assert response.status_code == 405
+    assert response.headers["allow"] == "GET"
 
 
 def test_health_is_not_in_the_openapi_schema() -> None:
@@ -54,7 +57,10 @@ def assert_ok(response: Response) -> None:
 
 @pytest.fixture
 def no_database(unauthorized_client: TestClient) -> Iterator[None]:
-    """Asking for the engine fails; `unauthorized_client` set up first, so this wins."""
+    """Asking for the engine fails, so a database dependency added to the route shows.
+
+    `unauthorized_client` is set up first, so this override wins.
+    """
     _ = unauthorized_client  # its teardown clears the override
     app.dependency_overrides[get_engine] = raise_no_database
     yield
