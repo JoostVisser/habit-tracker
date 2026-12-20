@@ -35,7 +35,7 @@ def _operations() -> list[tuple[str, str]]:
             (method, route.path)
             for route in _api_routes(app.routes)
             if route.path not in OPEN
-            for method in route.methods - {"HEAD"}
+            for method in set[str](route.methods or ()) - {"HEAD"}
         }
     )
 
