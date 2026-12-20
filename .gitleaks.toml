@@ -5,5 +5,5 @@ useDefault = true
 [[rules]]
 id = "habit-tracker-device-token"
 description = "Habit tracker device bearer token"
-regex = '''\bht_[A-Za-z0-9_-]{43}\b'''
+regex = '''\bht_[A-Za-z0-9_-]{43}(?:[^A-Za-z0-9_-]|$)'''
 keywords = ["ht_"]
