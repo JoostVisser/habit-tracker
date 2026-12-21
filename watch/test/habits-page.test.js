@@ -100,6 +100,40 @@ test('two habits removed and two added in one save all reach the message', () =>
   assert.deepEqual(shown(open(names)), [1, 2, 4, 5, 6, 7]); // reopened
 });
 
+test('page: Remove asks once more; a tap elsewhere takes the question back', () => {
+  const env = fakePage(SEED_NAMES);
+  env.tap('Remove0');
+  assert.equal(env.items.Remove0.get(), 'Remove, with its history?');
+  assert.equal(env.isHidden(0), false);
+  env.tap('Heading3');
+  assert.equal(env.items.Remove0.get(), 'Remove habit');
+  env.tap('Remove0');
+  env.tap('Remove0');
+  assert.equal(env.isHidden(0), true);
+});
+
+test('page: submit writes the names to save into the fields before Clay reads them', () => {
+  const env = fakePage(SEED_NAMES);
+  env.tap('Remove0');
+  env.tap('Remove0');
+  env.items['Name[1]'].set('');
+  env.tap('AddHabit');
+  env.items['Name[6]'].set('Swim');
+  assert.equal(env.items['Name[0]'].get(), 'Read'); // nothing changes until Save
+  env.submit();
+  assert.deepEqual(SEED_NAMES.map((_, i) => env.items[`Name[${i}]`].get()),
+    ['', 'Meditate', 'Stretch', 'Journal', 'No social media', 'Water', 'Swim', '']);
+});
+
+test('page: Add gives way to a line at eight habits', () => {
+  const env = fakePage(SEED_NAMES);
+  assert.deepEqual([env.items.AddHabit.hidden, env.items.AddNote.hidden], [false, true]);
+  env.tap('AddHabit');
+  env.tap('AddHabit');
+  assert.deepEqual([env.items.AddHabit.hidden, env.items.AddNote.hidden], [true, false]);
+  assert.equal(env.items.AddNote.get(), 'Eight habits is the most.');
+});
+
 test('the sources copied into the page survive Clay\'s String.replace', () => {
   for (const fn of [page.habitsPage, page.createHabitSlots]) {
     assert.doesNotMatch(fn.toString(), /\$[$&`'"]/);
@@ -109,6 +143,74 @@ test('the sources copied into the page survive Clay\'s String.replace', () => {
 // The page opened on names the watch has too.
 function open(names) {
   return createHabitSlots(names, names.map((name) => name !== ''));
+}
+
+// habitsPage run from its source on stand-ins for Clay's items and the document. tap() calls the
+// document's capture handlers, then the item's own.
+function fakePage(names) {
+  const items = {};
+  const documentHandlers = { click: [], submit: [] };
+  const sections = names.map(() => fakeElement());
+  names.forEach((name, i) => {
+    items[`Heading${i}`] = fakeItem('', sections[i]);
+    items[`Name[${i}]`] = fakeItem(name, sections[i]);
+    items[`Remove${i}`] = fakeItem('', sections[i]);
+  });
+  items.AddHabit = fakeItem('Add habit');
+  items.AddNote = fakeItem('');
+  const document = {
+    addEventListener(type, handler, capture) {
+      assert.equal(capture, true);
+      documentHandlers[type].push(handler);
+    }
+  };
+  const clayConfig = {
+    EVENTS: { AFTER_BUILD: 'AFTER_BUILD' },
+    meta: { userData: { createHabitSlots, usedSlots: names.map((name) => name !== '') } },
+    getItemById: (id) => items[id],
+    getItemByMessageKey: (key) => items[key],
+    on: (event, handler) => handler()
+  };
+  new Function('document', `return ${page.habitsPage.toString()}`)(document).call(clayConfig);
+  return {
+    items,
+    tap(id) {
+      documentHandlers.click.forEach((handler) => handler({ target: items[id].$element[0] }));
+      items[id].handlers.forEach((handler) => handler());
+    },
+    submit: () => documentHandlers.submit.forEach((handler) => handler()),
+    isHidden: (i) => sections[i].classes.has('hide')
+  };
+}
+
+function fakeItem(value, parentNode) {
+  const element = fakeElement(parentNode);
+  const item = {
+    hidden: false,
+    handlers: [],
+    $element: [element],
+    $manipulatorTarget: [element],
+    get: () => value,
+    set: (v) => { value = v; },
+    on: (event, handler) => item.handlers.push(handler),
+    hide: () => { item.hidden = true; },
+    show: () => { item.hidden = false; }
+  };
+  return item;
+}
+
+function fakeElement(parentNode) {
+  const classes = new Set();
+  const element = {
+    parentNode,
+    classes,
+    classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) },
+    contains: (other) => other === element,
+    addEventListener() {},
+    focus() {},
+    scrollIntoView() {}
+  };
+  return element;
 }
 
 function shown(slots) {

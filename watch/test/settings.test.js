@@ -177,6 +177,16 @@ test('usedSlots: the seed habits before any save, also when the stored value is 
   assert.deepEqual(usedSlots(env.storage), seed);
 });
 
+test('usedSlots: after an older build\'s save every slot counts as used until an ack', () => {
+  const env = fakeEnv([false, false, false, true]);
+  env.storage.setItem('clay-settings', '{"Name[6]":"Swim"}');
+  env.sender.save({ 10006: '', 10024: 1 });
+  env.run();
+  assert.equal(usedSlots(env.storage)[6], true); // Swim may still be on the watch
+  env.sender.resendPending();
+  assert.equal(usedSlots(env.storage)[6], false);
+});
+
 test('usedSlots: an emptied slot stays used until the watch acknowledges it', () => {
   const env = fakeEnv([false, false, false, true]);
   env.sender.save({ 10000: '', 10024: 1 });

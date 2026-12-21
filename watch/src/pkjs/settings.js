@@ -23,6 +23,7 @@ var NAME_MAX_BYTES = 48; // UTF-8, as the watch stores it
 var FORMAT = 1;
 var PENDING_KEY = 'habitz-pending';
 var USED_KEY = 'habitz-used-slots';
+var CLAY_KEY = 'clay-settings'; // where Clay keeps the last saved values
 var TRIES = 3;
 var RETRY_MS = 1000;
 
@@ -62,7 +63,8 @@ function sentNames(msg, keys) {
 }
 
 // Per slot, whether the watch may hold a habit there: it was named in the last save the watch
-// acknowledged, or in one sent since. Before any save the watch has the seed habits.
+// acknowledged, or in one sent since. Before any save the watch has the seed habits; after a
+// save without a record (an older build made it), any slot may be used.
 function usedSlots(storage) {
   try {
     var used = JSON.parse(storage.getItem(USED_KEY));
@@ -70,7 +72,8 @@ function usedSlots(storage) {
   } catch (e) {
     // Unreadable: as if never stored.
   }
-  return SEED.map(function (habit) { return habit.name !== ''; });
+  var saved = storage.getItem(CLAY_KEY) !== null;
+  return SEED.map(function (habit) { return saved || habit.name !== ''; });
 }
 
 // send(msg, onAck, onNack): Pebble.sendAppMessage. schedule(fn, ms): setTimeout.

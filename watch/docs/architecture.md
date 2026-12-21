@@ -39,7 +39,8 @@ Underneath are eight fixed slots, in the watch's order; the page hides the empty
   when its name changes, so Add only takes slots that were empty when the page opened and are
   empty on the watch too. The phone tracks the second in its localStorage
   (`habitz-used-slots`): a slot counts as used from the first send that names it, and as empty
-  once the watch acknowledges a save without it. When only removed slots are left, the page
+  once the watch acknowledges a save without it. (A watch that is reset and reseeds itself is
+  not noticed until the next save.) When only removed slots are left, the page
   says to save first.
 - **An emptied name removes nothing:** the habit keeps its old name, and a new habit without a
   name is not added.
