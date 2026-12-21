@@ -39,9 +39,14 @@ Underneath are eight fixed slots, in the watch's order; the page hides the empty
   when its name changes, so Add only takes slots that were empty when the page opened and are
   empty on the watch too. The phone tracks the second in its localStorage
   (`habitz-used-slots`): a slot counts as used from the first send that names it, and as empty
-  once the watch acknowledges a save without it. (A watch that is reset and reseeds itself is
-  not noticed until the next save.) When only removed slots are left, the page
-  says to save first.
+  once the watch acknowledges a save without it. When only
+  removed slots are left, the page says to save first. Two cases the phone can't see, until
+  the next acknowledged save:
+  - The watch is reset and reseeds itself: a slot the phone knows as empty holds a sample
+    habit again.
+  - The phone's localStorage is lost (the Pebble app reinstalled): the page starts from the
+    sample habits, so slots 7 and 8 count as empty. A habit added there inherits the history
+    of one the watch still holds.
 - **An emptied name removes nothing:** the habit keeps its old name, and a new habit without a
   name is not added.
 
