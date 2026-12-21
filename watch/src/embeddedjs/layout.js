@@ -79,7 +79,7 @@ export function restLayout(count, sel) {
 }
 
 export function newFrame() {
-	return { count: 0, large: false, titleY: 0, dateY: 0, titleVisible: false, dateVisible: false, up: -1, down: -1, rows: [] };
+	return { count: 0, large: false, titleY: 0, dateY: 0, headerBottom: 0, titleVisible: false, dateVisible: false, up: -1, down: -1, rows: [] };
 }
 
 // Fills `frame` with the picture at eased progress p from layout a to b. Rows are matched by
@@ -90,6 +90,7 @@ export function blend(frame, a, b, p) {
 	frame.large = shown.large;
 	frame.titleY = mix(a.titleY, b.titleY, p);
 	frame.dateY = mix(a.dateY, b.dateY, p);
+	frame.headerBottom = shown.headerBottom;
 	// The header's lines go once the circle is too narrow for them.
 	frame.titleVisible = frame.titleY >= 15;
 	frame.dateVisible = frame.dateY >= 16;
