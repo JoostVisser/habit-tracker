@@ -66,16 +66,37 @@ Hold Select for less than 2 s to open it. Up and Down pick the option, Select st
 values, Back closes it. The choices are stored in the meta record; Reset brings back the defaults,
 the first value of each option.
 
-Joost has tried three rounds on the watch, and this is the fourth. The three settled the title (Silkscreen 32), the half marker (left
-half) and the day letters (never dimmed), and left two whole looks and two dot sizes to compare:
+This is the fifth round. The first three, on the watch, settled the title's size (Silkscreen 32), the
+half marker (left half) and the day letters (never dimmed); the fourth left two whole looks and two
+dot sizes to compare. This one adds what stands above the list:
 
+- **Header: Date** (default): the date alone, in the look's font, centred above the list.
+- **Header: Dots:** a 12 px dot per habit in its colour, with today's level; no title, no date.
+- **Header: Small title:** the small title and date from the start with five habits or more. A
+  shorter list keeps the large ones.
+- **Header: Large title:** as before: large title and date, small ones once the list scrolls.
 - **Look: Gothic** (default): names Gothic 18 Bold; streak, date and day letters Gothic 14 Bold.
   All system fonts.
 - **Look: Barlow:** names Barlow Semi Condensed SemiBold 16, Bold 16 in the selected row; streak
   Bold 16; date and day letters Bold 14.
 - **Dots:** 10 / 12 (default) or 10 / 14 (past days / today, in a collapsed row).
 
-The screenshots are taken by `take-tuning` and put on one sheet by `contact-sheet`:
+The headers, taken by `take-headers` and put on one sheet by `contact-sheet-headers`:
+
+![](tuning/header-contact-sheet.png)
+
+- With Date, Dots and Small title the first row starts at 46 px instead of 78, so five habits are
+  whole on the opening screen instead of four.
+- With Date and Dots a list of four or fewer is centred together with its small header: the first row
+  starts at 62 px with four habits, 110 px with one. Selecting the last of four scrolls the list 10 px,
+  to keep the row in the safe band.
+- The dots are 8 px apart up to seven habits and 4 px apart with eight, where the outer two would
+  otherwise cross the edge circle. They stay 12 px, whatever the Dots option.
+- The date and the dots scroll away with the list, cut to the edge circle like the rows.
+- Without habits the title and the date show, whatever the option.
+
+The two looks and dot sizes, under the large title, taken by `take-tuning` and put on one sheet by
+`contact-sheet`:
 
 ![](tuning/contact-sheet.png)
 
@@ -88,12 +109,13 @@ The screenshots are taken by `take-tuning` and put on one sheet by `contact-shee
   with every larger streak of the first round (seen with Barlow Bold 16; not rechecked here).
 - The empty list's hint and "Not saved" are still Silkscreen 12, and the overlay's own line Gothic
   18 Bold, in both looks.
-- Meta's second byte holds the look version, now 5. A look stored by an earlier build is dropped for
+- Meta's second byte holds the look version, now 6. A look stored by an earlier build is dropped for
   the defaults; the habits and check-ins stay (host test).
 - The two shots of a long name beside a long streak come from a throwaway build with a year of
   check-ins for the third habit.
-- S1 on the emulator, Gothic look: gap 34 / 36 ms, draw 3 / 7 ms, nothing dropped; heap low
-  107,924 B (98.5 % of 109,600 B); resources 33,342 B.
+- S1 on the emulator, Gothic look, this round (Date header) beside the one before (large title): gap
+  34 / 37 ms and 34 / 36, draw 3 / 6 ms and 3 / 7, nothing dropped in either; heap low 107,388 B
+  (98.5 % of 109,064 B) and 107,924 B (98.5 % of 109,600 B); resources 33,342 B in both.
 
 ## What was hard
 

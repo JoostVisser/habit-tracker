@@ -208,7 +208,7 @@ static bool move_selection(int step, bool demo, Stopwatch pressed) {
   if (selected < 0 || selected >= s_overview.count) return false;
   end_tween(true);
   s_selected = selected;
-  s_to = layout_at_rest(s_overview.count, selected);
+  s_to = layout_at_rest(s_overview.count, selected, s_store.look);
   begin_tween(MOVING, step > 0 ? TWEEN_DOWN : TWEEN_UP, demo, pressed);
   return true;
 }
@@ -230,11 +230,12 @@ static void tune(ButtonId button) {
     s_store.look[s_option] = look_next(s_option, s_store.look[s_option]);
     draw_set_look(s_store.look);
     check_saved(persist_save_meta(&s_store));
+    show_at_rest(); // the header moves the list
   } else {
     int step = button == BUTTON_ID_DOWN ? 1 : LOOK_OPTIONS - 1;
     s_option = (LookOption)((s_option + step) % LOOK_OPTIONS);
+    layer_mark_dirty(s_list);
   }
-  layer_mark_dirty(s_list);
 }
 
 static void show_tuning(bool open) {
@@ -308,7 +309,7 @@ static void next_frame(void *data) {
 }
 
 static void show_at_rest(void) {
-  s_to = layout_at_rest(s_overview.count, s_selected);
+  s_to = layout_at_rest(s_overview.count, s_selected, s_store.look);
   s_from = s_to;
   layer_mark_dirty(s_list);
 }

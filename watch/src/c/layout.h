@@ -34,6 +34,7 @@ typedef struct {
   bool large_header;
   int16_t title_y; // text box tops
   int16_t date_y;
+  int16_t dots_y; // the header's dots
   int16_t first_top;    // the first row's top, before `push`
   int16_t push[SLOTS];  // extra distance that takes a hidden row outside the circle
   int8_t hidden_above;  // the hidden row nearest to the top edge, or NO_ROW
@@ -64,8 +65,11 @@ typedef struct {
 
 typedef struct {
   int count;
+  bool title; // the header shows it, and so for the date
+  bool date;
   bool large_header;
   bool header_scrolling; // it is on its way out, behind the edge
+  Marker header_dots[SLOTS]; // by habit
   int16_t title_baseline;
   int16_t date_baseline;
   int16_t hint_y; // the text of an empty list
@@ -74,9 +78,10 @@ typedef struct {
   int8_t hidden_below;
 } Frame;
 
-Layout layout_at_rest(int count, int selected);
+// `look` holds a value per LookOption.
+Layout layout_at_rest(int count, int selected, const uint8_t *look);
 // The frame at `progress` (0 to PROGRESS_ONE, eased) from one layout to another with the same
-// count. What can't be interpolated switches halfway. `look` holds a value per LookOption.
+// count and look. What can't be interpolated switches halfway.
 void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t progress,
                   const uint8_t *look);
 // Ease-in-out cubic of elapsed / duration, 0 to PROGRESS_ONE.

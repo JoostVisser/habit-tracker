@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#define VALUES_MAX 2
+#define VALUES_MAX 4
 
 typedef struct {
   const char *name;
@@ -11,6 +11,7 @@ typedef struct {
 } Option;
 
 static const Option OPTIONS[LOOK_OPTIONS] = {
+    [LOOK_HEADER] = {"Header: ", HEADER_VALUES, {"Date", "Dots", "Small title", "Large title"}},
     [LOOK_FONTS] = {"Look: ", FONTS_VALUES, {"Gothic", "Barlow"}},
     [LOOK_DOTS] = {"Dots: ", DOTS_VALUES, {"10 / 12", "10 / 14"}},
 };

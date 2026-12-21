@@ -12,7 +12,7 @@ static const Glyphs NAMES[FONTS_VALUES] = {[FONTS_GOTHIC] = {11, 4}, [FONTS_BARL
 static const Glyphs STREAK = {11, 4};
 static const Glyphs LETTERS[FONTS_VALUES] = {[FONTS_GOTHIC] = {9, 0}, [FONTS_BARLOW] = {11, 0}};
 #define LETTER_HALF_WIDTH 7 // of the widest day letter
-static const uint8_t DEFAULT[LOOK_OPTIONS] = {0};
+static const uint8_t LARGE_TITLE[LOOK_OPTIONS] = {[LOOK_HEADER] = HEADER_LARGE_TITLE};
 
 static bool in_circle(int x, int y) {
   int dx = x - CENTER, dy = y - CENTER;
@@ -135,7 +135,7 @@ static void check_moves(int count, const uint8_t *look) {
   for (int a = 0; a < count; a++) {
     for (int b = a - 1; b <= a + 1; b += 2) {
       if (b < 0 || b >= count) continue;
-      Layout from = layout_at_rest(count, a), to = layout_at_rest(count, b);
+      Layout from = layout_at_rest(count, a, look), to = layout_at_rest(count, b, look);
       Frame frame;
       for (int s = 0; s < 5; s++) {
         layout_frame(&frame, &from, &to, steps[s], look);
@@ -151,16 +151,16 @@ static void check_moves(int count, const uint8_t *look) {
   }
 }
 
-static Frame rest_frame(int count, int selected) {
-  Layout layout = layout_at_rest(count, selected);
+static Frame rest_frame(int count, int selected, const uint8_t *look) {
+  Layout layout = layout_at_rest(count, selected, look);
   Frame frame;
-  layout_frame(&frame, &layout, &layout, PROGRESS_ONE, DEFAULT);
+  layout_frame(&frame, &layout, &layout, PROGRESS_ONE, look);
   return frame;
 }
 
 // The canvas's numbers for its six sample habits.
 static void check_canvas_positions(void) {
-  Frame f = rest_frame(6, 0);
+  Frame f = rest_frame(6, 0, LARGE_TITLE);
   CHECK(f.large_header);
   CHECK_INT(f.rows[0].top, 78);
   CHECK_INT(f.rows[1].top, 148);
@@ -169,30 +169,30 @@ static void check_canvas_positions(void) {
   CHECK_INT(f.hidden_above, NO_ROW);
   CHECK_INT(f.hidden_below, 4);
 
-  f = rest_frame(6, 2);
+  f = rest_frame(6, 2, LARGE_TITLE);
   CHECK(f.large_header);
   CHECK_INT(f.rows[2].top, 142);
 
-  f = rest_frame(6, 3); // the small header, not scrolled yet
+  f = rest_frame(6, 3, LARGE_TITLE); // the small header, not scrolled yet
   CHECK(!f.large_header);
   CHECK_INT(f.rows[0].top, 46);
   CHECK_INT(f.rows[3].top, 142);
   CHECK_INT(f.rows[4].bottom, 240);
 
-  f = rest_frame(6, 4); // scrolled: the header is gone, the next row whole
+  f = rest_frame(6, 4, LARGE_TITLE); // scrolled: the header is gone, the next row whole
   CHECK_INT(f.rows[0].top, 14);
   CHECK_INT(f.rows[5].bottom, 240);
   CHECK_INT(f.hidden_above, NO_ROW);
   CHECK(f.date_baseline <= CENTER - EDGE_RADIUS);
 
-  f = rest_frame(6, 5);
+  f = rest_frame(6, 5, LARGE_TITLE);
   CHECK_INT(f.rows[5].top, 148);
   CHECK(!f.rows[0].shown);
   CHECK_INT(f.hidden_above, 0);
   CHECK_INT(f.hidden_below, NO_ROW);
 
   // The dots of a collapsed row: 10, 10 and 12 px, 4 px apart, ending 7 px from the edge.
-  f = rest_frame(6, 0);
+  f = rest_frame(6, 0, LARGE_TITLE);
   const Marker *m = f.rows[1].markers;
   CHECK(!m[3].shown && m[4].shown);
   CHECK_INT(m[4].size, 10);
@@ -202,31 +202,127 @@ static void check_canvas_positions(void) {
   CHECK_INT(m[6].left + 12, CENTER + half_width(162 + 5, EDGE_RADIUS) - 7);
 }
 
-// The title and the date fit the circle at rest, clear of each other and of the first row.
+// The first row's top on the opening screen, per header and number of habits.
+static void check_opening_rows(void) {
+  static const int TOPS[HEADER_VALUES][SLOTS] = {
+      [HEADER_DATE] = {110, 94, 78, 62, 46, 46, 46, 46},
+      [HEADER_DOTS] = {110, 94, 78, 62, 46, 46, 46, 46},
+      [HEADER_SMALL_TITLE] = {134, 118, 102, 78, 46, 46, 46, 46},
+      [HEADER_LARGE_TITLE] = {134, 118, 102, 78, 78, 78, 78, 78},
+  };
+  for (int header = 0; header < HEADER_VALUES; header++) {
+    const uint8_t look[LOOK_OPTIONS] = {[LOOK_HEADER] = (uint8_t)header};
+    for (int count = 1; count <= SLOTS; count++) {
+      Frame f = rest_frame(count, 0, look);
+      CHECK_INT(f.rows[0].top, TOPS[header][count - 1]);
+      int whole = 0;
+      for (int i = 0; i < count; i++) whole += f.rows[i].shown;
+      int fit = header == HEADER_LARGE_TITLE ? 4 : 5;
+      CHECK_INT(whole, count < fit ? count : fit);
+      CHECK_INT(f.hidden_below, count > fit ? fit : NO_ROW);
+      CHECK(f.rows[whole - 1].bottom <= 240);
+    }
+  }
+}
+
+static void check_header_dots(const Frame *f, bool at_rest) {
+  int gap = f->count == 8 ? 4 : 8;
+  for (int i = 0; i < SLOTS; i++) {
+    const Marker *m = &f->header_dots[i];
+    CHECK_INT(m->shown, i < f->count);
+    if (!m->shown) continue;
+    CHECK_INT(m->size, 12);
+    CHECK_INT(m->top, f->header_dots[0].top);
+    if (i > 0) CHECK_INT(m->left - (f->header_dots[i - 1].left + 12), gap);
+    bool visible = m->top + m->size > CENTER - EDGE_RADIUS;
+    if (visible) CHECK(f->rows[0].top - (m->top + m->size) >= (at_rest ? 10 : 1));
+    // The whole disc, not its box: the corners are empty.
+    int dx = 2 * m->left + 12 - 2 * CENTER, dy = 2 * m->top + 12 - 2 * CENTER;
+    int reach = 2 * EDGE_RADIUS - 12;
+    if (at_rest) CHECK(dx * dx + dy * dy <= reach * reach);
+  }
+  CHECK_INT(f->header_dots[0].left + f->header_dots[f->count - 1].left + 12, 2 * CENTER);
+}
+
+// The title, the date and the dots fit the circle at rest, clear of each other and of the first
+// row.
 static void check_headers(const uint8_t *look) {
   // Barlow's date is 2 px taller, split between the space above and below it.
   const int date_height = LETTERS[look[LOOK_FONTS]].above;
   const int tighter = look[LOOK_FONTS] == FONTS_BARLOW ? 1 : 0;
+  const int header = look[LOOK_HEADER];
   for (int count = 0; count <= SLOTS; count++) {
     for (int selected = 0; selected == 0 || selected < count; selected++) {
-      Layout layout = layout_at_rest(count, selected);
-      Frame f;
-      layout_frame(&f, &layout, &layout, PROGRESS_ONE, look);
+      Frame f = rest_frame(count, selected, look);
+      bool titled = count == 0 || header == HEADER_SMALL_TITLE || header == HEADER_LARGE_TITLE;
+      CHECK_INT(f.title, titled);
+      CHECK_INT(f.date, titled || header == HEADER_DATE);
+      if (count == 0) CHECK(f.large_header);
+      if (!titled) CHECK(!f.large_header);
+      if (header == HEADER_SMALL_TITLE && count >= 5) CHECK(!f.large_header);
+      bool dots = count > 0 && header == HEADER_DOTS;
+      CHECK_INT(f.header_dots[0].shown, dots);
       if (f.header_scrolling) {
         CHECK(!f.large_header);
         CHECK(f.date_baseline <= CENTER - EDGE_RADIUS); // gone
+        if (dots) CHECK(f.header_dots[0].top + 12 <= CENTER - EDGE_RADIUS);
         continue;
       }
-      int title_half = f.large_header ? 65 : 34; // "Habitz" at 32 px, 20 high; at 16 px, 10 high
-      int title_top = f.title_baseline - (f.large_header ? 20 : 10);
+      if (dots) {
+        check_header_dots(&f, true);
+        if (count >= 5) CHECK_INT(f.header_dots[0].top, 24);
+      }
       int date_top = f.date_baseline - date_height;
       int date_half = 45; // "WED 30 MAR", the wider of the two
+      if (f.date) CHECK(pixels_in_circle(CENTER - date_half, CENTER + date_half, date_top));
+      if (f.date && !f.title) {
+        CHECK_INT(f.rows[0].top - f.date_baseline, 10 - tighter);
+        continue;
+      }
+      if (!f.title) continue;
+      int title_half = f.large_header ? 65 : 34; // "Habitz" at 32 px, 20 high; at 16 px, 10 high
+      int title_top = f.title_baseline - (f.large_header ? 20 : 10);
       CHECK(pixels_in_circle(CENTER - title_half, CENTER + title_half, title_top));
-      CHECK(pixels_in_circle(CENTER - date_half, CENTER + date_half, date_top));
       CHECK(date_top - f.title_baseline >= (f.large_header ? 10 : 6) - tighter);
       CHECK(f.hint_y - f.date_baseline >= (f.large_header ? 9 : 5) - tighter);
     }
   }
+}
+
+// Through a tween the header keeps its parts, moves one way and stays above the first row.
+static void check_header_moves(const uint8_t *look) {
+  const int header = look[LOOK_HEADER];
+  for (int count = 2; count <= SLOTS; count++) {
+    for (int selected = 1; selected < count; selected++) {
+      Layout from = layout_at_rest(count, selected - 1, look);
+      Layout to = layout_at_rest(count, selected, look);
+      Frame start, f;
+      layout_frame(&start, &from, &to, 0, look);
+      int date = start.date_baseline, dots = start.header_dots[0].top;
+      for (int32_t progress = 0; progress <= PROGRESS_ONE; progress += PROGRESS_ONE / 16) {
+        layout_frame(&f, &from, &to, progress, look);
+        CHECK(f.title == start.title && f.date == start.date);
+        CHECK_INT(f.header_dots[0].shown, header == HEADER_DOTS);
+        if (f.rows[0].shown && f.date && f.date_baseline > CENTER - EDGE_RADIUS) {
+          CHECK(f.rows[0].top > f.date_baseline);
+        }
+        if (header == HEADER_LARGE_TITLE) continue; // its date moves with the switch of size
+        if (header == HEADER_SMALL_TITLE && count < 5) continue;
+        CHECK(!f.large_header);
+        CHECK(f.date_baseline <= date && f.header_dots[0].top <= dots);
+        date = f.date_baseline;
+        dots = f.header_dots[0].top;
+        if (header == HEADER_DOTS) check_header_dots(&f, false);
+      }
+    }
+  }
+  // Six habits, from the fourth to the fifth: halfway, the header is half out.
+  Layout from = layout_at_rest(6, 3, look), to = layout_at_rest(6, 4, look);
+  Frame f;
+  layout_frame(&f, &from, &to, PROGRESS_ONE / 2, look);
+  CHECK(f.header_scrolling && !f.large_header);
+  if (header == HEADER_DOTS) CHECK_INT(f.header_dots[0].top, 6);
+  if (header == HEADER_DATE && look[LOOK_FONTS] == FONTS_GOTHIC) CHECK_INT(f.date_baseline, 18);
 }
 
 int main(void) {
@@ -241,10 +337,15 @@ int main(void) {
     }
   }
   check_canvas_positions();
-  for (int fonts = 0; fonts < FONTS_VALUES; fonts++) {
-    check_headers((const uint8_t[LOOK_OPTIONS]){[LOOK_FONTS] = (uint8_t)fonts});
+  check_opening_rows();
+  for (int header = 0; header < HEADER_VALUES; header++) {
+    for (int fonts = 0; fonts < FONTS_VALUES; fonts++) {
+      const uint8_t look[LOOK_OPTIONS] = {[LOOK_HEADER] = (uint8_t)header,
+                                          [LOOK_FONTS] = (uint8_t)fonts};
+      check_headers(look);
+      check_header_moves(look);
+    }
   }
-  CHECK(layout_at_rest(0, 0).large_header);
   CHECK_INT(ease_in_out(0, 250), 0);
   CHECK_INT(ease_in_out(125, 250), PROGRESS_ONE / 2);
   CHECK_INT(ease_in_out(250, 250), PROGRESS_ONE);

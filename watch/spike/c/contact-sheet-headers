@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Puts take-headers' screenshots on one sheet, tuning/header-contact-sheet.png: two rows per header.
+# Needs ImageMagick.
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")/tuning"
+
+args=()
+for header in "date|Date" "dots|Dots" "small-title|Small title" "large-title|Large title"; do
+  file=header-${header%%|*} name=${header#*|}
+  for selected in first last; do
+    for count in 4 5 6 8; do
+      args+=(-label "$name, $count habits, $selected" "$file-$count-$selected.png")
+    done
+    case $selected-$file in
+      first-*) args+=(-label "$name, halfway a tween" "$file-half.png") ;;
+      last-header-date) args+=(-label "$name, Barlow look" "$file-barlow.png") ;;
+      last-header-dots) args+=(-label "$name, Barlow look" "$file-barlow.png") ;;
+      last-header-small-title) args+=(-label "the overlay" header-overlay.png) ;;
+      *) args+=(-label "" null:) ;;
+    esac
+  done
+done
+montage "${args[@]}" -tile 5x -geometry 260x260+6+6 -background '#333' -fill white -pointsize 13 \
+  header-contact-sheet.png

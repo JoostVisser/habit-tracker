@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Takes the Header option's screenshots on the gabbro emulator, and resets the app:
+#   tools/emu-lock spike/c/take-headers     (after a pebble build)
+# Every header with 4, 5, 6 and 8 habits, the first and the last selected, and the two titleless
+# headers in the Barlow look.
+#   tools/emu-lock spike/c/take-headers half
+# takes every header halfway through the tween that scrolls it away (six habits, fourth to fifth)
+# instead. It needs a throwaway build with TWEEN_MS (main.c) at 20000.
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")/../.."
+EMU=(--emulator gabbro)
+out=spike/c/tuning
+headers=(date dots small-title large-title)
+
+press() { pebble emu-button "${EMU[@]}" click "$1" --repeat "${2:-1}" --duration 50 --interval 350; }
+message() { pebble send-app-message "${EMU[@]}" --int 10024=1 "$@"; sleep 0.5; }
+reset() { pebble send-app-message "${EMU[@]}" --int 10024=1 10025=1; sleep 1; }
+shot() {
+  sleep 0.6
+  pebble screenshot "${EMU[@]}" --no-open --scale 1 "$out/header-$1.png"
+}
+# Steps an option to its next value; the overlay opens on the option it closed on, the header first.
+step() {
+  pebble emu-button "${EMU[@]}" click select --duration 800
+  sleep 0.3
+  press select
+  press back
+}
+
+pebble install "${EMU[@]}"
+sleep 3
+reset
+
+if [[ ${1:-} == half ]]; then
+  for header in "${headers[@]}"; do
+    press down 4
+    sleep 8
+    shot "$header-half"
+    press up 4 # each press ends the tween before it
+    step
+  done
+else
+  for count in 4 5 6 8; do
+    case $count in
+      4) message --string 10004= 10005= ;;
+      5) message --string 10005= ;;
+      8) message --string 10006=Floss 10014=red 10007="Call home" 10015=green ;;
+    esac
+    for header in "${headers[@]}"; do
+      shot "$header-$count-first"
+      press down $((count - 1))
+      shot "$header-$count-last"
+      press up $((count - 1))
+      step
+    done
+    reset
+  done
+  pebble emu-button "${EMU[@]}" click select --duration 800
+  sleep 0.3
+  shot overlay
+  press down
+  press select # the Barlow look
+  press up
+  press back
+  shot date-barlow
+  step
+  shot dots-barlow
+fi
+reset

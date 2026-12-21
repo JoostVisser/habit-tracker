@@ -74,11 +74,11 @@ static void check_cycle(void) {
 static void check_codec(void) {
   Store store;
   store_seed(&store, DAY);
-  const uint8_t look[LOOK_OPTIONS] = {1, 1};
+  const uint8_t look[LOOK_OPTIONS] = {3, 1, 1};
   memcpy(store.look, look, LOOK_OPTIONS);
   uint8_t meta[META_BYTES];
   encode_meta(&store, meta);
-  const uint8_t expected_meta[META_BYTES] = {1, LOOK_VERSION, 0x45, 0x51, 0x3f, 0x11, 0x00, 0x00};
+  const uint8_t expected_meta[META_BYTES] = {1, LOOK_VERSION, 0x45, 0x51, 0x3f, 0x13, 0x01, 0x00};
   CHECK(memcmp(meta, expected_meta, META_BYTES) == 0);
   Store read = {0};
   CHECK(decode_meta(&read, meta, META_BYTES));

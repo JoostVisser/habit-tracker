@@ -89,6 +89,7 @@ static int text_width(const char *text, GFont font);
 static void draw_row_shapes(GBitmap *fb, const RowFrame *row, int index);
 static void draw_row_text(GContext *ctx, const RowFrame *row, int index);
 static void draw_marker(GBitmap *fb, const Marker *marker, int level, int max_level, uint8_t ink);
+static void draw_header_dots(GBitmap *fb, const Frame *frame);
 static void draw_triangles(GBitmap *fb, const Frame *frame);
 static void draw_header(GContext *ctx, const Frame *frame);
 static void draw_spaced(GContext *ctx, const SpacedText *line, int baseline, uint8_t argb);
@@ -210,6 +211,7 @@ void draw_frame(GContext *ctx, const Frame *frame, const char *tuning, const cha
   for (int i = 0; i < frame->count; i++) {
     if (frame->rows[i].shown) draw_row_shapes(fb, &frame->rows[i], i);
   }
+  draw_header_dots(fb, frame);
   draw_triangles(fb, frame);
   graphics_release_frame_buffer(ctx, fb);
 
@@ -280,6 +282,15 @@ static void draw_marker(GBitmap *fb, const Marker *marker, int level, int max_le
   }
 }
 
+// Today's level of every habit, in the header that has only these.
+static void draw_header_dots(GBitmap *fb, const Frame *frame) {
+  for (int i = 0; i < frame->count; i++) {
+    const OverviewHabit *habit = &s_overview->habits[i];
+    if (!frame->header_dots[i].shown) continue;
+    draw_marker(fb, &frame->header_dots[i], habit->level, habit->max_level, s_looks[i].color);
+  }
+}
+
 // They point at rows that are scrolled off, in the colour of the nearest one.
 static void draw_triangles(GBitmap *fb, const Frame *frame) {
   for (int row = 0; row < TRIANGLE_HEIGHT; row++) {
@@ -328,12 +339,13 @@ static void draw_row_text(GContext *ctx, const RowFrame *row, int index) {
 static void draw_header(GContext *ctx, const Frame *frame) {
   const SpacedText *title = frame->large_header ? &s_title_large : &s_title_small;
   int bottom = frame->date_baseline + 1;
-  if (bottom <= CENTER - EDGE_RADIUS) return;
-  draw_spaced(ctx, title, frame->title_baseline, GColorWhiteARGB8);
+  if (!frame->date || bottom <= CENTER - EDGE_RADIUS) return; // a title comes with the date
+  if (frame->title) draw_spaced(ctx, title, frame->title_baseline, GColorWhiteARGB8);
   draw_spaced(ctx, &s_date_line, frame->date_baseline, GColorLightGrayARGB8);
   // The large title can reach the edge before that. Its letters are 5/8 of its size high.
   int letters_top = frame->title_baseline - title->font.size * 5 / 8;
-  if (frame->header_scrolling || 2 * half_width(letters_top, EDGE_RADIUS) < title->width) {
+  bool title_wide = frame->title && 2 * half_width(letters_top, EDGE_RADIUS) < title->width;
+  if (frame->header_scrolling || title_wide) {
     cut_header_to_edge(ctx, bottom);
   }
 }

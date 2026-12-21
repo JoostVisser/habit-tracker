@@ -31,11 +31,12 @@ static void check_other_looks(void) {
       {1, 3, TODAY & 0xFF, TODAY >> 8, 0x3f, 0x22, 0x11, 0x01}, // its second
       {1, 2, TODAY & 0xFF, TODAY >> 8, 0x3f, 0, 0, 0},          // before it: another name font
       {1, 4, TODAY & 0xFF, TODAY >> 8, 0x3f, 0x13, 0x01, 0},    // its third: ten name fonts
+      {1, 5, TODAY & 0xFF, TODAY >> 8, 0x3f, 0x11, 0, 0},       // its fourth: no header option
       {1, LOOK_VERSION + 1, TODAY & 0xFF, TODAY >> 8, 0x3f, 0x11, 0x11, 0x01},
       {1, LOOK_VERSION, TODAY & 0xFF, TODAY >> 8, 0x3f, 0xFF, 0xFF, 0xFF}, // no such values
   };
   const uint8_t defaults[LOOK_OPTIONS] = {0};
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < (int)(sizeof(metas) / sizeof(metas[0])); i++) {
     Store store;
     memset(&store, 0xFF, sizeof(store));
     CHECK(decode_meta(&store, metas[i], META_BYTES));
@@ -73,6 +74,12 @@ static void check_steps(void) {
 
 // The overlay names each value as what it draws.
 static void check_texts(void) {
+  static const char *const HEADERS[HEADER_VALUES] = {
+      [HEADER_DATE] = "Header: Date",
+      [HEADER_DOTS] = "Header: Dots",
+      [HEADER_SMALL_TITLE] = "Header: Small title",
+      [HEADER_LARGE_TITLE] = "Header: Large title",
+  };
   static const char *const FONTS[FONTS_VALUES] = {
       [FONTS_GOTHIC] = "Look: Gothic",
       [FONTS_BARLOW] = "Look: Barlow",
@@ -81,11 +88,14 @@ static void check_texts(void) {
       [DOTS_10_12] = "Dots: 10 / 12",
       [DOTS_10_14] = "Dots: 10 / 14",
   };
-  static const char *const *const TEXTS[LOOK_OPTIONS] = {[LOOK_FONTS] = FONTS, [LOOK_DOTS] = DOTS};
-  CHECK_INT(LOOK_OPTIONS, 2);
+  static const char *const *const TEXTS[LOOK_OPTIONS] = {
+      [LOOK_HEADER] = HEADERS, [LOOK_FONTS] = FONTS, [LOOK_DOTS] = DOTS};
+  static const int VALUES[LOOK_OPTIONS] = {[LOOK_HEADER] = 4, [LOOK_FONTS] = 2, [LOOK_DOTS] = 2};
+  CHECK_INT(LOOK_OPTIONS, 3);
+  CHECK_INT(LOOK_HEADER, 0); // the overlay opens on it
   char text[LOOK_TEXT_SIZE];
   for (int option = 0; option < LOOK_OPTIONS; option++) {
-    CHECK_INT(look_values(option), 2);
+    CHECK_INT(look_values(option), VALUES[option]);
     for (int value = 0; value < look_values(option); value++) {
       CHECK(strlen(TEXTS[option][value]) < LOOK_TEXT_SIZE);
       look_text(option, (uint8_t)value, text);
@@ -93,6 +103,7 @@ static void check_texts(void) {
     }
   }
   // The defaults.
+  CHECK_INT(HEADER_DATE, 0);
   CHECK_INT(FONTS_GOTHIC, 0);
   CHECK_INT(DOTS_10_12, 0);
 }

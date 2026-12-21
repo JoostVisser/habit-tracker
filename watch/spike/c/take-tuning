@@ -22,12 +22,16 @@ shot() {
   sleep 0.7
   pebble screenshot "${EMU[@]}" --no-open --scale 1 "$out/$1.png"
 }
-# Steps one option (0 the look, 1 the dots) to its next value and closes the overlay, which keeps
-# the option it was on.
+# The overlay opens on the option it closed on. Goes to option $1: 0 the header, 1 the look, 2 the dots.
 at=0
+go() {
+  while ((at < $1)); do click down; at=$((at + 1)); done
+  while ((at > $1)); do click up; at=$((at - 1)); done
+}
+# Steps one option to its next value and closes the overlay.
 step() {
   open_overlay
-  if [[ $1 != "$at" ]]; then click down; at=$1; fi
+  go "$1"
   click select
   click back
 }
@@ -35,25 +39,26 @@ step() {
 pebble install "${EMU[@]}"
 sleep 3
 reset
+for _ in 1 2 3; do step 0; done # the large title; take-headers takes the other headers
 
 if [[ ${1:-} == long ]]; then
   message --string 10002="Practise the piano daily"
   down 2
   for look in "${looks[@]}"; do
     shot "$look-long-name-long-streak"
-    step 0
+    step 1
   done
 else
   for look in "${looks[@]}"; do
     shot "$look-10-12"
-    step 1
+    step 2
     shot "$look-10-14"
-    step 1
+    step 2
     down 3
     shot "$look-small-header"
     pebble emu-button "${EMU[@]}" click up --repeat 3 --duration 50 --interval 550
     open_overlay
-    [[ $at == 0 ]] || { click down; at=0; }
+    go 1
     shot "$look-overlay"
     click select
     click back

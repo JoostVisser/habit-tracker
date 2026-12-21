@@ -10,6 +10,15 @@
 #define HEADER_LARGE_FROM 48
 #define HEADER_SMALL_TEXT 31 // title, gap and date of the small header
 
+#define COMPACT_FROM 5 // habits: with a small header from the start, this many just fit
+
+#define HEADER_DOT 12
+#define HEADER_DOT_GAP 8
+#define HEADER_DOT_GAP_FULL 4 // with every slot in use
+// From the small header's top: the date or the dots alone, centred above the first row.
+#define DATE_ALONE_Y 15
+#define DOTS_ALONE_Y 14
+
 #define TITLE_LARGE_BASELINE 26 // from its box's top
 #define TITLE_SMALL_BASELINE 16
 #define DATE_LARGE_BASELINE 12
@@ -41,6 +50,7 @@ static const DotSizes DOT_SIZES[DOTS_VALUES] = {
     [DOTS_10_14] = {10, 14, 10, 14},
 };
 
+static HeaderLook header_look(int count, const uint8_t *look);
 static int16_t row_height(const Layout *from, const Layout *to, int row, int32_t progress);
 static void push_hidden_rows(Layout *layout);
 static bool row_fits(int top, int height);
@@ -49,6 +59,7 @@ static void row_frame(RowFrame *row, int top, int height, int32_t expansion, boo
 static void marker_frame(Marker *marker, int k, int center_y, int dots_right, int32_t expansion,
                          bool filled, const DotSizes *sizes);
 static int dot_center_x2(int k, int dots_right, const DotSizes *sizes);
+static void place_header_dots(Frame *frame, int top);
 static int small_text_drop(const uint8_t *look);
 static bool letter_fits(int center_x, int baseline);
 static int half_at(int y, int margin);
@@ -56,16 +67,18 @@ static int32_t lerp(int32_t from, int32_t to, int32_t progress);
 static int min(int a, int b);
 static int max(int a, int b);
 
-Layout layout_at_rest(int count, int selected) {
+Layout layout_at_rest(int count, int selected, const uint8_t *look) {
   Layout layout = {.count = count, .selected = selected};
   int rows_height = count == 0 ? 0 : (count - 1) * (ROW_HEIGHT + ROW_GAP) + SELECTED_HEIGHT;
   int content_height = HEADER_HEIGHT + (count == 0 ? 0 : ROW_GAP + rows_height);
-  int spare = LIST_BOTTOM - LIST_TOP - content_height;
+  int spare = max(0, LIST_BOTTOM - LIST_TOP - content_height);
+  HeaderLook header = header_look(count, look);
+  bool compact = header != HEADER_LARGE_TITLE; // the header is small from the start
 
-  // First the roomy layout, with a larger header; it holds while the selected row stays in the
-  // safe band. A short list splits what the header leaves above and below.
-  int grow = spare > 0 ? min(spare, HEADER_GROW_MAX) : HEADER_GROW_OPEN;
-  int offset = spare > 0 ? LIST_TOP + (spare - grow) / 2 : LIST_TOP;
+  // First the roomy layout, with a larger header unless it is compact; it holds while the selected
+  // row stays in the safe band. A short list splits what the header leaves above and below.
+  int grow = compact ? 0 : spare > 0 ? min(spare, HEADER_GROW_MAX) : HEADER_GROW_OPEN;
+  int offset = LIST_TOP + max(0, spare - grow) / 2;
   int selected_top = HEADER_HEIGHT + ROW_GAP + selected * (ROW_HEIGHT + ROW_GAP);
   int roomy_top = selected_top + grow + offset;
   bool roomy =
@@ -78,7 +91,7 @@ Layout layout_at_rest(int count, int selected) {
     if (selected < count - 1) {
       wanted = min(wanted, LIST_BOTTOM - (selected_bottom + ROW_GAP + ROW_HEIGHT));
     }
-    offset = min(LIST_TOP, wanted);
+    offset = min(compact ? offset : LIST_TOP, wanted);
   }
 
   int header_height = HEADER_HEIGHT + grow;
@@ -91,8 +104,17 @@ Layout layout_at_rest(int count, int selected) {
   int small_top = (header_height - HEADER_SMALL_TEXT) / 2;
   layout.title_y = (int16_t)(header_top + (layout.large_header ? header_height - 53 : small_top - 1));
   layout.date_y = (int16_t)(header_top + (layout.large_header ? header_height - 20 : small_top + 19));
+  if (header == HEADER_DATE) layout.date_y = (int16_t)(header_top + DATE_ALONE_Y);
+  layout.dots_y = (int16_t)(header_top + DOTS_ALONE_Y);
   push_hidden_rows(&layout);
   return layout;
+}
+
+// The option's value, or the large title where that stands in for it.
+static HeaderLook header_look(int count, const uint8_t *look) {
+  HeaderLook header = (HeaderLook)look[LOOK_HEADER];
+  bool titled = count == 0 || (header == HEADER_SMALL_TITLE && count < COMPACT_FROM);
+  return titled ? HEADER_LARGE_TITLE : header;
 }
 
 static void push_hidden_rows(Layout *layout) {
@@ -144,6 +166,10 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
   frame->date_baseline = (int16_t)(date_y + (large ? DATE_LARGE_BASELINE : DATE_SMALL_BASELINE) +
                                    small_text_drop(look));
   frame->header_scrolling = title_y < HEADER_REST_Y;
+  HeaderLook header = header_look(to->count, look);
+  frame->title = header == HEADER_SMALL_TITLE || header == HEADER_LARGE_TITLE;
+  frame->date = header != HEADER_DOTS;
+  if (header == HEADER_DOTS) place_header_dots(frame, lerp(from->dots_y, to->dots_y, progress));
 
   int top = lerp(from->first_top, to->first_top, progress);
   frame->hint_y = (int16_t)top;
@@ -158,6 +184,7 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
 }
 
 // The growing row gains exactly what the shrinking one loses, so the rows below don't jitter.
+static HeaderLook header_look(int count, const uint8_t *look);
 static int16_t row_height(const Layout *from, const Layout *to, int row, int32_t progress) {
   int moved = lerp(0, SELECTED_HEIGHT - ROW_HEIGHT, progress);
   bool was = row == from->selected;
@@ -217,6 +244,18 @@ static int dot_center_x2(int k, int dots_right, const DotSizes *sizes) {
   int from_today = min(TODAY - k, DOTS - 1);
   return 2 * (dots_right - sizes->dot_today - DOT_GAP) - sizes->dot -
          2 * (from_today - 1) * (sizes->dot + DOT_GAP);
+}
+
+// All one size, and closer together only when eight would not fit the circle.
+static void place_header_dots(Frame *frame, int top) {
+  int pitch = HEADER_DOT + (frame->count < SLOTS ? HEADER_DOT_GAP : HEADER_DOT_GAP_FULL);
+  int left = CENTER - ((frame->count - 1) * pitch + HEADER_DOT) / 2;
+  for (int i = 0; i < frame->count; i++) {
+    frame->header_dots[i] = (Marker){.shown = true,
+                                     .left = (int16_t)(left + i * pitch),
+                                     .top = (int16_t)top,
+                                     .size = HEADER_DOT};
+  }
 }
 
 // Barlow's date and day letters are 2 px taller than Gothic's: 1 px lower, they stay clear of the
