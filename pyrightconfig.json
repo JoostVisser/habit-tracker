@@ -1,4 +1,6 @@
 {
+  // Only the backend is Python; other modules' build output (watch/build) must not be checked.
+  "include": ["backend"],
   "venvPath": "backend",
   "venv": ".venv",
   "extraPaths": ["backend/src"],
