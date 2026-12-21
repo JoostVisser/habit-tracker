@@ -226,7 +226,7 @@ static void check_headers(void) {
         int date_half = widths[date][small] / 2;
         CHECK(pixels_in_circle(CENTER - title_half, CENTER + title_half, title_top));
         CHECK(pixels_in_circle(CENTER - date_half, CENTER + date_half, date_top));
-        CHECK(date_top - f.title_baseline >= (small ? 5 : 8));
+        CHECK(date_top - f.title_baseline >= (small ? 6 : 10));
         CHECK(f.hint_y - f.date_baseline >= (small ? 5 : 9));
       }
     }
