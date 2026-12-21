@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Takes the report's screenshots on the gabbro emulator, in one session: resets the app to
+# its sample habits, presses its way through the states, and resets it again.
+#   tools/emu-lock spike/c/take-screens     (after a pebble build)
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")/../.."
+EMU=(--emulator gabbro)
+
+shot() {
+  sleep 1
+  pebble screenshot "${EMU[@]}" --no-open --scale 1 "spike/c/screens/$1.png"
+}
+click() { pebble emu-button "${EMU[@]}" click "$1" --repeat "${2:-1}" --duration 50 --interval 550; }
+hold_select() {
+  pebble emu-button "${EMU[@]}" click select --duration 800
+}
+message() { pebble send-app-message "${EMU[@]}" --int 10024=1 "$@"; }
+reset() { message 10025=1; }
+
+pebble install "${EMU[@]}"
+sleep 3
+reset
+shot 01-open
+click down; shot 02-sel2
+click down 2; shot 03-sel4
+click down; shot 04-sel5
+click select; shot 05-sel5-select
+click select; shot 06-sel5-select2
+click down; shot 07-sel6
+reset
+message --string 10002="Practise the piano daily"
+shot 08-long-collapsed
+click down 2; shot 09-long-selected
+reset
+hold_select; shot 10-font-roboto
+hold_select; shot 11-font-atkinson
+hold_select
+message --string 10006=Floss 10014=red 10007="Call home" 10015=green
+click down 7; shot 12-eight-end-zero-streak
+message --string 10000= 10001= 10002= 10003= 10004= 10005= 10006= 10007=
+shot 13-empty
+reset

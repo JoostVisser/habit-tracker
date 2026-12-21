@@ -18,6 +18,11 @@
 #define ROW_GAP 4
 #define BAR_WIDTH 18
 #define BAR_HEIGHT 3
+#define TRIANGLE_WIDTH 12
+#define TRIANGLE_HEIGHT 7
+#define TRIANGLE_UP_Y 3     // its point, near the screen's edge
+#define TRIANGLE_DOWN_Y 251 // its point
+#define HEADER_REST_Y 9     // the small header's title at rest; above it, it is scrolling away
 #define PROGRESS_ONE 1024
 #define NO_ROW (-1)
 
@@ -62,6 +67,7 @@ typedef struct {
   bool large_header;
   int16_t title_y;
   int16_t date_y;
+  int16_t hint_y; // the text of an empty list
   RowFrame rows[SLOTS];
   int8_t hidden_above; // the row whose colour the triangle takes, or NO_ROW
   int8_t hidden_below;
@@ -77,7 +83,5 @@ int32_t ease_in_out(int32_t elapsed, int32_t duration);
 // Half the width of pixel row `y` inside a circle around the screen's centre, 0 when outside:
 // pixels CENTER - half to CENTER + half - 1 lie wholly inside it.
 int half_width(int y, int radius);
-// Cuts the pixels [*left, *right) of row `y` to the edge circle; false when none are left.
-bool clip_to_edge(int y, int *left, int *right);
 // Centre x of day k's slot in the week strip, times two.
 int strip_center_x2(int k);

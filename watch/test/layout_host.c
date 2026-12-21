@@ -18,11 +18,8 @@ static void check_edge(void) {
     CHECK(pixels_in_circle(CENTER - half, CENTER + half, y));
     CHECK(!pixels_in_circle(CENTER - half - 1, CENTER + half + 1, y));
   }
-  int left = 0, right = 260;
-  CHECK(!clip_to_edge(5, &left, &right));
-  left = 0, right = 260;
-  CHECK(clip_to_edge(130, &left, &right));
-  CHECK_INT(right - left, 2 * half_width(130, EDGE_RADIUS));
+  CHECK_INT(half_width(CENTER - EDGE_RADIUS, EDGE_RADIUS), 0);
+  CHECK_INT(half_width(CENTER, EDGE_RADIUS), 123);
 }
 
 // What draw.c doesn't cut to the circle has to lie inside it: the text, and today's bar and

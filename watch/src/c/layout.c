@@ -115,6 +115,7 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
   frame->date_y = (int16_t)lerp(from->date_y, to->date_y, progress);
 
   int top = lerp(from->first_top, to->first_top, progress);
+  frame->hint_y = (int16_t)top;
   for (int i = 0; i < to->count; i++) {
     int height = row_height(from, to, i, progress);
     int32_t expansion = lerp(i == from->selected ? PROGRESS_ONE : 0,
@@ -201,13 +202,6 @@ int32_t ease_in_out(int32_t elapsed, int32_t duration) {
   if (2 * p < PROGRESS_ONE) return (4 * p * p * p) >> 20;
   int32_t rest = PROGRESS_ONE - p;
   return PROGRESS_ONE - ((4 * rest * rest * rest) >> 20);
-}
-
-bool clip_to_edge(int y, int *left, int *right) {
-  int half = half_width(y, EDGE_RADIUS);
-  *left = max(*left, CENTER - half);
-  *right = min(*right, CENTER + half);
-  return *left < *right;
 }
 
 int half_width(int y, int radius) {
