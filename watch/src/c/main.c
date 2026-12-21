@@ -50,9 +50,9 @@ static void configure_buttons(void *context);
 static void on_button(ClickRecognizerRef recognizer, void *context);
 static void on_hold(ClickRecognizerRef recognizer, void *context);
 static void on_hold_released(ClickRecognizerRef recognizer, void *context);
-static void press(ButtonId button);
-static void move_selection(int step, bool demo, uint32_t pressed);
-static void step_level(bool demo, uint32_t pressed);
+static bool press(ButtonId button);
+static bool move_selection(int step, bool demo, uint32_t pressed);
+static bool step_level(bool demo, uint32_t pressed);
 static void next_font(void);
 static void start_demo(void);
 
@@ -155,36 +155,34 @@ static void on_hold_released(ClickRecognizerRef recognizer, void *context) {
   }
 }
 
-// A press, by hand or by the demo.
-static void press(ButtonId button) {
+// A press, by hand or by the demo. True when it started a tween.
+static bool press(ButtonId button) {
   uint32_t pressed = now_ms();
   bool demo = demo_running();
-  if (button == BUTTON_ID_UP) {
-    move_selection(-1, demo, pressed);
-  } else if (button == BUTTON_ID_DOWN) {
-    move_selection(1, demo, pressed);
-  } else {
-    step_level(demo, pressed);
-  }
+  if (button == BUTTON_ID_UP) return move_selection(-1, demo, pressed);
+  if (button == BUTTON_ID_DOWN) return move_selection(1, demo, pressed);
+  return step_level(demo, pressed);
 }
 
-static void move_selection(int step, bool demo, uint32_t pressed) {
+static bool move_selection(int step, bool demo, uint32_t pressed) {
   int selected = s_selected + step;
-  if (selected < 0 || selected >= s_overview.count) return;
+  if (selected < 0 || selected >= s_overview.count) return false;
   end_tween(true);
   s_selected = selected;
   s_to = layout_at_rest(s_overview.count, selected);
   begin_tween(MOVING, step > 0 ? TWEEN_DOWN : TWEEN_UP, demo, pressed);
+  return true;
 }
 
-static void step_level(bool demo, uint32_t pressed) {
-  if (s_overview.count == 0) return;
+static bool step_level(bool demo, uint32_t pressed) {
+  if (s_overview.count == 0) return false;
   end_tween(true);
   int slot = s_overview.habits[s_selected].id;
-  if (!habit_cycle_level(&s_store.habits[slot], s_store.anchor, s_today)) return;
+  if (!habit_cycle_level(&s_store.habits[slot], s_store.anchor, s_today)) return false;
   check_saved(persist_save_days(&s_store, slot));
   rebuild();
   begin_tween(LEVEL_CHANGE, TWEEN_SELECT, demo, pressed);
+  return true;
 }
 
 static void next_font(void) {

@@ -22,7 +22,7 @@ static bool s_running;
 static DemoPress s_press;
 static int s_group;
 static int s_in_group;
-static int s_presses;
+static int s_tweens;
 static uint32_t s_due;
 
 static void press_next(void *data);
@@ -36,7 +36,7 @@ void demo_start(DemoPress press) {
   s_running = true;
   s_group = 0;
   s_in_group = 0;
-  s_presses = 0;
+  s_tweens = 0;
   s_due = now_ms();
   wait_for(GROUP_PAUSE_MS);
 }
@@ -56,8 +56,7 @@ void demo_cancel(void) {
 static void press_next(void *data) {
   s_timer = NULL;
   const PressGroup *group = &S1[s_group];
-  s_presses++;
-  s_press(group->button);
+  s_tweens += s_press(group->button);
   if (++s_in_group < group->count) {
     wait_for(group->period_ms);
     return;
@@ -85,5 +84,5 @@ static void wait_for_log(void *data) {
 static void log_end(void) {
   if (!s_running) return;
   s_running = false;
-  APP_LOG(APP_LOG_LEVEL_INFO, "HZ1 demo end tweens=%d", s_presses);
+  APP_LOG(APP_LOG_LEVEL_INFO, "HZ1 demo end tweens=%d", s_tweens);
 }

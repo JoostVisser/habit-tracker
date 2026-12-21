@@ -3,7 +3,8 @@
 #pragma once
 #include <pebble.h>
 
-typedef void (*DemoPress)(ButtonId button);
+// Acts like a real press; true when it started a tween.
+typedef bool (*DemoPress)(ButtonId button);
 
 void demo_start(DemoPress press);
 bool demo_running(void);
