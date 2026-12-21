@@ -10,13 +10,12 @@
     "@rebble/clay": "1.1.0"
   },
   "pebble": {
-    "displayName": "Habitz",
-    "uuid": "3a7fe55b-5360-4b5d-87fa-cc839e29aeaf",
+    "displayName": "Habitz Alloy",
+    "uuid": "cf377a4e-1185-4bfe-8e27-ddad66ed807a",
     "projectType": "moddable",
     "sdkVersion": "3",
     "enableMultiJS": true,
     "targetPlatforms": [
-      "emery",
       "gabbro"
     ],
     "watchapp": {

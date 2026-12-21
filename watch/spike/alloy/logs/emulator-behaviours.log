@@ -1,0 +1,117 @@
+[22:17:50] ocess_manager.c:497> Heap Usage for App <Habitz All: Total Size <122120B> Used <104732B> Still allocated <10
+[22:17:51] xsHost.c:138> HZ1 start arm=alloy heap=28044 total=122120 xs=na
+[22:17:51] xsHost.c:138> HZ1 day today=2026-12-21 local=2026-12-21T22:17
+[22:17:51] xsHost.c:138> HZ1 store bytes=648
+[22:17:55] xsHost.c:138> HZ1 settings applied added=0 removed=0 changed=0
+[22:18:01] xsHost.c:138> HZ1 demo start
+[22:18:03] xsHost.c:138> HZ1 tw n=1 kind=down src=demo cut=0 frames=9 dur=273 gap=33/34 draw=8/10 drop=0 lat=0
+[22:18:03] xsHost.c:138> HZ1 heap low=16588 n=1
+[22:18:04] xsHost.c:138> HZ1 tw n=2 kind=down src=demo cut=0 frames=9 dur=274 gap=33/34 draw=8/9 drop=0 lat=1
+[22:18:05] xsHost.c:138> HZ1 tw n=3 kind=down src=demo cut=0 frames=9 dur=276 gap=33/34 draw=8/9 drop=0 lat=0
+[22:18:05] xsHost.c:138> HZ1 tw n=4 kind=down src=demo cut=0 frames=9 dur=276 gap=33/34 draw=7/9 drop=0 lat=1
+[22:18:05] xsHost.c:138> HZ1 tw n=5 kind=down src=demo cut=0 frames=9 dur=275 gap=33/35 draw=8/10 drop=0 lat=0
+[22:18:07] xsHost.c:138> HZ1 tw n=6 kind=select src=demo cut=0 frames=1 dur=16 gap=0/0 draw=5/5 drop=0 lat=11
+[22:18:07] xsHost.c:138> HZ1 heap low=13488 n=6
+[22:18:07] xsHost.c:138> HZ1 tw n=7 kind=select src=demo cut=0 frames=1 dur=14 gap=0/0 draw=5/5 drop=0 lat=9
+[22:18:08] xsHost.c:138> HZ1 tw n=8 kind=select src=demo cut=0 frames=1 dur=13 gap=0/0 draw=5/5 drop=0 lat=8
+[22:18:08] xsHost.c:138> HZ1 tw n=9 kind=select src=demo cut=0 frames=1 dur=14 gap=0/0 draw=6/6 drop=0 lat=8
+[22:18:09] xsHost.c:138> HZ1 tw n=10 kind=select src=demo cut=0 frames=1 dur=14 gap=0/0 draw=6/6 drop=0 lat=8
+[22:18:10] xsHost.c:138> HZ1 tw n=11 kind=select src=demo cut=0 frames=1 dur=14 gap=0/0 draw=5/5 drop=0 lat=9
+[22:18:12] xsHost.c:138> HZ1 tw n=12 kind=up src=demo cut=0 frames=9 dur=277 gap=34/34 draw=8/9 drop=0 lat=0
+[22:18:12] xsHost.c:138> HZ1 tw n=13 kind=up src=demo cut=0 frames=9 dur=274 gap=33/34 draw=8/10 drop=0 lat=1
+[22:18:13] xsHost.c:138> HZ1 tw n=14 kind=up src=demo cut=0 frames=9 dur=275 gap=33/34 draw=8/9 drop=0 lat=0
+[22:18:14] xsHost.c:138> HZ1 tw n=15 kind=up src=demo cut=0 frames=9 dur=276 gap=33/35 draw=8/9 drop=0 lat=0
+[22:18:14] xsHost.c:138> HZ1 tw n=16 kind=up src=demo cut=0 frames=9 dur=275 gap=33/34 draw=8/9 drop=0 lat=1
+[22:18:16] xsHost.c:138> HZ1 tw n=17 kind=down src=demo cut=1 frames=5 dur=145 gap=34/35 draw=7/8 drop=0 lat=1
+[22:18:16] xsHost.c:138> HZ1 tw n=18 kind=down src=demo cut=1 frames=5 dur=139 gap=33/33 draw=6/9 drop=0 lat=0
+[22:18:16] xsHost.c:138> HZ1 tw n=19 kind=down src=demo cut=1 frames=5 dur=145 gap=34/35 draw=6/7 drop=0 lat=2
+[22:18:16] xsHost.c:138> HZ1 tw n=20 kind=down src=demo cut=1 frames=5 dur=141 gap=33/34 draw=6/9 drop=0 lat=1
+[22:18:16] xsHost.c:138> HZ1 tw n=21 kind=down src=demo cut=0 frames=9 dur=280 gap=34/35 draw=7/8 drop=0 lat=1
+[22:18:18] xsHost.c:138> HZ1 tw n=22 kind=up src=demo cut=1 frames=5 dur=146 gap=34/35 draw=8/9 drop=0 lat=0
+[22:18:18] xsHost.c:138> HZ1 tw n=23 kind=up src=demo cut=1 frames=5 dur=145 gap=34/34 draw=7/9 drop=0 lat=1
+[22:18:18] xsHost.c:138> HZ1 tw n=24 kind=up src=demo cut=1 frames=5 dur=143 gap=34/34 draw=7/8 drop=0 lat=0
+[22:18:18] xsHost.c:138> HZ1 tw n=25 kind=up src=demo cut=1 frames=5 dur=142 gap=33/34 draw=7/8 drop=0 lat=0
+[22:18:18] xsHost.c:138> HZ1 tw n=26 kind=up src=demo cut=0 frames=9 dur=276 gap=34/34 draw=7/9 drop=0 lat=1
+[22:18:18] xsHost.c:138> HZ1 demo end tweens=26
+[22:18:26] xsHost.c:138> HZ1 demo start
+[22:18:28] xsHost.c:138> HZ1 tw n=27 kind=down src=demo cut=0 frames=9 dur=282 gap=34/35 draw=7/8 drop=0 lat=1
+[22:18:29] xsHost.c:138> HZ1 tw n=28 kind=down src=demo cut=0 frames=9 dur=281 gap=34/35 draw=7/10 drop=0 lat=1
+[22:18:30] xsHost.c:138> HZ1 tw n=29 kind=down src=demo cut=0 frames=9 dur=279 gap=34/35 draw=7/8 drop=0 lat=0
+[22:18:30] xsHost.c:138> HZ1 tw n=30 kind=down src=demo cut=0 frames=9 dur=281 gap=34/35 draw=8/8 drop=0 lat=0
+[22:18:30] xsHost.c:138> HZ1 tw n=31 kind=down src=demo cut=0 frames=9 dur=276 gap=34/35 draw=7/9 drop=0 lat=0
+[22:18:31] xsHost.c:138> HZ1 demo cancel
+[22:18:33] xsHost.c:138> HZ1 settings applied added=0 removed=0 changed=0
+[22:18:39] xsHost.c:138> HZ1 start arm=alloy heap=28044 total=122120 xs=na
+[22:18:39] xsHost.c:138> HZ1 day today=2026-12-21 local=2026-12-21T22:18
+[22:18:39] xsHost.c:138> HZ1 store bytes=648
+[22:18:47] xsHost.c:138> HZ1 tw n=1 kind=select src=btn cut=0 frames=1 dur=16 gap=0/0 draw=6/6 drop=0 lat=10
+[22:18:47] xsHost.c:138> HZ1 heap low=17736 n=1
+[22:18:53] xsHost.c:138> HZ1 settings applied added=0 removed=0 changed=1
+[22:18:55] xsHost.c:138> HZ1 tw n=2 kind=down src=btn cut=0 frames=9 dur=276 gap=33/35 draw=9/10 drop=0 lat=1
+[22:18:55] xsHost.c:138> HZ1 heap low=16640 n=2
+[22:18:56] xsHost.c:138> HZ1 tw n=3 kind=down src=btn cut=0 frames=9 dur=274 gap=33/34 draw=8/11 drop=0 lat=0
+[22:18:58] xsHost.c:138> HZ1 settings ignored format=2
+[22:19:00] xsHost.c:138> HZ1 settings ignored format=none
+[22:19:06] ocess_manager.c:497> Heap Usage for App <Habitz All: Total Size <122120B> Used <105712B> Still allocated <10
+[22:19:07] xsHost.c:138> HZ1 start arm=alloy heap=28044 total=122120 xs=na
+[22:19:07] xsHost.c:138> HZ1 day today=2026-12-21 local=2026-12-21T22:19
+[22:19:07] xsHost.c:138> HZ1 store bytes=665
+[22:19:12] xsHost.c:138> HZ1 settings applied added=2 removed=0 changed=0
+[22:19:15] xsHost.c:138> HZ1 tw n=1 kind=down src=btn cut=0 frames=9 dur=276 gap=33/35 draw=8/9 drop=0 lat=2
+[22:19:15] xsHost.c:138> HZ1 heap low=15612 n=1
+[22:19:16] xsHost.c:138> HZ1 tw n=2 kind=down src=btn cut=0 frames=9 dur=275 gap=33/34 draw=8/11 drop=0 lat=1
+[22:19:17] xsHost.c:138> HZ1 tw n=3 kind=down src=btn cut=0 frames=9 dur=276 gap=33/35 draw=8/10 drop=0 lat=1
+[22:19:17] xsHost.c:138> HZ1 tw n=4 kind=down src=btn cut=0 frames=9 dur=276 gap=33/35 draw=9/10 drop=0 lat=2
+[22:19:18] xsHost.c:138> HZ1 tw n=5 kind=down src=btn cut=0 frames=9 dur=274 gap=33/34 draw=9/10 drop=0 lat=1
+[22:19:18] xsHost.c:138> HZ1 tw n=6 kind=down src=btn cut=0 frames=9 dur=275 gap=33/34 draw=8/10 drop=0 lat=1
+[22:19:18] xsHost.c:138> HZ1 tw n=7 kind=down src=btn cut=0 frames=9 dur=275 gap=33/35 draw=7/9 drop=0 lat=1
+[22:19:20] xsHost.c:138> HZ1 tw n=8 kind=up src=btn cut=0 frames=9 dur=275 gap=33/34 draw=8/9 drop=0 lat=1
+[22:19:21] xsHost.c:138> HZ1 tw n=9 kind=up src=btn cut=0 frames=9 dur=275 gap=33/34 draw=9/10 drop=0 lat=0
+[22:19:22] xsHost.c:138> HZ1 tw n=10 kind=up src=btn cut=0 frames=9 dur=275 gap=33/35 draw=9/10 drop=0 lat=1
+[22:19:23] xsHost.c:138> HZ1 tw n=11 kind=up src=btn cut=0 frames=9 dur=275 gap=33/34 draw=9/11 drop=0 lat=1
+[22:19:23] xsHost.c:138> HZ1 tw n=12 kind=up src=btn cut=0 frames=9 dur=274 gap=33/34 draw=9/9 drop=0 lat=1
+[22:19:24] xsHost.c:138> HZ1 tw n=13 kind=up src=btn cut=0 frames=9 dur=279 gap=33/36 draw=8/10 drop=0 lat=1
+[22:19:24] xsHost.c:138> HZ1 tw n=14 kind=up src=btn cut=0 frames=9 dur=276 gap=33/35 draw=8/9 drop=0 lat=1
+[22:19:35] xsHost.c:138> HZ1 demo start
+[22:19:37] xsHost.c:138> HZ1 tw n=15 kind=down src=demo cut=0 frames=9 dur=274 gap=33/34 draw=8/9 drop=0 lat=1
+[22:19:38] xsHost.c:138> HZ1 tw n=16 kind=down src=demo cut=0 frames=9 dur=274 gap=33/34 draw=8/12 drop=0 lat=0
+[22:19:39] xsHost.c:138> HZ1 tw n=17 kind=down src=demo cut=0 frames=9 dur=272 gap=33/34 draw=8/10 drop=0 lat=1
+[22:19:39] xsHost.c:138> HZ1 tw n=18 kind=down src=demo cut=0 frames=9 dur=275 gap=33/35 draw=9/10 drop=0 lat=0
+[22:19:39] xsHost.c:138> HZ1 tw n=19 kind=down src=demo cut=0 frames=9 dur=276 gap=33/35 draw=9/10 drop=0 lat=1
+[22:19:39] xsHost.c:138> HZ1 heap low=12460 n=16
+[22:19:41] xsHost.c:138> HZ1 tw n=20 kind=select src=demo cut=0 frames=1 dur=20 gap=0/0 draw=7/7 drop=0 lat=13
+[22:19:41] xsHost.c:138> HZ1 heap low=9360 n=20
+[22:19:41] xsHost.c:138> HZ1 tw n=21 kind=select src=demo cut=0 frames=1 dur=19 gap=0/0 draw=8/8 drop=0 lat=11
+[22:19:42] xsHost.c:138> HZ1 tw n=22 kind=select src=demo cut=0 frames=1 dur=18 gap=0/0 draw=7/7 drop=0 lat=11
+[22:19:42] xsHost.c:138> HZ1 tw n=23 kind=select src=demo cut=0 frames=1 dur=18 gap=0/0 draw=8/8 drop=0 lat=10
+[22:19:43] xsHost.c:138> HZ1 tw n=24 kind=select src=demo cut=0 frames=1 dur=18 gap=0/0 draw=7/7 drop=0 lat=11
+[22:19:44] xsHost.c:138> HZ1 tw n=25 kind=select src=demo cut=0 frames=1 dur=21 gap=0/0 draw=8/8 drop=0 lat=13
+[22:19:46] xsHost.c:138> HZ1 tw n=26 kind=up src=demo cut=0 frames=9 dur=282 gap=34/35 draw=8/10 drop=0 lat=1
+[22:19:46] xsHost.c:138> HZ1 tw n=27 kind=up src=demo cut=0 frames=9 dur=279 gap=34/35 draw=8/10 drop=0 lat=0
+[22:19:47] xsHost.c:138> HZ1 tw n=28 kind=up src=demo cut=0 frames=9 dur=282 gap=34/35 draw=7/8 drop=0 lat=1
+[22:19:48] xsHost.c:138> HZ1 tw n=29 kind=up src=demo cut=0 frames=9 dur=280 gap=34/35 draw=7/10 drop=0 lat=0
+[22:19:48] xsHost.c:138> HZ1 tw n=30 kind=up src=demo cut=0 frames=9 dur=281 gap=34/35 draw=8/9 drop=0 lat=0
+[22:19:50] xsHost.c:138> HZ1 tw n=31 kind=down src=demo cut=1 frames=5 dur=144 gap=34/35 draw=7/9 drop=0 lat=0
+[22:19:50] xsHost.c:138> HZ1 tw n=32 kind=down src=demo cut=1 frames=5 dur=145 gap=33/36 draw=8/9 drop=0 lat=0
+[22:19:50] xsHost.c:138> HZ1 tw n=33 kind=down src=demo cut=1 frames=5 dur=139 gap=33/34 draw=6/10 drop=0 lat=0
+[22:19:50] xsHost.c:138> HZ1 tw n=34 kind=down src=demo cut=1 frames=5 dur=141 gap=33/34 draw=7/8 drop=0 lat=0
+[22:19:50] xsHost.c:138> HZ1 tw n=35 kind=down src=demo cut=0 frames=9 dur=278 gap=34/34 draw=8/9 drop=0 lat=0
+[22:19:52] xsHost.c:138> HZ1 tw n=36 kind=up src=demo cut=1 frames=5 dur=143 gap=33/35 draw=8/10 drop=0 lat=1
+[22:19:52] xsHost.c:138> HZ1 tw n=37 kind=up src=demo cut=1 frames=5 dur=143 gap=33/35 draw=6/8 drop=0 lat=0
+[22:19:52] xsHost.c:138> HZ1 tw n=38 kind=up src=demo cut=1 frames=5 dur=139 gap=33/34 draw=6/7 drop=0 lat=0
+[22:19:52] xsHost.c:138> HZ1 tw n=39 kind=up src=demo cut=1 frames=5 dur=147 gap=34/35 draw=8/9 drop=0 lat=1
+[22:19:52] xsHost.c:138> HZ1 tw n=40 kind=up src=demo cut=0 frames=9 dur=281 gap=34/35 draw=8/9 drop=0 lat=1
+[22:19:52] xsHost.c:138> HZ1 demo end tweens=26
+[22:19:57] xsHost.c:138> HZ1 settings applied added=0 removed=0 changed=0
+[22:19:57] xsHost.c:138> HZ1 store probe bytes=6656 keys=26 max=na err=-1
+[22:20:01] xsHost.c:138> HZ1 settings applied added=0 removed=0 changed=0
+[22:20:01] xsHost.c:138> HZ1 store probe bytes=6656 keys=26 max=na err=-1
+[22:20:05] xsHost.c:138> HZ1 tw n=41 kind=select src=btn cut=0 frames=1 dur=17 gap=0/0 draw=6/6 drop=0 lat=11
+[22:20:05] xsHost.c:138> HZ1 error store key=d0 code=-1
+[22:20:12] ocess_manager.c:497> Heap Usage for App <Habitz All: Total Size <122120B> Used <113116B> Still allocated <10
+[22:20:13] xsHost.c:138> HZ1 start arm=alloy heap=28044 total=122120 xs=na
+[22:20:13] xsHost.c:138> HZ1 day today=2026-12-21 local=2026-12-21T22:20
+[22:20:13] xsHost.c:138> HZ1 store bytes=7661
+[22:20:18] xsHost.c:138> HZ1 settings applied added=0 removed=0 changed=0
+[22:20:20] xsHost.c:138> HZ1 tw n=1 kind=select src=btn cut=0 frames=1 dur=15 gap=0/0 draw=6/6 drop=0 lat=9
+[22:20:20] xsHost.c:138> HZ1 heap low=13608 n=1
