@@ -19,6 +19,7 @@ var SEED = [
 
 var SLOTS = SEED.length;
 var NAME_MAX = 24; // characters, on the page and in the message
+var NAME_MAX_BYTES = 48; // UTF-8, as the watch stores it
 var FORMAT = 1;
 var PENDING_KEY = 'habitz-pending';
 var TRIES = 3;
@@ -27,11 +28,14 @@ var RETRY_MS = 1000;
 // values: Clay's getSettings(response, false), {"Name[0]": {value: "Read"}, ...}.
 // keys: the build's message_keys, {Name: 10000, Color: 10008, ...}.
 // Returns {10000: "Read", ..., 10024: 1}. Never sets Reset or Probe (test hooks only).
+// A slot is all or nothing: without its Name[i] its three keys are left out, so the watch
+// keeps the slot as it is.
 function toMessage(values, keys) {
   var msg = {};
   for (var i = 0; i < SLOTS; i++) {
     var name = valueOf(values, 'Name[' + i + ']');
-    if (name !== undefined) msg[keys.Name + i] = cleanName(name);
+    if (name === undefined) continue;
+    msg[keys.Name + i] = cleanName(name);
     msg[keys.Color + i] = cleanColor(valueOf(values, 'Color[' + i + ']'), SEED[i].color);
     msg[keys.MaxLevel + i] = cleanMaxLevel(valueOf(values, 'MaxLevel[' + i + ']'));
   }
@@ -97,8 +101,24 @@ function valueOf(values, key) {
   return v === null ? undefined : v;
 }
 
+// Trimmed, then at most 24 characters and 48 UTF-8 bytes, cut at a character boundary.
 function cleanName(name) {
-  return Array.from(String(name).trim()).slice(0, NAME_MAX).join('');
+  var out = '';
+  var bytes = 0;
+  var chars = Array.from(String(name).trim()).slice(0, NAME_MAX);
+  for (var i = 0; i < chars.length; i++) {
+    bytes += utf8Length(chars[i].codePointAt(0));
+    if (bytes > NAME_MAX_BYTES) break;
+    out += chars[i];
+  }
+  return out;
+}
+
+function utf8Length(codePoint) {
+  if (codePoint < 0x80) return 1;
+  if (codePoint < 0x800) return 2;
+  if (codePoint < 0x10000) return 3;
+  return 4;
 }
 
 function cleanColor(color, fallback) {

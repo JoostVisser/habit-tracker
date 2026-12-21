@@ -4,6 +4,7 @@
 # S1 starts on the opening screen and needs at least six habits. Groups 1.5 s apart:
 # Down ×5, Select ×6 and Up ×5 at 600 ms (each tween runs out), then Down ×5 and Up ×5 at
 # 150 ms (each press cuts the running tween short). 26 tweens, 8 of them cut.
+# The sequence and the log lines: docs/architecture.md, "Spike measurement".
 set -euo pipefail
 self=$(realpath "$0")
 cd "$(dirname "$self")/.."

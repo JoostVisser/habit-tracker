@@ -45,5 +45,8 @@ the real build use them). The size is the number at the end of the name.
 | 10 | `FONT_PIXEL_16` | Silkscreen-Regular | pixel |
 | 11 | `FONT_PIXEL_26` | Silkscreen-Regular | pixel |
 
+`FONT_PIXEL_8` is unused since the streak text went to 10 px, but stays so the ids 1–11
+don't move.
+
 Characters: names take `[ -~\u00a0-\u017f\u2026]` (ASCII, Latin-1, Latin Extended-A and
 "…"); the pixel fonts take printable ASCII `[ -~]`.

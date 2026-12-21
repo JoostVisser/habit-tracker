@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Summarises the HZ1 log lines of a spike run: per tween kind and for all,
 // the frame gaps, draw times, dropped frames and latency; then the heap; then the warnings.
+// The line formats, the median and drop rules and the thresholds: docs/architecture.md,
+// "Spike measurement".
 // Usage: node tools/hz-summary.mjs <log>   (no file or "-": read stdin)
 import { readFileSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -131,7 +133,7 @@ function num(v) {
   return v === undefined || v === 'na' || Number.isNaN(n) ? null : n;
 }
 
-// Median as both spike arms log it: sorted[floor((k − 1) / 2)].
+// The median both spike arms log: sorted[floor((k − 1) / 2)].
 function median(values) {
   const v = values.filter((x) => x !== null).sort((a, b) => a - b);
   return v.length ? v[Math.floor((v.length - 1) / 2)] : null;

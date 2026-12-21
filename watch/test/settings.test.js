@@ -26,13 +26,25 @@ test('names are trimmed and cut to 24 characters', () => {
   assert.equal(name('ééééééééééééééééééééééééé').length, 24);
 });
 
-test('a missing name leaves its key out, so the watch keeps the slot', () => {
-  assert.ok(!(10003 in toMessage({}, KEYS)));
+test('a slot without a name is left out whole, so the watch keeps it', () => {
+  const msg = toMessage({ 'Color[3]': { value: 'red' }, 'MaxLevel[3]': { value: '2' } }, KEYS);
+  assert.ok(!(10003 in msg) && !(10011 in msg) && !(10019 in msg));
+  assert.deepEqual(Object.keys(msg), ['10024']);
+});
+
+test('names are also cut to 48 UTF-8 bytes at a character boundary', () => {
+  const name = (value) => toMessage({ 'Name[0]': { value } }, KEYS)[10000];
+  assert.equal(name('水'.repeat(20)), '水'.repeat(16)); // 3 bytes each: 16 fit in 48
+  assert.equal(name('é'.repeat(24)), 'é'.repeat(24)); // 2 bytes each: exactly 48
+  assert.equal(name('a' + '水'.repeat(16)), 'a' + '水'.repeat(15)); // 49 bytes → drop the last
+  assert.equal(name('😀'.repeat(13)), '😀'.repeat(12)); // 4 bytes each
 });
 
 test('steps "2" and "1" pass, anything else is 1; an unknown colour is the slot default', () => {
+  const named = Object.fromEntries(SEED.map((_, i) => [`Name[${i}]`, { value: 'x' }]));
   const msg = toMessage(
     {
+      ...named,
       'MaxLevel[0]': { value: '2' },
       'MaxLevel[1]': { value: '1' },
       'MaxLevel[2]': { value: '3' },

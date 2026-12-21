@@ -3,5 +3,8 @@
 # emulator per platform and SDK, so spokes take turns. Waits up to 30 minutes for the lock.
 # Wrap a whole session in one call (install → presses → screenshots), at most 10 minutes:
 #   tools/emu-lock bash -c 'pebble install --emulator gabbro && …'
+# The pebble tool keeps its emulator registry (pb-emulator.json) under $TMPDIR: with another
+# TMPDIR it would not find the running emulator and start a second one on the same flash image.
+# The emery emulator takes this same lock too: one lock for all, kept simple.
 export TMPDIR=/tmp
 exec flock -w 1800 /tmp/habitz-gabbro.lock "$@"
