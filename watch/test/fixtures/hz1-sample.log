@@ -7,7 +7,7 @@
 [20:41:04] main.c:90> HZ1 f n=1 i=3 t=159 gap=33 draw=11
 [20:41:04] main.c:90> HZ1 f n=1 i=4 t=192 gap=33 draw=10
 [20:41:04] main.c:90> HZ1 f n=1 i=5 t=262 gap=70 draw=12
-[20:41:04] main.c:91> HZ1 tw n=1 kind=down src=btn cut=0 frames=6 dur=262 gap=33/81 draw=10/14 drop=3 lat=12
+[20:41:04] main.c:91> HZ1 tw n=1 kind=down src=btn cut=0 frames=6 dur=262 gap=33/81 draw=10/14 drop=2 lat=12
 [20:41:04] main.c:90> HZ1 f n=2 i=0 t=8 gap=8 draw=11
 [20:41:04] main.c:90> HZ1 f n=2 i=1 t=42 gap=34 draw=12
 [20:41:04] main.c:91> HZ1 tw n=2 kind=up src=btn cut=1 frames=2 dur=42 gap=34/34 draw=11/12 drop=0 lat=8

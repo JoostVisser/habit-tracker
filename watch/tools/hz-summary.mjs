@@ -2,14 +2,15 @@
 // Summarises the HZ1 log lines of a spike run: per tween kind and for all,
 // the frame gaps, draw times, dropped frames and latency; then the heap; then the warnings.
 // Usage: node tools/hz-summary.mjs <log>   (no file or "-": read stdin)
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
 const WARN_GAP_MEDIAN = 40;
 const WARN_GAP_WORST = 70;
 const WARN_HEAP_PERCENT = 25;
 const KINDS = ['down', 'up', 'select'];
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const file = process.argv[2];
   const text = readFileSync(!file || file === '-' ? 0 : file, 'utf8');
   const out = summarise(text);
@@ -111,7 +112,7 @@ function warnings(all, run) {
   if (all.gapMax !== null && all.gapMax > WARN_GAP_WORST) out.push(`WARN worst gap ${all.gapMax} > ${WARN_GAP_WORST}`);
   const start = run.starts[0];
   const total = start ? num(start.total) : null;
-  if (total) {
+  if (total && num(start.heap) !== null) {
     const low = Math.min(num(start.heap), ...run.heapLows.filter((v) => v !== null));
     const p = percent(low, total);
     if (p < WARN_HEAP_PERCENT) out.push(`WARN heap low ${p}% < ${WARN_HEAP_PERCENT}%`);

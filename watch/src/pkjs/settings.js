@@ -39,11 +39,21 @@ function toMessage(values, keys) {
   return msg;
 }
 
+// The message for a webviewclosed response, or null when the page was closed without saving.
+// getSettings: clay.getSettings bound to the Clay instance.
+function messageFromResponse(response, getSettings, keys) {
+  if (!response) return null;
+  return toMessage(getSettings(response, false), keys);
+}
+
 // send(msg, onAck, onNack): Pebble.sendAppMessage. schedule(fn, ms): setTimeout.
 // storage: localStorage. A message no try gets through is kept and resent on the next ready.
 function createSender(deps) {
+  var latest = null; // only the newest save may set or clear the pending message
+
   function save(msg) {
     if (!msg || Object.keys(msg).length === 0) return;
+    latest = msg;
     trySend(msg, 1);
   }
 
@@ -64,14 +74,14 @@ function createSender(deps) {
     deps.send(
       msg,
       function () {
-        deps.storage.removeItem(PENDING_KEY);
+        if (msg === latest) deps.storage.removeItem(PENDING_KEY);
       },
       function () {
         if (attempt < TRIES) {
           deps.schedule(function () {
             trySend(msg, attempt + 1);
           }, RETRY_MS);
-        } else {
+        } else if (msg === latest) {
           deps.storage.setItem(PENDING_KEY, JSON.stringify(msg));
         }
       }
@@ -105,5 +115,6 @@ module.exports = {
   NAME_MAX: NAME_MAX,
   PENDING_KEY: PENDING_KEY,
   toMessage: toMessage,
+  messageFromResponse: messageFromResponse,
   createSender: createSender
 };

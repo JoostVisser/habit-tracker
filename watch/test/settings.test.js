@@ -1,7 +1,7 @@
 // Settings page and sender (src/pkjs/settings.js, clay-config.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { PALETTE, SEED, PENDING_KEY, toMessage, createSender } = require('../src/pkjs/settings');
+const { PALETTE, SEED, PENDING_KEY, toMessage, messageFromResponse, createSender } = require('../src/pkjs/settings');
 const { buildConfig } = require('../src/pkjs/clay-config');
 
 const KEYS = { Name: 10000, Color: 10008, MaxLevel: 10016, Format: 10024, Reset: 10025, Probe: 10026 };
@@ -89,6 +89,22 @@ test('sender: three failures keep the message pending; resendPending sends and c
   env.run();
   assert.equal(env.sentAt.length, 4);
   assert.deepEqual(env.sent[3], { 10000: 'Read', 10024: 1 });
+  assert.equal(env.storage.getItem(PENDING_KEY), null);
+});
+
+test('a page closed without saving gives no message, so nothing is sent', () => {
+  const getSettings = () => assert.fail('getSettings called');
+  assert.equal(messageFromResponse('', getSettings, KEYS), null);
+  assert.equal(messageFromResponse(undefined, getSettings, KEYS), null);
+  const saved = messageFromResponse('{}', () => ({ 'Name[0]': { value: 'Read' } }), KEYS);
+  assert.equal(saved[10000], 'Read');
+});
+
+test('sender: a late failure of an older save does not replace a newer one', () => {
+  const env = fakeEnv([false, true, false, false]);
+  env.sender.save({ 10000: 'A', 10024: 1 }); // fails at 0, retries at 1000 and 2000
+  env.sender.save({ 10000: 'B', 10024: 1 }); // acknowledged at once
+  env.run();
   assert.equal(env.storage.getItem(PENDING_KEY), null);
 });
 

@@ -26,6 +26,6 @@ Pebble.addEventListener('showConfiguration', function () {
 });
 
 Pebble.addEventListener('webviewclosed', function (e) {
-  if (!e || !e.response) return;
-  sender.save(settings.toMessage(clay.getSettings(e.response, false), keys));
+  var getSettings = clay.getSettings.bind(clay);
+  sender.save(settings.messageFromResponse(e && e.response, getSettings, keys));
 });

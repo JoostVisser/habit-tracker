@@ -13,10 +13,10 @@ test('summarises the sample log per kind, with heap and warnings', () => {
     out,
     [
       'kind    tweens  cut  gap med/max  draw med/max  drop  lat med',
-      'down         1    0        33/81         10/14     3       12',
+      'down         1    0        33/81         10/14     2       12',
       'up           1    1        34/34         11/12     0        8',
       'select       1    0          -/-         13/13     0       10',
-      'all          3    1        33/81         11/14     3       10',
+      'all          3    1        33/81         11/14     2       10',
       'heap start 100000 B (81.6%) · low 90000 B (73.5%) · total 122496 B',
       'WARN worst gap 81 > 70',
       ''

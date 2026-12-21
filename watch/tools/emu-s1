@@ -5,7 +5,8 @@
 # Down ×5, Select ×6 and Up ×5 at 600 ms (each tween runs out), then Down ×5 and Up ×5 at
 # 150 ms (each press cuts the running tween short). 26 tweens, 8 of them cut.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+self=$(realpath "$0")
+cd "$(dirname "$self")/.."
 out=${1:?usage: tools/emu-s1 <outdir>}
 log="$out/logs/emulator-s1.log"
 
@@ -13,7 +14,7 @@ log="$out/logs/emulator-s1.log"
 if [ -z "${HABITZ_EMU_LOCKED:-}" ]; then
   mkdir -p "$out/logs"
   pebble build
-  HABITZ_EMU_LOCKED=1 tools/emu-lock "$0" "$@"
+  HABITZ_EMU_LOCKED=1 tools/emu-lock "$self" "$@"
   exec node tools/hz-summary.mjs "$log"
 fi
 
