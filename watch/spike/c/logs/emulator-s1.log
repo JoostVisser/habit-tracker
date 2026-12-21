@@ -1,0 +1,209 @@
+[21:31:26] hzlog.c:57> HZ1 start arm=c heap=108816 total=110672 xs=na
+[21:31:26] hzlog.c:69> HZ1 day today=2026-12-21 local=2026-12-21T21:31
+[21:31:26] main.c:110> HZ1 store bytes=648
+[21:31:30] hzlog.c:146> HZ1 f n=1 i=0 t=0 gap=0 draw=5
+[21:31:30] hzlog.c:146> HZ1 f n=1 i=1 t=34 gap=34 draw=4
+[21:31:30] hzlog.c:146> HZ1 f n=1 i=2 t=68 gap=34 draw=4
+[21:31:30] hzlog.c:146> HZ1 f n=1 i=3 t=102 gap=34 draw=5
+[21:31:31] hzlog.c:146> HZ1 f n=1 i=4 t=136 gap=34 draw=7
+[21:31:31] hzlog.c:146> HZ1 f n=1 i=5 t=171 gap=35 draw=4
+[21:31:31] hzlog.c:146> HZ1 f n=1 i=6 t=205 gap=34 draw=5
+[21:31:31] hzlog.c:146> HZ1 f n=1 i=7 t=239 gap=34 draw=4
+[21:31:31] hzlog.c:146> HZ1 f n=1 i=8 t=273 gap=34 draw=4
+[21:31:31] hzlog.c:177> HZ1 tw n=1 kind=down src=btn cut=0 frames=9 dur=273 gap=34/35 draw=4/7 drop=0 lat=0
+[21:31:31] hzlog.c:182> HZ1 heap low=108896 n=1
+[21:31:31] hzlog.c:146> HZ1 f n=2 i=0 t=1 gap=1 draw=4
+[21:31:31] hzlog.c:146> HZ1 f n=2 i=1 t=35 gap=34 draw=4
+[21:31:32] hzlog.c:146> HZ1 f n=2 i=2 t=69 gap=34 draw=4
+[21:31:32] hzlog.c:146> HZ1 f n=2 i=3 t=103 gap=34 draw=4
+[21:31:32] hzlog.c:146> HZ1 f n=2 i=4 t=137 gap=34 draw=4
+[21:31:32] hzlog.c:146> HZ1 f n=2 i=5 t=171 gap=34 draw=4
+[21:31:32] hzlog.c:146> HZ1 f n=2 i=6 t=205 gap=34 draw=8
+[21:31:33] hzlog.c:146> HZ1 f n=2 i=7 t=240 gap=35 draw=4
+[21:31:33] hzlog.c:146> HZ1 f n=2 i=8 t=275 gap=35 draw=4
+[21:31:33] hzlog.c:177> HZ1 tw n=2 kind=down src=btn cut=0 frames=9 dur=275 gap=34/35 draw=4/8 drop=0 lat=1
+[21:31:33] hzlog.c:182> HZ1 heap low=108896 n=2
+[21:31:33] hzlog.c:146> HZ1 f n=3 i=0 t=1 gap=1 draw=4
+[21:31:33] hzlog.c:146> HZ1 f n=3 i=1 t=35 gap=34 draw=4
+[21:31:33] hzlog.c:146> HZ1 f n=3 i=2 t=69 gap=34 draw=4
+[21:31:33] hzlog.c:146> HZ1 f n=3 i=3 t=103 gap=34 draw=4
+[21:31:33] hzlog.c:146> HZ1 f n=3 i=4 t=137 gap=34 draw=4
+[21:31:33] hzlog.c:146> HZ1 f n=3 i=5 t=171 gap=34 draw=4
+[21:31:33] hzlog.c:146> HZ1 f n=3 i=6 t=205 gap=34 draw=4
+[21:31:33] hzlog.c:146> HZ1 f n=3 i=7 t=240 gap=35 draw=3
+[21:31:33] hzlog.c:146> HZ1 f n=3 i=8 t=274 gap=34 draw=3
+[21:31:33] hzlog.c:177> HZ1 tw n=3 kind=down src=btn cut=0 frames=9 dur=274 gap=34/35 draw=4/4 drop=0 lat=1
+[21:31:33] hzlog.c:182> HZ1 heap low=108896 n=3
+[21:31:33] hzlog.c:146> HZ1 f n=4 i=0 t=1 gap=1 draw=5
+[21:31:33] hzlog.c:146> HZ1 f n=4 i=1 t=35 gap=34 draw=4
+[21:31:33] hzlog.c:146> HZ1 f n=4 i=2 t=69 gap=34 draw=5
+[21:31:33] hzlog.c:146> HZ1 f n=4 i=3 t=103 gap=34 draw=5
+[21:31:33] hzlog.c:146> HZ1 f n=4 i=4 t=137 gap=34 draw=5
+[21:31:33] hzlog.c:146> HZ1 f n=4 i=5 t=171 gap=34 draw=5
+[21:31:33] hzlog.c:146> HZ1 f n=4 i=6 t=205 gap=34 draw=3
+[21:31:33] hzlog.c:146> HZ1 f n=4 i=7 t=240 gap=35 draw=4
+[21:31:33] hzlog.c:146> HZ1 f n=4 i=8 t=274 gap=34 draw=3
+[21:31:33] hzlog.c:177> HZ1 tw n=4 kind=down src=btn cut=0 frames=9 dur=274 gap=34/35 draw=5/5 drop=0 lat=1
+[21:31:33] hzlog.c:182> HZ1 heap low=108896 n=4
+[21:31:33] hzlog.c:146> HZ1 f n=5 i=0 t=1 gap=1 draw=4
+[21:31:33] hzlog.c:146> HZ1 f n=5 i=1 t=35 gap=34 draw=3
+[21:31:33] hzlog.c:146> HZ1 f n=5 i=2 t=69 gap=34 draw=2
+[21:31:33] hzlog.c:146> HZ1 f n=5 i=3 t=103 gap=34 draw=5
+[21:31:33] hzlog.c:146> HZ1 f n=5 i=4 t=137 gap=34 draw=4
+[21:31:33] hzlog.c:146> HZ1 f n=5 i=5 t=171 gap=34 draw=3
+[21:31:33] hzlog.c:146> HZ1 f n=5 i=6 t=205 gap=34 draw=3
+[21:31:33] hzlog.c:146> HZ1 f n=5 i=7 t=239 gap=34 draw=3
+[21:31:33] hzlog.c:146> HZ1 f n=5 i=8 t=273 gap=34 draw=3
+[21:31:33] hzlog.c:177> HZ1 tw n=5 kind=down src=btn cut=0 frames=9 dur=273 gap=34/34 draw=3/5 drop=0 lat=1
+[21:31:33] hzlog.c:182> HZ1 heap low=108896 n=5
+[21:31:35] hzlog.c:146> HZ1 f n=6 i=0 t=3 gap=3 draw=3
+[21:31:35] hzlog.c:177> HZ1 tw n=6 kind=select src=btn cut=0 frames=1 dur=3 gap=3/3 draw=3/3 drop=0 lat=3
+[21:31:35] hzlog.c:182> HZ1 heap low=108896 n=6
+[21:31:35] hzlog.c:146> HZ1 f n=7 i=0 t=3 gap=3 draw=4
+[21:31:35] hzlog.c:177> HZ1 tw n=7 kind=select src=btn cut=0 frames=1 dur=3 gap=3/3 draw=4/4 drop=0 lat=3
+[21:31:35] hzlog.c:182> HZ1 heap low=108896 n=7
+[21:31:36] hzlog.c:146> HZ1 f n=8 i=0 t=3 gap=3 draw=4
+[21:31:36] hzlog.c:177> HZ1 tw n=8 kind=select src=btn cut=0 frames=1 dur=3 gap=3/3 draw=4/4 drop=0 lat=3
+[21:31:36] hzlog.c:182> HZ1 heap low=108896 n=8
+[21:31:36] hzlog.c:146> HZ1 f n=9 i=0 t=4 gap=4 draw=3
+[21:31:36] hzlog.c:177> HZ1 tw n=9 kind=select src=btn cut=0 frames=1 dur=4 gap=4/4 draw=3/3 drop=0 lat=4
+[21:31:36] hzlog.c:182> HZ1 heap low=108896 n=9
+[21:31:37] hzlog.c:146> HZ1 f n=10 i=0 t=4 gap=4 draw=3
+[21:31:37] hzlog.c:177> HZ1 tw n=10 kind=select src=btn cut=0 frames=1 dur=4 gap=4/4 draw=3/3 drop=0 lat=4
+[21:31:37] hzlog.c:182> HZ1 heap low=108896 n=10
+[21:31:38] hzlog.c:146> HZ1 f n=11 i=0 t=2 gap=2 draw=3
+[21:31:38] hzlog.c:177> HZ1 tw n=11 kind=select src=btn cut=0 frames=1 dur=2 gap=2/2 draw=3/3 drop=0 lat=2
+[21:31:38] hzlog.c:182> HZ1 heap low=108896 n=11
+[21:31:40] hzlog.c:146> HZ1 f n=12 i=0 t=1 gap=1 draw=2
+[21:31:40] hzlog.c:146> HZ1 f n=12 i=1 t=35 gap=34 draw=4
+[21:31:40] hzlog.c:146> HZ1 f n=12 i=2 t=69 gap=34 draw=2
+[21:31:40] hzlog.c:146> HZ1 f n=12 i=3 t=103 gap=34 draw=4
+[21:31:41] hzlog.c:146> HZ1 f n=12 i=4 t=137 gap=34 draw=3
+[21:31:41] hzlog.c:146> HZ1 f n=12 i=5 t=171 gap=34 draw=4
+[21:31:41] hzlog.c:146> HZ1 f n=12 i=6 t=205 gap=34 draw=5
+[21:31:41] hzlog.c:146> HZ1 f n=12 i=7 t=240 gap=35 draw=4
+[21:31:41] hzlog.c:146> HZ1 f n=12 i=8 t=274 gap=34 draw=4
+[21:31:41] hzlog.c:177> HZ1 tw n=12 kind=up src=btn cut=0 frames=9 dur=274 gap=34/35 draw=4/5 drop=0 lat=1
+[21:31:41] hzlog.c:182> HZ1 heap low=108896 n=12
+[21:31:41] hzlog.c:146> HZ1 f n=13 i=0 t=1 gap=1 draw=4
+[21:31:41] hzlog.c:146> HZ1 f n=13 i=1 t=35 gap=34 draw=3
+[21:31:42] hzlog.c:146> HZ1 f n=13 i=2 t=69 gap=34 draw=4
+[21:31:42] hzlog.c:146> HZ1 f n=13 i=3 t=104 gap=35 draw=6
+[21:31:42] hzlog.c:146> HZ1 f n=13 i=4 t=138 gap=34 draw=4
+[21:31:42] hzlog.c:146> HZ1 f n=13 i=5 t=172 gap=34 draw=5
+[21:31:42] hzlog.c:146> HZ1 f n=13 i=6 t=206 gap=34 draw=4
+[21:31:42] hzlog.c:146> HZ1 f n=13 i=7 t=240 gap=34 draw=5
+[21:31:42] hzlog.c:146> HZ1 f n=13 i=8 t=274 gap=34 draw=6
+[21:31:42] hzlog.c:177> HZ1 tw n=13 kind=up src=btn cut=0 frames=9 dur=274 gap=34/35 draw=4/6 drop=0 lat=1
+[21:31:42] hzlog.c:182> HZ1 heap low=108896 n=13
+[21:31:42] hzlog.c:146> HZ1 f n=14 i=0 t=1 gap=1 draw=5
+[21:31:42] hzlog.c:146> HZ1 f n=14 i=1 t=35 gap=34 draw=4
+[21:31:42] hzlog.c:146> HZ1 f n=14 i=2 t=70 gap=35 draw=5
+[21:31:42] hzlog.c:146> HZ1 f n=14 i=3 t=104 gap=34 draw=4
+[21:31:42] hzlog.c:146> HZ1 f n=14 i=4 t=138 gap=34 draw=2
+[21:31:42] hzlog.c:146> HZ1 f n=14 i=5 t=171 gap=33 draw=3
+[21:31:43] hzlog.c:146> HZ1 f n=14 i=6 t=205 gap=34 draw=4
+[21:31:43] hzlog.c:146> HZ1 f n=14 i=7 t=239 gap=34 draw=4
+[21:31:43] hzlog.c:146> HZ1 f n=14 i=8 t=273 gap=34 draw=4
+[21:31:43] hzlog.c:177> HZ1 tw n=14 kind=up src=btn cut=0 frames=9 dur=273 gap=34/35 draw=4/5 drop=0 lat=1
+[21:31:43] hzlog.c:182> HZ1 heap low=108896 n=14
+[21:31:43] hzlog.c:146> HZ1 f n=15 i=0 t=1 gap=1 draw=4
+[21:31:43] hzlog.c:146> HZ1 f n=15 i=1 t=35 gap=34 draw=4
+[21:31:43] hzlog.c:146> HZ1 f n=15 i=2 t=69 gap=34 draw=4
+[21:31:43] hzlog.c:146> HZ1 f n=15 i=3 t=103 gap=34 draw=8
+[21:31:43] hzlog.c:146> HZ1 f n=15 i=4 t=137 gap=34 draw=4
+[21:31:43] hzlog.c:146> HZ1 f n=15 i=5 t=171 gap=34 draw=5
+[21:31:43] hzlog.c:146> HZ1 f n=15 i=6 t=205 gap=34 draw=5
+[21:31:43] hzlog.c:146> HZ1 f n=15 i=7 t=239 gap=34 draw=4
+[21:31:43] hzlog.c:146> HZ1 f n=15 i=8 t=273 gap=34 draw=4
+[21:31:43] hzlog.c:177> HZ1 tw n=15 kind=up src=btn cut=0 frames=9 dur=273 gap=34/34 draw=4/8 drop=0 lat=1
+[21:31:43] hzlog.c:182> HZ1 heap low=108896 n=15
+[21:31:43] hzlog.c:146> HZ1 f n=16 i=0 t=0 gap=0 draw=6
+[21:31:43] hzlog.c:146> HZ1 f n=16 i=1 t=34 gap=34 draw=4
+[21:31:43] hzlog.c:146> HZ1 f n=16 i=2 t=69 gap=35 draw=2
+[21:31:43] hzlog.c:146> HZ1 f n=16 i=3 t=103 gap=34 draw=3
+[21:31:43] hzlog.c:146> HZ1 f n=16 i=4 t=137 gap=34 draw=4
+[21:31:43] hzlog.c:146> HZ1 f n=16 i=5 t=171 gap=34 draw=6
+[21:31:43] hzlog.c:146> HZ1 f n=16 i=6 t=205 gap=34 draw=4
+[21:31:43] hzlog.c:146> HZ1 f n=16 i=7 t=239 gap=34 draw=2
+[21:31:43] hzlog.c:146> HZ1 f n=16 i=8 t=273 gap=34 draw=4
+[21:31:43] hzlog.c:177> HZ1 tw n=16 kind=up src=btn cut=0 frames=9 dur=273 gap=34/35 draw=4/6 drop=0 lat=0
+[21:31:43] hzlog.c:182> HZ1 heap low=108896 n=16
+[21:31:45] hzlog.c:146> HZ1 f n=17 i=0 t=1 gap=1 draw=3
+[21:31:45] hzlog.c:146> HZ1 f n=17 i=1 t=35 gap=34 draw=3
+[21:31:45] hzlog.c:146> HZ1 f n=17 i=2 t=69 gap=34 draw=3
+[21:31:45] hzlog.c:146> HZ1 f n=17 i=3 t=103 gap=34 draw=3
+[21:31:45] hzlog.c:146> HZ1 f n=17 i=4 t=137 gap=34 draw=3
+[21:31:45] hzlog.c:177> HZ1 tw n=17 kind=down src=btn cut=1 frames=5 dur=137 gap=34/34 draw=3/3 drop=0 lat=1
+[21:31:45] hzlog.c:182> HZ1 heap low=108896 n=17
+[21:31:45] hzlog.c:146> HZ1 f n=18 i=0 t=0 gap=0 draw=3
+[21:31:45] hzlog.c:146> HZ1 f n=18 i=1 t=34 gap=34 draw=3
+[21:31:45] hzlog.c:146> HZ1 f n=18 i=2 t=69 gap=35 draw=3
+[21:31:45] hzlog.c:146> HZ1 f n=18 i=3 t=103 gap=34 draw=3
+[21:31:45] hzlog.c:146> HZ1 f n=18 i=4 t=137 gap=34 draw=3
+[21:31:45] hzlog.c:177> HZ1 tw n=18 kind=down src=btn cut=1 frames=5 dur=137 gap=34/35 draw=3/3 drop=0 lat=0
+[21:31:45] hzlog.c:182> HZ1 heap low=108896 n=18
+[21:31:45] hzlog.c:146> HZ1 f n=19 i=0 t=1 gap=1 draw=3
+[21:31:45] hzlog.c:146> HZ1 f n=19 i=1 t=35 gap=34 draw=3
+[21:31:45] hzlog.c:146> HZ1 f n=19 i=2 t=69 gap=34 draw=2
+[21:31:45] hzlog.c:146> HZ1 f n=19 i=3 t=104 gap=35 draw=4
+[21:31:45] hzlog.c:146> HZ1 f n=19 i=4 t=138 gap=34 draw=4
+[21:31:45] hzlog.c:177> HZ1 tw n=19 kind=down src=btn cut=1 frames=5 dur=138 gap=34/35 draw=3/4 drop=0 lat=1
+[21:31:45] hzlog.c:182> HZ1 heap low=108896 n=19
+[21:31:45] hzlog.c:146> HZ1 f n=20 i=0 t=1 gap=1 draw=3
+[21:31:45] hzlog.c:146> HZ1 f n=20 i=1 t=35 gap=34 draw=3
+[21:31:45] hzlog.c:146> HZ1 f n=20 i=2 t=70 gap=35 draw=3
+[21:31:45] hzlog.c:146> HZ1 f n=20 i=3 t=104 gap=34 draw=3
+[21:31:45] hzlog.c:146> HZ1 f n=20 i=4 t=138 gap=34 draw=3
+[21:31:45] hzlog.c:177> HZ1 tw n=20 kind=down src=btn cut=1 frames=5 dur=138 gap=34/35 draw=3/3 drop=0 lat=1
+[21:31:45] hzlog.c:182> HZ1 heap low=108896 n=20
+[21:31:45] hzlog.c:146> HZ1 f n=21 i=0 t=1 gap=1 draw=2
+[21:31:45] hzlog.c:146> HZ1 f n=21 i=1 t=35 gap=34 draw=3
+[21:31:45] hzlog.c:146> HZ1 f n=21 i=2 t=69 gap=34 draw=3
+[21:31:46] hzlog.c:146> HZ1 f n=21 i=3 t=103 gap=34 draw=3
+[21:31:46] hzlog.c:146> HZ1 f n=21 i=4 t=138 gap=35 draw=4
+[21:31:46] hzlog.c:146> HZ1 f n=21 i=5 t=172 gap=34 draw=4
+[21:31:46] hzlog.c:146> HZ1 f n=21 i=6 t=206 gap=34 draw=2
+[21:31:46] hzlog.c:146> HZ1 f n=21 i=7 t=240 gap=34 draw=2
+[21:31:46] hzlog.c:146> HZ1 f n=21 i=8 t=274 gap=34 draw=2
+[21:31:46] hzlog.c:177> HZ1 tw n=21 kind=down src=btn cut=0 frames=9 dur=274 gap=34/35 draw=3/4 drop=0 lat=1
+[21:31:46] hzlog.c:182> HZ1 heap low=108896 n=21
+[21:31:48] hzlog.c:146> HZ1 f n=22 i=0 t=1 gap=1 draw=2
+[21:31:48] hzlog.c:146> HZ1 f n=22 i=1 t=36 gap=35 draw=2
+[21:31:48] hzlog.c:146> HZ1 f n=22 i=2 t=70 gap=34 draw=2
+[21:31:48] hzlog.c:146> HZ1 f n=22 i=3 t=104 gap=34 draw=2
+[21:31:48] hzlog.c:146> HZ1 f n=22 i=4 t=138 gap=34 draw=3
+[21:31:48] hzlog.c:177> HZ1 tw n=22 kind=up src=btn cut=1 frames=5 dur=138 gap=34/35 draw=2/3 drop=0 lat=1
+[21:31:48] hzlog.c:182> HZ1 heap low=108896 n=22
+[21:31:48] hzlog.c:146> HZ1 f n=23 i=0 t=1 gap=1 draw=4
+[21:31:48] hzlog.c:146> HZ1 f n=23 i=1 t=35 gap=34 draw=2
+[21:31:48] hzlog.c:146> HZ1 f n=23 i=2 t=69 gap=34 draw=3
+[21:31:48] hzlog.c:146> HZ1 f n=23 i=3 t=103 gap=34 draw=3
+[21:31:48] hzlog.c:146> HZ1 f n=23 i=4 t=137 gap=34 draw=3
+[21:31:48] hzlog.c:177> HZ1 tw n=23 kind=up src=btn cut=1 frames=5 dur=137 gap=34/34 draw=3/4 drop=0 lat=1
+[21:31:48] hzlog.c:182> HZ1 heap low=108896 n=23
+[21:31:48] hzlog.c:146> HZ1 f n=24 i=0 t=1 gap=1 draw=3
+[21:31:48] hzlog.c:146> HZ1 f n=24 i=1 t=35 gap=34 draw=5
+[21:31:48] hzlog.c:146> HZ1 f n=24 i=2 t=69 gap=34 draw=3
+[21:31:48] hzlog.c:146> HZ1 f n=24 i=3 t=102 gap=33 draw=3
+[21:31:48] hzlog.c:146> HZ1 f n=24 i=4 t=136 gap=34 draw=3
+[21:31:48] hzlog.c:177> HZ1 tw n=24 kind=up src=btn cut=1 frames=5 dur=136 gap=34/34 draw=3/5 drop=0 lat=1
+[21:31:48] hzlog.c:182> HZ1 heap low=108896 n=24
+[21:31:48] hzlog.c:146> HZ1 f n=25 i=0 t=1 gap=1 draw=3
+[21:31:48] hzlog.c:146> HZ1 f n=25 i=1 t=35 gap=34 draw=3
+[21:31:48] hzlog.c:146> HZ1 f n=25 i=2 t=69 gap=34 draw=4
+[21:31:48] hzlog.c:146> HZ1 f n=25 i=3 t=104 gap=35 draw=3
+[21:31:48] hzlog.c:146> HZ1 f n=25 i=4 t=139 gap=35 draw=3
+[21:31:48] hzlog.c:177> HZ1 tw n=25 kind=up src=btn cut=1 frames=5 dur=139 gap=34/35 draw=3/4 drop=0 lat=1
+[21:31:48] hzlog.c:182> HZ1 heap low=108896 n=25
+[21:31:48] hzlog.c:146> HZ1 f n=26 i=0 t=1 gap=1 draw=3
+[21:31:48] hzlog.c:146> HZ1 f n=26 i=1 t=35 gap=34 draw=3
+[21:31:48] hzlog.c:146> HZ1 f n=26 i=2 t=69 gap=34 draw=4
+[21:31:48] hzlog.c:146> HZ1 f n=26 i=3 t=103 gap=34 draw=3
+[21:31:48] hzlog.c:146> HZ1 f n=26 i=4 t=137 gap=34 draw=5
+[21:31:48] hzlog.c:146> HZ1 f n=26 i=5 t=171 gap=34 draw=4
+[21:31:48] hzlog.c:146> HZ1 f n=26 i=6 t=205 gap=34 draw=2
+[21:31:48] hzlog.c:146> HZ1 f n=26 i=7 t=240 gap=35 draw=3
+[21:31:48] hzlog.c:146> HZ1 f n=26 i=8 t=274 gap=34 draw=3
+[21:31:48] hzlog.c:177> HZ1 tw n=26 kind=up src=btn cut=0 frames=9 dur=274 gap=34/35 draw=3/5 drop=0 lat=1
+[21:31:48] hzlog.c:182> HZ1 heap low=108896 n=26
