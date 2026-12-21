@@ -66,7 +66,7 @@ Hold Select for less than 2 s to open it. Up and Down pick the option, Select st
 values, Back closes it. The choices are stored in the meta record; Reset brings back the defaults,
 the first value of each option.
 
-Joost tried four rounds on the watch. They settled the title (Silkscreen 32), the half marker (left
+Joost has tried three rounds on the watch, and this is the fourth. The three settled the title (Silkscreen 32), the half marker (left
 half) and the day letters (never dimmed), and left two whole looks and two dot sizes to compare:
 
 - **Look: Gothic** (default): names Gothic 18 Bold; streak, date and day letters Gothic 14 Bold.
@@ -84,6 +84,8 @@ The screenshots are taken by `take-tuning` and put on one sheet by `contact-shee
   letters and the bar stand 1 px lower too, 2 px clear of today's marker and of each other.
 - A long name beside "364 days": Gothic shows "Practise the piano daily" whole, Barlow cuts it to
   "Practise the piano dai…".
+- Halfway through a tween the streak's descenders can touch today's marker for a few frames, as
+  with every larger streak of the first round (seen with Barlow Bold 16; not rechecked here).
 - The empty list's hint and "Not saved" are still Silkscreen 12, and the overlay's own line Gothic
   18 Bold, in both looks.
 - Meta's second byte holds the look version, now 5. A look stored by an earlier build is dropped for
