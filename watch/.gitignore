@@ -1,0 +1,3 @@
+# Pebble SDK build output
+build/
+.lock-waf*

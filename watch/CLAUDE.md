@@ -5,4 +5,6 @@ The Pebble Round 2 app, written in Alloy (JavaScript). How it is built is in
 
 ## Build and test
 
-No code yet. The project layout follows from the Alloy spike.
+Commands (need the Pebble SDK): `just watch build|emulator|phone`. `emulator` takes a platform
+(`gabbro`, the default, or `emery`), `phone` the phone's IP; both build first. Target platforms
+and the project layout are in `README.md`.
