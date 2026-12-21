@@ -1,9 +1,15 @@
 {
- 	"include":  [
+	"include": [
 		"$(MODDABLE)/examples/manifest_mod.json",
 		"$(MODDABLE)/examples/manifest_typings.json"
 	],
 	"modules": {
-		"*": "./main"
+		"*": ["./main", "./days", "./streaks", "./store", "./settings", "./overview"]
+	},
+	"ffi": {
+		"functions": {
+			"heap_free": { "arguments": [], "returns": "uint32_t" },
+			"heap_used": { "arguments": [], "returns": "uint32_t" }
+		}
 	}
 }
