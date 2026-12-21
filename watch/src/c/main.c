@@ -276,10 +276,13 @@ static void show_at_rest(void) {
   layer_mark_dirty(s_list);
 }
 
-// After every change to the store or the day.
+// After every change to the store or the day. The selection stays on its habit, or moves to the
+// one after it when that habit is gone.
 static void rebuild(void) {
+  int slot = s_overview.count > 0 ? s_overview.habits[s_selected].id : 0;
   overview_build(&s_overview, &s_store, s_today);
-  if (s_selected >= s_overview.count) s_selected = s_overview.count > 0 ? s_overview.count - 1 : 0;
+  s_selected = 0;
+  while (s_selected < s_overview.count - 1 && s_overview.habits[s_selected].id < slot) s_selected++;
   draw_set_overview(&s_overview);
   show_at_rest();
 }
@@ -307,7 +310,7 @@ static void on_message(DictionaryIterator *message, void *context) {
   }
   end_tween(true);
   if (result.reset) {
-    s_selected = 0;
+    s_overview.count = 0; // back to the first habit
     draw_set_name_font(s_store.font);
     probe_clear();
     persist_wipe();

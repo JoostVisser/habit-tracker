@@ -42,7 +42,10 @@ static void delete_step(void *data) {
   delete_blocks(BLOCKS_PER_STEP);
   if (s_blocks > 0) {
     next_step(delete_step);
-  } else if (s_fill_after_delete) {
+    return;
+  }
+  APP_LOG(APP_LOG_LEVEL_INFO, "probe blocks deleted");
+  if (s_fill_after_delete) {
     s_fill_after_delete = false;
     memset(s_block, 0xA5, sizeof(s_block));
     next_step(fill_step);
