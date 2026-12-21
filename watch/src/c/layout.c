@@ -16,17 +16,32 @@
 #define DOT_GAP 4
 #define MARKER_SIZE 10
 #define MARKER_TODAY_SIZE 14
-#define LETTER_BOX 10 // from its top to below the letter
 #define TODAY (WEEK_DAYS - 1)
+
+// A selected row's day letters, from the markers' centre line. The larger ones sit a little
+// lower, midway between today's marker and its bar.
+typedef struct {
+  int8_t half_width; // of the widest letter
+  int8_t height;
+  int8_t baseline;
+  int8_t bar;
+} LetterLine;
+
+static const LetterLine LETTER_LINES[LETTERS_VALUES] = {
+    [LETTERS_PIXEL_10] = {5, 7, 18, 21}, [LETTERS_GOTHIC_14] = {7, 9, 19, 21},
+    [LETTERS_BARLOW_12] = {6, 9, 19, 21}, [LETTERS_BARLOW_14] = {7, 11, 20, 22},
+    [LETTERS_PIXEL_8] = {4, 5, 17, 21},  [LETTERS_PIXEL_16] = {8, 10, 19, 21},
+};
 
 static int16_t row_height(const Layout *from, const Layout *to, int row, int32_t progress);
 static void push_hidden_rows(Layout *layout);
 static bool row_fits(int top, int height);
-static void row_frame(RowFrame *row, int top, int height, int32_t expansion, bool filled);
+static void row_frame(RowFrame *row, int top, int height, int32_t expansion, bool filled,
+                      const uint8_t *look);
 static void marker_frame(Marker *marker, int k, int center_y, int dots_right, int32_t expansion,
                          bool filled);
 static int dot_center_x2(int k, int dots_right);
-static bool letter_fits(int center_x, int letters_y);
+static bool letter_fits(int center_x, int baseline, const LetterLine *line);
 static int half_at(int y, int margin);
 static int32_t lerp(int32_t from, int32_t to, int32_t progress);
 static int min(int a, int b);
@@ -104,14 +119,15 @@ static bool row_fits(int top, int height) {
   return top >= LIST_TOP - 2 && top + height <= LIST_BOTTOM + 2;
 }
 
-void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t progress) {
+void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t progress,
+                  const uint8_t *look) {
   bool switched = progress * 2 >= PROGRESS_ONE;
-  const Layout *look = switched ? to : from;
+  const Layout *nearest = switched ? to : from;
   memset(frame, 0, sizeof(*frame));
   frame->count = to->count;
-  frame->large_header = look->large_header;
-  frame->hidden_above = look->hidden_above;
-  frame->hidden_below = look->hidden_below;
+  frame->large_header = nearest->large_header;
+  frame->hidden_above = nearest->hidden_above;
+  frame->hidden_below = nearest->hidden_below;
   frame->title_y = (int16_t)lerp(from->title_y, to->title_y, progress);
   frame->date_y = (int16_t)lerp(from->date_y, to->date_y, progress);
 
@@ -122,7 +138,7 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
     int32_t expansion = lerp(i == from->selected ? PROGRESS_ONE : 0,
                              i == to->selected ? PROGRESS_ONE : 0, progress);
     int push = lerp(from->push[i], to->push[i], progress);
-    row_frame(&frame->rows[i], top + push, height, expansion, i == look->selected);
+    row_frame(&frame->rows[i], top + push, height, expansion, i == nearest->selected, look);
     top += height + ROW_GAP;
   }
 }
@@ -139,7 +155,8 @@ static int16_t row_height(const Layout *from, const Layout *to, int row, int32_t
 }
 
 // expansion: 0 = collapsed, PROGRESS_ONE = selected.
-static void row_frame(RowFrame *row, int top, int height, int32_t expansion, bool filled) {
+static void row_frame(RowFrame *row, int top, int height, int32_t expansion, bool filled,
+                      const uint8_t *look) {
   row->top = (int16_t)top;
   row->bottom = (int16_t)(top + height);
   row->shown = row->bottom > CENTER - EDGE_RADIUS && top < CENTER + EDGE_RADIUS;
@@ -154,15 +171,17 @@ static void row_frame(RowFrame *row, int top, int height, int32_t expansion, boo
   int dots_right = CENTER + half_at(marker_y, 6) - 7;
   row->name_x = (int16_t)(CENTER - half_name + 11);
   row->name_baseline = (int16_t)(top + 21);
-  row->streak_y = (int16_t)(top + 8);
-  row->letters_y = (int16_t)(marker_y + 8);
-  row->bar_y = (int16_t)(marker_y + 21);
+  // The larger streaks stand on the name's baseline.
+  row->streak_baseline = (int16_t)(look[LOOK_STREAK] == STREAK_PIXEL_10 ? top + 18 : top + 21);
+  const LetterLine *letters = &LETTER_LINES[look[LOOK_LETTERS]];
+  row->letters_baseline = (int16_t)(marker_y + letters->baseline);
+  row->bar_y = (int16_t)(marker_y + letters->bar);
   row->bar = filled && row->bar_y + BAR_HEIGHT < row->bottom;
   for (int k = 0; k < WEEK_DAYS; k++) {
     Marker *marker = &row->markers[k];
     marker_frame(marker, k, marker_y, dots_right, expansion, filled);
-    marker->letter = filled && row->letters_y + LETTER_BOX < row->bottom &&
-                     letter_fits(marker->left + marker->size / 2, row->letters_y);
+    marker->letter = filled && row->letters_baseline < row->bottom &&
+                     letter_fits(marker->left + marker->size / 2, row->letters_baseline, letters);
   }
   row->name_right = (int16_t)(filled ? CENTER + half_name - 11
                                      : row->markers[WEEK_DAYS - DOTS].left - 8);
@@ -192,12 +211,11 @@ int strip_center_x2(int k) {
   return 2 * CENTER - STRIP_WIDTH + (2 * k + 1) * STRIP_WIDTH / WEEK_DAYS;
 }
 
-// A day letter is at most 7 px wide and 7 px high, on a baseline 10 px below its box's top.
-static bool letter_fits(int center_x, int letters_y) {
+static bool letter_fits(int center_x, int baseline, const LetterLine *line) {
   int reach = center_x - CENTER;
   if (reach < 0) reach = -reach;
-  return reach + 5 <= min(half_width(letters_y + 3, EDGE_RADIUS),
-                          half_width(letters_y + 9, EDGE_RADIUS));
+  return reach + line->half_width <= min(half_width(baseline - line->height, EDGE_RADIUS),
+                                         half_width(baseline - 1, EDGE_RADIUS));
 }
 
 int32_t ease_in_out(int32_t elapsed, int32_t duration) {

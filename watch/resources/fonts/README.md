@@ -44,6 +44,16 @@ the real build use them). The size is the number at the end of the name.
 | 9 | `FONT_PIXEL_12` | Silkscreen-Regular | pixel |
 | 10 | `FONT_PIXEL_16` | Silkscreen-Regular | pixel |
 | 11 | `FONT_PIXEL_26` | Silkscreen-Regular | pixel |
+| 12 | `FONT_BARLOW_16` | BarlowSemiCondensed-Regular | names |
+| 13 | `FONT_BARLOW_BOLD_17` | BarlowSemiCondensed-Bold | names |
+| 14 | `FONT_BARLOW_18` | BarlowSemiCondensed-Regular | names |
+| 15 | `FONT_BARLOW_BOLD_19` | BarlowSemiCondensed-Bold | names |
+| 16 | `FONT_BARLOW_BOLD_12` | BarlowSemiCondensed-Bold | ASCII |
+| 17 | `FONT_BARLOW_BOLD_14` | BarlowSemiCondensed-Bold | ASCII |
+| 18 | `FONT_BARLOW_BOLD_16` | BarlowSemiCondensed-Bold | ASCII |
+| 19 | `FONT_PIXEL_28` | Silkscreen-Regular | pixel |
+| 20 | `FONT_PIXEL_32` | Silkscreen-Regular | pixel |
 
 Characters: names take `[ -~\u00a0-\u017f\u2026]` (ASCII, Latin-1, Latin Extended-A and
-"…"); the pixel fonts take printable ASCII `[ -~]`.
+"…"); the others take printable ASCII `[ -~]`. Ids 12 and up serve the options of the tuning overlay
+(`src/c/look.h`).

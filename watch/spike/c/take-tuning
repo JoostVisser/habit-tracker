@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Takes a screenshot of every value of every option in the tuning overlay, on the opening
+# screen (its selected habit has a streak and is half done today), and resets the app.
+#   tools/emu-lock spike/c/take-tuning     (after a pebble build)
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")/../.."
+EMU=(--emulator gabbro)
+out=spike/c/tuning
+
+click() { pebble emu-button "${EMU[@]}" click "$1" --duration 50; }
+reset() { pebble send-app-message "${EMU[@]}" --int 10024=1 10025=1; }
+# option <name> <value>...: in the overlay's order; the last Select returns to the first value.
+option() {
+  local name=$1 value
+  shift
+  for value in "$@"; do
+    sleep 0.5
+    pebble screenshot "${EMU[@]}" --no-open --scale 1 "$out/$name-$value.png"
+    click select
+  done
+  click down
+}
+
+pebble install "${EMU[@]}"
+sleep 3
+reset
+sleep 1
+pebble emu-button "${EMU[@]}" click select --duration 800
+option name barlow-17 barlow-16 barlow-18
+option letters pixel-10 gothic-14 barlow-12 barlow-14 pixel-8 pixel-16
+option dimming on off
+option streak pixel-10 gothic-14 gothic-18 barlow-14 barlow-16 pixel-16
+option half left bottom small-dot inner-dot
+option title pixel-26 pixel-28 pixel-32
+click back
+reset

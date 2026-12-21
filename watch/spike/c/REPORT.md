@@ -59,6 +59,23 @@ to show beside them; the positions were checked against the design canvas's code
 | Eight habits, last one selected, no streak | ![](screens/12-eight-end-zero-streak.png) |
 | No habits | ![](screens/13-empty.png) |
 
+## Tuning overlay
+
+Hold Select for less than 2 s to open it. Up and Down pick the option, Select steps through its
+values, Back closes it. The choices are stored in the spare bytes of the meta record; Reset brings
+back the design's look. Every value, taken by `take-tuning`, the first of each option being the
+design's:
+
+![](tuning/contact-sheet.png)
+
+- Every value fits. The larger day letters sit 1 or 2 px lower in the row, and the today bar moves
+  1 px down for Barlow 14. The larger streaks stand on the name's baseline.
+- The left half was already split at the middle of the ring's inside, so it looks the same as
+  before. It looks fuller than half because the 2 px ring counts as filled too.
+- In the 8 px dots of a collapsed row, the small dot and the inner dot are the same 2 px.
+- "Pixel" is Silkscreen. The Gothic fonts, and Barlow for the letters and the streak, are bold.
+  The name's size is that of a collapsed row; the selected row's bold is 1 px larger, as before.
+
 ## What was hard
 
 - **The clock (about 5 min).** On the emulator the seconds and milliseconds of `time_ms` step at
@@ -111,6 +128,6 @@ to show beside them; the positions were checked against the design canvas's code
   A phone that changes timezone wasn't tested.
 - **Smooth drawing:** yes on the emulator, 34 ms a frame with 4 ms of it drawing. The real watch
   decides.
-- **Font for the names:** all three are in; hold Select for half a second to switch. Atkinson is the widest. Silkscreen at 10 px is off its 8 px
+- **Font for the names:** all three were compared on the watch and Barlow was picked. Atkinson is the widest. Silkscreen at 10 px is off its 8 px
   grid and a few letters come out uneven (the C of "DEC").
 - **Week start:** not in this version.

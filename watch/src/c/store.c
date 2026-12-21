@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#define META_LOOK 5 // its first byte in meta
+
 const char *const PALETTE[PALETTE_COUNT] = {"red",  "orange", "yellow", "green",
                                             "teal", "blue",   "purple", "pink"};
 
@@ -32,7 +34,6 @@ static uint16_t get_u16(const uint8_t *in);
 
 void store_seed(Store *store, int32_t today) {
   memset(store, 0, sizeof(*store));
-  store->font = FONT_BARLOW;
   store->anchor = today;
   for (int i = 0; i < SLOTS; i++) {
     store_default_habit(&store->habits[i], i);
@@ -133,16 +134,21 @@ static void write_slot(Habit *habit, int32_t day, int level) {
 void encode_meta(const Store *store, uint8_t out[META_BYTES]) {
   memset(out, 0, META_BYTES);
   out[0] = STORE_VERSION;
-  out[1] = store->font;
   put_u16(out + 2, (uint16_t)store->anchor);
   out[4] = store->mask;
+  for (int i = 0; i < LOOK_OPTIONS; i++) {
+    out[META_LOOK + i / 2] |= (uint8_t)(store->look[i] << (4 * (i % 2)));
+  }
 }
 
 bool decode_meta(Store *store, const uint8_t *in, int size) {
   if (size != META_BYTES || in[0] != STORE_VERSION) return false;
-  store->font = in[1] < FONT_COUNT ? in[1] : FONT_BARLOW;
   store->anchor = get_u16(in + 2);
   store->mask = in[4];
+  for (int i = 0; i < LOOK_OPTIONS; i++) {
+    uint8_t value = (in[META_LOOK + i / 2] >> (4 * (i % 2))) & 0xF;
+    store->look[i] = value < look_values(i) ? value : 0;
+  }
   return true;
 }
 

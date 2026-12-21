@@ -99,6 +99,60 @@
           "name": "FONT_PIXEL_26",
           "file": "fonts/silkscreen/Silkscreen-Regular.ttf",
           "characterRegex": "[ -~]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_BARLOW_16",
+          "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-Regular.ttf",
+          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_BARLOW_BOLD_17",
+          "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-Bold.ttf",
+          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_BARLOW_18",
+          "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-Regular.ttf",
+          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_BARLOW_BOLD_19",
+          "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-Bold.ttf",
+          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_BARLOW_BOLD_12",
+          "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-Bold.ttf",
+          "characterRegex": "[ -~]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_BARLOW_BOLD_14",
+          "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-Bold.ttf",
+          "characterRegex": "[ -~]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_BARLOW_BOLD_16",
+          "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-Bold.ttf",
+          "characterRegex": "[ -~]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_PIXEL_28",
+          "file": "fonts/silkscreen/Silkscreen-Regular.ttf",
+          "characterRegex": "[ -~]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_PIXEL_32",
+          "file": "fonts/silkscreen/Silkscreen-Regular.ttf",
+          "characterRegex": "[ -~]"
         }
       ]
     }

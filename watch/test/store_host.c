@@ -74,14 +74,15 @@ static void check_cycle(void) {
 static void check_codec(void) {
   Store store;
   store_seed(&store, DAY);
-  store.font = FONT_ATKINSON;
+  const uint8_t look[LOOK_OPTIONS] = {2, 5, 1, 3, 2, 1};
+  memcpy(store.look, look, LOOK_OPTIONS);
   uint8_t meta[META_BYTES];
   encode_meta(&store, meta);
-  const uint8_t expected_meta[META_BYTES] = {1, 2, 0x45, 0x51, 0x3f, 0, 0, 0};
+  const uint8_t expected_meta[META_BYTES] = {1, 0, 0x45, 0x51, 0x3f, 0x52, 0x31, 0x12};
   CHECK(memcmp(meta, expected_meta, META_BYTES) == 0);
   Store read = {0};
   CHECK(decode_meta(&read, meta, META_BYTES));
-  CHECK_INT(read.font, FONT_ATKINSON);
+  CHECK(memcmp(read.look, look, LOOK_OPTIONS) == 0);
   CHECK_INT(read.anchor, DAY);
   CHECK_INT(read.mask, 0x3f);
   meta[0] = 2;

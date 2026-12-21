@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "look.h"
 #include "overview.h"
 
 #define SCREEN_SIZE 260
@@ -57,8 +58,8 @@ typedef struct {
   int16_t name_x;
   int16_t name_right; // where the name must end; the streak, when there is one, ends here
   int16_t name_baseline;
-  int16_t streak_y;
-  int16_t letters_y;
+  int16_t streak_baseline;
+  int16_t letters_baseline;
   int16_t bar_y;
   Marker markers[WEEK_DAYS]; // by day, today last
 } RowFrame;
@@ -76,8 +77,9 @@ typedef struct {
 
 Layout layout_at_rest(int count, int selected);
 // The frame at `progress` (0 to PROGRESS_ONE, eased) from one layout to another with the same
-// count. What can't be interpolated switches halfway.
-void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t progress);
+// count. What can't be interpolated switches halfway. `look` holds a value per LookOption.
+void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t progress,
+                  const uint8_t *look);
 // Ease-in-out cubic of elapsed / duration, 0 to PROGRESS_ONE.
 int32_t ease_in_out(int32_t elapsed, int32_t duration);
 

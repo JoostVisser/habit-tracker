@@ -6,6 +6,7 @@
 #include "draw.h"
 #include "hzlog.h"
 #include "layout.h"
+#include "look.h"
 #include "overview.h"
 #include "persist_store.h"
 #include "probe.h"
@@ -39,11 +40,15 @@ static Stopwatch s_since_press; // of the running tween's button
 static AppTimer *s_frame_timer;
 
 // What a hold of Select will do on release.
-typedef enum { HOLD_NOTHING, HOLD_NEXT_FONT, HOLD_DEMO } Hold;
+typedef enum { HOLD_NOTHING, HOLD_TUNING, HOLD_DEMO } Hold;
 static Hold s_hold;
 static AppTimer *s_hold_timer;
 static const char *s_notice;
 static AppTimer *s_notice_timer;
+
+// The tuning overlay: while it is open, the buttons switch the look instead of the habits.
+static bool s_tuning;
+static LookOption s_option; // kept when it closes, to compare on another habit
 
 static void init(void);
 static void deinit(void);
@@ -52,13 +57,15 @@ static int32_t local_habit_day(void);
 
 static void configure_buttons(void *context);
 static void on_button(ClickRecognizerRef recognizer, void *context);
+static void on_back(ClickRecognizerRef recognizer, void *context);
 static void on_hold(ClickRecognizerRef recognizer, void *context);
 static void on_held_long(void *data);
 static void on_hold_released(ClickRecognizerRef recognizer, void *context);
 static bool press(ButtonId button);
 static bool move_selection(int step, bool demo, Stopwatch pressed);
 static bool step_level(bool demo, Stopwatch pressed);
-static void next_font(void);
+static void tune(ButtonId button);
+static void show_tuning(bool open);
 static void start_demo(void);
 
 static void begin_tween(Motion motion, TweenKind kind, bool demo, Stopwatch pressed);
@@ -89,7 +96,7 @@ static void init(void) {
   s_today = local_habit_day();
   probe_clear();
   load_store();
-  draw_init(s_store.font);
+  draw_init(s_store.look);
 
   s_window = window_create();
   window_set_background_color(s_window, GColorBlack);
@@ -138,6 +145,7 @@ static void configure_buttons(void *context) {
   window_single_click_subscribe(BUTTON_ID_UP, on_button);
   window_single_click_subscribe(BUTTON_ID_DOWN, on_button);
   window_single_click_subscribe(BUTTON_ID_SELECT, on_button);
+  window_single_click_subscribe(BUTTON_ID_BACK, on_back);
   window_long_click_subscribe(BUTTON_ID_SELECT, LONG_CLICK_MS, on_hold, on_hold_released);
 }
 
@@ -146,7 +154,21 @@ static void on_button(ClickRecognizerRef recognizer, void *context) {
     demo_cancel();
     return;
   }
-  press(click_recognizer_get_button_id(recognizer));
+  ButtonId button = click_recognizer_get_button_id(recognizer);
+  if (s_tuning) {
+    tune(button);
+  } else {
+    press(button);
+  }
+}
+
+// Closes the tuning overlay, else the app.
+static void on_back(ClickRecognizerRef recognizer, void *context) {
+  if (s_tuning) {
+    show_tuning(false);
+  } else {
+    window_stack_pop(true);
+  }
 }
 
 static void on_hold(ClickRecognizerRef recognizer, void *context) {
@@ -155,7 +177,7 @@ static void on_hold(ClickRecognizerRef recognizer, void *context) {
     s_hold = HOLD_NOTHING;
     return;
   }
-  s_hold = HOLD_NEXT_FONT;
+  s_hold = HOLD_TUNING;
   s_hold_timer = app_timer_register(DEMO_HOLD_MS - LONG_CLICK_MS, on_held_long, NULL);
 }
 
@@ -167,7 +189,7 @@ static void on_held_long(void *data) {
 static void on_hold_released(ClickRecognizerRef recognizer, void *context) {
   if (s_hold_timer) app_timer_cancel(s_hold_timer);
   s_hold_timer = NULL;
-  if (s_hold == HOLD_NEXT_FONT) next_font();
+  if (s_hold == HOLD_TUNING) show_tuning(true);
   if (s_hold == HOLD_DEMO) start_demo();
   s_hold = HOLD_NOTHING;
 }
@@ -202,16 +224,27 @@ static bool step_level(bool demo, Stopwatch pressed) {
   return true;
 }
 
-static void next_font(void) {
+// Up and Down pick the option, Select steps through its values.
+static void tune(ButtonId button) {
+  if (button == BUTTON_ID_SELECT) {
+    s_store.look[s_option] = look_next(s_option, s_store.look[s_option]);
+    draw_set_look(s_store.look);
+    check_saved(persist_save_meta(&s_store));
+  } else {
+    int step = button == BUTTON_ID_DOWN ? 1 : LOOK_OPTIONS - 1;
+    s_option = (LookOption)((s_option + step) % LOOK_OPTIONS);
+  }
+  layer_mark_dirty(s_list);
+}
+
+static void show_tuning(bool open) {
   end_tween(true);
-  s_store.font = (uint8_t)((s_store.font + 1) % FONT_COUNT);
-  draw_set_name_font(s_store.font);
-  check_saved(persist_save_meta(&s_store));
-  show_at_rest();
+  s_tuning = open;
+  layer_mark_dirty(s_list);
 }
 
 static void start_demo(void) {
-  end_tween(true);
+  show_tuning(false);
   s_selected = 0;
   show_at_rest();
   demo_start(press);
@@ -239,8 +272,10 @@ static void draw_list(Layer *layer, GContext *ctx) {
   uint32_t start = since_press();
   int32_t elapsed = s_motion == MOVING ? (int32_t)start : TWEEN_MS;
   int32_t progress = ease_in_out(elapsed, TWEEN_MS);
-  layout_frame(&frame, &s_from, &s_to, progress);
-  draw_frame(ctx, &frame, s_notice);
+  layout_frame(&frame, &s_from, &s_to, progress, s_store.look);
+  char tuning[LOOK_TEXT_SIZE];
+  if (s_tuning) look_text(s_option, s_store.look[s_option], tuning);
+  draw_frame(ctx, &frame, s_tuning ? tuning : NULL, s_notice);
   uint32_t drawn = since_press() - start;
 
   if (s_motion == STILL) return;
@@ -313,7 +348,7 @@ static void on_message(DictionaryIterator *message, void *context) {
   end_tween(true);
   if (result.reset) {
     s_overview.count = 0; // back to the first habit
-    draw_set_name_font(s_store.font);
+    draw_set_look(s_store.look);
     probe_clear();
     persist_wipe();
     check_saved(persist_save_all(&s_store));
