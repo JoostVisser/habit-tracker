@@ -28,12 +28,13 @@ static void check_meta_round_trip(void) {
 static void check_other_looks(void) {
   const uint8_t metas[][META_BYTES] = {
       {1, 0, TODAY & 0xFF, TODAY >> 8, 0x3f, 0x11, 0x41, 0x20}, // the overlay's first build
+      {1, 3, TODAY & 0xFF, TODAY >> 8, 0x3f, 0x22, 0x11, 0x01}, // its second
       {1, 2, TODAY & 0xFF, TODAY >> 8, 0x3f, 0, 0, 0},          // before it: another name font
       {1, LOOK_VERSION + 1, TODAY & 0xFF, TODAY >> 8, 0x3f, 0x11, 0x11, 0x01},
       {1, LOOK_VERSION, TODAY & 0xFF, TODAY >> 8, 0x3f, 0xFF, 0xFF, 0xFF}, // no such values
   };
   const uint8_t defaults[LOOK_OPTIONS] = {0};
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < 5; i++) {
     Store store;
     memset(&store, 0xFF, sizeof(store));
     CHECK(decode_meta(&store, metas[i], META_BYTES));
@@ -53,7 +54,7 @@ static void check_reset(void) {
   SettingsMessage rename = {.has_format = true, .format = 1};
   rename.slots[0].name = "Read more";
   settings_apply(&store, &rename, TODAY);
-  CHECK_INT(store.look[LOOK_STREAK], 1);
+  CHECK_INT(store.look[LOOK_DOTS], 1);
   SettingsMessage reset = {.has_format = true, .format = 1, .reset = 1};
   settings_apply(&store, &reset, TODAY);
   for (int i = 0; i < LOOK_OPTIONS; i++) CHECK_INT(store.look[i], 0);
@@ -70,8 +71,8 @@ static void check_steps(void) {
       CHECK_INT(value, i % look_values(option));
     }
   }
-  look_text(LOOK_STREAK, STREAK_GOTHIC_14, text);
-  CHECK_STR(text, "Streak: Gothic 14");
+  look_text(LOOK_NAME, NAME_GOTHIC_BOLD_18, text);
+  CHECK_STR(text, "Name: Gothic 18 Bold");
   look_text(LOOK_DIMMING, DIMMING_OFF, text);
   CHECK_STR(text, "Days: not dimmed");
 }

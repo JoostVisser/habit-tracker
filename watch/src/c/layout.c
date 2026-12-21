@@ -13,7 +13,7 @@
 #define TITLE_LARGE_BASELINE 26 // from its box's top
 #define TITLE_SMALL_BASELINE 16
 #define DATE_LARGE_BASELINE 12
-#define DATE_SMALL_BASELINE 10
+#define DATE_SMALL_BASELINE 11
 #define HEADER_REST_Y 9 // the small header's title at rest; above it, it is scrolling away
 
 #define DOTS 3
@@ -37,19 +37,10 @@ typedef struct {
 } DotSizes;
 
 static const DotSizes DOT_SIZES[DOTS_VALUES] = {
-    [DOTS_10_14] = {10, 14, 10, 14},
     [DOTS_10_12] = {10, 12, 10, 14},
+    [DOTS_10_14] = {10, 14, 10, 14},
     [DOTS_8_12] = {8, 12, 10, 14},
     [DOTS_12_14] = {12, 14, 12, 14},
-};
-
-// How far a date's baseline sits below the design's, in the large and the small header: the
-// taller fonts keep clear of the title.
-static const int8_t DATE_DROP[DATE_VALUES][2] = {
-    [DATE_PIXEL_16] = {1, 0},
-    [DATE_PIXEL_12] = {0, 0},
-    [DATE_GOTHIC_14] = {0, 1},
-    [DATE_GOTHIC_18] = {2, 1},
 };
 
 static int16_t row_height(const Layout *from, const Layout *to, int row, int32_t progress);
@@ -149,11 +140,9 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
   frame->hidden_below = nearest->hidden_below;
   int title_y = lerp(from->title_y, to->title_y, progress);
   int date_y = lerp(from->date_y, to->date_y, progress);
-  const int8_t *drop = DATE_DROP[look[LOOK_DATE]];
   bool large = frame->large_header;
   frame->title_baseline = (int16_t)(title_y + (large ? TITLE_LARGE_BASELINE : TITLE_SMALL_BASELINE));
-  frame->date_baseline = (int16_t)(date_y + (large ? DATE_LARGE_BASELINE + drop[0]
-                                                   : DATE_SMALL_BASELINE + drop[1]));
+  frame->date_baseline = (int16_t)(date_y + (large ? DATE_LARGE_BASELINE : DATE_SMALL_BASELINE));
   frame->header_scrolling = title_y < HEADER_REST_Y;
 
   int top = lerp(from->first_top, to->first_top, progress);
@@ -196,7 +185,7 @@ static void row_frame(RowFrame *row, int top, int height, int32_t expansion, boo
   int dots_right = CENTER + half_at(marker_y, 6) - 7;
   row->name_x = (int16_t)(CENTER - half_name + 11);
   // The tallest name needs the room below its baseline.
-  row->name_baseline = (int16_t)(top + (look[LOOK_NAME] == NAME_GOTHIC_24 ? 20 : 21));
+  row->name_baseline = (int16_t)(top + (look[LOOK_NAME] == NAME_PT_NARROW_21 ? 20 : 21));
   row->letters_baseline = (int16_t)(marker_y + LETTERS_BASELINE);
   row->bar_y = (int16_t)(marker_y + BAR_TOP);
   row->bar = filled && row->bar_y + BAR_HEIGHT < row->bottom;

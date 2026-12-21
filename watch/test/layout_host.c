@@ -7,9 +7,10 @@ typedef struct {
   int below;
 } Glyphs;
 
-static const Glyphs NAMES[NAME_VALUES] = {{13, 4}, {13, 4}, {11, 4}, {15, 5}, {13, 3},
-                                          {15, 4}, {13, 3}, {14, 4}, {13, 4}, {12, 3}};
-static const Glyphs STREAKS[STREAK_VALUES] = {{11, 4}, {9, 4}};
+// The larger of the collapsed row's font and the selected row's.
+static const Glyphs NAMES[NAME_VALUES] = {{11, 4}, {15, 5}, {16, 4}, {11, 3}, {13, 3},
+                                          {13, 3}, {13, 4}, {13, 4}, {11, 4}, {12, 3}};
+static const Glyphs STREAK = {11, 4};
 static const Glyphs LETTERS = {9, 0};
 #define LETTER_HALF_WIDTH 7 // of the widest day letter
 static const uint8_t DEFAULT[LOOK_OPTIONS] = {0};
@@ -48,7 +49,6 @@ static void check_edge(void) {
 // have to lie inside.
 static void check_frame(const Frame *f, const uint8_t *look) {
   const Glyphs *name = &NAMES[look[LOOK_NAME]];
-  const Glyphs *streak = &STREAKS[look[LOOK_STREAK]];
   for (int i = 0; i < f->count; i++) {
     const RowFrame *row = &f->rows[i];
     if (!row->shown) continue;
@@ -58,8 +58,8 @@ static void check_frame(const Frame *f, const uint8_t *look) {
       CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline + 1));
     }
     if (row->filled && row->name_right > row->name_x) { // the streak's box ends here too
-      CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline - streak->above));
-      CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline + streak->below - 1));
+      CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline - STREAK.above));
+      CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline + STREAK.below - 1));
     }
     if (row->bar) CHECK(row->bar_y + BAR_HEIGHT < row->bottom);
     for (int k = 0; k < WEEK_DAYS; k++) {
@@ -92,7 +92,7 @@ static void check_selected_at_rest(const Frame *f, int selected, const uint8_t *
   CHECK(row->bottom - (row->bar_y + BAR_HEIGHT) >= 3);
   // The name and the streak stay clear of the markers below them.
   CHECK(row->markers[0].top - (row->name_baseline + NAMES[look[LOOK_NAME]].below) >= 2);
-  CHECK(row->markers[6].top - (row->name_baseline + STREAKS[look[LOOK_STREAK]].below) >= 2);
+  CHECK(row->markers[6].top - (row->name_baseline + STREAK.below) >= 2);
   CHECK_INT(row->bottom - row->top, SELECTED_HEIGHT);
   CHECK(row->top >= SAFE_TOP && row->bottom <= SAFE_BOTTOM);
   for (int k = 0; k < WEEK_DAYS; k++) {
@@ -111,7 +111,7 @@ static void check_selected_at_rest(const Frame *f, int selected, const uint8_t *
 
 // The name fits between a collapsed row's outlines, and its dots in the circle.
 static void check_collapsed_at_rest(const Frame *f, const uint8_t *look) {
-  const int sizes[DOTS_VALUES][2] = {{10, 14}, {10, 12}, {8, 12}, {12, 14}};
+  const int sizes[DOTS_VALUES][2] = {{10, 12}, {10, 14}, {8, 12}, {12, 14}};
   const int *size = sizes[look[LOOK_DOTS]];
   const Glyphs *name = &NAMES[look[LOOK_NAME]];
   for (int i = 0; i < f->count; i++) {
@@ -191,44 +191,35 @@ static void check_canvas_positions(void) {
   CHECK_INT(f.hidden_above, 0);
   CHECK_INT(f.hidden_below, NO_ROW);
 
-  // The dots of a collapsed row: 10, 10 and 14 px, 4 px apart, ending 7 px from the edge.
+  // The dots of a collapsed row: 10, 10 and 12 px, 4 px apart, ending 7 px from the edge.
   f = rest_frame(6, 0);
   const Marker *m = f.rows[1].markers;
   CHECK(!m[3].shown && m[4].shown);
   CHECK_INT(m[4].size, 10);
-  CHECK_INT(m[6].size, 14);
+  CHECK_INT(m[6].size, 12);
   CHECK_INT(m[5].left - m[4].left, 14);
   CHECK_INT(m[6].left - m[5].left, 14);
-  CHECK_INT(m[6].left + 14, CENTER + half_width(162 + 5, EDGE_RADIUS) - 7);
+  CHECK_INT(m[6].left + 12, CENTER + half_width(162 + 5, EDGE_RADIUS) - 7);
 }
 
-// The title and every date fit the circle at rest, clear of each other and of the first row.
+// The title and the date fit the circle at rest, clear of each other and of the first row.
 static void check_headers(void) {
-  const int above[DATE_VALUES][2] = {{10, 7}, {8, 7}, {9, 9}, {11, 9}}; // large, small
-  const int widths[DATE_VALUES][2] = {{130, 82}, {100, 82}, {90, 90}, {110, 90}}; // "WED 30 MAR"
-  uint8_t look[LOOK_OPTIONS] = {0};
-  for (int date = 0; date < DATE_VALUES; date++) {
-    look[LOOK_DATE] = (uint8_t)date;
-    for (int count = 0; count <= SLOTS; count++) {
-      for (int selected = 0; selected == 0 || selected < count; selected++) {
-        Layout layout = layout_at_rest(count, selected);
-        Frame f;
-        layout_frame(&f, &layout, &layout, PROGRESS_ONE, look);
-        if (f.header_scrolling) {
-          CHECK(!f.large_header);
-          CHECK(f.date_baseline <= CENTER - EDGE_RADIUS); // gone
-          continue;
-        }
-        int title_half = f.large_header ? 65 : 34; // "Habitz" at 32 px, 20 high; at 16 px, 10 high
-        int title_top = f.title_baseline - (f.large_header ? 20 : 10);
-        int small = !f.large_header;
-        int date_top = f.date_baseline - above[date][small];
-        int date_half = widths[date][small] / 2;
-        CHECK(pixels_in_circle(CENTER - title_half, CENTER + title_half, title_top));
-        CHECK(pixels_in_circle(CENTER - date_half, CENTER + date_half, date_top));
-        CHECK(date_top - f.title_baseline >= (small ? 6 : 10));
-        CHECK(f.hint_y - f.date_baseline >= (small ? 5 : 9));
+  for (int count = 0; count <= SLOTS; count++) {
+    for (int selected = 0; selected == 0 || selected < count; selected++) {
+      Frame f = rest_frame(count, selected);
+      if (f.header_scrolling) {
+        CHECK(!f.large_header);
+        CHECK(f.date_baseline <= CENTER - EDGE_RADIUS); // gone
+        continue;
       }
+      int title_half = f.large_header ? 65 : 34; // "Habitz" at 32 px, 20 high; at 16 px, 10 high
+      int title_top = f.title_baseline - (f.large_header ? 20 : 10);
+      int date_top = f.date_baseline - 9;
+      int date_half = 45; // "WED 30 MAR"
+      CHECK(pixels_in_circle(CENTER - title_half, CENTER + title_half, title_top));
+      CHECK(pixels_in_circle(CENTER - date_half, CENTER + date_half, date_top));
+      CHECK(date_top - f.title_baseline >= (f.large_header ? 10 : 6));
+      CHECK(f.hint_y - f.date_baseline >= (f.large_header ? 9 : 5));
     }
   }
 }

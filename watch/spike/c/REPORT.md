@@ -66,25 +66,33 @@ Hold Select for less than 2 s to open it. Up and Down pick the option, Select st
 values, Back closes it. The choices are stored in the meta record; Reset brings back the defaults,
 the first value of each option.
 
-Joost tried the first round on the watch. That settled the title (Silkscreen 32), the day letters
-(Gothic 14 Bold) and the half marker (left half). The second round has the name fonts, the date, the
-dots, the streak and the dimming of the day letters, taken by `take-tuning`:
+Joost tried three rounds on the watch. The first settled the title (Silkscreen 32), the day letters
+(Gothic 14 Bold) and the half marker (left half); the second the date (Gothic 14 Bold, in both
+headers) and the streak (Barlow Bold 16). The third has the name fonts, the dots and the dimming of
+the day letters, taken by `take-tuning` and put on one sheet by `contact-sheet`:
 
 ![](tuning/contact-sheet.png)
 
-- Every value fits. Gothic 24 stands 1 px higher in its row than the other names, to keep its
-  descenders off the outline. The Gothic dates also use Gothic 14 in the small header.
-- Evenness of the vertical stems, counted in the fonts' 1-bit glyphs (Gothic judged by eye only):
-  Jersey 20 has 2 px everywhere. Barlow Medium 18 and Saira Medium 17 have 2 px but for the "t" and
-  a stem of the "m". Barlow 17 and Plex 17 mix 1 and 2 px the most; Barlow's "i" is 2 px beside 1 px
-  for the "l" and "n".
-- Meta's second byte now holds a look version (3). A look stored by an earlier build is dropped for
-  the defaults; the habits and check-ins stay. Checked by installing this build over the first
-  round's with other choices stored.
-- `tween-halfway` and `long-name-long-streak` come from a throwaway build with a 20 s tween and a
-  year of check-ins for the third habit.
-- S1 on the emulator with this round: gap 34 / 35 ms, draw 4 / 8 ms, nothing dropped;
-  heap low 106,488 B (98.2 % of 108,464 B); resources 113,325 B.
+- Every value fits. PT Sans Narrow 21 stands 1 px higher in its row than the other names, to keep
+  its parentheses off the outline.
+- Evenness of the vertical stems, measured in the screenshots of "Drink (jigsaw)", "Meditate",
+  "Piano, guitar" and "Read":
+  - 2 px everywhere: Gothic 18 Bold, Barlow SemiBold 16 / Bold 16, Saira SemiBold 17 and Carlito
+    Bold 17. PT Sans Narrow 21 has 2 px, and 3 px in its bold; PT Sans Narrow 18 has 1 px, and
+    2 px in its bold; Gothic 18 has 1 px, and 2 px in its bold.
+  - Ubuntu Condensed 20 has 2 px but for the "w", whose strokes run together.
+  - Jersey 20 has 2 px but for the "M", 3 px on one side.
+  - Barlow 17 is uneven: "D", "M" and "i" have 2 px, the other letters 1 px. In its Bold 18 the "t"
+    has 3 px beside 2 px.
+- Not about stems: at 16 px the holes in Barlow's "a" and "e" nearly close, and PT Sans Narrow Bold
+  21 is much heavier than its regular.
+- Meta's second byte holds a look version, now 4. A look stored by an earlier build is dropped for
+  the defaults; the habits and check-ins stay. Checked by installing this build over the second
+  round's, with other choices stored, a renamed habit and a new check-in.
+- The two shots of a long name beside a long streak come from a throwaway build with a year of
+  check-ins for the third habit.
+- S1 on the emulator with this round: gap 34 / 36 ms, draw 2 / 5 ms, nothing dropped;
+  heap low 107,328 B (98.4 % of 109,064 B); resources 91,553 B.
 - Halfway through a tween the streak's descenders touch today's marker for a few frames, as with
   every larger streak of the first round.
 
@@ -140,7 +148,5 @@ dots, the streak and the dimming of the day letters, taken by `take-tuning`:
   A phone that changes timezone wasn't tested.
 - **Smooth drawing:** yes on the emulator, 34 ms a frame with 4 ms of it drawing. The real watch
   decides.
-- **Font for the names:** all three were compared on the watch and Barlow was picked; more
-  fonts are in the tuning overlay. Atkinson is the widest. Silkscreen at 10 px is off its 8 px grid
-  and a few letters come out uneven (the C of "DEC").
+- **Font for the names:** still open; the candidates with even stems are in the tuning overlay.
 - **Week start:** not in this version.

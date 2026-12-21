@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Puts take-tuning's screenshots on one sheet, tuning/contact-sheet.png, with the fonts' names in
+# full (collapsed row / selected row). Needs ImageMagick.
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")/tuning"
+
+fonts=(
+  "gothic-bold-18|Gothic 18 Bold / 18 Bold"
+  "pt-narrow-21|PT Sans Narrow 21 / Bold 21"
+  "ubuntu-20|Ubuntu Condensed 20 / 20"
+  "barlow-semibold-16|Barlow Semi Condensed\nSemiBold 16 / Bold 16"
+  "saira-semibold-17|Saira Semi Condensed\nSemiBold 17 / SemiBold 17"
+  "carlito-bold-17|Carlito Bold 17 / Bold 17"
+  "pt-narrow-18|PT Sans Narrow 18 / Bold 18"
+  "barlow-17|Barlow Semi Condensed\n17 / Bold 18"
+  "gothic-18|Gothic 18 / 18 Bold"
+  "jersey-20|Jersey 20 / 20"
+)
+args=()
+add() { args+=(-label "$2" "$1.png"); }
+for font in "${fonts[@]}"; do add "name-${font%%|*}" "${font#*|}"; done
+for font in "${fonts[@]}"; do add "names-${font%%|*}" "${font#*|}"; done
+for dots in 10-12 10-14 8-12 12-14; do add "dots-$dots" "Dots ${dots/-/ / }"; done
+add dimming-on "Day letters dimmed"
+add dimming-off "Day letters not dimmed"
+add small-header "Small header"
+add long-name-long-streak "Long name, long streak\nGothic 18 Bold"
+add long-name-long-streak-pt-narrow-21 "Long name, long streak\nPT Sans Narrow Bold 21"
+montage "${args[@]}" -tile 5x -geometry +6+6 -background '#333' -fill white -pointsize 13 \
+  contact-sheet.png

@@ -33,36 +33,28 @@ static const uint8_t HUES[PALETTE_COUNT] = {
     GColorScreaminGreenARGB8, GColorTiffanyBlueARGB8, GColorPictonBlueARGB8,
     GColorLavenderIndigoARGB8, GColorBrilliantRoseARGB8};
 
-// Regular for the collapsed rows, bold for the selected one.
+// For the collapsed rows and for the selected one.
 static const Face NAME_FACES[NAME_VALUES][2] = {
+    [NAME_GOTHIC_BOLD_18] = {{0, FONT_KEY_GOTHIC_18_BOLD, 18}, {0, FONT_KEY_GOTHIC_18_BOLD, 18}},
+    [NAME_PT_NARROW_21] = {{RESOURCE_ID_FONT_PT_NARROW_21, NULL, 21},
+                           {RESOURCE_ID_FONT_PT_NARROW_BOLD_21, NULL, 21}},
+    [NAME_UBUNTU_20] = {{RESOURCE_ID_FONT_UBUNTU_20, NULL, 20}, // it has one weight
+                        {RESOURCE_ID_FONT_UBUNTU_20, NULL, 20}},
+    [NAME_BARLOW_SEMIBOLD_16] = {{RESOURCE_ID_FONT_BARLOW_SEMIBOLD_16, NULL, 16},
+                                 {RESOURCE_ID_FONT_BARLOW_BOLD_16, NULL, 16}},
+    [NAME_SAIRA_SEMIBOLD_17] = {{RESOURCE_ID_FONT_SAIRA_SEMIBOLD_17, NULL, 17},
+                                {RESOURCE_ID_FONT_SAIRA_SEMIBOLD_17, NULL, 17}},
+    [NAME_CARLITO_BOLD_17] = {{RESOURCE_ID_FONT_CARLITO_BOLD_17, NULL, 17},
+                              {RESOURCE_ID_FONT_CARLITO_BOLD_17, NULL, 17}},
+    [NAME_PT_NARROW_18] = {{RESOURCE_ID_FONT_PT_NARROW_18, NULL, 18},
+                           {RESOURCE_ID_FONT_PT_NARROW_BOLD_18, NULL, 18}},
     [NAME_BARLOW_17] = {{RESOURCE_ID_FONT_BARLOW_17, NULL, 17},
                         {RESOURCE_ID_FONT_BARLOW_BOLD_18, NULL, 18}},
-    [NAME_BARLOW_MEDIUM_18] = {{RESOURCE_ID_FONT_BARLOW_MEDIUM_18, NULL, 18},
-                               {RESOURCE_ID_FONT_BARLOW_BOLD_18, NULL, 18}},
     [NAME_GOTHIC_18] = {{0, FONT_KEY_GOTHIC_18, 18}, {0, FONT_KEY_GOTHIC_18_BOLD, 18}},
-    [NAME_GOTHIC_24] = {{0, FONT_KEY_GOTHIC_24, 24}, {0, FONT_KEY_GOTHIC_24_BOLD, 24}},
-    [NAME_PLEX_17] = {{RESOURCE_ID_FONT_PLEX_17, NULL, 17}, {RESOURCE_ID_FONT_PLEX_BOLD_17, NULL, 17}},
-    [NAME_FIRA_18] = {{RESOURCE_ID_FONT_FIRA_18, NULL, 18}, {RESOURCE_ID_FONT_FIRA_BOLD_18, NULL, 18}},
-    [NAME_SAIRA_17] = {{RESOURCE_ID_FONT_SAIRA_MEDIUM_17, NULL, 17},
-                       {RESOURCE_ID_FONT_SAIRA_BOLD_17, NULL, 17}},
-    [NAME_ROBOTO_18] = {{RESOURCE_ID_FONT_ROBOTO_18, NULL, 18},
-                        {RESOURCE_ID_FONT_ROBOTO_BOLD_18, NULL, 18}},
-    [NAME_SOFIA_19] = {{RESOURCE_ID_FONT_SOFIA_19, NULL, 19},
-                       {RESOURCE_ID_FONT_SOFIA_BOLD_19, NULL, 19}},
     [NAME_JERSEY_20] = {{RESOURCE_ID_FONT_JERSEY_20, NULL, 20}, // it has one weight
                         {RESOURCE_ID_FONT_JERSEY_20, NULL, 20}},
 };
-// For the large header and the small one.
-static const Face DATE_FACES[DATE_VALUES][2] = {
-    [DATE_PIXEL_16] = {{RESOURCE_ID_FONT_PIXEL_16, NULL, 16}, {RESOURCE_ID_FONT_PIXEL_10, NULL, 10}},
-    [DATE_PIXEL_12] = {{RESOURCE_ID_FONT_PIXEL_12, NULL, 12}, {RESOURCE_ID_FONT_PIXEL_10, NULL, 10}},
-    [DATE_GOTHIC_14] = {{0, FONT_KEY_GOTHIC_14_BOLD, 14}, {0, FONT_KEY_GOTHIC_14_BOLD, 14}},
-    [DATE_GOTHIC_18] = {{0, FONT_KEY_GOTHIC_18_BOLD, 18}, {0, FONT_KEY_GOTHIC_14_BOLD, 14}},
-};
-static const Face STREAK_FACES[STREAK_VALUES] = {
-    [STREAK_BARLOW_16] = {RESOURCE_ID_FONT_BARLOW_BOLD_16, NULL, 16},
-    [STREAK_GOTHIC_14] = {0, FONT_KEY_GOTHIC_14_BOLD, 14},
-};
+static const Face BARLOW_BOLD_16 = {RESOURCE_ID_FONT_BARLOW_BOLD_16, NULL, 16};
 static const Face PIXEL_12 = {RESOURCE_ID_FONT_PIXEL_12, NULL, 12};
 static const Face PIXEL_16 = {RESOURCE_ID_FONT_PIXEL_16, NULL, 16};
 static const Face PIXEL_32 = {RESOURCE_ID_FONT_PIXEL_32, NULL, 32};
@@ -70,8 +62,9 @@ static const Face GOTHIC_14 = {0, FONT_KEY_GOTHIC_14_BOLD, 14};
 static const Face GOTHIC_18 = {0, FONT_KEY_GOTHIC_18_BOLD, 18};
 
 static uint8_t s_look[LOOK_OPTIONS];
-static Font s_name, s_name_bold, s_date_large_font, s_date_small_font, s_streak; // follow the look
-static Font s_letter, s_pixel_12, s_title_small_font, s_title_large_font, s_tuning;
+static Font s_name, s_name_selected; // follow the look
+static Font s_gothic_14; // the date and the day letters
+static Font s_streak, s_pixel_12, s_title_small_font, s_title_large_font, s_tuning;
 
 // A header line. The design spaces its letters 1 px wider, which the text API can't do, so
 // they are placed one by one.
@@ -84,8 +77,7 @@ typedef struct {
 
 static const Overview *s_overview;
 static RowLook s_looks[SLOTS];
-static SpacedText s_title_small, s_title_large, s_date_small, s_date_large;
-static char s_date[HEADER_DATE_SIZE];
+static SpacedText s_title_small, s_title_large, s_date_line;
 static char s_letters[WEEK_DAYS][2];
 
 // Half widths of the outline's inner side, by pixel row.
@@ -97,7 +89,6 @@ static void load_look(const uint8_t *look);
 static void unload_look(void);
 static Font load_font(const Face *face);
 static void unload_font(Font *font);
-static void measure_texts(void);
 static void fill_disc_insets(void);
 static SpacedText space_text(const char *text, Font font);
 static uint8_t hue_argb(const char *hue);
@@ -118,7 +109,8 @@ static void fill_edge_span(GBitmap *fb, int y, int left, int right, uint8_t argb
 static void fill_span(GBitmap *fb, int y, int left, int right, uint8_t argb);
 
 void draw_init(const uint8_t *look) {
-  s_letter = load_font(&GOTHIC_14);
+  s_gothic_14 = load_font(&GOTHIC_14);
+  s_streak = load_font(&BARLOW_BOLD_16);
   s_pixel_12 = load_font(&PIXEL_12);
   s_title_small_font = load_font(&PIXEL_16);
   s_title_large_font = load_font(&PIXEL_32);
@@ -134,7 +126,8 @@ void draw_init(const uint8_t *look) {
 
 void draw_deinit(void) {
   unload_look();
-  unload_font(&s_letter);
+  unload_font(&s_gothic_14);
+  unload_font(&s_streak);
   unload_font(&s_pixel_12);
   unload_font(&s_title_small_font);
   unload_font(&s_title_large_font);
@@ -144,24 +137,17 @@ void draw_deinit(void) {
 void draw_set_look(const uint8_t *look) {
   unload_look();
   load_look(look);
-  measure_texts();
 }
 
 static void load_look(const uint8_t *look) {
   memcpy(s_look, look, sizeof(s_look));
   s_name = load_font(&NAME_FACES[look[LOOK_NAME]][0]);
-  s_name_bold = load_font(&NAME_FACES[look[LOOK_NAME]][1]);
-  s_date_large_font = load_font(&DATE_FACES[look[LOOK_DATE]][0]);
-  s_date_small_font = load_font(&DATE_FACES[look[LOOK_DATE]][1]);
-  s_streak = load_font(&STREAK_FACES[look[LOOK_STREAK]]);
+  s_name_selected = load_font(&NAME_FACES[look[LOOK_NAME]][1]);
 }
 
 static void unload_look(void) {
   unload_font(&s_name);
-  unload_font(&s_name_bold);
-  unload_font(&s_date_large_font);
-  unload_font(&s_date_small_font);
-  unload_font(&s_streak);
+  unload_font(&s_name_selected);
 }
 
 static Font load_font(const Face *face) {
@@ -187,9 +173,11 @@ static void fill_disc_insets(void) {
 }
 
 void draw_set_overview(const Overview *overview) {
+  char date[HEADER_DATE_SIZE];
   s_overview = overview;
   int32_t today = parse_iso_date(overview->today);
-  format_header_date(today, s_date);
+  format_header_date(today, date);
+  s_date_line = space_text(date, s_gothic_14);
   for (int k = 0; k < WEEK_DAYS; k++) {
     s_letters[k][0] = weekday_letter(today - (WEEK_DAYS - 1) + k);
   }
@@ -198,15 +186,7 @@ void draw_set_overview(const Overview *overview) {
     look->color = hue_argb(overview->habits[i].color);
     look->dimmed = dim(look->color);
     format_streak(overview->habits[i].streak, look->streak);
-  }
-  measure_texts();
-}
-
-static void measure_texts(void) {
-  s_date_small = space_text(s_date, s_date_small_font);
-  s_date_large = space_text(s_date, s_date_large_font);
-  for (int i = 0; i < s_overview->count; i++) {
-    s_looks[i].streak_width = (int16_t)text_width(s_looks[i].streak, s_streak.font);
+    look->streak_width = (int16_t)text_width(look->streak, s_streak.font);
   }
 }
 
@@ -348,7 +328,7 @@ static void draw_row_text(GContext *ctx, const RowFrame *row, int index) {
     }
   }
   if (name_right > row->name_x) {
-    const Font *font = row->filled ? &s_name_bold : &s_name;
+    const Font *font = row->filled ? &s_name_selected : &s_name;
     draw_line(ctx, s_overview->habits[index].name, font->font,
               GRect(row->name_x, row->name_baseline - font->size, name_right - row->name_x,
                     font->size + 6),
@@ -358,9 +338,9 @@ static void draw_row_text(GContext *ctx, const RowFrame *row, int index) {
   for (int k = 0; k < WEEK_DAYS; k++) {
     const Marker *marker = &row->markers[k];
     if (!marker->letter) continue;
-    draw_line(ctx, s_letters[k], s_letter.font,
-              GRect(marker->left + marker->size / 2 - 10, row->letters_baseline - s_letter.size, 20,
-                    s_letter.size + 6),
+    draw_line(ctx, s_letters[k], s_gothic_14.font,
+              GRect(marker->left + marker->size / 2 - 10, row->letters_baseline - s_gothic_14.size, 20,
+                    s_gothic_14.size + 6),
               GTextAlignmentCenter,
               dimming && k < WEEK_DAYS - 1 ? look->dimmed : GColorBlackARGB8);
   }
@@ -368,11 +348,10 @@ static void draw_row_text(GContext *ctx, const RowFrame *row, int index) {
 
 static void draw_header(GContext *ctx, const Frame *frame) {
   const SpacedText *title = frame->large_header ? &s_title_large : &s_title_small;
-  const SpacedText *date = frame->large_header ? &s_date_large : &s_date_small;
   int bottom = frame->date_baseline + 1;
   if (bottom <= CENTER - EDGE_RADIUS) return;
   draw_spaced(ctx, title, frame->title_baseline, GColorWhiteARGB8);
-  draw_spaced(ctx, date, frame->date_baseline, GColorLightGrayARGB8);
+  draw_spaced(ctx, &s_date_line, frame->date_baseline, GColorLightGrayARGB8);
   // The large title can reach the edge before that. Its letters are 5/8 of its size high.
   int letters_top = frame->title_baseline - title->font.size * 5 / 8;
   if (frame->header_scrolling || 2 * half_width(letters_top, EDGE_RADIUS) < title->width) {

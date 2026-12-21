@@ -8,8 +8,8 @@ set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/../.."
 EMU=(--emulator gabbro)
 out=spike/c/tuning
-names=(barlow-17 barlow-medium-18 gothic-18 gothic-24 plex-17 fira-18 saira-medium-17 roboto-18
-  sofia-19 jersey-20)
+names=(gothic-bold-18 pt-narrow-21 ubuntu-20 barlow-semibold-16 saira-semibold-17 carlito-bold-17
+  pt-narrow-18 barlow-17 gothic-18 jersey-20)
 
 click() { pebble emu-button "${EMU[@]}" click "$1" --duration 50; }
 open_overlay() { pebble emu-button "${EMU[@]}" click select --duration 800; }
@@ -36,29 +36,20 @@ sleep 1
 open_overlay
 option name "${names[@]}"
 click down
-option date pixel-16 pixel-12 gothic-14 gothic-18
+option dots 10-12 10-14 8-12 12-14
 click down
-option dots 10-14 10-12 8-12 12-14
-click down
-option streak barlow-16 gothic-14
-click down
-option dimming off on
+option dimming on off
 click back
 
 pebble emu-button "${EMU[@]}" click down --repeat 3 --duration 50 --interval 550
 sleep 0.5
-shot small-header-pixel
-open_overlay
-click up; click up; click up # from the letters to the date
-click select; click select
-click back
-shot small-header-gothic
+shot small-header
 
 reset
 sleep 1
 message --string 10000="Piano, guitar" 10001="Drink (jigsaw)"
 open_overlay
-click up # from the date to the name
+click down # from the letters to the name
 option names "${names[@]}"
 click back
 reset
