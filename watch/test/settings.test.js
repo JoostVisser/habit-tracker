@@ -120,6 +120,15 @@ test('sender: a late failure of an older save does not replace a newer one', () 
   assert.equal(env.storage.getItem(PENDING_KEY), null);
 });
 
+test('sender: a newer save cancels the retries of an older one', () => {
+  const env = fakeEnv([false, true, true]); // A's retry would succeed if it were sent
+  env.sender.save({ 10000: 'A', 10024: 1 });
+  env.sender.save({ 10000: 'B', 10024: 1 });
+  env.run();
+  assert.deepEqual(env.sent.map((m) => m[10000]), ['A', 'B']);
+  assert.equal(env.storage.getItem(PENDING_KEY), null);
+});
+
 test('sender: an empty message or nothing pending sends nothing', () => {
   const env = fakeEnv([]);
   env.sender.save(undefined);

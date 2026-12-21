@@ -81,11 +81,12 @@ function createSender(deps) {
         if (msg === latest) deps.storage.removeItem(PENDING_KEY);
       },
       function () {
+        if (msg !== latest) return; // a newer save took over: no retry, no pending
         if (attempt < TRIES) {
           deps.schedule(function () {
-            trySend(msg, attempt + 1);
+            if (msg === latest) trySend(msg, attempt + 1);
           }, RETRY_MS);
-        } else if (msg === latest) {
+        } else {
           deps.storage.setItem(PENDING_KEY, JSON.stringify(msg));
         }
       }
