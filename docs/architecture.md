@@ -50,9 +50,13 @@ uses, then grow both.
   ([0006](decisions/0006-check-ins-are-set-levels.md)). The current streak counts back from
   yesterday while today has no check-in yet: today is still open. The longest streak is
   the longest such run up to `today`, over all history.
-- **Freshness:** the watch fetches when the app opens. The panel polls on a timer, with an
-  ETag (a hash of the body), so an unchanged answer is a cheap `304`. SSE may come later,
-  with a version number.
+- **Where the watch's habits come from:** the standalone watch app has no backend; its habits
+  are made on a settings page on the phone ([watch](../watch/docs/architecture.md#settings)).
+  Once the app has a backend, a setting chooses the source, local or remote, never both: with
+  the backend chosen, its habits are the ones shown and the page's are not used.
+- **Freshness:** with a backend, the watch fetches when the app opens. The panel polls on a
+  timer, with an ETag (a hash of the body), so an unchanged answer is a cheap `304`. SSE may
+  come later, with a version number.
 - **Authentication:** a bearer token per device (`Authorization: Bearer <token>`), stored
   hashed on the server; a missing or bad token is a `401`
   ([0011](../backend/docs/decisions/0011-bearer-auth.md)).
@@ -103,9 +107,9 @@ except `GET /health` (liveness, `{"status": "ok"}`), `/docs` and `/openapi.json`
   `GET /habits?status=archived` lists the archived habits, most recently archived first;
   `status=all` lists the active habits, then the archived ones.
   There is no `DELETE`.
-- **No client screen for creating habits yet:** until there is one, FastAPI's `/docs` page
-  is the management UI. It needs a device token in its Authorize field (Scalar's auth
-  field), made with `just backend device-create <name>`.
+- **No client screen for creating habits in the backend yet:** until there is one, FastAPI's
+  `/docs` page is the management UI. It needs a device token in its Authorize field (Scalar's
+  auth field), made with `just backend device-create <name>`.
 
 ## Open design questions
 

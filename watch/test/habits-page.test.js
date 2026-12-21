@@ -1,0 +1,218 @@
+// The settings page's decisions (src/pkjs/habits-page.js): which slots show, which one Add
+// takes, what is saved. Runs the function as the page does, from its source text.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const page = require('../src/pkjs/habits-page');
+const { SEED, toMessage } = require('../src/pkjs/settings');
+
+const createHabitSlots = new Function(`return ${page.createHabitSlots.toString()}`)();
+const SEED_NAMES = SEED.map((habit) => habit.name);
+const EIGHT = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+
+test('only slots with a habit show, each headed by its name', () => {
+  const slots = open(SEED_NAMES);
+  assert.deepEqual(shown(slots), [0, 1, 2, 3, 4, 5]);
+  assert.equal(slots.heading(0, 'Read'), 'Read');
+  assert.equal(slots.heading(0, 'Read more'), 'Read more'); // follows the field
+  assert.equal(slots.heading(0, ' '), 'Read'); // what an emptied name is saved as
+  slots.add();
+  assert.equal(slots.heading(6, ''), 'New habit');
+});
+
+test('Add shows an empty slot below the last habit, up to eight', () => {
+  const slots = open(SEED_NAMES);
+  assert.equal(slots.addState(), 'add');
+  assert.equal(slots.add(), 6);
+  assert.equal(slots.addState(), 'add');
+  assert.equal(slots.add(), 7);
+  assert.equal(slots.addState(), 'full');
+  assert.equal(slots.add(), -1);
+});
+
+test('Add takes a gap higher up only when nothing is free below the last habit', () => {
+  const slots = open(['A', '', '', 'D', '', 'F', '', 'H']);
+  assert.deepEqual([slots.add(), slots.add(), slots.add(), slots.add()], [1, 2, 4, 6]);
+  assert.equal(open(['A', '', 'C', '', '', '', '', '']).add(), 3);
+});
+
+test('Remove hides the habit and saves its slot empty, whatever its field holds', () => {
+  const slots = open(SEED_NAMES);
+  slots.remove(1);
+  assert.deepEqual(shown(slots), [0, 2, 3, 4, 5]);
+  assert.equal(slots.namesToSave(SEED_NAMES)[1], '');
+});
+
+test('Add never takes a slot removed on this page: that would inherit its history', () => {
+  const slots = open(EIGHT);
+  slots.remove(2);
+  assert.equal(slots.addState(), 'saveFirst');
+  assert.equal(slots.add(), -1);
+
+  const seeded = open(SEED_NAMES);
+  seeded.remove(5);
+  assert.deepEqual([seeded.add(), seeded.add(), seeded.add()], [6, 7, -1]);
+  assert.equal(seeded.addState(), 'saveFirst');
+});
+
+test('Add never takes a slot whose removal has not reached the watch', () => {
+  const names = ['', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+  const used = EIGHT.map(() => true);
+  assert.equal(createHabitSlots(names, used).addState(), 'saveFirst');
+  assert.equal(open(names).add(), 0); // acknowledged: free again
+});
+
+test('a saved habit has a history even when its slot is not marked as used', () => {
+  const slots = createHabitSlots(EIGHT, EIGHT.map(() => false));
+  slots.remove(6);
+  assert.equal(slots.addState(), 'saveFirst');
+});
+
+test('a new habit removed again leaves its slot free', () => {
+  const slots = open(['A', 'B', 'C', 'D', 'E', 'F', 'G', '']);
+  assert.equal(slots.add(), 7);
+  assert.equal(slots.isNew(7), true);
+  assert.equal(slots.isNew(0), false);
+  slots.remove(7);
+  assert.equal(slots.add(), 7);
+});
+
+test('an emptied name keeps the old one; a new habit without a name is not added', () => {
+  const slots = open(SEED_NAMES);
+  slots.add();
+  const typed = ['', '  ', 'Yoga', 'Journal', 'No social media', 'Water', ' ', ''];
+  assert.deepEqual(slots.namesToSave(typed),
+    ['Read', 'Meditate', 'Yoga', 'Journal', 'No social media', 'Water', '', '']);
+});
+
+test('two habits removed and two added in one save all reach the message', () => {
+  const slots = open(SEED_NAMES);
+  slots.remove(0);
+  slots.remove(3);
+  slots.add();
+  slots.add();
+  const names = slots.namesToSave([...SEED_NAMES.slice(0, 6), 'Swim', 'Draw']);
+
+  const values = Object.fromEntries(names.map((value, i) => [`Name[${i}]`, { value }]));
+  const msg = toMessage(values, { Name: 0, Color: 8, MaxLevel: 16, Format: 24 });
+  assert.deepEqual(names.map((_, i) => msg[i]),
+    ['', 'Meditate', 'Stretch', '', 'No social media', 'Water', 'Swim', 'Draw']);
+
+  assert.deepEqual(shown(open(names)), [1, 2, 4, 5, 6, 7]); // reopened
+});
+
+test('page: Remove asks once more; a tap elsewhere takes the question back', () => {
+  const env = fakePage(SEED_NAMES);
+  env.tap('Remove0');
+  assert.equal(env.items.Remove0.get(), 'Remove, with its history?');
+  assert.equal(env.isHidden(0), false);
+  env.tap('Heading3');
+  assert.equal(env.items.Remove0.get(), 'Remove habit');
+  env.tap('Remove0');
+  env.tap('Remove0');
+  assert.equal(env.isHidden(0), true);
+});
+
+test('page: submit writes the names to save into the fields before Clay reads them', () => {
+  const env = fakePage(SEED_NAMES);
+  env.tap('Remove0');
+  env.tap('Remove0');
+  env.items['Name[1]'].set('');
+  env.tap('AddHabit');
+  env.items['Name[6]'].set('Swim');
+  assert.equal(env.items['Name[0]'].get(), 'Read'); // nothing changes until Save
+  env.submit();
+  assert.deepEqual(SEED_NAMES.map((_, i) => env.items[`Name[${i}]`].get()),
+    ['', 'Meditate', 'Stretch', 'Journal', 'No social media', 'Water', 'Swim', '']);
+});
+
+test('page: Add gives way to a line at eight habits', () => {
+  const env = fakePage(SEED_NAMES);
+  assert.deepEqual([env.items.AddHabit.hidden, env.items.AddNote.hidden], [false, true]);
+  env.tap('AddHabit');
+  env.tap('AddHabit');
+  assert.deepEqual([env.items.AddHabit.hidden, env.items.AddNote.hidden], [true, false]);
+  assert.equal(env.items.AddNote.get(), 'Eight habits is the most.');
+});
+
+test('the sources copied into the page survive Clay\'s String.replace', () => {
+  for (const fn of [page.habitsPage, page.createHabitSlots]) {
+    assert.doesNotMatch(fn.toString(), /\$[$&`'"]/);
+  }
+});
+
+// The page opened on names the watch has too.
+function open(names) {
+  return createHabitSlots(names, names.map((name) => name !== ''));
+}
+
+// habitsPage run from its source on stand-ins for Clay's items and the document. tap() calls the
+// document's capture handlers, then the item's own.
+function fakePage(names) {
+  const items = {};
+  const documentHandlers = { click: [], submit: [] };
+  const sections = names.map(() => fakeElement());
+  names.forEach((name, i) => {
+    items[`Heading${i}`] = fakeItem('', sections[i]);
+    items[`Name[${i}]`] = fakeItem(name, sections[i]);
+    items[`Remove${i}`] = fakeItem('', sections[i]);
+  });
+  items.AddHabit = fakeItem('Add habit');
+  items.AddNote = fakeItem('');
+  const document = {
+    addEventListener(type, handler, capture) {
+      assert.equal(capture, true);
+      documentHandlers[type].push(handler);
+    }
+  };
+  const clayConfig = {
+    EVENTS: { AFTER_BUILD: 'AFTER_BUILD' },
+    meta: { userData: { createHabitSlots, usedSlots: names.map((name) => name !== '') } },
+    getItemById: (id) => items[id],
+    getItemByMessageKey: (key) => items[key],
+    on: (event, handler) => handler()
+  };
+  new Function('document', `return ${page.habitsPage.toString()}`)(document).call(clayConfig);
+  return {
+    items,
+    tap(id) {
+      documentHandlers.click.forEach((handler) => handler({ target: items[id].$element[0] }));
+      items[id].handlers.forEach((handler) => handler());
+    },
+    submit: () => documentHandlers.submit.forEach((handler) => handler()),
+    isHidden: (i) => sections[i].classes.has('hide')
+  };
+}
+
+function fakeItem(value, parentNode) {
+  const element = fakeElement(parentNode);
+  const item = {
+    hidden: false,
+    handlers: [],
+    $element: [element],
+    $manipulatorTarget: [element],
+    get: () => value,
+    set: (v) => { value = v; },
+    on: (event, handler) => item.handlers.push(handler),
+    hide: () => { item.hidden = true; },
+    show: () => { item.hidden = false; }
+  };
+  return item;
+}
+
+function fakeElement(parentNode) {
+  const classes = new Set();
+  const element = {
+    parentNode,
+    classes,
+    classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) },
+    contains: (other) => other === element,
+    addEventListener() {},
+    focus() {},
+    scrollIntoView() {}
+  };
+  return element;
+}
+
+function shown(slots) {
+  return EIGHT.map((_, i) => i).filter(slots.isShown);
+}

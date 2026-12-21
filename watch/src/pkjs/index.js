@@ -1,11 +1,12 @@
 // Phone-side wiring: the Clay settings page and its message to the watch.
-// The logic is in settings.js and clay-config.js.
+// The logic is in settings.js, clay-config.js and habits-page.js.
 var Clay = require('@rebble/clay');
 var keys = require('message_keys');
 var settings = require('./settings');
 var buildConfig = require('./clay-config').buildConfig;
+var page = require('./habits-page');
 
-var clay = new Clay(buildConfig(settings.SEED, settings.PALETTE, settings.NAME_MAX), null, {
+var clay = new Clay(buildConfig(settings.SEED, settings.PALETTE, settings.NAME_MAX), page.habitsPage, {
   autoHandleEvents: false
 });
 
@@ -14,7 +15,8 @@ var sender = settings.createSender({
     Pebble.sendAppMessage(msg, onAck, onNack);
   },
   schedule: setTimeout,
-  storage: localStorage
+  storage: localStorage,
+  keys: keys
 });
 
 Pebble.addEventListener('ready', function () {
@@ -22,10 +24,18 @@ Pebble.addEventListener('ready', function () {
 });
 
 Pebble.addEventListener('showConfiguration', function () {
+  // Set here, not as a Clay option: that is copied once, and usedSlots changes with each save.
+  clay.meta.userData = {
+    createHabitSlots: page.createHabitSlots,
+    usedSlots: settings.usedSlots(localStorage)
+  };
   Pebble.openURL(clay.generateUrl());
 });
 
 Pebble.addEventListener('webviewclosed', function (e) {
   var getSettings = clay.getSettings.bind(clay);
-  sender.save(settings.messageFromResponse(e && e.response, getSettings, keys));
+  var msg = settings.messageFromResponse(e && e.response, getSettings, keys);
+  if (!msg) return;
+  clay.setSettings(settings.sentNames(msg, keys));
+  sender.save(msg);
 });
