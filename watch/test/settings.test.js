@@ -139,6 +139,19 @@ test('sender: a save is kept when the app stops during its retries', () => {
   assert.equal(env.storage.getItem(PENDING_KEY), null);
 });
 
+test('sender: a late ack of an older save keeps the newer one pending', () => {
+  const env = fakeEnv([]);
+  const acks = [];
+  const sender = createSender({ send: (msg, onAck) => acks.push(onAck), schedule: () => {}, storage: env.storage });
+  sender.save({ 10000: 'A', 10024: 1 });
+  sender.save({ 10000: 'B', 10024: 1 });
+
+  acks[0]({});
+  assert.equal(JSON.parse(env.storage.getItem(PENDING_KEY))[10000], 'B');
+  acks[1]({});
+  assert.equal(env.storage.getItem(PENDING_KEY), null);
+});
+
 test('sender: an empty message or nothing pending sends nothing', () => {
   const env = fakeEnv([]);
   env.sender.save(undefined);
