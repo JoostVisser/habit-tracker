@@ -7,6 +7,61 @@ The Pebble Round 2 app, in Alloy. Why Alloy: [0002](decisions/0002-alloy-on-pebb
 The watch has no internet of its own. Its requests go through the Pebble app on the phone,
 so the phone needs Tailscale on to reach the backend.
 
+## Settings
+
+The habits are set on the phone, on a settings page (Clay, `@rebble/clay`) opened from the
+Pebble app. The page and its message are phone-side JavaScript in `src/pkjs/`; the watch
+stores and applies them.
+
+### The page
+
+Eight fixed slots, "Habit 1" to "Habit 8", each with:
+
+- Name: at most 24 characters. Empty means no habit in that slot.
+- Colour: one of the eight hue names of [0008](../../docs/decisions/0008-colors-are-hue-names.md).
+- Steps: "Done or not" (max level 1) or "Half, then full" (max level 2).
+
+Its defaults are the six sample habits (Read, Meditate, Stretch, Journal, No social media,
+Water) and two empty slots (red, green). After a save the page shows the saved values.
+Save sends every slot in one AppMessage.
+
+### Message keys
+
+| Key | Number | Type | Value |
+|---|---|---|---|
+| `Name[0..7]` | 10000–10007 | string | the slot's name, trimmed, ≤ 24 characters; "" = empty slot |
+| `Color[0..7]` | 10008–10015 | string | hue name (`red` … `pink`) |
+| `MaxLevel[0..7]` | 10016–10023 | int | 1 or 2 |
+| `Format` | 10024 | int | 1; a message without it is ignored |
+| `Reset` | 10025 | int | test hook: 1 = wipe storage and reseed |
+| `Probe` | 10026 | int | test hook: 1 = measure storage, 2 = measure and keep it full |
+
+The page never sends `Reset` or `Probe`; tests send them with `pebble send-app-message`, each
+with `Format` = 1 (`--int 10024=1 10025=1`).
+
+### On the watch
+
+- A message without `Format` = 1 is ignored.
+- A habit is its slot:
+  - A changed name, colour or steps keeps that slot's history.
+  - Name "" clears the slot and its history.
+  - A name in an empty slot starts an empty history.
+  - A missing `Name[i]` key leaves the slot as it is.
+- Names are trimmed and cut to 48 bytes at a UTF-8 boundary.
+- An unknown colour is stored as index 255 and drawn grey.
+- `MaxLevel` is clamped to 1..2; a digit string is accepted.
+- Test hooks:
+  - `Reset` = 1: wipe storage and reseed the sample habits. It also removes the probe blocks.
+  - `Probe` = 1: write 256-byte blocks to spare keys until a write fails, log
+    `HZ1 store probe`, then delete them.
+  - `Probe` = 2: the same, but keep the blocks, so the next write fails.
+
+### The phone's retry
+
+The phone tries to send the message up to 3 times, 1 s apart. If none is acknowledged, it
+keeps the message in its localStorage (`habitz-pending`) and resends it on the next `ready`
+(the next time the app starts with the phone connected). A newer save replaces it.
+
 ## Spike: open questions
 
 To answer before the real build:
@@ -35,7 +90,7 @@ the 260×260 round screen.
   left, and on the right three dots for the last three days: 8 px, with today 12 px. A name
   that doesn't fit ends in "…"; the dots always stay.
 - The selected row (66 px) is filled with the habit's colour, its text black. Line one: the
-  name (18 px bold) and, on the right, the streak ("5 days", pixel font 8 px), hidden when
+  name (18 px bold) and, on the right, the streak ("5 days", pixel font 10 px), hidden when
   the streak is zero. Line two: the week strip. The name line uses the full width at its
   height; the week strip has a fixed width (below).
 - Colours: one shade per hue name from the palette's 64 colours (see

@@ -1,0 +1,109 @@
+// Settings: turns the Clay page's values into the AppMessage the watch applies, and sends it
+// with retries. Pure CommonJS with no Pebble globals, so Node tests it (test/settings.test.js).
+// The message format and the watch's rules are in docs/architecture.md, Settings.
+
+// The hue names of ADR 0008, in its order.
+var PALETTE = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'];
+
+// The eight slots on first launch: the design canvas's sample habits, then two empty slots.
+var SEED = [
+  { name: 'Read', color: 'purple', maxLevel: 2 },
+  { name: 'Meditate', color: 'teal', maxLevel: 2 },
+  { name: 'Stretch', color: 'orange', maxLevel: 2 },
+  { name: 'Journal', color: 'blue', maxLevel: 2 },
+  { name: 'No social media', color: 'pink', maxLevel: 1 },
+  { name: 'Water', color: 'yellow', maxLevel: 1 },
+  { name: '', color: 'red', maxLevel: 1 },
+  { name: '', color: 'green', maxLevel: 1 }
+];
+
+var SLOTS = SEED.length;
+var NAME_MAX = 24; // characters, on the page and in the message
+var FORMAT = 1;
+var PENDING_KEY = 'habitz-pending';
+var TRIES = 3;
+var RETRY_MS = 1000;
+
+// values: Clay's getSettings(response, false), {"Name[0]": {value: "Read"}, ...}.
+// keys: the build's message_keys, {Name: 10000, Color: 10008, ...}.
+// Returns {10000: "Read", ..., 10024: 1}. Never sets Reset or Probe (test hooks only).
+function toMessage(values, keys) {
+  var msg = {};
+  for (var i = 0; i < SLOTS; i++) {
+    var name = valueOf(values, 'Name[' + i + ']');
+    if (name !== undefined) msg[keys.Name + i] = cleanName(name);
+    msg[keys.Color + i] = cleanColor(valueOf(values, 'Color[' + i + ']'), SEED[i].color);
+    msg[keys.MaxLevel + i] = cleanMaxLevel(valueOf(values, 'MaxLevel[' + i + ']'));
+  }
+  msg[keys.Format] = FORMAT;
+  return msg;
+}
+
+// send(msg, onAck, onNack): Pebble.sendAppMessage. schedule(fn, ms): setTimeout.
+// storage: localStorage. A message no try gets through is kept and resent on the next ready.
+function createSender(deps) {
+  function save(msg) {
+    if (!msg || Object.keys(msg).length === 0) return;
+    trySend(msg, 1);
+  }
+
+  function resendPending() {
+    var stored = deps.storage.getItem(PENDING_KEY);
+    if (!stored) return;
+    var msg;
+    try {
+      msg = JSON.parse(stored);
+    } catch (e) {
+      deps.storage.removeItem(PENDING_KEY);
+      return;
+    }
+    save(msg);
+  }
+
+  function trySend(msg, attempt) {
+    deps.send(
+      msg,
+      function () {
+        deps.storage.removeItem(PENDING_KEY);
+      },
+      function () {
+        if (attempt < TRIES) {
+          deps.schedule(function () {
+            trySend(msg, attempt + 1);
+          }, RETRY_MS);
+        } else {
+          deps.storage.setItem(PENDING_KEY, JSON.stringify(msg));
+        }
+      }
+    );
+  }
+
+  return { save: save, resendPending: resendPending };
+}
+
+function valueOf(values, key) {
+  var v = values ? values[key] : undefined;
+  if (v !== null && typeof v === 'object') v = v.value;
+  return v === null ? undefined : v;
+}
+
+function cleanName(name) {
+  return Array.from(String(name).trim()).slice(0, NAME_MAX).join('');
+}
+
+function cleanColor(color, fallback) {
+  return PALETTE.indexOf(color) >= 0 ? color : fallback;
+}
+
+function cleanMaxLevel(value) {
+  return String(value) === '2' ? 2 : 1;
+}
+
+module.exports = {
+  PALETTE: PALETTE,
+  SEED: SEED,
+  NAME_MAX: NAME_MAX,
+  PENDING_KEY: PENDING_KEY,
+  toMessage: toMessage,
+  createSender: createSender
+};

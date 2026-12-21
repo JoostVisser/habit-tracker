@@ -1,0 +1,148 @@
+// Settings page and sender (src/pkjs/settings.js, clay-config.js): plan WATCH-1S Behaviours 1–5.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { PALETTE, SEED, PENDING_KEY, toMessage, createSender } = require('../src/pkjs/settings');
+const { buildConfig } = require('../src/pkjs/clay-config');
+
+const KEYS = { Name: 10000, Color: 10008, MaxLevel: 10016, Format: 10024, Reset: 10025, Probe: 10026 };
+
+test('toMessage on the Clay defaults gives the seed slots and Format 1', () => {
+  const msg = toMessage(clayDefaults(buildConfig(SEED, PALETTE)), KEYS);
+  const range = (from) => Array.from({ length: 8 }, (_, i) => msg[from + i]);
+  assert.deepEqual(range(10000), ['Read', 'Meditate', 'Stretch', 'Journal', 'No social media', 'Water', '', '']);
+  assert.deepEqual(range(10008), ['purple', 'teal', 'orange', 'blue', 'pink', 'yellow', 'red', 'green']);
+  assert.deepEqual(range(10016), [2, 2, 2, 2, 1, 1, 1, 1]);
+  assert.equal(msg[10024], 1);
+  assert.ok(!(10025 in msg) && !(10026 in msg));
+  assert.equal(Object.keys(msg).length, 25);
+});
+
+test('names are trimmed and cut to 24 characters', () => {
+  const name = (value) => toMessage({ 'Name[0]': { value } }, KEYS)[10000];
+  assert.equal(name('  Read  '), 'Read');
+  assert.equal(name('   '), '');
+  assert.equal(name('abcdefghijklmnopqrstuvwxyz1234'), 'abcdefghijklmnopqrstuvwx');
+  assert.equal(name('Crème brûlée'), 'Crème brûlée');
+  assert.equal(name('ééééééééééééééééééééééééé').length, 24);
+});
+
+test('a missing name leaves its key out, so the watch keeps the slot', () => {
+  assert.ok(!(10003 in toMessage({}, KEYS)));
+});
+
+test('steps "2" and "1" pass, anything else is 1; an unknown colour is the slot default', () => {
+  const msg = toMessage(
+    {
+      'MaxLevel[0]': { value: '2' },
+      'MaxLevel[1]': { value: '1' },
+      'MaxLevel[2]': { value: '3' },
+      'MaxLevel[4]': { value: 2 },
+      'Color[0]': { value: 'magenta' },
+      'Color[6]': { value: '' },
+      'Color[1]': { value: 'pink' }
+    },
+    KEYS
+  );
+  assert.deepEqual([msg[10016], msg[10017], msg[10018], msg[10019], msg[10020]], [2, 1, 1, 1, 2]);
+  assert.deepEqual([msg[10008], msg[10014], msg[10009]], ['purple', 'red', 'pink']);
+});
+
+test('buildConfig: 8 habit sections with name, colour and steps, then Save', () => {
+  const config = buildConfig(SEED, PALETTE);
+  const sections = config.filter((item) => item.type === 'section');
+  assert.equal(sections.length, 8);
+  sections.forEach((section, i) => {
+    const [heading, name, color, steps] = section.items;
+    assert.equal(heading.defaultValue, `Habit ${i + 1}`);
+    assert.deepEqual([name.type, name.messageKey, name.attributes.maxlength, name.defaultValue],
+      ['input', `Name[${i}]`, 24, SEED[i].name]);
+    assert.deepEqual([color.type, color.messageKey, color.defaultValue], ['select', `Color[${i}]`, SEED[i].color]);
+    assert.deepEqual(color.options.map((o) => o.value), PALETTE);
+    assert.equal(color.options[0].label, 'Red');
+    assert.deepEqual([steps.type, steps.messageKey], ['radiogroup', `MaxLevel[${i}]`]);
+    assert.deepEqual(steps.options, [
+      { label: 'Done or not', value: '1' },
+      { label: 'Half, then full', value: '2' }
+    ]);
+  });
+  const submits = config.filter((item) => item.type === 'submit');
+  assert.deepEqual(submits, [{ type: 'submit', defaultValue: 'Save' }]);
+  assert.equal(config[config.length - 1].type, 'submit');
+});
+
+test('sender: two failures then success is 3 sends 1000 ms apart, nothing pending', () => {
+  const env = fakeEnv([false, false, true]);
+  env.sender.save({ 10024: 1 });
+  env.run();
+  assert.deepEqual(env.sentAt, [0, 1000, 2000]);
+  assert.equal(env.storage.getItem(PENDING_KEY), null);
+});
+
+test('sender: three failures keep the message pending; resendPending sends and clears it', () => {
+  const env = fakeEnv([false, false, false, true]);
+  env.sender.save({ 10000: 'Read', 10024: 1 });
+  env.run();
+  assert.equal(env.sentAt.length, 3);
+  assert.deepEqual(JSON.parse(env.storage.getItem(PENDING_KEY)), { 10000: 'Read', 10024: 1 });
+
+  env.sender.resendPending();
+  env.run();
+  assert.equal(env.sentAt.length, 4);
+  assert.deepEqual(env.sent[3], { 10000: 'Read', 10024: 1 });
+  assert.equal(env.storage.getItem(PENDING_KEY), null);
+});
+
+test('sender: an empty message or nothing pending sends nothing', () => {
+  const env = fakeEnv([]);
+  env.sender.save(undefined);
+  env.sender.save({});
+  env.sender.resendPending();
+  env.run();
+  assert.equal(env.sent.length, 0);
+});
+
+// The response Clay gives when the page is saved untouched: each item's default.
+function clayDefaults(config) {
+  const values = {};
+  for (const section of config.filter((item) => item.type === 'section')) {
+    for (const item of section.items) {
+      if (item.messageKey) values[item.messageKey] = { value: item.defaultValue };
+    }
+  }
+  return values;
+}
+
+// A fake clock, send and localStorage. results[k] says whether send k is acknowledged.
+function fakeEnv(results) {
+  let now = 0;
+  const timers = [];
+  const store = new Map();
+  const env = {
+    sent: [],
+    sentAt: [],
+    storage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k)
+    },
+    run() {
+      while (timers.length) {
+        timers.sort((a, b) => a.at - b.at);
+        const timer = timers.shift();
+        now = timer.at;
+        timer.fn();
+      }
+    }
+  };
+  env.sender = createSender({
+    send(msg, onAck, onNack) {
+      const ok = results[env.sent.length];
+      env.sent.push(msg);
+      env.sentAt.push(now);
+      (ok ? onAck : onNack)({});
+    },
+    schedule: (fn, ms) => timers.push({ at: now + ms, fn }),
+    storage: env.storage
+  });
+  return env;
+}

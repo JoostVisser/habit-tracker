@@ -1,0 +1,17 @@
+[20:41:00] javascript> Hello from the phone
+[20:41:01] main.c:42> HZ1 start arm=c heap=100000 total=122496 xs=na
+[20:41:01] main.c:43> HZ1 day today=2026-12-18 local=2026-12-18T20:41
+[20:41:04] main.c:90> HZ1 f n=1 i=0 t=12 gap=12 draw=9
+[20:41:04] main.c:90> HZ1 f n=1 i=1 t=45 gap=33 draw=10
+[20:41:04] main.c:90> HZ1 f n=1 i=2 t=126 gap=81 draw=14
+[20:41:04] main.c:90> HZ1 f n=1 i=3 t=159 gap=33 draw=11
+[20:41:04] main.c:90> HZ1 f n=1 i=4 t=192 gap=33 draw=10
+[20:41:04] main.c:90> HZ1 f n=1 i=5 t=262 gap=70 draw=12
+[20:41:04] main.c:91> HZ1 tw n=1 kind=down src=btn cut=0 frames=6 dur=262 gap=33/81 draw=10/14 drop=3 lat=12
+[20:41:04] main.c:90> HZ1 f n=2 i=0 t=8 gap=8 draw=11
+[20:41:04] main.c:90> HZ1 f n=2 i=1 t=42 gap=34 draw=12
+[20:41:04] main.c:91> HZ1 tw n=2 kind=up src=btn cut=1 frames=2 dur=42 gap=34/34 draw=11/12 drop=0 lat=8
+[20:41:04] main.c:90> HZ1 f n=3 i=0 t=10 gap=10 draw=13
+[20:41:04] main.c:91> HZ1 tw n=3 kind=select src=demo cut=0 frames=1 dur=10 gap=10/10 draw=13/13 drop=0 lat=10
+[20:41:04] main.c:92> HZ1 heap low=90000 n=1
+[20:41:04] main.c:92> HZ1 heap low=95000 n=3
