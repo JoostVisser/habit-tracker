@@ -22,15 +22,15 @@ const PIXEL_26 = { id: 11, drop: 6, cap: 16 };
 
 // Pebble's palette per hue name (ADR 0008).
 const SHADES = {
-	red: [0xff, 0x55, 0x55],
-	orange: [0xff, 0x55, 0x00],
-	yellow: [0xff, 0xff, 0x55],
-	green: [0x55, 0xff, 0x55],
-	teal: [0x00, 0xaa, 0xaa],
-	blue: [0x55, 0xaa, 0xff],
-	purple: [0xaa, 0x55, 0xff],
-	pink: [0xff, 0x55, 0xaa],
-	unknown: [0xaa, 0xaa, 0xaa]
+	red: 0xff5555,
+	orange: 0xff5500,
+	yellow: 0xffff55,
+	green: 0x55ff55,
+	teal: 0x00aaaa,
+	blue: 0x55aaff,
+	purple: 0xaa55ff,
+	pink: 0xff55aa,
+	unknown: 0xaaaaaa
 };
 
 const EMPTY_TEXT = "Add habits in Settings";
@@ -43,7 +43,10 @@ export default class Screen {
 	#grey;
 	#names; // the current name fonts
 	#rows = [];
+	#title;
+	#titleSmall;
 	#date;
+	#dateSmall;
 	#letters;
 
 	constructor(render) {
@@ -51,13 +54,18 @@ export default class Screen {
 		this.#black = render.makeColor(0, 0, 0);
 		this.#white = render.makeColor(255, 255, 255);
 		this.#grey = render.makeColor(0xaa, 0xaa, 0xaa);
+		this.#title = this.#label("Habitz", PIXEL_26);
+		this.#titleSmall = this.#label("Habitz", PIXEL_16);
 	}
 
 	// Prepares texts and colours for an overview; `today` is its day number.
 	setOverview(overview, today, font) {
-		this.#names = NAME_FONTS[font];
+		if (this.#names !== NAME_FONTS[font]) {
+			if (this.#names) for (const { id } of [this.#names.regular, this.#names.bold]) this.#fonts.delete(id);
+			this.#names = NAME_FONTS[font];
+		}
 		this.#date = this.#label(dateLabel(today), PIXEL_12);
-		this.#date.small = this.#label(this.#date.text, PIXEL_10);
+		this.#dateSmall = this.#label(this.#date.text, PIXEL_10);
 		this.#letters = [];
 		for (let i = 0; i < DAYS; i++) this.#letters.push(this.#label(dayLetter(today - DAYS + 1 + i), PIXEL_10));
 		this.#rows = overview.habits.map((habit) => this.#rowView(habit));
@@ -82,23 +90,25 @@ export default class Screen {
 
 	#rowView(habit) {
 		const shade = SHADES[habit.color];
-		const render = this.#render;
 		return {
-			name: habit.name,
-			color: render.makeColor(...shade),
-			// 60 % black over the shade, in the 64-colour palette.
-			dim: render.makeColor(...shade.map((v) => Math.round((v * 0.4) / 85) * 85)),
+			habit,
+			regular: this.#label(habit.name, this.#names.regular),
+			bold: this.#label(habit.name, this.#names.bold),
 			streak: this.#label(streakText(habit.streak), PIXEL_10),
-			// 0 empty, 1 half, 2 full
-			marks: habit.levels.map((level) => (level >= habit.maxLevel ? 2 : level > 0 ? 1 : 0)),
-			cut: new Map() // name texts by font and width
+			color: this.#color(shade, 1),
+			dim: this.#color(shade, 0.4) // as 60 % black over the shade
 		};
 	}
 
+	// A shade, or a darker one, in Pebble's 64 colours (steps of 85).
+	#color(rgb, light) {
+		const [r, g, b] = [rgb >> 16, (rgb >> 8) & 255, rgb & 255].map((v) => Math.round((v * light) / 85) * 85);
+		return this.#render.makeColor(r, g, b);
+	}
+
 	#header(frame) {
-		const title = frame.large ? PIXEL_26 : PIXEL_16;
-		if (frame.titleVisible) this.#centred(this.#label("Habitz", title), this.#white, C, frame.titleY + (frame.large ? 1 : 0.6));
-		if (frame.dateVisible) this.#centred(frame.large ? this.#date : this.#date.small, this.#grey, C, frame.dateY + 0.5);
+		if (frame.titleVisible) this.#centred(frame.large ? this.#title : this.#titleSmall, this.#white, C, frame.titleY + (frame.large ? 1 : 0.6));
+		if (frame.dateVisible) this.#centred(frame.large ? this.#date : this.#dateSmall, this.#grey, C, frame.dateY + 0.5);
 	}
 
 	#row(row, view) {
@@ -108,15 +118,15 @@ export default class Screen {
 
 		const ink = selected ? this.#black : view.color;
 		const paper = selected ? view.color : this.#black;
-		const nameFont = selected ? this.#names.bold : this.#names.regular;
+		const name = selected ? view.bold : view.regular;
 		const width = selected ? nameWidthBeside(row.nameWidth, view.streak.width) : row.nameWidth;
-		this.#text(this.#fit(view, nameFont, width), nameFont, selected ? this.#black : this.#white, row.left, row.nameY + 1);
+		this.#text(this.#fit(name, width), name.font, selected ? this.#black : this.#white, row.left, row.nameY + 1);
 		if (selected && view.streak.width) this.#text(view.streak.text, PIXEL_10, this.#black, row.right - view.streak.width, row.nameY + 0.5);
 
 		// Dots of 8 px (today 12), markers of 10 px (today 14).
 		const y = row.markY;
 		for (let i = selected ? 0 : DOTS_FROM; i < DAYS; i++) {
-			this.#marker(row.markX[i], y, (i === DAYS - 1 ? 6 : 4) + (selected ? 1 : 0), view.marks[i], ink, paper);
+			this.#marker(row.markX[i], y, (i === DAYS - 1 ? 6 : 4) + (selected ? 1 : 0), view.habit, i, ink, paper);
 		}
 		if (!selected) return;
 		// While the row grows, its lower lines wait until they fit.
@@ -126,12 +136,12 @@ export default class Screen {
 		if (y + 24 < bottom) render.fillRectangle(this.#black, row.markX[DAYS - 1] - 9, y + 21, 18, 3);
 	}
 
-	// A 2 px ring, with its left half or all of it filled.
-	#marker(x, y, radius, mark, ink, paper) {
+	// A 2 px ring; a level fills its left half, the habit's highest level all of it.
+	#marker(x, y, radius, { levels, maxLevel }, day, ink, paper) {
 		const render = this.#render;
 		render.drawCircle(ink, x, y, radius);
-		if (mark === 0) render.drawCircle(paper, x, y, radius - 2);
-		else if (mark === 1) render.drawCircle(paper, x, y, radius - 2, 0, 180);
+		if (levels[day] === 0) render.drawCircle(paper, x, y, radius - 2);
+		else if (levels[day] < maxLevel) render.drawCircle(paper, x, y, radius - 2, 0, 180);
 	}
 
 	// 12 px wide and 7 high; its tip is at the screen's edge (dir 1: tip at the top).
@@ -142,10 +152,13 @@ export default class Screen {
 		}
 	}
 
+	// A white box with a black edge over whatever is there.
 	#notice(text) {
 		const label = this.#label(text, PIXEL_12);
-		this.#render.fillRectangle(this.#black, C - (label.width >> 1) - 8, 216, label.width + 16, 20);
-		this.#centred(label, this.#white, C, 226);
+		const left = C - (label.width >> 1) - 8;
+		this.#render.fillRectangle(this.#black, left - 2, 214, label.width + 20, 24);
+		this.#render.fillRectangle(this.#white, left, 216, label.width + 16, 20);
+		this.#centred(label, this.#black, C, 226);
 	}
 
 	#label(text, font) {
@@ -162,18 +175,17 @@ export default class Screen {
 	}
 
 	// The name, cut to end in "…" where it doesn't fit. Poco can't: its text box is 10,000 px wide.
-	#fit(view, font, width) {
-		const key = font.id * 1000 + Math.floor(width);
-		let text = view.cut.get(key);
-		if (text === undefined) {
-			text = this.#cutName(view.name, this.#font(font), width);
-			view.cut.set(key, text);
+	#fit(label, width) {
+		if (label.width <= width) return label.text;
+		// Kept for the last width: a tween changes it once, halfway.
+		if (label.cutWidth !== width) {
+			label.cutWidth = width;
+			label.cut = this.#cutName(label.text, this.#font(label.font), width);
 		}
-		return text;
+		return label.cut;
 	}
 
 	#cutName(name, font, width) {
-		if (this.#render.getTextWidth(name, font) <= width) return name;
 		const chars = Array.from(name);
 		while (chars.length) {
 			chars.pop();

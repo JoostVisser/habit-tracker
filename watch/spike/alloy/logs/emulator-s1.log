@@ -1,0 +1,187 @@
+[21:57:46] ocess_manager.c:497> Heap Usage for App <Habitz All: Total Size <122120B> Used <102880B> Still allocated <10
+[21:57:47] moddable.c:147> evaluating creation record
+[21:57:47] xsHost.c:138> Found mod "pebble.moddable.tech"
+[21:57:47] xsHost.c:138> HZ1 start arm=alloy heap=29656 total=122120 xs=na
+[21:57:47] xsHost.c:138> HZ1 day today=2026-12-21 local=2026-12-21T21:57
+[21:57:47] xsHost.c:138> HZ1 store bytes=648
+[21:57:51] xsHost.c:138> HZ1 f n=1 i=0 t=1 gap=1 draw=9
+[21:57:51] xsHost.c:138> HZ1 f n=1 i=1 t=36 gap=35 draw=8
+[21:57:51] xsHost.c:138> HZ1 f n=1 i=2 t=70 gap=34 draw=7
+[21:57:51] xsHost.c:138> HZ1 f n=1 i=3 t=103 gap=33 draw=8
+[21:57:51] xsHost.c:138> HZ1 f n=1 i=4 t=137 gap=34 draw=7
+[21:57:51] xsHost.c:138> HZ1 f n=1 i=5 t=170 gap=33 draw=7
+[21:57:51] xsHost.c:138> HZ1 f n=1 i=6 t=204 gap=34 draw=5
+[21:57:51] xsHost.c:138> HZ1 f n=1 i=7 t=237 gap=33 draw=8
+[21:57:51] xsHost.c:138> HZ1 f n=1 i=8 t=270 gap=33 draw=8
+[21:57:51] xsHost.c:138> HZ1 tw n=1 kind=down src=btn cut=0 frames=9 dur=278 gap=33/35 draw=8/9 drop=0 lat=1
+[21:57:51] xsHost.c:138> HZ1 f n=2 i=0 t=1 gap=1 draw=6
+[21:57:51] xsHost.c:138> HZ1 f n=2 i=1 t=34 gap=33 draw=8
+[21:57:51] xsHost.c:138> HZ1 f n=2 i=2 t=67 gap=33 draw=6
+[21:57:51] xsHost.c:138> HZ1 f n=2 i=3 t=100 gap=33 draw=8
+[21:57:51] xsHost.c:138> HZ1 f n=2 i=4 t=133 gap=33 draw=5
+[21:57:51] xsHost.c:138> HZ1 f n=2 i=5 t=166 gap=33 draw=5
+[21:57:51] xsHost.c:138> HZ1 f n=2 i=6 t=199 gap=33 draw=5
+[21:57:51] xsHost.c:138> HZ1 f n=2 i=7 t=233 gap=34 draw=7
+[21:57:51] xsHost.c:138> HZ1 f n=2 i=8 t=266 gap=33 draw=8
+[21:57:51] xsHost.c:138> HZ1 tw n=2 kind=down src=btn cut=0 frames=9 dur=274 gap=33/34 draw=6/8 drop=0 lat=1
+[21:57:52] xsHost.c:138> HZ1 f n=3 i=0 t=1 gap=1 draw=6
+[21:57:52] xsHost.c:138> HZ1 f n=3 i=1 t=34 gap=33 draw=8
+[21:57:52] xsHost.c:138> HZ1 f n=3 i=2 t=67 gap=33 draw=8
+[21:57:52] xsHost.c:138> HZ1 f n=3 i=3 t=101 gap=34 draw=7
+[21:57:52] xsHost.c:138> HZ1 f n=3 i=4 t=134 gap=33 draw=8
+[21:57:52] xsHost.c:138> HZ1 f n=3 i=5 t=167 gap=33 draw=7
+[21:57:52] xsHost.c:138> HZ1 f n=3 i=6 t=201 gap=34 draw=7
+[21:57:52] xsHost.c:138> HZ1 f n=3 i=7 t=234 gap=33 draw=9
+[21:57:53] xsHost.c:138> HZ1 f n=3 i=8 t=267 gap=33 draw=9
+[21:57:53] xsHost.c:138> HZ1 tw n=3 kind=down src=btn cut=0 frames=9 dur=276 gap=33/34 draw=8/9 drop=0 lat=1
+[21:57:53] xsHost.c:138> HZ1 f n=4 i=0 t=1 gap=1 draw=6
+[21:57:53] xsHost.c:138> HZ1 f n=4 i=1 t=35 gap=34 draw=9
+[21:57:53] xsHost.c:138> HZ1 f n=4 i=2 t=69 gap=34 draw=9
+[21:57:53] xsHost.c:138> HZ1 f n=4 i=3 t=103 gap=34 draw=5
+[21:57:53] xsHost.c:138> HZ1 f n=4 i=4 t=136 gap=33 draw=8
+[21:57:53] xsHost.c:138> HZ1 f n=4 i=5 t=169 gap=33 draw=8
+[21:57:53] xsHost.c:138> HZ1 f n=4 i=6 t=202 gap=33 draw=9
+[21:57:53] xsHost.c:138> HZ1 f n=4 i=7 t=235 gap=33 draw=9
+[21:57:53] xsHost.c:138> HZ1 f n=4 i=8 t=268 gap=33 draw=9
+[21:57:53] xsHost.c:138> HZ1 tw n=4 kind=down src=btn cut=0 frames=9 dur=277 gap=33/34 draw=9/9 drop=0 lat=1
+[21:57:53] xsHost.c:138> HZ1 f n=5 i=0 t=0 gap=0 draw=7
+[21:57:53] xsHost.c:138> HZ1 f n=5 i=1 t=33 gap=33 draw=9
+[21:57:53] xsHost.c:138> HZ1 f n=5 i=2 t=66 gap=33 draw=6
+[21:57:53] xsHost.c:138> HZ1 f n=5 i=3 t=99 gap=33 draw=6
+[21:57:53] xsHost.c:138> HZ1 f n=5 i=4 t=133 gap=34 draw=6
+[21:57:53] xsHost.c:138> HZ1 f n=5 i=5 t=167 gap=34 draw=6
+[21:57:53] xsHost.c:138> HZ1 f n=5 i=6 t=200 gap=33 draw=7
+[21:57:53] xsHost.c:138> HZ1 f n=5 i=7 t=233 gap=33 draw=8
+[21:57:53] xsHost.c:138> HZ1 f n=5 i=8 t=266 gap=33 draw=8
+[21:57:53] xsHost.c:138> HZ1 tw n=5 kind=down src=btn cut=0 frames=9 dur=274 gap=33/34 draw=7/9 drop=0 lat=0
+[21:57:53] xsHost.c:138> HZ1 heap low=21352 n=3
+[21:57:55] xsHost.c:138> HZ1 f n=6 i=0 t=10 gap=10 draw=6
+[21:57:55] xsHost.c:138> HZ1 tw n=6 kind=select src=btn cut=0 frames=1 dur=16 gap=0/0 draw=6/6 drop=0 lat=10
+[21:57:56] xsHost.c:138> HZ1 f n=7 i=0 t=10 gap=10 draw=6
+[21:57:56] xsHost.c:138> HZ1 tw n=7 kind=select src=btn cut=0 frames=1 dur=16 gap=0/0 draw=6/6 drop=0 lat=10
+[21:57:56] xsHost.c:138> HZ1 f n=8 i=0 t=9 gap=9 draw=6
+[21:57:56] xsHost.c:138> HZ1 tw n=8 kind=select src=btn cut=0 frames=1 dur=15 gap=0/0 draw=6/6 drop=0 lat=9
+[21:57:57] xsHost.c:138> HZ1 f n=9 i=0 t=10 gap=10 draw=6
+[21:57:57] xsHost.c:138> HZ1 tw n=9 kind=select src=btn cut=0 frames=1 dur=16 gap=0/0 draw=6/6 drop=0 lat=10
+[21:57:58] xsHost.c:138> HZ1 f n=10 i=0 t=10 gap=10 draw=6
+[21:57:58] xsHost.c:138> HZ1 tw n=10 kind=select src=btn cut=0 frames=1 dur=16 gap=0/0 draw=6/6 drop=0 lat=10
+[21:57:58] xsHost.c:138> HZ1 f n=11 i=0 t=10 gap=10 draw=6
+[21:57:58] xsHost.c:138> HZ1 tw n=11 kind=select src=btn cut=0 frames=1 dur=16 gap=0/0 draw=6/6 drop=0 lat=10
+[21:58:01] xsHost.c:138> HZ1 f n=12 i=0 t=1 gap=1 draw=7
+[21:58:01] xsHost.c:138> HZ1 f n=12 i=1 t=35 gap=34 draw=7
+[21:58:01] xsHost.c:138> HZ1 f n=12 i=2 t=68 gap=33 draw=9
+[21:58:01] xsHost.c:138> HZ1 f n=12 i=3 t=102 gap=34 draw=7
+[21:58:01] xsHost.c:138> HZ1 f n=12 i=4 t=135 gap=33 draw=8
+[21:58:01] xsHost.c:138> HZ1 f n=12 i=5 t=168 gap=33 draw=9
+[21:58:01] xsHost.c:138> HZ1 f n=12 i=6 t=201 gap=33 draw=6
+[21:58:01] xsHost.c:138> HZ1 f n=12 i=7 t=234 gap=33 draw=6
+[21:58:01] xsHost.c:138> HZ1 f n=12 i=8 t=268 gap=34 draw=9
+[21:58:01] xsHost.c:138> HZ1 tw n=12 kind=up src=btn cut=0 frames=9 dur=277 gap=33/34 draw=7/9 drop=0 lat=1
+[21:58:01] xsHost.c:138> HZ1 f n=13 i=0 t=0 gap=0 draw=8
+[21:58:01] xsHost.c:138> HZ1 f n=13 i=1 t=33 gap=33 draw=9
+[21:58:01] xsHost.c:138> HZ1 f n=13 i=2 t=67 gap=34 draw=7
+[21:58:01] xsHost.c:138> HZ1 f n=13 i=3 t=101 gap=34 draw=6
+[21:58:01] xsHost.c:138> HZ1 f n=13 i=4 t=134 gap=33 draw=9
+[21:58:01] xsHost.c:138> HZ1 f n=13 i=5 t=167 gap=33 draw=10
+[21:58:02] xsHost.c:138> HZ1 f n=13 i=6 t=200 gap=33 draw=6
+[21:58:02] xsHost.c:138> HZ1 f n=13 i=7 t=234 gap=34 draw=9
+[21:58:02] xsHost.c:138> HZ1 f n=13 i=8 t=267 gap=33 draw=8
+[21:58:02] xsHost.c:138> HZ1 tw n=13 kind=up src=btn cut=0 frames=9 dur=275 gap=33/34 draw=8/10 drop=0 lat=0
+[21:58:02] xsHost.c:138> HZ1 f n=14 i=0 t=1 gap=1 draw=8
+[21:58:02] xsHost.c:138> HZ1 f n=14 i=1 t=35 gap=34 draw=6
+[21:58:02] xsHost.c:138> HZ1 f n=14 i=2 t=68 gap=33 draw=6
+[21:58:02] xsHost.c:138> HZ1 f n=14 i=3 t=101 gap=33 draw=7
+[21:58:02] xsHost.c:138> HZ1 f n=14 i=4 t=135 gap=34 draw=8
+[21:58:02] xsHost.c:138> HZ1 f n=14 i=5 t=168 gap=33 draw=8
+[21:58:02] xsHost.c:138> HZ1 f n=14 i=6 t=201 gap=33 draw=7
+[21:58:02] xsHost.c:138> HZ1 f n=14 i=7 t=234 gap=33 draw=8
+[21:58:03] xsHost.c:138> HZ1 f n=14 i=8 t=267 gap=33 draw=8
+[21:58:03] xsHost.c:138> HZ1 tw n=14 kind=up src=btn cut=0 frames=9 dur=275 gap=33/34 draw=8/8 drop=0 lat=1
+[21:58:03] xsHost.c:138> HZ1 f n=15 i=0 t=1 gap=1 draw=6
+[21:58:03] xsHost.c:138> HZ1 f n=15 i=1 t=34 gap=33 draw=10
+[21:58:03] xsHost.c:138> HZ1 f n=15 i=2 t=67 gap=33 draw=8
+[21:58:03] xsHost.c:138> HZ1 f n=15 i=3 t=100 gap=33 draw=7
+[21:58:03] xsHost.c:138> HZ1 f n=15 i=4 t=133 gap=33 draw=8
+[21:58:03] xsHost.c:138> HZ1 f n=15 i=5 t=166 gap=33 draw=8
+[21:58:03] xsHost.c:138> HZ1 f n=15 i=6 t=199 gap=33 draw=7
+[21:58:03] xsHost.c:138> HZ1 f n=15 i=7 t=232 gap=33 draw=8
+[21:58:03] xsHost.c:138> HZ1 f n=15 i=8 t=265 gap=33 draw=8
+[21:58:03] xsHost.c:138> HZ1 tw n=15 kind=up src=btn cut=0 frames=9 dur=273 gap=33/33 draw=8/10 drop=0 lat=1
+[21:58:03] xsHost.c:138> HZ1 f n=16 i=0 t=0 gap=0 draw=6
+[21:58:03] xsHost.c:138> HZ1 f n=16 i=1 t=34 gap=34 draw=8
+[21:58:03] xsHost.c:138> HZ1 f n=16 i=2 t=67 gap=33 draw=7
+[21:58:03] xsHost.c:138> HZ1 f n=16 i=3 t=102 gap=35 draw=5
+[21:58:03] xsHost.c:138> HZ1 f n=16 i=4 t=135 gap=33 draw=8
+[21:58:03] xsHost.c:138> HZ1 f n=16 i=5 t=168 gap=33 draw=8
+[21:58:03] xsHost.c:138> HZ1 f n=16 i=6 t=202 gap=34 draw=5
+[21:58:03] xsHost.c:138> HZ1 f n=16 i=7 t=235 gap=33 draw=8
+[21:58:03] xsHost.c:138> HZ1 f n=16 i=8 t=268 gap=33 draw=8
+[21:58:03] xsHost.c:138> HZ1 tw n=16 kind=up src=btn cut=0 frames=9 dur=276 gap=33/35 draw=8/8 drop=0 lat=0
+[21:58:06] xsHost.c:138> HZ1 f n=17 i=0 t=1 gap=1 draw=8
+[21:58:06] xsHost.c:138> HZ1 f n=17 i=1 t=36 gap=35 draw=8
+[21:58:06] xsHost.c:138> HZ1 f n=17 i=2 t=69 gap=33 draw=8
+[21:58:06] xsHost.c:138> HZ1 f n=17 i=3 t=104 gap=35 draw=8
+[21:58:06] xsHost.c:138> HZ1 f n=17 i=4 t=137 gap=33 draw=8
+[21:58:06] xsHost.c:138> HZ1 tw n=17 kind=down src=btn cut=1 frames=5 dur=145 gap=33/35 draw=8/8 drop=0 lat=1
+[21:58:06] xsHost.c:138> HZ1 f n=18 i=0 t=1 gap=1 draw=5
+[21:58:06] xsHost.c:138> HZ1 f n=18 i=1 t=34 gap=33 draw=8
+[21:58:06] xsHost.c:138> HZ1 f n=18 i=2 t=67 gap=33 draw=8
+[21:58:06] xsHost.c:138> HZ1 f n=18 i=3 t=100 gap=33 draw=11
+[21:58:06] xsHost.c:138> HZ1 f n=18 i=4 t=133 gap=33 draw=8
+[21:58:06] xsHost.c:138> HZ1 tw n=18 kind=down src=btn cut=1 frames=5 dur=141 gap=33/33 draw=8/11 drop=0 lat=1
+[21:58:06] xsHost.c:138> HZ1 f n=19 i=0 t=1 gap=1 draw=5
+[21:58:06] xsHost.c:138> HZ1 f n=19 i=1 t=34 gap=33 draw=9
+[21:58:06] xsHost.c:138> HZ1 f n=19 i=2 t=68 gap=34 draw=8
+[21:58:06] xsHost.c:138> HZ1 f n=19 i=3 t=101 gap=33 draw=8
+[21:58:06] xsHost.c:138> HZ1 f n=19 i=4 t=135 gap=34 draw=8
+[21:58:06] xsHost.c:138> HZ1 tw n=19 kind=down src=btn cut=1 frames=5 dur=143 gap=33/34 draw=8/9 drop=0 lat=1
+[21:58:06] xsHost.c:138> HZ1 f n=20 i=0 t=1 gap=1 draw=5
+[21:58:06] xsHost.c:138> HZ1 f n=20 i=1 t=34 gap=33 draw=9
+[21:58:06] xsHost.c:138> HZ1 f n=20 i=2 t=67 gap=33 draw=7
+[21:58:06] xsHost.c:138> HZ1 f n=20 i=3 t=100 gap=33 draw=6
+[21:58:06] xsHost.c:138> HZ1 f n=20 i=4 t=133 gap=33 draw=9
+[21:58:06] xsHost.c:138> HZ1 tw n=20 kind=down src=btn cut=1 frames=5 dur=142 gap=33/33 draw=7/9 drop=0 lat=1
+[21:58:06] xsHost.c:138> HZ1 f n=21 i=0 t=1 gap=1 draw=6
+[21:58:06] xsHost.c:138> HZ1 f n=21 i=1 t=34 gap=33 draw=10
+[21:58:06] xsHost.c:138> HZ1 f n=21 i=2 t=68 gap=34 draw=9
+[21:58:06] xsHost.c:138> HZ1 f n=21 i=3 t=101 gap=33 draw=6
+[21:58:06] xsHost.c:138> HZ1 f n=21 i=4 t=134 gap=33 draw=6
+[21:58:06] xsHost.c:138> HZ1 f n=21 i=5 t=167 gap=33 draw=6
+[21:58:06] xsHost.c:138> HZ1 f n=21 i=6 t=200 gap=33 draw=8
+[21:58:06] xsHost.c:138> HZ1 f n=21 i=7 t=234 gap=34 draw=8
+[21:58:06] xsHost.c:138> HZ1 f n=21 i=8 t=267 gap=33 draw=8
+[21:58:06] xsHost.c:138> HZ1 tw n=21 kind=down src=btn cut=0 frames=9 dur=275 gap=33/34 draw=8/10 drop=0 lat=1
+[21:58:09] xsHost.c:138> HZ1 f n=22 i=0 t=1 gap=1 draw=9
+[21:58:09] xsHost.c:138> HZ1 f n=22 i=1 t=35 gap=34 draw=9
+[21:58:09] xsHost.c:138> HZ1 f n=22 i=2 t=68 gap=33 draw=9
+[21:58:09] xsHost.c:138> HZ1 f n=22 i=3 t=101 gap=33 draw=8
+[21:58:09] xsHost.c:138> HZ1 f n=22 i=4 t=135 gap=34 draw=8
+[21:58:09] xsHost.c:138> HZ1 tw n=22 kind=up src=btn cut=1 frames=5 dur=143 gap=33/34 draw=9/9 drop=0 lat=1
+[21:58:09] xsHost.c:138> HZ1 f n=23 i=0 t=1 gap=1 draw=5
+[21:58:09] xsHost.c:138> HZ1 f n=23 i=1 t=35 gap=34 draw=9
+[21:58:09] xsHost.c:138> HZ1 f n=23 i=2 t=68 gap=33 draw=8
+[21:58:09] xsHost.c:138> HZ1 f n=23 i=3 t=101 gap=33 draw=8
+[21:58:09] xsHost.c:138> HZ1 f n=23 i=4 t=134 gap=33 draw=9
+[21:58:09] xsHost.c:138> HZ1 tw n=23 kind=up src=btn cut=1 frames=5 dur=143 gap=33/34 draw=8/9 drop=0 lat=1
+[21:58:09] xsHost.c:138> HZ1 f n=24 i=0 t=1 gap=1 draw=5
+[21:58:09] xsHost.c:138> HZ1 f n=24 i=1 t=34 gap=33 draw=9
+[21:58:09] xsHost.c:138> HZ1 f n=24 i=2 t=68 gap=34 draw=7
+[21:58:09] xsHost.c:138> HZ1 f n=24 i=3 t=101 gap=33 draw=7
+[21:58:09] xsHost.c:138> HZ1 f n=24 i=4 t=134 gap=33 draw=8
+[21:58:09] xsHost.c:138> HZ1 tw n=24 kind=up src=btn cut=1 frames=5 dur=142 gap=33/34 draw=7/9 drop=0 lat=1
+[21:58:09] xsHost.c:138> HZ1 f n=25 i=0 t=1 gap=1 draw=4
+[21:58:09] xsHost.c:138> HZ1 f n=25 i=1 t=35 gap=34 draw=8
+[21:58:09] xsHost.c:138> HZ1 f n=25 i=2 t=68 gap=33 draw=8
+[21:58:09] xsHost.c:138> HZ1 f n=25 i=3 t=101 gap=33 draw=8
+[21:58:09] xsHost.c:138> HZ1 f n=25 i=4 t=135 gap=34 draw=7
+[21:58:09] xsHost.c:138> HZ1 tw n=25 kind=up src=btn cut=1 frames=5 dur=142 gap=33/34 draw=8/8 drop=0 lat=1
+[21:58:09] xsHost.c:138> HZ1 f n=26 i=0 t=1 gap=1 draw=4
+[21:58:09] xsHost.c:138> HZ1 f n=26 i=1 t=35 gap=34 draw=8
+[21:58:09] xsHost.c:138> HZ1 f n=26 i=2 t=68 gap=33 draw=5
+[21:58:09] xsHost.c:138> HZ1 f n=26 i=3 t=101 gap=33 draw=5
+[21:58:09] xsHost.c:138> HZ1 f n=26 i=4 t=135 gap=34 draw=9
+[21:58:09] xsHost.c:138> HZ1 f n=26 i=5 t=170 gap=35 draw=8
+[21:58:09] xsHost.c:138> HZ1 f n=26 i=6 t=203 gap=33 draw=8
+[21:58:09] xsHost.c:138> HZ1 f n=26 i=7 t=236 gap=33 draw=9
+[21:58:09] xsHost.c:138> HZ1 f n=26 i=8 t=269 gap=33 draw=7
+[21:58:09] xsHost.c:138> HZ1 tw n=26 kind=up src=btn cut=0 frames=9 dur=276 gap=33/35 draw=8/9 drop=0 lat=1

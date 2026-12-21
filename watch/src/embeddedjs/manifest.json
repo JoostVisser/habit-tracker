@@ -4,7 +4,7 @@
 		"$(MODDABLE)/examples/manifest_typings.json"
 	],
 	"modules": {
-		"*": ["./main", "./days", "./streaks", "./store", "./settings", "./overview", "./layout", "./draw", "./hzlog", "./clock"]
+		"*": ["./main", "./days", "./streaks", "./store", "./settings", "./overview", "./layout", "./draw", "./hzlog", "./clock", "./persist", "./demo"]
 	},
 	"ffi": {
 		"functions": {

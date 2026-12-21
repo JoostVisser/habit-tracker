@@ -3,6 +3,6 @@
 // for anything under a second. Both spike arms measure this way. Pure: no SDK imports.
 
 // Milliseconds from one Date.now() to a later one less than a second after it.
-export function msBetween(from, to) {
+export const msBetween = (from, to) => {
 	return (((to - from) % 1000) + 1000) % 1000;
-}
+};

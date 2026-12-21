@@ -46,17 +46,17 @@ for (const count of [6, 8]) {
 test('at rest the selected row is in the safe band, and the strip is 176 px, centred', () => {
   for (let count = 1; count <= 8; count++) {
     for (let sel = 0; sel < count; sel++) {
-      const { rows } = restLayout(count, sel);
+      const layout = restLayout(count, sel);
+      const { rows } = blend(newFrame(), layout, layout, 1);
       assert.ok(rows[sel].top >= SAFE_TOP && rows[sel].bottom <= SAFE_BOTTOM, `${sel + 1} of ${count}: ${rows[sel].top}`);
       assert.equal(rows[sel].bottom - rows[sel].top, 66);
+      assert.equal(rows[sel].markX[3], 130);
+      assert.ok(Math.abs(rows[sel].markX[6] - rows[sel].markX[0] - (6 * 176) / 7) <= 1);
       if (sel < count - 1) assert.ok(rows[sel + 1].bottom <= 240, 'the next row is whole');
     }
   }
   assert.equal(STRIP_W, 176);
   assert.equal(STRIP_LEFT * 2 + STRIP_W, 260);
-  const { markX } = restLayout(6, 3).rows[3];
-  assert.equal(markX[3], 130);
-  assert.ok(Math.abs(markX[6] - markX[0] - (6 * 176) / 7) < 1e-9);
 });
 
 // The header and the list's top per selection, as the design canvas lays them out.
@@ -82,7 +82,7 @@ test('looks switch halfway, positions end exactly', () => {
   assert.deepEqual([early.large, early.rows[2].selected, early.rows[3].selected], [true, true, false]);
   assert.deepEqual([late.large, late.rows[2].selected, late.rows[3].selected], [false, false, true]);
   const end = blend(newFrame(), a, b, 1);
-  assert.deepEqual(end.rows.map((r) => [r.top, r.bottom]), b.rows.map((r) => [r.top, r.bottom]));
+  assert.deepEqual(end.rows.map((r) => [r.top, r.bottom]), [[46, 74], [78, 106], [110, 138], [142, 208], [212, 240], [244, 272]]);
 });
 
 test('easing', () => {

@@ -6,7 +6,7 @@
 // length of the run of done days that ends the day before it.
 
 // Consecutive done days ending today, or yesterday while today is still open.
-export function currentStreak(levelAt, first, today, carry) {
+export const currentStreak = (levelAt, first, today, carry) => {
 	let day = levelAt(today) >= 1 ? today : today - 1;
 	let streak = 0;
 	while (day >= first && levelAt(day) >= 1) {
@@ -14,10 +14,10 @@ export function currentStreak(levelAt, first, today, carry) {
 		day--;
 	}
 	return day < first ? streak + carry : streak;
-}
+};
 
 // The longest run up to today, over all history: longestBefore covers the days before the window.
-export function longestStreak(levelAt, first, today, carry, longestBefore) {
+export const longestStreak = (levelAt, first, today, carry, longestBefore) => {
 	let longest = Math.max(longestBefore, carry);
 	let run = carry;
 	for (let day = first; day <= today; day++) {
@@ -25,4 +25,4 @@ export function longestStreak(levelAt, first, today, carry, longestBefore) {
 		if (run > longest) longest = run;
 	}
 	return longest;
-}
+};

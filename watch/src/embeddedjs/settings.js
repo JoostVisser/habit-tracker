@@ -15,34 +15,34 @@ const FORMAT = 10024;
 const RESET = 10025;
 const PROBE = 10026;
 
-// week: the last seven days' levels, today last.
+// week: the last seven days' levels, today last (a string, as an array takes more memory).
 export const SEED = [
-	{ name: "Read", color: "purple", maxLevel: 2, week: [2, 1, 2, 2, 0, 2, 1] },
-	{ name: "Meditate", color: "teal", maxLevel: 2, week: [2, 2, 0, 1, 2, 2, 0] },
-	{ name: "Stretch", color: "orange", maxLevel: 2, week: [0, 1, 1, 2, 2, 1, 0] },
-	{ name: "Journal", color: "blue", maxLevel: 2, week: [2, 2, 2, 0, 1, 2, 0] },
-	{ name: "No social media", color: "pink", maxLevel: 1, week: [1, 0, 1, 1, 1, 1, 1] },
-	{ name: "Water", color: "yellow", maxLevel: 1, week: [1, 1, 1, 0, 1, 1, 1] },
+	{ name: "Read", color: "purple", maxLevel: 2, week: "2122021" },
+	{ name: "Meditate", color: "teal", maxLevel: 2, week: "2201220" },
+	{ name: "Stretch", color: "orange", maxLevel: 2, week: "0112210" },
+	{ name: "Journal", color: "blue", maxLevel: 2, week: "2220120" },
+	{ name: "No social media", color: "pink", maxLevel: 1, week: "1011111" },
+	{ name: "Water", color: "yellow", maxLevel: 1, week: "1110111" },
 	{ name: "", color: "red", maxLevel: 1 },
 	{ name: "", color: "green", maxLevel: 1 }
 ];
 
-export function seedModel(today) {
+export const seedModel = (today) => {
 	const model = emptyModel(today);
 	SEED.forEach(({ name, color, maxLevel, week }, slot) => {
 		if (!name) return;
 		const habit = newHabit(name, PALETTE.indexOf(color), maxLevel);
-		week.forEach((level, i) => setLevel(model, habit, today - 6 + i, level));
+		for (let i = 0; i < 7; i++) setLevel(model, habit, today - 6 + i, Number(week[i]));
 		model.habits[slot] = habit;
 	});
 	return model;
-}
+};
 
 // message: Map of key number → value. Returns
 //   {format} when ignored (the wrong format, or "none"), else
 //   {model, added, removed, changed, touched: slots to write, reset, probe}.
 // model is a new one after a reset, else the given one, changed in place.
-export function applySettings(model, message, today) {
+export const applySettings = (model, message, today) => {
 	const format = message.get(FORMAT);
 	if (Number(format) !== 1) return { format: format === undefined ? "none" : format };
 
@@ -54,10 +54,10 @@ export function applySettings(model, message, today) {
 	for (let slot = 0; slot < SLOTS; slot++) applySlot(result, message, slot);
 	result.probe = Number(message.get(PROBE) ?? 0);
 	return result;
-}
+};
 
 // A slot changes as a whole: without its name, its colour and steps are ignored too.
-function applySlot(result, message, slot) {
+const applySlot = (result, message, slot) => {
 	const rawName = message.get(NAME + slot);
 	if (rawName === undefined) return;
 	const { habits } = result.model;
@@ -82,17 +82,17 @@ function applySlot(result, message, slot) {
 		result.changed++;
 	}
 	result.touched.push(slot);
-}
+};
 
-function cleanName(raw) {
+const cleanName = (raw) => {
 	return cutToBytes(String(raw).trim(), NAME_BYTES);
-}
+};
 
-function colorIndex(name) {
+const colorIndex = (name) => {
 	const index = PALETTE.indexOf(name);
 	return index < 0 ? UNKNOWN_COLOR : index;
-}
+};
 
-function clampMaxLevel(raw) {
+const clampMaxLevel = (raw) => {
 	return Number(raw) >= 2 ? 2 : 1;
-}
+};

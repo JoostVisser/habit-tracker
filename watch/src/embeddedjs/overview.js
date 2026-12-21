@@ -8,25 +8,25 @@ import { isoDate } from "./days.js";
 export const DAYS = 7;
 
 // {today, days, habits: [{id (slot), name, maxLevel, color, level, levels (oldest → today), streak}]}
-export function buildOverview(model, today) {
+export const buildOverview = (model, today) => {
 	const habits = [];
 	for (let slot = 0; slot < SLOTS; slot++) {
 		const habit = model.habits[slot];
 		if (habit) habits.push(habitView(model, habit, slot, today));
 	}
 	return { today: isoDate(today), days: DAYS, habits };
-}
+};
 
 // "" without a streak: the design shows nothing rather than "0 days".
-export function streakText(streak) {
+export const streakText = (streak) => {
 	return streak === 0 ? "" : streak === 1 ? "1 day" : `${streak} days`;
-}
+};
 
-export function nextLevel(level, maxLevel) {
+export const nextLevel = (level, maxLevel) => {
 	return (level + 1) % (maxLevel + 1);
-}
+};
 
-function habitView(model, habit, slot, today) {
+const habitView = (model, habit, slot, today) => {
 	const levels = [];
 	for (let day = today - DAYS + 1; day <= today; day++) levels.push(cappedLevel(model, habit, day));
 	return {
@@ -38,4 +38,4 @@ function habitView(model, habit, slot, today) {
 		levels,
 		streak: currentStreakOf(model, habit, today)
 	};
-}
+};

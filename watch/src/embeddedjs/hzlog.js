@@ -17,9 +17,9 @@ export default class HzLog {
 	#heapFree;
 	#cancel;
 
-	#t = new Int32Array(FRAMES);
-	#gap = new Int32Array(FRAMES);
-	#draw = new Int32Array(FRAMES);
+	#t = new Int16Array(FRAMES);
+	#gap = new Int16Array(FRAMES);
+	#draw = new Int16Array(FRAMES);
 	#frames = 0; // in the buffers
 	#lost = 0;
 	#tweens = []; // {n, kind, src, first (frame), frames, cut, t (last frame's start since the press), dur}
@@ -137,7 +137,7 @@ export default class HzLog {
 }
 
 // "median/max" of sorted values; 0/0 without any.
-function medMax(sorted) {
+const medMax = (sorted) => {
 	const k = sorted.length;
 	return k ? `${sorted[(k - 1) >> 1]}/${sorted[k - 1]}` : "0/0";
-}
+};
