@@ -6,7 +6,7 @@
 
 #define TODAY 20805
 
-// Every value of every option is stored in meta's spare bytes and read back, on its own.
+// Every value of every option is stored in meta and read back, on its own.
 static void check_meta_round_trip(void) {
   Store store = {.mask = 0x3f, .anchor = TODAY}, back;
   uint8_t bytes[META_BYTES];
@@ -24,23 +24,26 @@ static void check_meta_round_trip(void) {
   }
 }
 
-static void check_other_metas(void) {
-  // Written before the options were there, with another name font: the design's look.
-  const uint8_t old[META_BYTES] = {1, 2, TODAY & 0xFF, TODAY >> 8, 0x3f, 0, 0, 0};
-  const uint8_t design[LOOK_OPTIONS] = {0};
-  Store store;
-  memset(&store, 0xFF, sizeof(store));
-  CHECK(decode_meta(&store, old, META_BYTES));
-  CHECK(memcmp(store.look, design, LOOK_OPTIONS) == 0);
-  uint8_t bytes[META_BYTES];
-  store.mask = 0x3f;
-  encode_meta(&store, bytes);
-  CHECK_INT(bytes[1], 0);
-
-  // Values that don't exist.
-  const uint8_t damaged[META_BYTES] = {1, 0, 0, 0, 0, 0xFF, 0xFF, 0xFF};
-  CHECK(decode_meta(&store, damaged, META_BYTES));
-  CHECK(memcmp(store.look, design, LOOK_OPTIONS) == 0);
+// A look stored under another version is dropped; the anchor and the mask stay.
+static void check_other_looks(void) {
+  const uint8_t metas[][META_BYTES] = {
+      {1, 0, TODAY & 0xFF, TODAY >> 8, 0x3f, 0x11, 0x41, 0x20}, // the overlay's first build
+      {1, 2, TODAY & 0xFF, TODAY >> 8, 0x3f, 0, 0, 0},          // before it: another name font
+      {1, LOOK_VERSION + 1, TODAY & 0xFF, TODAY >> 8, 0x3f, 0x11, 0x11, 0x01},
+      {1, LOOK_VERSION, TODAY & 0xFF, TODAY >> 8, 0x3f, 0xFF, 0xFF, 0xFF}, // no such values
+  };
+  const uint8_t defaults[LOOK_OPTIONS] = {0};
+  for (int i = 0; i < 4; i++) {
+    Store store;
+    memset(&store, 0xFF, sizeof(store));
+    CHECK(decode_meta(&store, metas[i], META_BYTES));
+    CHECK(memcmp(store.look, defaults, LOOK_OPTIONS) == 0);
+    CHECK_INT(store.anchor, TODAY);
+    CHECK_INT(store.mask, 0x3f);
+    uint8_t bytes[META_BYTES];
+    encode_meta(&store, bytes);
+    CHECK_INT(bytes[1], LOOK_VERSION);
+  }
 }
 
 static void check_reset(void) {
@@ -67,15 +70,15 @@ static void check_steps(void) {
       CHECK_INT(value, i % look_values(option));
     }
   }
-  look_text(LOOK_STREAK, STREAK_PIXEL_16, text);
-  CHECK_STR(text, "Streak: Pixel 16");
+  look_text(LOOK_STREAK, STREAK_GOTHIC_14, text);
+  CHECK_STR(text, "Streak: Gothic 14");
   look_text(LOOK_DIMMING, DIMMING_OFF, text);
   CHECK_STR(text, "Days: not dimmed");
 }
 
 int main(void) {
   check_meta_round_trip();
-  check_other_metas();
+  check_other_looks();
   check_reset();
   check_steps();
   return checks_done("look");

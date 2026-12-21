@@ -1,36 +1,64 @@
 #!/usr/bin/env bash
-# Takes a screenshot of every value of every option in the tuning overlay, on the opening
-# screen (its selected habit has a streak and is half done today), and resets the app.
+# Takes the tuning overlay's screenshots on the gabbro emulator, and resets the app:
 #   tools/emu-lock spike/c/take-tuning     (after a pebble build)
+# First every value of every option on the opening screen (its selected habit has a streak and is
+# half done today, and the row of Stretch has a half day before today), and the default look with
+# the small header. Then each name font with names that have an "i" and descenders.
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/../.."
 EMU=(--emulator gabbro)
 out=spike/c/tuning
+names=(barlow-17 barlow-medium-18 gothic-18 gothic-24 plex-17 fira-18 saira-medium-17 roboto-18
+  sofia-19 jersey-20)
 
 click() { pebble emu-button "${EMU[@]}" click "$1" --duration 50; }
-reset() { pebble send-app-message "${EMU[@]}" --int 10024=1 10025=1; }
+open_overlay() { pebble emu-button "${EMU[@]}" click select --duration 800; }
+message() { pebble send-app-message "${EMU[@]}" "$@" --int 10024=1; }
+reset() { pebble send-app-message "${EMU[@]}" --int 10024=1 10025=1; } # one --int only: a second replaces it
+shot() {
+  sleep 0.5
+  pebble screenshot "${EMU[@]}" --no-open --scale 1 "$out/$1.png"
+}
 # option <name> <value>...: in the overlay's order; the last Select returns to the first value.
 option() {
   local name=$1 value
   shift
   for value in "$@"; do
-    sleep 0.5
-    pebble screenshot "${EMU[@]}" --no-open --scale 1 "$out/$name-$value.png"
+    shot "$name-$value"
     click select
   done
-  click down
 }
 
 pebble install "${EMU[@]}"
 sleep 3
 reset
 sleep 1
-pebble emu-button "${EMU[@]}" click select --duration 800
-option name barlow-17 barlow-16 barlow-18
-option letters pixel-10 gothic-14 barlow-12 barlow-14 pixel-8 pixel-16
-option dimming on off
-option streak pixel-10 gothic-14 gothic-18 barlow-14 barlow-16 pixel-16
-option half left bottom small-dot inner-dot
-option title pixel-26 pixel-28 pixel-32
+open_overlay
+option name "${names[@]}"
+click down
+option date pixel-16 pixel-12 gothic-14 gothic-18
+click down
+option dots 10-14 10-12 8-12 12-14
+click down
+option streak barlow-16 gothic-14
+click down
+option dimming off on
+click back
+
+pebble emu-button "${EMU[@]}" click down --repeat 3 --duration 50 --interval 550
+sleep 0.5
+shot small-header-pixel
+open_overlay
+click up; click up; click up # from the letters to the date
+click select; click select
+click back
+shot small-header-gothic
+
+reset
+sleep 1
+message --string 10000="Piano, guitar" 10001="Drink (jigsaw)"
+open_overlay
+click up # from the date to the name
+option names "${names[@]}"
 click back
 reset

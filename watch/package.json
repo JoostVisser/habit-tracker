@@ -48,7 +48,49 @@
         },
         {
           "type": "font",
-          "name": "FONT_ROBOTO_17",
+          "name": "FONT_BARLOW_MEDIUM_18",
+          "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-Medium.ttf",
+          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_PLEX_17",
+          "file": "fonts/ibm-plex-sans-condensed/IBMPlexSansCondensed-Regular.ttf",
+          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_PLEX_BOLD_17",
+          "file": "fonts/ibm-plex-sans-condensed/IBMPlexSansCondensed-Bold.ttf",
+          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_FIRA_18",
+          "file": "fonts/fira-sans-condensed/FiraSansCondensed-Regular.ttf",
+          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_FIRA_BOLD_18",
+          "file": "fonts/fira-sans-condensed/FiraSansCondensed-Bold.ttf",
+          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_SAIRA_MEDIUM_17",
+          "file": "fonts/saira-semi-condensed/SairaSemiCondensed-Medium.ttf",
+          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_SAIRA_BOLD_17",
+          "file": "fonts/saira-semi-condensed/SairaSemiCondensed-Bold.ttf",
+          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_ROBOTO_18",
           "file": "fonts/roboto-condensed/RobotoCondensed-Regular.ttf",
           "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
         },
@@ -60,20 +102,26 @@
         },
         {
           "type": "font",
-          "name": "FONT_ATKINSON_17",
-          "file": "fonts/atkinson-hyperlegible/AtkinsonHyperlegible-Regular.ttf",
+          "name": "FONT_SOFIA_19",
+          "file": "fonts/sofia-sans-condensed/SofiaSansCondensed-Regular.ttf",
           "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
         },
         {
           "type": "font",
-          "name": "FONT_ATKINSON_BOLD_18",
-          "file": "fonts/atkinson-hyperlegible/AtkinsonHyperlegible-Bold.ttf",
+          "name": "FONT_SOFIA_BOLD_19",
+          "file": "fonts/sofia-sans-condensed/SofiaSansCondensed-Bold.ttf",
           "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
         },
         {
           "type": "font",
-          "name": "FONT_PIXEL_8",
-          "file": "fonts/silkscreen/Silkscreen-Regular.ttf",
+          "name": "FONT_JERSEY_20",
+          "file": "fonts/jersey-20/Jersey20-Regular.ttf",
+          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_BARLOW_BOLD_16",
+          "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-Bold.ttf",
           "characterRegex": "[ -~]"
         },
         {
@@ -91,60 +139,6 @@
         {
           "type": "font",
           "name": "FONT_PIXEL_16",
-          "file": "fonts/silkscreen/Silkscreen-Regular.ttf",
-          "characterRegex": "[ -~]"
-        },
-        {
-          "type": "font",
-          "name": "FONT_PIXEL_26",
-          "file": "fonts/silkscreen/Silkscreen-Regular.ttf",
-          "characterRegex": "[ -~]"
-        },
-        {
-          "type": "font",
-          "name": "FONT_BARLOW_16",
-          "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-Regular.ttf",
-          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
-        },
-        {
-          "type": "font",
-          "name": "FONT_BARLOW_BOLD_17",
-          "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-Bold.ttf",
-          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
-        },
-        {
-          "type": "font",
-          "name": "FONT_BARLOW_18",
-          "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-Regular.ttf",
-          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
-        },
-        {
-          "type": "font",
-          "name": "FONT_BARLOW_BOLD_19",
-          "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-Bold.ttf",
-          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
-        },
-        {
-          "type": "font",
-          "name": "FONT_BARLOW_BOLD_12",
-          "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-Bold.ttf",
-          "characterRegex": "[ -~]"
-        },
-        {
-          "type": "font",
-          "name": "FONT_BARLOW_BOLD_14",
-          "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-Bold.ttf",
-          "characterRegex": "[ -~]"
-        },
-        {
-          "type": "font",
-          "name": "FONT_BARLOW_BOLD_16",
-          "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-Bold.ttf",
-          "characterRegex": "[ -~]"
-        },
-        {
-          "type": "font",
-          "name": "FONT_PIXEL_28",
           "file": "fonts/silkscreen/Silkscreen-Regular.ttf",
           "characterRegex": "[ -~]"
         },

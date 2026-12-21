@@ -2,12 +2,10 @@
 
 #define OUTLINE 2
 #define MARKER_RING 2
-#define SMALL_DOT 2
 #define MARKER_SIZE_MAX 14
 #define HEADER_LETTER_SPACING 1
 #define NAME_TO_STREAK 6
 #define NOTICE_Y 226
-#define TITLE_SIZE 26 // the large title's box in the layout; the other sizes share its baseline
 
 // Where a font comes from: a resource of the app, or a system font when `system` is set.
 typedef struct {
@@ -37,39 +35,43 @@ static const uint8_t HUES[PALETTE_COUNT] = {
 
 // Regular for the collapsed rows, bold for the selected one.
 static const Face NAME_FACES[NAME_VALUES][2] = {
-    [NAME_17] = {{RESOURCE_ID_FONT_BARLOW_17, NULL, 17}, {RESOURCE_ID_FONT_BARLOW_BOLD_18, NULL, 18}},
-    [NAME_16] = {{RESOURCE_ID_FONT_BARLOW_16, NULL, 16}, {RESOURCE_ID_FONT_BARLOW_BOLD_17, NULL, 17}},
-    [NAME_18] = {{RESOURCE_ID_FONT_BARLOW_18, NULL, 18}, {RESOURCE_ID_FONT_BARLOW_BOLD_19, NULL, 19}},
+    [NAME_BARLOW_17] = {{RESOURCE_ID_FONT_BARLOW_17, NULL, 17},
+                        {RESOURCE_ID_FONT_BARLOW_BOLD_18, NULL, 18}},
+    [NAME_BARLOW_MEDIUM_18] = {{RESOURCE_ID_FONT_BARLOW_MEDIUM_18, NULL, 18},
+                               {RESOURCE_ID_FONT_BARLOW_BOLD_18, NULL, 18}},
+    [NAME_GOTHIC_18] = {{0, FONT_KEY_GOTHIC_18, 18}, {0, FONT_KEY_GOTHIC_18_BOLD, 18}},
+    [NAME_GOTHIC_24] = {{0, FONT_KEY_GOTHIC_24, 24}, {0, FONT_KEY_GOTHIC_24_BOLD, 24}},
+    [NAME_PLEX_17] = {{RESOURCE_ID_FONT_PLEX_17, NULL, 17}, {RESOURCE_ID_FONT_PLEX_BOLD_17, NULL, 17}},
+    [NAME_FIRA_18] = {{RESOURCE_ID_FONT_FIRA_18, NULL, 18}, {RESOURCE_ID_FONT_FIRA_BOLD_18, NULL, 18}},
+    [NAME_SAIRA_17] = {{RESOURCE_ID_FONT_SAIRA_MEDIUM_17, NULL, 17},
+                       {RESOURCE_ID_FONT_SAIRA_BOLD_17, NULL, 17}},
+    [NAME_ROBOTO_18] = {{RESOURCE_ID_FONT_ROBOTO_18, NULL, 18},
+                        {RESOURCE_ID_FONT_ROBOTO_BOLD_18, NULL, 18}},
+    [NAME_SOFIA_19] = {{RESOURCE_ID_FONT_SOFIA_19, NULL, 19},
+                       {RESOURCE_ID_FONT_SOFIA_BOLD_19, NULL, 19}},
+    [NAME_JERSEY_20] = {{RESOURCE_ID_FONT_JERSEY_20, NULL, 20}, // it has one weight
+                        {RESOURCE_ID_FONT_JERSEY_20, NULL, 20}},
 };
-static const Face LETTER_FACES[LETTERS_VALUES] = {
-    [LETTERS_PIXEL_10] = {RESOURCE_ID_FONT_PIXEL_10, NULL, 10},
-    [LETTERS_GOTHIC_14] = {0, FONT_KEY_GOTHIC_14_BOLD, 14},
-    [LETTERS_BARLOW_12] = {RESOURCE_ID_FONT_BARLOW_BOLD_12, NULL, 12},
-    [LETTERS_BARLOW_14] = {RESOURCE_ID_FONT_BARLOW_BOLD_14, NULL, 14},
-    [LETTERS_PIXEL_8] = {RESOURCE_ID_FONT_PIXEL_8, NULL, 8},
-    [LETTERS_PIXEL_16] = {RESOURCE_ID_FONT_PIXEL_16, NULL, 16},
+// For the large header and the small one.
+static const Face DATE_FACES[DATE_VALUES][2] = {
+    [DATE_PIXEL_16] = {{RESOURCE_ID_FONT_PIXEL_16, NULL, 16}, {RESOURCE_ID_FONT_PIXEL_10, NULL, 10}},
+    [DATE_PIXEL_12] = {{RESOURCE_ID_FONT_PIXEL_12, NULL, 12}, {RESOURCE_ID_FONT_PIXEL_10, NULL, 10}},
+    [DATE_GOTHIC_14] = {{0, FONT_KEY_GOTHIC_14_BOLD, 14}, {0, FONT_KEY_GOTHIC_14_BOLD, 14}},
+    [DATE_GOTHIC_18] = {{0, FONT_KEY_GOTHIC_18_BOLD, 18}, {0, FONT_KEY_GOTHIC_14_BOLD, 14}},
 };
 static const Face STREAK_FACES[STREAK_VALUES] = {
-    [STREAK_PIXEL_10] = {RESOURCE_ID_FONT_PIXEL_10, NULL, 10},
-    [STREAK_GOTHIC_14] = {0, FONT_KEY_GOTHIC_14_BOLD, 14},
-    [STREAK_GOTHIC_18] = {0, FONT_KEY_GOTHIC_18_BOLD, 18},
-    [STREAK_BARLOW_14] = {RESOURCE_ID_FONT_BARLOW_BOLD_14, NULL, 14},
     [STREAK_BARLOW_16] = {RESOURCE_ID_FONT_BARLOW_BOLD_16, NULL, 16},
-    [STREAK_PIXEL_16] = {RESOURCE_ID_FONT_PIXEL_16, NULL, 16},
+    [STREAK_GOTHIC_14] = {0, FONT_KEY_GOTHIC_14_BOLD, 14},
 };
-static const Face TITLE_FACES[TITLE_VALUES] = {
-    [TITLE_26] = {RESOURCE_ID_FONT_PIXEL_26, NULL, 26},
-    [TITLE_28] = {RESOURCE_ID_FONT_PIXEL_28, NULL, 28},
-    [TITLE_32] = {RESOURCE_ID_FONT_PIXEL_32, NULL, 32},
-};
-static const Face PIXEL_10 = {RESOURCE_ID_FONT_PIXEL_10, NULL, 10};
 static const Face PIXEL_12 = {RESOURCE_ID_FONT_PIXEL_12, NULL, 12};
 static const Face PIXEL_16 = {RESOURCE_ID_FONT_PIXEL_16, NULL, 16};
+static const Face PIXEL_32 = {RESOURCE_ID_FONT_PIXEL_32, NULL, 32};
+static const Face GOTHIC_14 = {0, FONT_KEY_GOTHIC_14_BOLD, 14};
 static const Face GOTHIC_18 = {0, FONT_KEY_GOTHIC_18_BOLD, 18};
 
 static uint8_t s_look[LOOK_OPTIONS];
-static Font s_name, s_name_bold, s_letter, s_streak, s_title; // these follow the look
-static Font s_pixel_10, s_pixel_12, s_pixel_16, s_tuning;
+static Font s_name, s_name_bold, s_date_large_font, s_date_small_font, s_streak; // follow the look
+static Font s_letter, s_pixel_12, s_title_small_font, s_title_large_font, s_tuning;
 
 // A header line. The design spaces its letters 1 px wider, which the text API can't do, so
 // they are placed one by one.
@@ -83,6 +85,7 @@ typedef struct {
 static const Overview *s_overview;
 static RowLook s_looks[SLOTS];
 static SpacedText s_title_small, s_title_large, s_date_small, s_date_large;
+static char s_date[HEADER_DATE_SIZE];
 static char s_letters[WEEK_DAYS][2];
 
 // Half widths of the outline's inner side, by pixel row.
@@ -94,7 +97,7 @@ static void load_look(const uint8_t *look);
 static void unload_look(void);
 static Font load_font(const Face *face);
 static void unload_font(Font *font);
-static void measure_streaks(void);
+static void measure_texts(void);
 static void fill_disc_insets(void);
 static SpacedText space_text(const char *text, Font font);
 static uint8_t hue_argb(const char *hue);
@@ -104,10 +107,9 @@ static int text_width(const char *text, GFont font);
 static void draw_row_shapes(GBitmap *fb, const RowFrame *row, int index);
 static void draw_row_text(GContext *ctx, const RowFrame *row, int index);
 static void draw_marker(GBitmap *fb, const Marker *marker, int level, int max_level, uint8_t ink);
-static int center_dot_size(int style, int hole_size);
 static void draw_triangles(GBitmap *fb, const Frame *frame);
 static void draw_header(GContext *ctx, const Frame *frame);
-static void draw_spaced(GContext *ctx, const SpacedText *line, int y, uint8_t argb);
+static void draw_spaced(GContext *ctx, const SpacedText *line, int baseline, uint8_t argb);
 static void draw_bottom_line(GContext *ctx, const Frame *frame, const char *text, const Font *font);
 static void cut_header_to_edge(GContext *ctx, int bottom);
 static void draw_line(GContext *ctx, const char *text, GFont font, GRect box,
@@ -116,48 +118,50 @@ static void fill_edge_span(GBitmap *fb, int y, int left, int right, uint8_t argb
 static void fill_span(GBitmap *fb, int y, int left, int right, uint8_t argb);
 
 void draw_init(const uint8_t *look) {
-  s_pixel_10 = load_font(&PIXEL_10);
+  s_letter = load_font(&GOTHIC_14);
   s_pixel_12 = load_font(&PIXEL_12);
-  s_pixel_16 = load_font(&PIXEL_16);
+  s_title_small_font = load_font(&PIXEL_16);
+  s_title_large_font = load_font(&PIXEL_32);
   s_tuning = load_font(&GOTHIC_18);
   load_look(look);
   for (int y = 0; y < SCREEN_SIZE; y++) {
     s_inner[y] = (uint8_t)half_width(y, EDGE_RADIUS - OUTLINE);
   }
   fill_disc_insets();
-  s_title_small = space_text("Habitz", s_pixel_16);
+  s_title_small = space_text("Habitz", s_title_small_font);
+  s_title_large = space_text("Habitz", s_title_large_font);
 }
 
 void draw_deinit(void) {
   unload_look();
-  unload_font(&s_pixel_10);
+  unload_font(&s_letter);
   unload_font(&s_pixel_12);
-  unload_font(&s_pixel_16);
+  unload_font(&s_title_small_font);
+  unload_font(&s_title_large_font);
   unload_font(&s_tuning);
 }
 
 void draw_set_look(const uint8_t *look) {
   unload_look();
   load_look(look);
-  measure_streaks();
+  measure_texts();
 }
 
 static void load_look(const uint8_t *look) {
   memcpy(s_look, look, sizeof(s_look));
   s_name = load_font(&NAME_FACES[look[LOOK_NAME]][0]);
   s_name_bold = load_font(&NAME_FACES[look[LOOK_NAME]][1]);
-  s_letter = load_font(&LETTER_FACES[look[LOOK_LETTERS]]);
+  s_date_large_font = load_font(&DATE_FACES[look[LOOK_DATE]][0]);
+  s_date_small_font = load_font(&DATE_FACES[look[LOOK_DATE]][1]);
   s_streak = load_font(&STREAK_FACES[look[LOOK_STREAK]]);
-  s_title = load_font(&TITLE_FACES[look[LOOK_TITLE]]);
-  s_title_large = space_text("Habitz", s_title);
 }
 
 static void unload_look(void) {
   unload_font(&s_name);
   unload_font(&s_name_bold);
-  unload_font(&s_letter);
+  unload_font(&s_date_large_font);
+  unload_font(&s_date_small_font);
   unload_font(&s_streak);
-  unload_font(&s_title);
 }
 
 static Font load_font(const Face *face) {
@@ -185,10 +189,7 @@ static void fill_disc_insets(void) {
 void draw_set_overview(const Overview *overview) {
   s_overview = overview;
   int32_t today = parse_iso_date(overview->today);
-  char date[HEADER_DATE_SIZE];
-  format_header_date(today, date);
-  s_date_small = space_text(date, s_pixel_10);
-  s_date_large = space_text(date, s_pixel_12);
+  format_header_date(today, s_date);
   for (int k = 0; k < WEEK_DAYS; k++) {
     s_letters[k][0] = weekday_letter(today - (WEEK_DAYS - 1) + k);
   }
@@ -198,10 +199,12 @@ void draw_set_overview(const Overview *overview) {
     look->dimmed = dim(look->color);
     format_streak(overview->habits[i].streak, look->streak);
   }
-  measure_streaks();
+  measure_texts();
 }
 
-static void measure_streaks(void) {
+static void measure_texts(void) {
+  s_date_small = space_text(s_date, s_date_small_font);
+  s_date_large = space_text(s_date, s_date_large_font);
   for (int i = 0; i < s_overview->count; i++) {
     s_looks[i].streak_width = (int16_t)text_width(s_looks[i].streak, s_streak.font);
   }
@@ -294,41 +297,26 @@ static void draw_row_shapes(GBitmap *fb, const RowFrame *row, int index) {
   }
 }
 
-// A ring; its inside is filled for a full day, and partly, as the look says, for a half one.
+// A ring; its inside is filled for a full day, and the left half of it for a half one.
 static void draw_marker(GBitmap *fb, const Marker *marker, int level, int max_level, uint8_t ink) {
   int size = marker->size;
   int left = marker->left;
   int hole_size = size - 2 * MARKER_RING;
   bool full = level >= max_level;
   bool half = level > 0 && !full;
-  int style = s_look[LOOK_HALF];
-  int dot = half ? center_dot_size(style, hole_size) : 0;
   for (int row = 0; row < size; row++) {
     int y = marker->top + row;
     int inset = s_disc_inset[size][row];
     int hole_row = row - MARKER_RING;
-    if (full || hole_row < 0 || hole_row >= hole_size ||
-        (half && style == HALF_BOTTOM && hole_row >= hole_size / 2)) {
+    if (full || hole_row < 0 || hole_row >= hole_size) {
       fill_edge_span(fb, y, left + inset, left + size - inset, ink);
       continue;
     }
     int hole_inset = MARKER_RING + s_disc_inset[hole_size][hole_row];
-    int hole_left = half && style == HALF_LEFT ? MARKER_RING + hole_size / 2 : hole_inset;
+    int hole_left = half ? MARKER_RING + hole_size / 2 : hole_inset;
     fill_edge_span(fb, y, left + inset, left + hole_left, ink);
     fill_edge_span(fb, y, left + size - hole_inset, left + size - inset, ink);
-    int dot_row = hole_row - (hole_size - dot) / 2;
-    if (dot_row >= 0 && dot_row < dot) {
-      int dot_inset = MARKER_RING + (hole_size - dot) / 2 + s_disc_inset[dot][dot_row];
-      fill_edge_span(fb, y, left + dot_inset, left + size - dot_inset, ink);
-    }
   }
-}
-
-// The dot in a half-full ring, or 0. It is a pixel larger where only that centres it.
-static int center_dot_size(int style, int hole_size) {
-  if (style != HALF_SMALL_DOT && style != HALF_INNER_DOT) return 0;
-  int dot = style == HALF_SMALL_DOT ? SMALL_DOT : hole_size / 2;
-  return dot + (hole_size - dot) % 2;
 }
 
 // They point at rows that are scrolled off, in the colour of the nearest one.
@@ -354,7 +342,7 @@ static void draw_row_text(GContext *ctx, const RowFrame *row, int index) {
     name_right = streak_left - NAME_TO_STREAK;
     if (streak_left > row->name_x) {
       draw_line(ctx, look->streak, s_streak.font,
-                GRect(streak_left, row->streak_baseline - s_streak.size, look->streak_width + 2,
+                GRect(streak_left, row->name_baseline - s_streak.size, look->streak_width + 2,
                       s_streak.size + 6),
                 GTextAlignmentLeft, GColorBlackARGB8);
     }
@@ -367,14 +355,12 @@ static void draw_row_text(GContext *ctx, const RowFrame *row, int index) {
               GTextAlignmentLeft, row->filled ? GColorBlackARGB8 : GColorWhiteARGB8);
   }
   bool dimming = s_look[LOOK_DIMMING] == DIMMING_ON;
-  // The pixel font's glyphs carry their spacing on the right.
-  int nudge = s_look[LOOK_LETTERS] == LETTERS_PIXEL_10 || s_look[LOOK_LETTERS] == LETTERS_PIXEL_16;
   for (int k = 0; k < WEEK_DAYS; k++) {
     const Marker *marker = &row->markers[k];
     if (!marker->letter) continue;
     draw_line(ctx, s_letters[k], s_letter.font,
-              GRect(marker->left + marker->size / 2 - 10 + nudge,
-                    row->letters_baseline - s_letter.size, 20, s_letter.size + 6),
+              GRect(marker->left + marker->size / 2 - 10, row->letters_baseline - s_letter.size, 20,
+                    s_letter.size + 6),
               GTextAlignmentCenter,
               dimming && k < WEEK_DAYS - 1 ? look->dimmed : GColorBlackARGB8);
   }
@@ -383,19 +369,19 @@ static void draw_row_text(GContext *ctx, const RowFrame *row, int index) {
 static void draw_header(GContext *ctx, const Frame *frame) {
   const SpacedText *title = frame->large_header ? &s_title_large : &s_title_small;
   const SpacedText *date = frame->large_header ? &s_date_large : &s_date_small;
-  int bottom = frame->date_y + date->font.size + 1;
+  int bottom = frame->date_baseline + 1;
   if (bottom <= CENTER - EDGE_RADIUS) return;
-  int title_y = frame->title_y + (frame->large_header ? TITLE_SIZE - title->font.size : 0);
-  draw_spaced(ctx, title, title_y, GColorWhiteARGB8);
-  draw_spaced(ctx, date, frame->date_y, GColorLightGrayARGB8);
-  // A larger title reaches the edge sooner. Its letters are 5/8 of its size high.
-  int letters_top = title_y + title->font.size * 3 / 8;
-  if (frame->title_y < HEADER_REST_Y || 2 * half_width(letters_top, EDGE_RADIUS) < title->width) {
+  draw_spaced(ctx, title, frame->title_baseline, GColorWhiteARGB8);
+  draw_spaced(ctx, date, frame->date_baseline, GColorLightGrayARGB8);
+  // The large title can reach the edge before that. Its letters are 5/8 of its size high.
+  int letters_top = frame->title_baseline - title->font.size * 5 / 8;
+  if (frame->header_scrolling || 2 * half_width(letters_top, EDGE_RADIUS) < title->width) {
     cut_header_to_edge(ctx, bottom);
   }
 }
 
-static void draw_spaced(GContext *ctx, const SpacedText *line, int y, uint8_t argb) {
+static void draw_spaced(GContext *ctx, const SpacedText *line, int baseline, uint8_t argb) {
+  int y = baseline - line->font.size;
   int x = CENTER - line->width / 2;
   for (int i = 0; line->text[i]; i++) {
     char glyph[] = {line->text[i], '\0'};

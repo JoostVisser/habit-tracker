@@ -1,7 +1,7 @@
 // The habits and a year of check-ins, in memory and as the bytes written to storage. Pure.
 //
 // Records, little-endian:
-//   meta      8 B: u8 version, u8 zero, u16 anchor day, u8 slot mask, 3 B look (4 bits an option)
+//   meta      8 B: u8 version, u8 look version, u16 anchor day, u8 slot mask, 3 B look (4 bits an option)
 //   habit i   7 + n B: u8 colour, u8 max level, u16 carry, u16 longest before, u8 n, name (UTF-8)
 //   days i   92 B: 368 two-bit levels; day d sits in slot d % 368
 //
@@ -66,7 +66,8 @@ bool habit_set_level(Habit *habit, int32_t anchor, int32_t day, int level);
 bool habit_cycle_level(Habit *habit, int32_t anchor, int32_t day);
 
 void encode_meta(const Store *store, uint8_t out[META_BYTES]);
-// Reads look, anchor and mask. False for another version or length.
+// Reads look, anchor and mask. False for another version or length; another look version only
+// gives the default look.
 bool decode_meta(Store *store, const uint8_t *in, int size);
 // Returns the number of bytes written.
 int encode_habit(const Habit *habit, uint8_t out[HABIT_BYTES_MAX]);

@@ -1,18 +1,18 @@
 #include "check.h"
 #include "layout.h"
 
-// The size of the widest day letter and of the streak's text, by value of its option.
+// How far a font's letters reach above and below the baseline.
 typedef struct {
-  int half_width;
-  int above; // the baseline
+  int above;
   int below;
 } Glyphs;
 
-static const Glyphs LETTERS[LETTERS_VALUES] = {{4, 7, 0}, {7, 9, 0}, {6, 9, 0},
-                                               {7, 11, 0}, {4, 5, 0}, {8, 10, 0}};
-static const Glyphs STREAKS[STREAK_VALUES] = {{0, 7, 0}, {0, 9, 4}, {0, 11, 4},
-                                              {0, 11, 3}, {0, 11, 4}, {0, 10, 0}};
-static const uint8_t DESIGN[LOOK_OPTIONS] = {0};
+static const Glyphs NAMES[NAME_VALUES] = {{13, 4}, {13, 4}, {11, 4}, {15, 5}, {13, 3},
+                                          {14, 4}, {13, 3}, {14, 4}, {13, 4}, {12, 3}};
+static const Glyphs STREAKS[STREAK_VALUES] = {{11, 4}, {9, 4}};
+static const Glyphs LETTERS = {9, 0};
+#define LETTER_HALF_WIDTH 7 // of the widest day letter
+static const uint8_t DEFAULT[LOOK_OPTIONS] = {0};
 
 static bool in_circle(int x, int y) {
   int dx = x - CENTER, dy = y - CENTER;
@@ -47,29 +47,30 @@ static void check_edge(void) {
 // draw.c cuts every shape to the circle (clip_to_edge); the rows' text it can't, so its boxes
 // have to lie inside.
 static void check_frame(const Frame *f, const uint8_t *look) {
-  const Glyphs *letters = &LETTERS[look[LOOK_LETTERS]];
+  const Glyphs *name = &NAMES[look[LOOK_NAME]];
   const Glyphs *streak = &STREAKS[look[LOOK_STREAK]];
   for (int i = 0; i < f->count; i++) {
     const RowFrame *row = &f->rows[i];
     if (!row->shown) continue;
     if (i > 0 && f->rows[i - 1].shown) CHECK(row->top - f->rows[i - 1].bottom >= ROW_GAP);
     if (row->name_right > row->name_x) {
-      CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline - 13));
+      CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline - name->above));
       CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline + 1));
     }
     if (row->filled && row->name_right > row->name_x) { // the streak's box ends here too
-      CHECK(pixels_in_circle(row->name_x, row->name_right, row->streak_baseline - streak->above));
-      CHECK(pixels_in_circle(row->name_x, row->name_right, row->streak_baseline + streak->below - 1));
+      CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline - streak->above));
+      CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline + streak->below - 1));
     }
     if (row->bar) CHECK(row->bar_y + BAR_HEIGHT < row->bottom);
     for (int k = 0; k < WEEK_DAYS; k++) {
       const Marker *m = &row->markers[k];
+      CHECK_INT(m->size % 2, 0); // so its inside splits exactly in half
       if (m->letter) {
         int center = m->left + m->size / 2;
         CHECK(row->letters_baseline < row->bottom);
-        CHECK(pixels_in_circle(center - letters->half_width, center + letters->half_width,
-                               row->letters_baseline - letters->above));
-        CHECK(pixels_in_circle(center - letters->half_width, center + letters->half_width,
+        CHECK(pixels_in_circle(center - LETTER_HALF_WIDTH, center + LETTER_HALF_WIDTH,
+                               row->letters_baseline - LETTERS.above));
+        CHECK(pixels_in_circle(center - LETTER_HALF_WIDTH, center + LETTER_HALF_WIDTH,
                                row->letters_baseline - 1));
       }
       if (m->shown && k > 0 && row->markers[k - 1].shown && row->markers[k - 1].size > 0) {
@@ -82,24 +83,22 @@ static void check_frame(const Frame *f, const uint8_t *look) {
 static void check_selected_at_rest(const Frame *f, int selected, const uint8_t *look) {
   const RowFrame *row = &f->rows[selected];
   CHECK(row->filled && row->bar);
-  if (look[LOOK_LETTERS] == LETTERS_PIXEL_10) {
-    CHECK_INT(row->bar_y - row->top, 59);
-    CHECK_INT(row->letters_baseline - row->top, 56);
-  }
-  if (look[LOOK_STREAK] == STREAK_PIXEL_10) CHECK_INT(row->streak_baseline - row->top, 18);
+  CHECK_INT(row->bar_y - row->top, 59);
+  CHECK_INT(row->letters_baseline - row->top, 57);
   // Clear space between today's marker, its letter, its bar and the row's end.
-  int letter_top = row->letters_baseline - LETTERS[look[LOOK_LETTERS]].above;
+  int letter_top = row->letters_baseline - LETTERS.above;
   CHECK(letter_top - (row->markers[6].top + row->markers[6].size) >= 2);
   CHECK(row->bar_y - row->letters_baseline >= 2);
   CHECK(row->bottom - (row->bar_y + BAR_HEIGHT) >= 3);
-  // The streak stays clear of today's marker below it.
-  CHECK(row->markers[6].top - (row->streak_baseline + STREAKS[look[LOOK_STREAK]].below) >= 2);
+  // The name and the streak stay clear of the markers below them.
+  CHECK(row->markers[0].top - (row->name_baseline + NAMES[look[LOOK_NAME]].below) >= 2);
+  CHECK(row->markers[6].top - (row->name_baseline + STREAKS[look[LOOK_STREAK]].below) >= 2);
   CHECK_INT(row->bottom - row->top, SELECTED_HEIGHT);
   CHECK(row->top >= SAFE_TOP && row->bottom <= SAFE_BOTTOM);
   for (int k = 0; k < WEEK_DAYS; k++) {
     const Marker *m = &row->markers[k];
     CHECK(m->shown && m->letter);
-    CHECK_INT(m->size, k == 6 ? 14 : 10);
+    CHECK_INT(m->size, k == 6 ? 14 : look[LOOK_DOTS] == DOTS_12_14 ? 12 : 10);
     CHECK_INT(m->left, (strip_center_x2(k) - m->size) / 2);
     CHECK(pixels_in_circle(m->left, m->left + m->size, m->top));
     CHECK(pixels_in_circle(m->left, m->left + m->size, m->top + m->size - 1));
@@ -108,6 +107,27 @@ static void check_selected_at_rest(const Frame *f, int selected, const uint8_t *
   CHECK_INT(strip_center_x2(0) + strip_center_x2(6), 2 * 2 * CENTER - 1);
   int slot_x2 = 2 * STRIP_WIDTH / WEEK_DAYS;
   CHECK_INT((strip_center_x2(6) - strip_center_x2(0) + slot_x2 + 2) / 2, STRIP_WIDTH);
+}
+
+// The name fits between a collapsed row's outlines, and its dots in the circle.
+static void check_collapsed_at_rest(const Frame *f, const uint8_t *look) {
+  const int sizes[DOTS_VALUES][2] = {{10, 14}, {10, 12}, {8, 12}, {12, 14}};
+  const int *size = sizes[look[LOOK_DOTS]];
+  const Glyphs *name = &NAMES[look[LOOK_NAME]];
+  for (int i = 0; i < f->count; i++) {
+    const RowFrame *row = &f->rows[i];
+    if (!row->shown || row->filled) continue;
+    CHECK(row->name_baseline - name->above - (row->top + 2) >= 2);
+    CHECK(row->bottom - 2 - (row->name_baseline + name->below) >= 1);
+    CHECK(row->name_right <= row->markers[4].left - 8);
+    for (int k = 4; k < WEEK_DAYS; k++) {
+      const Marker *m = &row->markers[k];
+      CHECK_INT(m->size, size[k == 6]);
+      CHECK(pixels_in_circle(m->left, m->left + m->size + 2, m->top));
+      CHECK(pixels_in_circle(m->left, m->left + m->size + 2, m->top + m->size - 1));
+      if (k > 4) CHECK_INT(m->left - (row->markers[k - 1].left + size[0]), 4);
+    }
+  }
 }
 
 static void check_moves(int count, const uint8_t *look) {
@@ -122,6 +142,7 @@ static void check_moves(int count, const uint8_t *look) {
         check_frame(&frame, look);
       }
       check_selected_at_rest(&frame, b, look);
+      check_collapsed_at_rest(&frame, look);
       // The end of a tween is the layout at rest, and so is the start of the next.
       Frame rest;
       layout_frame(&rest, &to, &to, 0, look);
@@ -133,7 +154,7 @@ static void check_moves(int count, const uint8_t *look) {
 static Frame rest_frame(int count, int selected) {
   Layout layout = layout_at_rest(count, selected);
   Frame frame;
-  layout_frame(&frame, &layout, &layout, PROGRESS_ONE, DESIGN);
+  layout_frame(&frame, &layout, &layout, PROGRESS_ONE, DEFAULT);
   return frame;
 }
 
@@ -162,7 +183,7 @@ static void check_canvas_positions(void) {
   CHECK_INT(f.rows[0].top, 14);
   CHECK_INT(f.rows[5].bottom, 240);
   CHECK_INT(f.hidden_above, NO_ROW);
-  CHECK(f.date_y + 12 <= CENTER - EDGE_RADIUS + 1);
+  CHECK(f.date_baseline <= CENTER - EDGE_RADIUS);
 
   f = rest_frame(6, 5);
   CHECK_INT(f.rows[5].top, 148);
@@ -170,27 +191,44 @@ static void check_canvas_positions(void) {
   CHECK_INT(f.hidden_above, 0);
   CHECK_INT(f.hidden_below, NO_ROW);
 
-  // The dots of a collapsed row: 8, 8 and 12 px, 4 px apart, ending 7 px from the edge.
+  // The dots of a collapsed row: 10, 10 and 14 px, 4 px apart, ending 7 px from the edge.
   f = rest_frame(6, 0);
   const Marker *m = f.rows[1].markers;
   CHECK(!m[3].shown && m[4].shown);
-  CHECK_INT(m[4].size, 8);
-  CHECK_INT(m[6].size, 12);
-  CHECK_INT(m[5].left - m[4].left, 12);
-  CHECK_INT(m[6].left - m[5].left, 12);
-  CHECK_INT(m[6].left + 12, CENTER + half_width(162 + 5, EDGE_RADIUS) - 7);
+  CHECK_INT(m[4].size, 10);
+  CHECK_INT(m[6].size, 14);
+  CHECK_INT(m[5].left - m[4].left, 14);
+  CHECK_INT(m[6].left - m[5].left, 14);
+  CHECK_INT(m[6].left + 14, CENTER + half_width(162 + 5, EDGE_RADIUS) - 7);
 }
 
-// Every title size fits the circle at rest; its baseline is 26 px below title_y in all of them.
-static void check_large_titles(void) {
-  const int widths[TITLE_VALUES] = {108, 116, 130}; // "Habitz" in Silkscreen, spaced
-  const int heights[TITLE_VALUES] = {16, 18, 20};
-  for (int count = 0; count <= SLOTS; count++) {
-    Layout layout = layout_at_rest(count, 0);
-    CHECK(layout.large_header);
-    for (int i = 0; i < TITLE_VALUES; i++) {
-      int top = layout.title_y + 26 - heights[i];
-      CHECK(pixels_in_circle(CENTER - widths[i] / 2, CENTER + widths[i] / 2, top));
+// The title and every date fit the circle at rest, clear of each other and of the first row.
+static void check_headers(void) {
+  const int above[DATE_VALUES][2] = {{10, 7}, {8, 7}, {9, 9}, {11, 9}}; // large, small
+  const int widths[DATE_VALUES][2] = {{130, 82}, {100, 82}, {90, 90}, {110, 90}}; // "WED 30 MAR"
+  uint8_t look[LOOK_OPTIONS] = {0};
+  for (int date = 0; date < DATE_VALUES; date++) {
+    look[LOOK_DATE] = (uint8_t)date;
+    for (int count = 0; count <= SLOTS; count++) {
+      for (int selected = 0; selected == 0 || selected < count; selected++) {
+        Layout layout = layout_at_rest(count, selected);
+        Frame f;
+        layout_frame(&f, &layout, &layout, PROGRESS_ONE, look);
+        if (f.header_scrolling) {
+          CHECK(!f.large_header);
+          CHECK(f.date_baseline <= CENTER - EDGE_RADIUS); // gone
+          continue;
+        }
+        int title_half = f.large_header ? 65 : 34; // "Habitz" at 32 px, 20 high; at 16 px, 10 high
+        int title_top = f.title_baseline - (f.large_header ? 20 : 10);
+        int small = !f.large_header;
+        int date_top = f.date_baseline - above[date][small];
+        int date_half = widths[date][small] / 2;
+        CHECK(pixels_in_circle(CENTER - title_half, CENTER + title_half, title_top));
+        CHECK(pixels_in_circle(CENTER - date_half, CENTER + date_half, date_top));
+        CHECK(date_top - f.title_baseline >= (small ? 5 : 8));
+        CHECK(f.hint_y - f.date_baseline >= (small ? 5 : 9));
+      }
     }
   }
 }
@@ -198,19 +236,16 @@ static void check_large_titles(void) {
 int main(void) {
   check_edge();
   for (int count = 1; count <= SLOTS; count++) {
-    uint8_t look[LOOK_OPTIONS] = {0};
-    for (int i = 0; i < LETTERS_VALUES; i++) {
-      look[LOOK_LETTERS] = (uint8_t)i;
-      check_moves(count, look);
-    }
-    look[LOOK_LETTERS] = 0;
-    for (int i = 1; i < STREAK_VALUES; i++) {
-      look[LOOK_STREAK] = (uint8_t)i;
-      check_moves(count, look);
+    for (int option = 0; option < LOOK_OPTIONS; option++) {
+      uint8_t look[LOOK_OPTIONS] = {0};
+      for (int i = 0; i < look_values(option); i++) {
+        look[option] = (uint8_t)i;
+        check_moves(count, look);
+      }
     }
   }
   check_canvas_positions();
-  check_large_titles();
+  check_headers();
   CHECK(layout_at_rest(0, 0).large_header);
   CHECK_INT(ease_in_out(0, 250), 0);
   CHECK_INT(ease_in_out(125, 250), PROGRESS_ONE / 2);

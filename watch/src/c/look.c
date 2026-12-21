@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#define VALUES_MAX 6
+#define VALUES_MAX 10
 
 typedef struct {
   const char *name;
@@ -10,18 +10,16 @@ typedef struct {
   const char *values[VALUES_MAX];
 } Option;
 
-// "Pixel" is Silkscreen. Gothic, and Barlow in the letters and the streak, are bold.
+// "Pixel" is Silkscreen. Gothic in the date, and both fonts of the streak, are bold.
 static const Option OPTIONS[LOOK_OPTIONS] = {
-    [LOOK_NAME] = {"Name: ", NAME_VALUES, {"Barlow 17", "Barlow 16", "Barlow 18"}},
-    [LOOK_LETTERS] = {"Days: ",
-                      LETTERS_VALUES,
-                      {"Pixel 10", "Gothic 14", "Barlow 12", "Barlow 14", "Pixel 8", "Pixel 16"}},
-    [LOOK_DIMMING] = {"Days: ", DIMMING_VALUES, {"dimmed", "not dimmed"}},
-    [LOOK_STREAK] = {"Streak: ",
-                     STREAK_VALUES,
-                     {"Pixel 10", "Gothic 14", "Gothic 18", "Barlow 14", "Barlow 16", "Pixel 16"}},
-    [LOOK_HALF] = {"Half: ", HALF_VALUES, {"left", "bottom", "small dot", "inner dot"}},
-    [LOOK_TITLE] = {"Title: ", TITLE_VALUES, {"Pixel 26", "Pixel 28", "Pixel 32"}},
+    [LOOK_NAME] = {"Name: ",
+                   NAME_VALUES,
+                   {"Barlow 17", "Barlow Med 18", "Gothic 18", "Gothic 24", "Plex 17", "Fira 18",
+                    "Saira Med 17", "Roboto 18", "Sofia 19", "Jersey 20"}},
+    [LOOK_DATE] = {"Date: ", DATE_VALUES, {"Pixel 16", "Pixel 12", "Gothic 14", "Gothic 18"}},
+    [LOOK_DOTS] = {"Dots: ", DOTS_VALUES, {"10 / 14", "10 / 12", "8 / 12", "12 / 14"}},
+    [LOOK_STREAK] = {"Streak: ", STREAK_VALUES, {"Barlow 16", "Gothic 14"}},
+    [LOOK_DIMMING] = {"Days: ", DIMMING_VALUES, {"not dimmed", "dimmed"}},
 };
 
 int look_values(LookOption option) {

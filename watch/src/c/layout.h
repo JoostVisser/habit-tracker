@@ -23,7 +23,6 @@
 #define TRIANGLE_HEIGHT 7
 #define TRIANGLE_UP_Y 3     // its point, near the screen's edge
 #define TRIANGLE_DOWN_Y 251 // its point
-#define HEADER_REST_Y 9     // the small header's title at rest; above it, it is scrolling away
 #define PROGRESS_ONE 1024
 #define NO_ROW (-1)
 
@@ -57,8 +56,7 @@ typedef struct {
   int16_t bottom;
   int16_t name_x;
   int16_t name_right; // where the name must end; the streak, when there is one, ends here
-  int16_t name_baseline;
-  int16_t streak_baseline;
+  int16_t name_baseline; // the streak's too
   int16_t letters_baseline;
   int16_t bar_y;
   Marker markers[WEEK_DAYS]; // by day, today last
@@ -67,8 +65,9 @@ typedef struct {
 typedef struct {
   int count;
   bool large_header;
-  int16_t title_y;
-  int16_t date_y;
+  bool header_scrolling; // it is on its way out, behind the edge
+  int16_t title_baseline;
+  int16_t date_baseline;
   int16_t hint_y; // the text of an empty list
   RowFrame rows[SLOTS];
   int8_t hidden_above; // the row whose colour the triangle takes, or NO_ROW
