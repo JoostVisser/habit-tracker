@@ -52,8 +52,7 @@ static RowLook s_looks[SLOTS];
 static SpacedText s_title_small, s_title_large, s_date_small, s_date_large;
 static char s_letters[WEEK_DAYS][2];
 
-// Half widths of the edge circle and of the outline's inner side, by pixel row.
-static uint8_t s_edge[SCREEN_SIZE];
+// Half widths of the outline's inner side, by pixel row.
 static uint8_t s_inner[SCREEN_SIZE];
 // Empty pixels on the left of each row of a disc, by diameter.
 static uint8_t s_disc_inset[MARKER_SIZE_MAX + 1][MARKER_SIZE_MAX];
@@ -87,7 +86,6 @@ void draw_init(NameFont font) {
   s_pixel_26 = load_pixel_font(RESOURCE_ID_FONT_PIXEL_26, 26);
   load_name_font(font);
   for (int y = 0; y < SCREEN_SIZE; y++) {
-    s_edge[y] = (uint8_t)half_width(y, EDGE_RADIUS);
     s_inner[y] = (uint8_t)half_width(y, EDGE_RADIUS - OUTLINE);
   }
   fill_disc_insets();
@@ -212,13 +210,12 @@ static void draw_row_shapes(GBitmap *fb, const RowFrame *row, int index) {
   int first = row->top < 0 ? 0 : row->top;
   int last = row->bottom > SCREEN_SIZE ? SCREEN_SIZE : row->bottom;
   for (int y = first; y < last; y++) {
-    int edge = s_edge[y];
     bool whole = row->filled || y < row->top + OUTLINE || y >= row->bottom - OUTLINE;
     if (whole) {
-      fill_span(fb, y, CENTER - edge, CENTER + edge, color);
+      fill_edge_span(fb, y, 0, SCREEN_SIZE, color);
     } else {
-      fill_span(fb, y, CENTER - edge, CENTER - s_inner[y], color);
-      fill_span(fb, y, CENTER + s_inner[y], CENTER + edge, color);
+      fill_edge_span(fb, y, 0, CENTER - s_inner[y], color);
+      fill_edge_span(fb, y, CENTER + s_inner[y], SCREEN_SIZE, color);
     }
   }
 
@@ -326,17 +323,17 @@ static void cut_header_to_edge(GContext *ctx, int bottom) {
   GBitmap *fb = graphics_capture_frame_buffer(ctx);
   if (!fb) return;
   for (int y = 0; y < bottom; y++) {
-    fill_span(fb, y, 0, CENTER - s_edge[y], GColorBlackARGB8);
-    fill_span(fb, y, CENTER + s_edge[y], SCREEN_SIZE, GColorBlackARGB8);
+    int edge = half_width(y, EDGE_RADIUS);
+    fill_span(fb, y, 0, CENTER - edge, GColorBlackARGB8);
+    fill_span(fb, y, CENTER + edge, SCREEN_SIZE, GColorBlackARGB8);
   }
   graphics_release_frame_buffer(ctx, fb);
 }
 
+// In place of the list's last row, which it covers whole.
 static void draw_notice(GContext *ctx, const char *notice) {
-  int width = text_width(notice, s_pixel_12.font);
-  GRect box = GRect(CENTER - width / 2 - 6, NOTICE_Y - 9, width + 12, 18);
   graphics_context_set_fill_color(ctx, GColorBlack);
-  graphics_fill_rect(ctx, box, 0, GCornerNone);
+  graphics_fill_rect(ctx, GRect(0, NOTICE_Y - 14, SCREEN_SIZE, 29), 0, GCornerNone);
   draw_line(ctx, notice, s_pixel_12.font, GRect(0, NOTICE_Y - 8, SCREEN_SIZE, 16),
             GTextAlignmentCenter, GColorWhiteARGB8);
 }
@@ -348,11 +345,7 @@ static void draw_line(GContext *ctx, const char *text, GFont font, GRect box,
 }
 
 static void fill_edge_span(GBitmap *fb, int y, int left, int right, uint8_t argb) {
-  if (y < 0 || y >= SCREEN_SIZE) return;
-  int edge = s_edge[y];
-  if (left < CENTER - edge) left = CENTER - edge;
-  if (right > CENTER + edge) right = CENTER + edge;
-  fill_span(fb, y, left, right, argb);
+  if (clip_to_edge(y, &left, &right)) fill_span(fb, y, left, right, argb);
 }
 
 static void fill_span(GBitmap *fb, int y, int left, int right, uint8_t argb) {

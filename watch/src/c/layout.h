@@ -84,5 +84,8 @@ int32_t ease_in_out(int32_t elapsed, int32_t duration);
 // Half the width of pixel row `y` inside a circle around the screen's centre, 0 when outside:
 // pixels CENTER - half to CENTER + half - 1 lie wholly inside it.
 int half_width(int y, int radius);
+// Cuts the pixels [*left, *right) of row `y` to the edge circle; false when none are left.
+// Every shape but the triangles is drawn through it.
+bool clip_to_edge(int y, int *left, int *right);
 // Centre x of day k's slot in the week strip, times two.
 int strip_center_x2(int k);

@@ -6,5 +6,6 @@
 // Fills the storage with 256-byte blocks until a write fails and logs `HZ1 store probe`. Then
 // deletes them, or with `keep` tops up the rest, so that the next write fails.
 void probe_start(bool keep);
-// Deletes the blocks of an earlier probe; there is room to write again when it returns.
+// Deletes the blocks of an earlier probe, if any; there is room to write again when it returns.
+// Called at launch too, since leaving the app stops a probe half-way.
 void probe_clear(void);

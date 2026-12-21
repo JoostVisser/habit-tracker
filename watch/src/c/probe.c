@@ -33,6 +33,7 @@ void probe_start(bool keep) {
 void probe_clear(void) {
   s_fill_after_delete = false;
   s_blocks = count_blocks();
+  if (s_blocks == 0) return;
   delete_blocks(TOP_UP_KEYS + BLOCKS_PER_STEP);
   next_step(delete_step);
 }
@@ -55,8 +56,10 @@ static void delete_step(void *data) {
 static void fill_step(void *data) {
   s_timer = NULL;
   for (int i = 0; i < BLOCKS_PER_STEP; i++) {
-    int code = persist_write_data(KEY_FIRST + s_blocks, s_block, BLOCK_BYTES);
-    if (code != BLOCK_BYTES || s_blocks == BLOCKS_MAX) {
+    int code = s_blocks < BLOCKS_MAX
+                   ? persist_write_data(KEY_FIRST + s_blocks, s_block, BLOCK_BYTES)
+                   : 0;
+    if (code != BLOCK_BYTES) {
       finish_fill(code);
       return;
     }

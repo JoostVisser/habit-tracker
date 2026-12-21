@@ -18,12 +18,21 @@ static void check_edge(void) {
     CHECK(pixels_in_circle(CENTER - half, CENTER + half, y));
     CHECK(!pixels_in_circle(CENTER - half - 1, CENTER + half + 1, y));
   }
+  // Whatever is asked for, what is left to draw lies inside the circle.
+  for (int y = -10; y < SCREEN_SIZE + 10; y++) {
+    int left = 0, right = SCREEN_SIZE;
+    if (clip_to_edge(y, &left, &right)) CHECK(pixels_in_circle(left, right, y));
+    left = CENTER - 5, right = CENTER + 5;
+    if (y > 20 && y < 240) CHECK(clip_to_edge(y, &left, &right) && right - left == 10);
+    left = SCREEN_SIZE - 3, right = SCREEN_SIZE;
+    CHECK(!clip_to_edge(y, &left, &right));
+  }
   CHECK_INT(half_width(CENTER - EDGE_RADIUS, EDGE_RADIUS), 0);
   CHECK_INT(half_width(CENTER, EDGE_RADIUS), 123);
 }
 
-// What draw.c doesn't cut to the circle has to lie inside it: the text, and today's bar and
-// the markers once a row has the selected look.
+// draw.c cuts every shape to the circle (clip_to_edge); the rows' text it can't, so its boxes
+// have to lie inside.
 static void check_frame(const Frame *f) {
   for (int i = 0; i < f->count; i++) {
     const RowFrame *row = &f->rows[i];
@@ -32,6 +41,10 @@ static void check_frame(const Frame *f) {
     if (row->name_right > row->name_x) {
       CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline - 13));
       CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline + 1));
+    }
+    if (row->filled && row->name_right > row->name_x) { // the streak's box ends here too
+      CHECK(pixels_in_circle(row->name_x, row->name_right, row->streak_y + 3));
+      CHECK(pixels_in_circle(row->name_x, row->name_right, row->streak_y + 9));
     }
     if (row->bar) CHECK(row->bar_y + BAR_HEIGHT < row->bottom);
     for (int k = 0; k < WEEK_DAYS; k++) {

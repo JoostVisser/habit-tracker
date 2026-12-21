@@ -74,6 +74,7 @@ static void on_minute(struct tm *local, TimeUnits changed);
 static void on_message(DictionaryIterator *message, void *context);
 static SettingsMessage read_message(DictionaryIterator *message);
 static const char *read_text(DictionaryIterator *message, uint32_t key);
+static bool read_max_level(DictionaryIterator *message, uint32_t key, int32_t *value);
 static bool read_int(DictionaryIterator *message, uint32_t key, int32_t *value);
 static void check_saved(bool saved);
 static void clear_notice(void *data);
@@ -86,6 +87,7 @@ int main(void) {
 
 static void init(void) {
   s_today = local_habit_day();
+  probe_clear();
   load_store();
   draw_init(s_store.font);
 
@@ -191,9 +193,9 @@ static bool move_selection(int step, bool demo, Stopwatch pressed) {
 
 static bool step_level(bool demo, Stopwatch pressed) {
   if (s_overview.count == 0) return false;
-  end_tween(true);
   int slot = s_overview.habits[s_selected].id;
   if (!habit_cycle_level(&s_store.habits[slot], s_store.anchor, s_today)) return false;
+  end_tween(true);
   check_saved(persist_save_days(&s_store, slot));
   rebuild();
   begin_tween(LEVEL_CHANGE, TWEEN_SELECT, demo, pressed);
@@ -337,7 +339,7 @@ static SettingsMessage read_message(DictionaryIterator *message) {
     SlotSettings *slot = &settings.slots[i];
     slot->name = read_text(message, MESSAGE_KEY_Name + i);
     slot->color = read_text(message, MESSAGE_KEY_Color + i);
-    slot->has_max_level = read_int(message, MESSAGE_KEY_MaxLevel + i, &slot->max_level);
+    slot->has_max_level = read_max_level(message, MESSAGE_KEY_MaxLevel + i, &slot->max_level);
   }
   return settings;
 }
@@ -349,17 +351,18 @@ static const char *read_text(DictionaryIterator *message, uint32_t key) {
   return text[tuple->length - 1] == '\0' ? text : NULL;
 }
 
-// Numbers of any width, or a digit string.
+// A number, or a digit string.
+static bool read_max_level(DictionaryIterator *message, uint32_t key, int32_t *value) {
+  const char *text = read_text(message, key);
+  if (!text) return read_int(message, key, value);
+  *value = parse_max_level(text);
+  return true;
+}
+
+// Integers of any width.
 static bool read_int(DictionaryIterator *message, uint32_t key, int32_t *value) {
   const Tuple *tuple = dict_find(message, key);
-  if (!tuple) return false;
-  if (tuple->type == TUPLE_CSTRING) {
-    const char *text = read_text(message, key);
-    if (!text) return false;
-    *value = parse_max_level(text);
-    return true;
-  }
-  if (tuple->type != TUPLE_INT && tuple->type != TUPLE_UINT) return false;
+  if (!tuple || (tuple->type != TUPLE_INT && tuple->type != TUPLE_UINT)) return false;
   bool is_signed = tuple->type == TUPLE_INT;
   if (tuple->length == 1) {
     *value = is_signed ? tuple->value->int8 : tuple->value->uint8;

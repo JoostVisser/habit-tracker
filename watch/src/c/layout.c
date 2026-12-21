@@ -209,6 +209,13 @@ int32_t ease_in_out(int32_t elapsed, int32_t duration) {
   return PROGRESS_ONE - ((4 * rest * rest * rest) >> 20);
 }
 
+bool clip_to_edge(int y, int *left, int *right) {
+  int half = half_width(y, EDGE_RADIUS);
+  *left = max(*left, CENTER - half);
+  *right = min(*right, CENTER + half);
+  return *left < *right;
+}
+
 int half_width(int y, int radius) {
   // The far side of the pixel row, so its corners are inside too.
   int far = y < CENTER ? CENTER - y : y + 1 - CENTER;

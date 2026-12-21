@@ -6,7 +6,13 @@
 #define KEY_HABIT 10
 #define KEY_DAYS 20
 
-static bool save_habit(const Store *store, int slot);
+// A write failed since the last complete save.
+static bool s_incomplete;
+
+static bool write_slots(const Store *store, uint8_t slots);
+static bool write_meta(const Store *store);
+static bool write_habit(const Store *store, int slot);
+static bool write_days(const Store *store, int slot);
 static bool write_key(uint32_t key, const void *data, int size);
 
 bool persist_load(Store *store) {
@@ -30,17 +36,36 @@ bool persist_load(Store *store) {
 }
 
 bool persist_save_all(const Store *store) {
-  return persist_save_slots(store, 0xFF);
+  s_incomplete = !write_slots(store, 0xFF);
+  return !s_incomplete;
 }
 
 bool persist_save_slots(const Store *store, uint8_t slots) {
+  if (s_incomplete) return persist_save_all(store);
+  s_incomplete = !write_slots(store, slots);
+  return !s_incomplete;
+}
+
+bool persist_save_meta(const Store *store) {
+  if (s_incomplete) return persist_save_all(store);
+  s_incomplete = !write_meta(store);
+  return !s_incomplete;
+}
+
+bool persist_save_days(const Store *store, int slot) {
+  if (s_incomplete) return persist_save_all(store);
+  s_incomplete = !write_days(store, slot);
+  return !s_incomplete;
+}
+
+static bool write_slots(const Store *store, uint8_t slots) {
   bool saved = true;
   for (int i = 0; i < SLOTS; i++) {
     if (!((slots >> i) & 1) || !store_has(store, i)) continue;
-    saved &= save_habit(store, i);
-    saved &= persist_save_days(store, i);
+    saved &= write_habit(store, i);
+    saved &= write_days(store, i);
   }
-  saved &= persist_save_meta(store);
+  saved &= write_meta(store);
   for (int i = 0; i < SLOTS; i++) {
     if (!((slots >> i) & 1) || store_has(store, i)) continue;
     persist_delete(KEY_HABIT + i);
@@ -49,19 +74,19 @@ bool persist_save_slots(const Store *store, uint8_t slots) {
   return saved;
 }
 
-bool persist_save_meta(const Store *store) {
+static bool write_meta(const Store *store) {
   uint8_t bytes[META_BYTES];
   encode_meta(store, bytes);
   return write_key(KEY_META, bytes, META_BYTES);
 }
 
-static bool save_habit(const Store *store, int slot) {
+static bool write_habit(const Store *store, int slot) {
   uint8_t bytes[HABIT_BYTES_MAX];
   int size = encode_habit(&store->habits[slot], bytes);
   return write_key(KEY_HABIT + slot, bytes, size);
 }
 
-bool persist_save_days(const Store *store, int slot) {
+static bool write_days(const Store *store, int slot) {
   return write_key(KEY_DAYS + slot, store->habits[slot].days, DAYS_BYTES);
 }
 

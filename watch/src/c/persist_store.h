@@ -1,5 +1,6 @@
 // The store in the watch's persistent storage: keys 1 = meta, 10 + i = habit i,
-// 20 + i = days i. A failed write logs `HZ1 error store` and returns false.
+// 20 + i = days i. A failed write logs `HZ1 error store` and returns false; the next save of
+// anything then writes everything, so the records never drift apart.
 #pragma once
 #include <stdbool.h>
 
