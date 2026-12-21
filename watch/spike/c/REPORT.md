@@ -75,6 +75,8 @@ design's:
 - In the 8 px dots of a collapsed row, the small dot and the inner dot are the same 2 px.
 - "Pixel" is Silkscreen. The Gothic fonts, and Barlow for the letters and the streak, are bold.
   The name's size is that of a collapsed row; the selected row's bold is 1 px larger, as before.
+- The numbers above are from before the overlay. With it, on the emulator: S1 gap 34 / 35 ms, draw
+  4 / 7 ms, nothing dropped; heap low 106,788 B (98.2 %); resources 103,884 B, for the extra fonts.
 
 ## What was hard
 

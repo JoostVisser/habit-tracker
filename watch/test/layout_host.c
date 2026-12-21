@@ -181,6 +181,20 @@ static void check_canvas_positions(void) {
   CHECK_INT(m[6].left + 12, CENTER + half_width(162 + 5, EDGE_RADIUS) - 7);
 }
 
+// Every title size fits the circle at rest; its baseline is 26 px below title_y in all of them.
+static void check_large_titles(void) {
+  const int widths[TITLE_VALUES] = {108, 116, 130}; // "Habitz" in Silkscreen, spaced
+  const int heights[TITLE_VALUES] = {16, 18, 20};
+  for (int count = 0; count <= SLOTS; count++) {
+    Layout layout = layout_at_rest(count, 0);
+    CHECK(layout.large_header);
+    for (int i = 0; i < TITLE_VALUES; i++) {
+      int top = layout.title_y + 26 - heights[i];
+      CHECK(pixels_in_circle(CENTER - widths[i] / 2, CENTER + widths[i] / 2, top));
+    }
+  }
+}
+
 int main(void) {
   check_edge();
   for (int count = 1; count <= SLOTS; count++) {
@@ -196,6 +210,7 @@ int main(void) {
     }
   }
   check_canvas_positions();
+  check_large_titles();
   CHECK(layout_at_rest(0, 0).large_header);
   CHECK_INT(ease_in_out(0, 250), 0);
   CHECK_INT(ease_in_out(125, 250), PROGRESS_ONE / 2);

@@ -417,11 +417,14 @@ static void cut_header_to_edge(GContext *ctx, int bottom) {
   graphics_release_frame_buffer(ctx, fb);
 }
 
-// In place of the list's last row, which it covers whole; the selected row stays clear of it.
+// In place of the list's last row, which it covers whole, wherever that starts. The selected row
+// stays clear of it.
 static void draw_bottom_line(GContext *ctx, const Frame *frame, const char *text, const Font *font) {
   int top = NOTICE_Y - 14;
   for (int i = 0; i < frame->count; i++) {
-    if (frame->rows[i].filled && frame->rows[i].bottom > top) top = frame->rows[i].bottom;
+    const RowFrame *row = &frame->rows[i];
+    if (!row->shown || row->top >= top || row->bottom <= top) continue;
+    top = row->filled ? row->bottom : row->top;
   }
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_rect(ctx, GRect(0, top, SCREEN_SIZE, NOTICE_Y + 15 - top), 0, GCornerNone);
