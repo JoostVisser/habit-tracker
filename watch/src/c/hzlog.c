@@ -22,7 +22,6 @@ typedef struct {
   uint8_t kind;
   bool demo;
   bool cut;
-  uint32_t press;
   uint32_t last_start;
   uint16_t frames; // drawn, of which the last `lost` weren't kept
   uint16_t lost;
@@ -53,13 +52,6 @@ static uint16_t median(uint16_t *values, int count);
 static uint16_t largest(const uint16_t *values, int count);
 static void schedule(uint32_t ms);
 
-uint32_t now_ms(void) {
-  time_t seconds;
-  uint16_t ms;
-  time_ms(&seconds, &ms);
-  return (uint32_t)seconds * 1000 + ms;
-}
-
 void hz_start(void) {
   size_t free = heap_bytes_free();
   APP_LOG(APP_LOG_LEVEL_INFO, "HZ1 start arm=c heap=%d total=%d xs=na", (int)free,
@@ -77,7 +69,7 @@ void hz_day(void) {
   APP_LOG(APP_LOG_LEVEL_INFO, "HZ1 day today=%s local=%s", today, stamp);
 }
 
-void hz_tween_begin(TweenKind kind, bool demo, uint32_t press) {
+void hz_tween_begin(TweenKind kind, bool demo) {
   if (s_timer) app_timer_cancel(s_timer);
   s_timer = NULL;
   s_running = true;
@@ -85,8 +77,7 @@ void hz_tween_begin(TweenKind kind, bool demo, uint32_t press) {
   s_kept = s_tween_count < TWEENS_MAX;
   if (!s_kept) return;
   s_tweens[(s_tween_head + s_tween_count++) % TWEENS_MAX] = (Tween){
-      .number = s_number, .kind = kind, .demo = demo, .press = press, .last_start = press,
-      .heap_low = UINT32_MAX};
+      .number = s_number, .kind = kind, .demo = demo, .heap_low = UINT32_MAX};
 }
 
 void hz_frame(uint32_t start, uint32_t draw) {
@@ -98,7 +89,7 @@ void hz_frame(uint32_t start, uint32_t draw) {
   Tween *tween = &s_tweens[(s_tween_head + s_tween_count - 1) % TWEENS_MAX];
   if (s_frame_count < FRAMES_MAX) {
     s_frames[(s_frame_head + s_frame_count++) % FRAMES_MAX] = (FrameTime){
-        .t = (uint16_t)(start - tween->press),
+        .t = (uint16_t)start,
         .gap = (uint16_t)(start - tween->last_start),
         .draw = (uint16_t)draw};
   } else {
@@ -186,7 +177,7 @@ static void print_tween(const Tween *tween) {
   APP_LOG(APP_LOG_LEVEL_INFO,
           "HZ1 tw n=%d kind=%s src=%s cut=%d frames=%d dur=%d gap=%d/%d draw=%d/%d drop=%d lat=%d",
           tween->number, kind, src, tween->cut, tween->frames,
-          (int)(tween->last_start - tween->press), median(gaps + first, kept - first), gap_max,
+          (int)tween->last_start, median(gaps + first, kept - first), gap_max,
           median(draws, kept), draw_max, dropped, latency);
   APP_LOG(APP_LOG_LEVEL_INFO, "HZ1 heap low=%d n=%d", (int)tween->heap_low, tween->number);
   if (tween->lost > 0) APP_LOG(APP_LOG_LEVEL_INFO, "HZ1 lost frames=%d", tween->lost);

@@ -5,13 +5,9 @@
 #define KEY_META 1
 #define KEY_HABIT 10
 #define KEY_DAYS 20
-#define KEY_PROBE 1000
-#define PROBE_BLOCK PERSIST_DATA_MAX_LENGTH
-#define PROBE_BLOCKS_MAX 8192 // stops the probe if the storage never fills up
 
 static bool save_habit(const Store *store, int slot);
 static bool write_key(uint32_t key, const void *data, int size);
-static void delete_probe(void);
 
 bool persist_load(Store *store) {
   uint8_t bytes[HABIT_BYTES_MAX];
@@ -77,7 +73,6 @@ static bool write_key(uint32_t key, const void *data, int size) {
 }
 
 void persist_wipe(void) {
-  delete_probe();
   persist_delete(KEY_META);
   for (int i = 0; i < SLOTS; i++) {
     persist_delete(KEY_HABIT + i);
@@ -93,31 +88,4 @@ int persist_bytes(const Store *store) {
     }
   }
   return bytes;
-}
-
-void persist_probe(bool keep) {
-  static uint8_t block[PROBE_BLOCK];
-  memset(block, 0xA5, sizeof(block));
-  delete_probe();
-  int keys = 0;
-  int code = 0;
-  while (keys < PROBE_BLOCKS_MAX) {
-    code = persist_write_data(KEY_PROBE + keys, block, PROBE_BLOCK);
-    if (code != PROBE_BLOCK) break;
-    keys++;
-  }
-  APP_LOG(APP_LOG_LEVEL_INFO, "HZ1 store probe bytes=%d keys=%d max=%d err=%d",
-          keys * PROBE_BLOCK, keys, (int)persist_get_max_size(), code);
-  if (!keep) {
-    delete_probe();
-    return;
-  }
-  // What is left is less than a block, and could still take a small record.
-  for (int size = PROBE_BLOCK / 2; size > 0; size /= 2) {
-    if (persist_write_data(KEY_PROBE + keys, block, (size_t)size) == size) keys++;
-  }
-}
-
-static void delete_probe(void) {
-  for (int i = 0; persist_exists(KEY_PROBE + i); i++) persist_delete(KEY_PROBE + i);
 }

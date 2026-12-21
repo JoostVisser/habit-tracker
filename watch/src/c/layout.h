@@ -42,7 +42,7 @@ typedef struct {
 
 typedef struct {
   bool shown;
-  bool letter; // its day letter fits inside the circle
+  bool letter; // the day letter below it is shown too
   int16_t left;
   int16_t top;
   int16_t size;
@@ -51,6 +51,7 @@ typedef struct {
 typedef struct {
   bool shown;
   bool filled; // the selected look: fill, bold name, streak, day letters, today bar
+  bool bar;    // the bar under today's letter fits in the row
   int16_t top;
   int16_t bottom;
   int16_t name_x;

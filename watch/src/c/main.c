@@ -8,7 +8,9 @@
 #include "layout.h"
 #include "overview.h"
 #include "persist_store.h"
+#include "probe.h"
 #include "settings.h"
+#include "stopwatch.h"
 
 #ifndef TWEEN_MS // a build can slow the tween down to look at its frames
 #define TWEEN_MS 250
@@ -33,11 +35,13 @@ static Layout s_to;
 
 typedef enum { STILL, MOVING, LEVEL_CHANGE } Motion;
 static Motion s_motion;
-static uint32_t s_press; // when the running tween's button was pressed
+static Stopwatch s_since_press; // of the running tween's button
 static AppTimer *s_frame_timer;
 
-static uint32_t s_held_since;
-static bool s_hold_used; // the hold only cancelled the demo
+// What a hold of Select will do on release.
+typedef enum { HOLD_NOTHING, HOLD_NEXT_FONT, HOLD_DEMO } Hold;
+static Hold s_hold;
+static AppTimer *s_hold_timer;
 static const char *s_notice;
 static AppTimer *s_notice_timer;
 
@@ -49,17 +53,20 @@ static int32_t local_habit_day(void);
 static void configure_buttons(void *context);
 static void on_button(ClickRecognizerRef recognizer, void *context);
 static void on_hold(ClickRecognizerRef recognizer, void *context);
+static void on_held_long(void *data);
 static void on_hold_released(ClickRecognizerRef recognizer, void *context);
 static bool press(ButtonId button);
-static bool move_selection(int step, bool demo, uint32_t pressed);
-static bool step_level(bool demo, uint32_t pressed);
+static bool move_selection(int step, bool demo, Stopwatch pressed);
+static bool step_level(bool demo, Stopwatch pressed);
 static void next_font(void);
 static void start_demo(void);
 
-static void begin_tween(Motion motion, TweenKind kind, bool demo, uint32_t pressed);
+static void begin_tween(Motion motion, TweenKind kind, bool demo, Stopwatch pressed);
 static void end_tween(bool cut);
 static void draw_list(Layer *layer, GContext *ctx);
 static void next_frame(void *data);
+static Stopwatch start_now(void);
+static uint32_t since_press(void);
 static void show_at_rest(void);
 static void rebuild(void);
 
@@ -141,30 +148,38 @@ static void on_button(ClickRecognizerRef recognizer, void *context) {
 }
 
 static void on_hold(ClickRecognizerRef recognizer, void *context) {
-  s_held_since = now_ms() - LONG_CLICK_MS;
-  s_hold_used = demo_running();
-  demo_cancel();
+  if (demo_running()) {
+    demo_cancel();
+    s_hold = HOLD_NOTHING;
+    return;
+  }
+  s_hold = HOLD_NEXT_FONT;
+  s_hold_timer = app_timer_register(DEMO_HOLD_MS - LONG_CLICK_MS, on_held_long, NULL);
+}
+
+static void on_held_long(void *data) {
+  s_hold_timer = NULL;
+  s_hold = HOLD_DEMO;
 }
 
 static void on_hold_released(ClickRecognizerRef recognizer, void *context) {
-  if (s_hold_used) return;
-  if (now_ms() - s_held_since >= DEMO_HOLD_MS) {
-    start_demo();
-  } else {
-    next_font();
-  }
+  if (s_hold_timer) app_timer_cancel(s_hold_timer);
+  s_hold_timer = NULL;
+  if (s_hold == HOLD_NEXT_FONT) next_font();
+  if (s_hold == HOLD_DEMO) start_demo();
+  s_hold = HOLD_NOTHING;
 }
 
 // A press, by hand or by the demo. True when it started a tween.
 static bool press(ButtonId button) {
-  uint32_t pressed = now_ms();
+  Stopwatch pressed = start_now();
   bool demo = demo_running();
   if (button == BUTTON_ID_UP) return move_selection(-1, demo, pressed);
   if (button == BUTTON_ID_DOWN) return move_selection(1, demo, pressed);
   return step_level(demo, pressed);
 }
 
-static bool move_selection(int step, bool demo, uint32_t pressed) {
+static bool move_selection(int step, bool demo, Stopwatch pressed) {
   int selected = s_selected + step;
   if (selected < 0 || selected >= s_overview.count) return false;
   end_tween(true);
@@ -174,7 +189,7 @@ static bool move_selection(int step, bool demo, uint32_t pressed) {
   return true;
 }
 
-static bool step_level(bool demo, uint32_t pressed) {
+static bool step_level(bool demo, Stopwatch pressed) {
   if (s_overview.count == 0) return false;
   end_tween(true);
   int slot = s_overview.habits[s_selected].id;
@@ -200,10 +215,10 @@ static void start_demo(void) {
   demo_start(press);
 }
 
-static void begin_tween(Motion motion, TweenKind kind, bool demo, uint32_t pressed) {
+static void begin_tween(Motion motion, TweenKind kind, bool demo, Stopwatch pressed) {
   s_motion = motion;
-  s_press = pressed;
-  hz_tween_begin(kind, demo, pressed);
+  s_since_press = pressed;
+  hz_tween_begin(kind, demo);
   layer_mark_dirty(s_list);
 }
 
@@ -219,12 +234,12 @@ static void end_tween(bool cut) {
 
 static void draw_list(Layer *layer, GContext *ctx) {
   static Frame frame;
-  uint32_t start = now_ms();
-  int32_t elapsed = s_motion == MOVING ? (int32_t)(start - s_press) : TWEEN_MS;
+  uint32_t start = since_press();
+  int32_t elapsed = s_motion == MOVING ? (int32_t)start : TWEEN_MS;
   int32_t progress = ease_in_out(elapsed, TWEEN_MS);
   layout_frame(&frame, &s_from, &s_to, progress);
   draw_frame(ctx, &frame, s_notice);
-  uint32_t drawn = now_ms() - start;
+  uint32_t drawn = since_press() - start;
 
   if (s_motion == STILL) return;
   hz_frame(start, drawn);
@@ -234,6 +249,20 @@ static void draw_list(Layer *layer, GContext *ctx) {
     // Counted from this frame's start; a slow frame is followed at once.
     s_frame_timer = app_timer_register(drawn + 1 < FRAME_MS ? FRAME_MS - drawn : 1, next_frame, NULL);
   }
+}
+
+static Stopwatch start_now(void) {
+  time_t seconds;
+  uint16_t ms;
+  time_ms(&seconds, &ms);
+  return stopwatch_start((int32_t)seconds, ms);
+}
+
+static uint32_t since_press(void) {
+  time_t seconds;
+  uint16_t ms;
+  time_ms(&seconds, &ms);
+  return stopwatch_read(&s_since_press, (int32_t)seconds, ms);
 }
 
 static void next_frame(void *data) {
@@ -280,6 +309,7 @@ static void on_message(DictionaryIterator *message, void *context) {
   if (result.reset) {
     s_selected = 0;
     draw_set_name_font(s_store.font);
+    probe_clear();
     persist_wipe();
     check_saved(persist_save_all(&s_store));
   } else if (result.touched) {
@@ -290,7 +320,7 @@ static void on_message(DictionaryIterator *message, void *context) {
           result.removed, result.changed);
   APP_LOG(APP_LOG_LEVEL_INFO, "HZ1 store bytes=%d", persist_bytes(&s_store));
   if (settings.probe == PROBE_MEASURE || settings.probe == PROBE_KEEP) {
-    persist_probe(settings.probe == PROBE_KEEP);
+    probe_start(settings.probe == PROBE_KEEP);
   }
 }
 

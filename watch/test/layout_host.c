@@ -33,10 +33,12 @@ static void check_frame(const Frame *f) {
       CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline - 13));
       CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline + 1));
     }
+    if (row->bar) CHECK(row->bar_y + BAR_HEIGHT < row->bottom);
     for (int k = 0; k < WEEK_DAYS; k++) {
       const Marker *m = &row->markers[k];
       if (m->letter) {
-        int center = strip_center_x2(k) / 2;
+        int center = m->left + m->size / 2;
+        CHECK(row->letters_y + 10 < row->bottom);
         CHECK(pixels_in_circle(center - 4, center + 4, row->letters_y + 3));
         CHECK(pixels_in_circle(center - 4, center + 4, row->letters_y + 9));
       }
@@ -49,7 +51,9 @@ static void check_frame(const Frame *f) {
 
 static void check_selected_at_rest(const Frame *f, int selected) {
   const RowFrame *row = &f->rows[selected];
-  CHECK(row->filled);
+  CHECK(row->filled && row->bar);
+  CHECK_INT(row->bar_y - row->top, 59);
+  CHECK_INT(row->letters_y - row->top, 46);
   CHECK_INT(row->bottom - row->top, SELECTED_HEIGHT);
   CHECK(row->top >= SAFE_TOP && row->bottom <= SAFE_BOTTOM);
   for (int k = 0; k < WEEK_DAYS; k++) {

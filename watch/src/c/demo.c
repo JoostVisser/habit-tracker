@@ -23,7 +23,6 @@ static DemoPress s_press;
 static int s_group;
 static int s_in_group;
 static int s_tweens;
-static uint32_t s_due;
 
 static void press_next(void *data);
 static void wait_for(uint32_t ms);
@@ -37,7 +36,6 @@ void demo_start(DemoPress press) {
   s_group = 0;
   s_in_group = 0;
   s_tweens = 0;
-  s_due = now_ms();
   wait_for(GROUP_PAUSE_MS);
 }
 
@@ -69,11 +67,8 @@ static void press_next(void *data) {
   }
 }
 
-// Counted from when the previous press was due, so late timers don't add up.
 static void wait_for(uint32_t ms) {
-  s_due += ms;
-  int32_t left = (int32_t)(s_due - now_ms());
-  s_timer = app_timer_register(left > 1 ? (uint32_t)left : 1, press_next, NULL);
+  s_timer = app_timer_register(ms, press_next, NULL);
 }
 
 static void wait_for_log(void *data) {

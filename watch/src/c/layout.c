@@ -16,16 +16,17 @@
 #define DOT_GAP 4
 #define MARKER_SIZE 10
 #define MARKER_TODAY_SIZE 14
+#define LETTER_BOX 10 // from its top to below the letter
 #define TODAY (WEEK_DAYS - 1)
 
 static int16_t row_height(const Layout *from, const Layout *to, int row, int32_t progress);
 static void push_hidden_rows(Layout *layout);
 static bool row_fits(int top, int height);
 static void row_frame(RowFrame *row, int top, int height, int32_t expansion, bool filled);
-static void marker_frame(Marker *marker, int k, int top, int dots_right, int32_t expansion,
+static void marker_frame(Marker *marker, int k, int center_y, int dots_right, int32_t expansion,
                          bool filled);
 static int dot_center_x2(int k, int dots_right);
-static bool letter_fits(int k, int letters_y);
+static bool letter_fits(int center_x, int letters_y);
 static int half_at(int y, int margin);
 static int32_t lerp(int32_t from, int32_t to, int32_t progress);
 static int min(int a, int b);
@@ -145,18 +146,23 @@ static void row_frame(RowFrame *row, int top, int height, int32_t expansion, boo
   if (!row->shown) return;
   row->filled = filled;
 
-  // The name follows the circle at its own height, and so do the dots.
+  // The name follows the circle at its own height, and so do the dots, which move down as the
+  // row grows. The letter and the bar keep their distance below the marker.
   int line = top + ROW_HEIGHT / 2;
+  int marker_y = lerp(line, top + 38, expansion);
   int half_name = lerp(half_at(line, 10), half_at(line, 9), expansion);
-  int dots_right = CENTER + half_at(line, 6) - 7;
+  int dots_right = CENTER + half_at(marker_y, 6) - 7;
   row->name_x = (int16_t)(CENTER - half_name + 11);
   row->name_baseline = (int16_t)(top + 21);
   row->streak_y = (int16_t)(top + 8);
-  row->letters_y = (int16_t)(top + 46);
-  row->bar_y = (int16_t)(top + 59);
+  row->letters_y = (int16_t)(marker_y + 8);
+  row->bar_y = (int16_t)(marker_y + 21);
+  row->bar = filled && row->bar_y + BAR_HEIGHT < row->bottom;
   for (int k = 0; k < WEEK_DAYS; k++) {
-    marker_frame(&row->markers[k], k, top, dots_right, expansion, filled);
-    row->markers[k].letter = filled && letter_fits(k, row->letters_y);
+    Marker *marker = &row->markers[k];
+    marker_frame(marker, k, marker_y, dots_right, expansion, filled);
+    marker->letter = filled && row->letters_y + LETTER_BOX < row->bottom &&
+                     letter_fits(marker->left + marker->size / 2, row->letters_y);
   }
   row->name_right = (int16_t)(filled ? CENTER + half_name - 11
                                      : row->markers[WEEK_DAYS - DOTS].left - 8);
@@ -164,12 +170,11 @@ static void row_frame(RowFrame *row, int top, int height, int32_t expansion, boo
 
 // The last three days slide between the dots and the week strip. The four before them fan out
 // from the oldest dot once the row has switched to the selected look.
-static void marker_frame(Marker *marker, int k, int top, int dots_right, int32_t expansion,
+static void marker_frame(Marker *marker, int k, int center_y, int dots_right, int32_t expansion,
                          bool filled) {
   int dot = k == TODAY ? DOT_TODAY_SIZE : DOT_SIZE;
   int full = k == TODAY ? MARKER_TODAY_SIZE : MARKER_SIZE;
   int center_x2 = lerp(dot_center_x2(k, dots_right), strip_center_x2(k), expansion);
-  int center_y = lerp(top + ROW_HEIGHT / 2, top + 38, expansion);
   marker->shown = filled || k >= WEEK_DAYS - DOTS;
   marker->size = (int16_t)lerp(dot, full, expansion);
   marker->left = (int16_t)((center_x2 - marker->size) / 2);
@@ -188,8 +193,8 @@ int strip_center_x2(int k) {
 }
 
 // A day letter is at most 7 px wide and 7 px high, on a baseline 10 px below its box's top.
-static bool letter_fits(int k, int letters_y) {
-  int reach = strip_center_x2(k) / 2 - CENTER;
+static bool letter_fits(int center_x, int letters_y) {
+  int reach = center_x - CENTER;
   if (reach < 0) reach = -reach;
   return reach + 5 <= min(half_width(letters_y + 3, EDGE_RADIUS),
                           half_width(letters_y + 9, EDGE_RADIUS));

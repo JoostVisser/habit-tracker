@@ -228,8 +228,9 @@ static void draw_row_shapes(GBitmap *fb, const RowFrame *row, int index) {
       draw_marker(fb, &row->markers[k], habit->levels[k], habit->max_level, ink);
     }
   }
-  if (row->filled) {
-    int left = strip_center_x2(WEEK_DAYS - 1) / 2 - BAR_WIDTH / 2;
+  if (row->bar) {
+    const Marker *today = &row->markers[WEEK_DAYS - 1];
+    int left = today->left + today->size / 2 - BAR_WIDTH / 2;
     for (int y = row->bar_y; y < row->bar_y + BAR_HEIGHT; y++) {
       fill_edge_span(fb, y, left, left + BAR_WIDTH, GColorBlackARGB8);
     }
@@ -291,10 +292,11 @@ static void draw_row_text(GContext *ctx, const RowFrame *row, int index) {
               GTextAlignmentLeft, row->filled ? GColorBlackARGB8 : GColorWhiteARGB8);
   }
   for (int k = 0; k < WEEK_DAYS; k++) {
-    if (!row->markers[k].letter) continue;
+    const Marker *marker = &row->markers[k];
+    if (!marker->letter) continue;
     // One pixel right: the glyphs carry their spacing on the right.
     draw_line(ctx, s_letters[k], s_pixel_10.font,
-              GRect(strip_center_x2(k) / 2 - 9, row->letters_y, 20, 14), GTextAlignmentCenter,
+              GRect(marker->left + marker->size / 2 - 9, row->letters_y, 20, 14), GTextAlignmentCenter,
               k == WEEK_DAYS - 1 ? GColorBlackARGB8 : look->dimmed);
   }
 }
