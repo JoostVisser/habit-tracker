@@ -1,55 +1,62 @@
 #!/usr/bin/env bash
 # Takes the tuning overlay's screenshots on the gabbro emulator, and resets the app:
 #   tools/emu-lock spike/c/take-tuning     (after a pebble build)
-# First every value of every option on the opening screen (its selected habit has a streak and is
-# half done today, and the row of Stretch has a half day before today), and the default look with
-# the small header. Then each name font with names that have an "i" and descenders.
+# Per look: both dot sizes on the opening screen (its selected habit has a streak and is half done
+# today, and the row of Stretch has a half day before today), the small header, and the overlay's
+# own line.
+#   tools/emu-lock spike/c/take-tuning long
+# takes a long name beside a long streak per look instead. It needs a throwaway build whose sample
+# habits have a long streak for the third habit (store_seed).
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/../.."
 EMU=(--emulator gabbro)
 out=spike/c/tuning
-names=(gothic-bold-18 pt-narrow-21 ubuntu-20 barlow-semibold-16 saira-semibold-17 carlito-bold-17
-  pt-narrow-18 barlow-17 gothic-18 jersey-20)
+looks=(gothic barlow)
 
-click() { pebble emu-button "${EMU[@]}" click "$1" --duration 50; }
-open_overlay() { pebble emu-button "${EMU[@]}" click select --duration 800; }
+click() { pebble emu-button "${EMU[@]}" click "$1" --duration 50; sleep 0.3; }
+open_overlay() { pebble emu-button "${EMU[@]}" click select --duration 800; sleep 0.3; }
 message() { pebble send-app-message "${EMU[@]}" "$@" --int 10024=1; }
-reset() { pebble send-app-message "${EMU[@]}" --int 10024=1 10025=1; } # one --int only: a second replaces it
+reset() { pebble send-app-message "${EMU[@]}" --int 10024=1 10025=1; sleep 1; } # one --int only: a second replaces it
+down() { pebble emu-button "${EMU[@]}" click down --repeat "$1" --duration 50 --interval 550; }
 shot() {
-  sleep 0.5
+  sleep 0.7
   pebble screenshot "${EMU[@]}" --no-open --scale 1 "$out/$1.png"
 }
-# option <name> <value>...: in the overlay's order; the last Select returns to the first value.
-option() {
-  local name=$1 value
-  shift
-  for value in "$@"; do
-    shot "$name-$value"
-    click select
-  done
+# Steps one option (0 the look, 1 the dots) to its next value and closes the overlay, which keeps
+# the option it was on.
+at=0
+step() {
+  open_overlay
+  if [[ $1 != "$at" ]]; then click down; at=$1; fi
+  click select
+  click back
 }
 
 pebble install "${EMU[@]}"
 sleep 3
 reset
-sleep 1
-open_overlay
-option name "${names[@]}"
-click down
-option dots 10-12 10-14 8-12 12-14
-click down
-option dimming on off
-click back
 
-pebble emu-button "${EMU[@]}" click down --repeat 3 --duration 50 --interval 550
-sleep 0.5
-shot small-header
-
-reset
-sleep 1
-message --string 10000="Piano, guitar" 10001="Drink (jigsaw)"
-open_overlay
-click down # from the letters to the name
-option names "${names[@]}"
-click back
+if [[ ${1:-} == long ]]; then
+  message --string 10002="Practise the piano daily"
+  down 2
+  for look in "${looks[@]}"; do
+    shot "$look-long-name-long-streak"
+    step 0
+  done
+else
+  for look in "${looks[@]}"; do
+    shot "$look-10-12"
+    step 1
+    shot "$look-10-14"
+    step 1
+    down 3
+    shot "$look-small-header"
+    pebble emu-button "${EMU[@]}" click up --repeat 3 --duration 50 --interval 550
+    open_overlay
+    [[ $at == 0 ]] || { click down; at=0; }
+    shot "$look-overlay"
+    click select
+    click back
+  done
+fi
 reset

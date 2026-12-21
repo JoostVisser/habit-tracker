@@ -22,7 +22,7 @@
 
 // A selected row's day letters, from the markers' centre line: midway between today's marker and
 // its bar.
-#define LETTERS_HEIGHT 9
+#define LETTERS_HEIGHT 11 // of the taller look
 #define LETTERS_HALF_WIDTH 7 // of the widest letter
 #define LETTERS_BASELINE 19
 #define BAR_TOP 21
@@ -39,8 +39,6 @@ typedef struct {
 static const DotSizes DOT_SIZES[DOTS_VALUES] = {
     [DOTS_10_12] = {10, 12, 10, 14},
     [DOTS_10_14] = {10, 14, 10, 14},
-    [DOTS_8_12] = {8, 12, 10, 14},
-    [DOTS_12_14] = {12, 14, 12, 14},
 };
 
 static int16_t row_height(const Layout *from, const Layout *to, int row, int32_t progress);
@@ -51,6 +49,7 @@ static void row_frame(RowFrame *row, int top, int height, int32_t expansion, boo
 static void marker_frame(Marker *marker, int k, int center_y, int dots_right, int32_t expansion,
                          bool filled, const DotSizes *sizes);
 static int dot_center_x2(int k, int dots_right, const DotSizes *sizes);
+static int small_text_drop(const uint8_t *look);
 static bool letter_fits(int center_x, int baseline);
 static int half_at(int y, int margin);
 static int32_t lerp(int32_t from, int32_t to, int32_t progress);
@@ -142,7 +141,8 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
   int date_y = lerp(from->date_y, to->date_y, progress);
   bool large = frame->large_header;
   frame->title_baseline = (int16_t)(title_y + (large ? TITLE_LARGE_BASELINE : TITLE_SMALL_BASELINE));
-  frame->date_baseline = (int16_t)(date_y + (large ? DATE_LARGE_BASELINE : DATE_SMALL_BASELINE));
+  frame->date_baseline = (int16_t)(date_y + (large ? DATE_LARGE_BASELINE : DATE_SMALL_BASELINE) +
+                                   small_text_drop(look));
   frame->header_scrolling = title_y < HEADER_REST_Y;
 
   int top = lerp(from->first_top, to->first_top, progress);
@@ -184,10 +184,9 @@ static void row_frame(RowFrame *row, int top, int height, int32_t expansion, boo
   int half_name = lerp(half_at(line, 10), half_at(line, 9), expansion);
   int dots_right = CENTER + half_at(marker_y, 6) - 7;
   row->name_x = (int16_t)(CENTER - half_name + 11);
-  // The tallest name needs the room below its baseline.
-  row->name_baseline = (int16_t)(top + (look[LOOK_NAME] == NAME_PT_NARROW_21 ? 20 : 21));
-  row->letters_baseline = (int16_t)(marker_y + LETTERS_BASELINE);
-  row->bar_y = (int16_t)(marker_y + BAR_TOP);
+  row->name_baseline = (int16_t)(top + 21);
+  row->letters_baseline = (int16_t)(marker_y + LETTERS_BASELINE + small_text_drop(look));
+  row->bar_y = (int16_t)(marker_y + BAR_TOP + small_text_drop(look));
   row->bar = filled && row->bar_y + BAR_HEIGHT < row->bottom;
   for (int k = 0; k < WEEK_DAYS; k++) {
     Marker *marker = &row->markers[k];
@@ -218,6 +217,12 @@ static int dot_center_x2(int k, int dots_right, const DotSizes *sizes) {
   int from_today = min(TODAY - k, DOTS - 1);
   return 2 * (dots_right - sizes->dot_today - DOT_GAP) - sizes->dot -
          2 * (from_today - 1) * (sizes->dot + DOT_GAP);
+}
+
+// Barlow's date and day letters are 2 px taller than Gothic's: 1 px lower, they stay clear of the
+// title and of today's marker.
+static int small_text_drop(const uint8_t *look) {
+  return look[LOOK_FONTS] == FONTS_BARLOW ? 1 : 0;
 }
 
 int strip_center_x2(int k) {

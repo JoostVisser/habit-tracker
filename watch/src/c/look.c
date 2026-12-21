@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#define VALUES_MAX 10
+#define VALUES_MAX 2
 
 typedef struct {
   const char *name;
@@ -11,12 +11,8 @@ typedef struct {
 } Option;
 
 static const Option OPTIONS[LOOK_OPTIONS] = {
-    [LOOK_NAME] = {"Name: ",
-                   NAME_VALUES,
-                   {"Gothic 18 Bold", "PT Narrow 21", "Ubuntu 20", "Barlow Semi 16", "Saira Semi 17",
-                    "Carlito 17", "PT Narrow 18", "Barlow 17", "Gothic 18", "Jersey 20"}},
-    [LOOK_DOTS] = {"Dots: ", DOTS_VALUES, {"10 / 12", "10 / 14", "8 / 12", "12 / 14"}},
-    [LOOK_DIMMING] = {"Days: ", DIMMING_VALUES, {"dimmed", "not dimmed"}},
+    [LOOK_FONTS] = {"Look: ", FONTS_VALUES, {"Gothic", "Barlow"}},
+    [LOOK_DOTS] = {"Dots: ", DOTS_VALUES, {"10 / 12", "10 / 14"}},
 };
 
 int look_values(LookOption option) {

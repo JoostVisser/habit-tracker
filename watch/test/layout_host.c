@@ -7,11 +7,10 @@ typedef struct {
   int below;
 } Glyphs;
 
-// The larger of the collapsed row's font and the selected row's.
-static const Glyphs NAMES[NAME_VALUES] = {{11, 4}, {15, 5}, {16, 4}, {11, 3}, {13, 3},
-                                          {13, 3}, {13, 4}, {13, 4}, {11, 4}, {12, 3}};
+// Per look, the larger of the collapsed row's name font and the selected row's.
+static const Glyphs NAMES[FONTS_VALUES] = {[FONTS_GOTHIC] = {11, 4}, [FONTS_BARLOW] = {11, 3}};
 static const Glyphs STREAK = {11, 4};
-static const Glyphs LETTERS = {9, 0};
+static const Glyphs LETTERS[FONTS_VALUES] = {[FONTS_GOTHIC] = {9, 0}, [FONTS_BARLOW] = {11, 0}};
 #define LETTER_HALF_WIDTH 7 // of the widest day letter
 static const uint8_t DEFAULT[LOOK_OPTIONS] = {0};
 
@@ -48,7 +47,7 @@ static void check_edge(void) {
 // draw.c cuts every shape to the circle (clip_to_edge); the rows' text it can't, so its boxes
 // have to lie inside.
 static void check_frame(const Frame *f, const uint8_t *look) {
-  const Glyphs *name = &NAMES[look[LOOK_NAME]];
+  const Glyphs *name = &NAMES[look[LOOK_FONTS]];
   for (int i = 0; i < f->count; i++) {
     const RowFrame *row = &f->rows[i];
     if (!row->shown) continue;
@@ -69,7 +68,7 @@ static void check_frame(const Frame *f, const uint8_t *look) {
         int center = m->left + m->size / 2;
         CHECK(row->letters_baseline < row->bottom);
         CHECK(pixels_in_circle(center - LETTER_HALF_WIDTH, center + LETTER_HALF_WIDTH,
-                               row->letters_baseline - LETTERS.above));
+                               row->letters_baseline - LETTERS[look[LOOK_FONTS]].above));
         CHECK(pixels_in_circle(center - LETTER_HALF_WIDTH, center + LETTER_HALF_WIDTH,
                                row->letters_baseline - 1));
       }
@@ -83,22 +82,23 @@ static void check_frame(const Frame *f, const uint8_t *look) {
 static void check_selected_at_rest(const Frame *f, int selected, const uint8_t *look) {
   const RowFrame *row = &f->rows[selected];
   CHECK(row->filled && row->bar);
-  CHECK_INT(row->bar_y - row->top, 59);
-  CHECK_INT(row->letters_baseline - row->top, 57);
+  int drop = look[LOOK_FONTS] == FONTS_BARLOW ? 1 : 0; // its letters are taller
+  CHECK_INT(row->bar_y - row->top, 59 + drop);
+  CHECK_INT(row->letters_baseline - row->top, 57 + drop);
   // Clear space between today's marker, its letter, its bar and the row's end.
-  int letter_top = row->letters_baseline - LETTERS.above;
+  int letter_top = row->letters_baseline - LETTERS[look[LOOK_FONTS]].above;
   CHECK(letter_top - (row->markers[6].top + row->markers[6].size) >= 2);
   CHECK(row->bar_y - row->letters_baseline >= 2);
   CHECK(row->bottom - (row->bar_y + BAR_HEIGHT) >= 3);
   // The name and the streak stay clear of the markers below them.
-  CHECK(row->markers[0].top - (row->name_baseline + NAMES[look[LOOK_NAME]].below) >= 2);
+  CHECK(row->markers[0].top - (row->name_baseline + NAMES[look[LOOK_FONTS]].below) >= 2);
   CHECK(row->markers[6].top - (row->name_baseline + STREAK.below) >= 2);
   CHECK_INT(row->bottom - row->top, SELECTED_HEIGHT);
   CHECK(row->top >= SAFE_TOP && row->bottom <= SAFE_BOTTOM);
   for (int k = 0; k < WEEK_DAYS; k++) {
     const Marker *m = &row->markers[k];
     CHECK(m->shown && m->letter);
-    CHECK_INT(m->size, k == 6 ? 14 : look[LOOK_DOTS] == DOTS_12_14 ? 12 : 10);
+    CHECK_INT(m->size, k == 6 ? 14 : 10);
     CHECK_INT(m->left, (strip_center_x2(k) - m->size) / 2);
     CHECK(pixels_in_circle(m->left, m->left + m->size, m->top));
     CHECK(pixels_in_circle(m->left, m->left + m->size, m->top + m->size - 1));
@@ -111,9 +111,9 @@ static void check_selected_at_rest(const Frame *f, int selected, const uint8_t *
 
 // The name fits between a collapsed row's outlines, and its dots in the circle.
 static void check_collapsed_at_rest(const Frame *f, const uint8_t *look) {
-  const int sizes[DOTS_VALUES][2] = {{10, 12}, {10, 14}, {8, 12}, {12, 14}};
+  const int sizes[DOTS_VALUES][2] = {{10, 12}, {10, 14}};
   const int *size = sizes[look[LOOK_DOTS]];
-  const Glyphs *name = &NAMES[look[LOOK_NAME]];
+  const Glyphs *name = &NAMES[look[LOOK_FONTS]];
   for (int i = 0; i < f->count; i++) {
     const RowFrame *row = &f->rows[i];
     if (!row->shown || row->filled) continue;
@@ -203,10 +203,15 @@ static void check_canvas_positions(void) {
 }
 
 // The title and the date fit the circle at rest, clear of each other and of the first row.
-static void check_headers(void) {
+static void check_headers(const uint8_t *look) {
+  // Barlow's date is 2 px taller, split between the space above and below it.
+  const int date_height = LETTERS[look[LOOK_FONTS]].above;
+  const int tighter = look[LOOK_FONTS] == FONTS_BARLOW ? 1 : 0;
   for (int count = 0; count <= SLOTS; count++) {
     for (int selected = 0; selected == 0 || selected < count; selected++) {
-      Frame f = rest_frame(count, selected);
+      Layout layout = layout_at_rest(count, selected);
+      Frame f;
+      layout_frame(&f, &layout, &layout, PROGRESS_ONE, look);
       if (f.header_scrolling) {
         CHECK(!f.large_header);
         CHECK(f.date_baseline <= CENTER - EDGE_RADIUS); // gone
@@ -214,12 +219,12 @@ static void check_headers(void) {
       }
       int title_half = f.large_header ? 65 : 34; // "Habitz" at 32 px, 20 high; at 16 px, 10 high
       int title_top = f.title_baseline - (f.large_header ? 20 : 10);
-      int date_top = f.date_baseline - 9;
-      int date_half = 45; // "WED 30 MAR"
+      int date_top = f.date_baseline - date_height;
+      int date_half = 45; // "WED 30 MAR", the wider of the two
       CHECK(pixels_in_circle(CENTER - title_half, CENTER + title_half, title_top));
       CHECK(pixels_in_circle(CENTER - date_half, CENTER + date_half, date_top));
-      CHECK(date_top - f.title_baseline >= (f.large_header ? 10 : 6));
-      CHECK(f.hint_y - f.date_baseline >= (f.large_header ? 9 : 5));
+      CHECK(date_top - f.title_baseline >= (f.large_header ? 10 : 6) - tighter);
+      CHECK(f.hint_y - f.date_baseline >= (f.large_header ? 9 : 5) - tighter);
     }
   }
 }
@@ -236,7 +241,9 @@ int main(void) {
     }
   }
   check_canvas_positions();
-  check_headers();
+  for (int fonts = 0; fonts < FONTS_VALUES; fonts++) {
+    check_headers((const uint8_t[LOOK_OPTIONS]){[LOOK_FONTS] = (uint8_t)fonts});
+  }
   CHECK(layout_at_rest(0, 0).large_header);
   CHECK_INT(ease_in_out(0, 250), 0);
   CHECK_INT(ease_in_out(125, 250), PROGRESS_ONE / 2);

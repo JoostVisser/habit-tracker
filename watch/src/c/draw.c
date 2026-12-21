@@ -23,7 +23,6 @@ typedef struct {
 
 typedef struct {
   uint8_t color;
-  uint8_t dimmed; // the colour under 60 % black, for the day letters
   int16_t streak_width;
   char streak[STREAK_TEXT_SIZE];
 } RowLook;
@@ -33,38 +32,31 @@ static const uint8_t HUES[PALETTE_COUNT] = {
     GColorScreaminGreenARGB8, GColorTiffanyBlueARGB8, GColorPictonBlueARGB8,
     GColorLavenderIndigoARGB8, GColorBrilliantRoseARGB8};
 
-// For the collapsed rows and for the selected one.
-static const Face NAME_FACES[NAME_VALUES][2] = {
-    [NAME_GOTHIC_BOLD_18] = {{0, FONT_KEY_GOTHIC_18_BOLD, 18}, {0, FONT_KEY_GOTHIC_18_BOLD, 18}},
-    [NAME_PT_NARROW_21] = {{RESOURCE_ID_FONT_PT_NARROW_21, NULL, 21},
-                           {RESOURCE_ID_FONT_PT_NARROW_BOLD_21, NULL, 21}},
-    [NAME_UBUNTU_20] = {{RESOURCE_ID_FONT_UBUNTU_20, NULL, 20}, // it has one weight
-                        {RESOURCE_ID_FONT_UBUNTU_20, NULL, 20}},
-    [NAME_BARLOW_SEMIBOLD_16] = {{RESOURCE_ID_FONT_BARLOW_SEMIBOLD_16, NULL, 16},
-                                 {RESOURCE_ID_FONT_BARLOW_BOLD_16, NULL, 16}},
-    [NAME_SAIRA_SEMIBOLD_17] = {{RESOURCE_ID_FONT_SAIRA_SEMIBOLD_17, NULL, 17},
-                                {RESOURCE_ID_FONT_SAIRA_SEMIBOLD_17, NULL, 17}},
-    [NAME_CARLITO_BOLD_17] = {{RESOURCE_ID_FONT_CARLITO_BOLD_17, NULL, 17},
-                              {RESOURCE_ID_FONT_CARLITO_BOLD_17, NULL, 17}},
-    [NAME_PT_NARROW_18] = {{RESOURCE_ID_FONT_PT_NARROW_18, NULL, 18},
-                           {RESOURCE_ID_FONT_PT_NARROW_BOLD_18, NULL, 18}},
-    [NAME_BARLOW_17] = {{RESOURCE_ID_FONT_BARLOW_17, NULL, 17},
-                        {RESOURCE_ID_FONT_BARLOW_BOLD_18, NULL, 18}},
-    [NAME_GOTHIC_18] = {{0, FONT_KEY_GOTHIC_18, 18}, {0, FONT_KEY_GOTHIC_18_BOLD, 18}},
-    [NAME_JERSEY_20] = {{RESOURCE_ID_FONT_JERSEY_20, NULL, 20}, // it has one weight
-                        {RESOURCE_ID_FONT_JERSEY_20, NULL, 20}},
+// Every font below the title, per look.
+typedef struct {
+  Face name;
+  Face name_selected;
+  Face streak;
+  Face small; // the date and the day letters
+} Faces;
+
+static const Faces FACES[FONTS_VALUES] = {
+    [FONTS_GOTHIC] = {.name = {0, FONT_KEY_GOTHIC_18_BOLD, 18},
+                      .name_selected = {0, FONT_KEY_GOTHIC_18_BOLD, 18},
+                      .streak = {0, FONT_KEY_GOTHIC_14_BOLD, 14},
+                      .small = {0, FONT_KEY_GOTHIC_14_BOLD, 14}},
+    [FONTS_BARLOW] = {.name = {RESOURCE_ID_FONT_BARLOW_SEMIBOLD_16, NULL, 16},
+                      .name_selected = {RESOURCE_ID_FONT_BARLOW_BOLD_16, NULL, 16},
+                      .streak = {RESOURCE_ID_FONT_BARLOW_BOLD_16, NULL, 16},
+                      .small = {RESOURCE_ID_FONT_BARLOW_BOLD_14, NULL, 14}},
 };
-static const Face BARLOW_BOLD_16 = {RESOURCE_ID_FONT_BARLOW_BOLD_16, NULL, 16};
 static const Face PIXEL_12 = {RESOURCE_ID_FONT_PIXEL_12, NULL, 12};
 static const Face PIXEL_16 = {RESOURCE_ID_FONT_PIXEL_16, NULL, 16};
 static const Face PIXEL_32 = {RESOURCE_ID_FONT_PIXEL_32, NULL, 32};
-static const Face GOTHIC_14 = {0, FONT_KEY_GOTHIC_14_BOLD, 14};
 static const Face GOTHIC_18 = {0, FONT_KEY_GOTHIC_18_BOLD, 18};
 
-static uint8_t s_look[LOOK_OPTIONS];
-static Font s_name, s_name_selected; // follow the look
-static Font s_gothic_14; // the date and the day letters
-static Font s_streak, s_pixel_12, s_title_small_font, s_title_large_font, s_tuning;
+static Font s_name, s_name_selected, s_streak, s_small; // follow the look
+static Font s_pixel_12, s_title_small_font, s_title_large_font, s_tuning;
 
 // A header line. The design spaces its letters 1 px wider, which the text API can't do, so
 // they are placed one by one.
@@ -92,7 +84,6 @@ static void unload_font(Font *font);
 static void fill_disc_insets(void);
 static SpacedText space_text(const char *text, Font font);
 static uint8_t hue_argb(const char *hue);
-static uint8_t dim(uint8_t argb);
 static int text_width(const char *text, GFont font);
 
 static void draw_row_shapes(GBitmap *fb, const RowFrame *row, int index);
@@ -109,8 +100,6 @@ static void fill_edge_span(GBitmap *fb, int y, int left, int right, uint8_t argb
 static void fill_span(GBitmap *fb, int y, int left, int right, uint8_t argb);
 
 void draw_init(const uint8_t *look) {
-  s_gothic_14 = load_font(&GOTHIC_14);
-  s_streak = load_font(&BARLOW_BOLD_16);
   s_pixel_12 = load_font(&PIXEL_12);
   s_title_small_font = load_font(&PIXEL_16);
   s_title_large_font = load_font(&PIXEL_32);
@@ -126,8 +115,6 @@ void draw_init(const uint8_t *look) {
 
 void draw_deinit(void) {
   unload_look();
-  unload_font(&s_gothic_14);
-  unload_font(&s_streak);
   unload_font(&s_pixel_12);
   unload_font(&s_title_small_font);
   unload_font(&s_title_large_font);
@@ -137,17 +124,22 @@ void draw_deinit(void) {
 void draw_set_look(const uint8_t *look) {
   unload_look();
   load_look(look);
+  if (s_overview) draw_set_overview(s_overview); // the date and the streaks are measured
 }
 
 static void load_look(const uint8_t *look) {
-  memcpy(s_look, look, sizeof(s_look));
-  s_name = load_font(&NAME_FACES[look[LOOK_NAME]][0]);
-  s_name_selected = load_font(&NAME_FACES[look[LOOK_NAME]][1]);
+  const Faces *faces = &FACES[look[LOOK_FONTS]];
+  s_name = load_font(&faces->name);
+  s_name_selected = load_font(&faces->name_selected);
+  s_streak = load_font(&faces->streak);
+  s_small = load_font(&faces->small);
 }
 
 static void unload_look(void) {
   unload_font(&s_name);
   unload_font(&s_name_selected);
+  unload_font(&s_streak);
+  unload_font(&s_small);
 }
 
 static Font load_font(const Face *face) {
@@ -177,14 +169,13 @@ void draw_set_overview(const Overview *overview) {
   s_overview = overview;
   int32_t today = parse_iso_date(overview->today);
   format_header_date(today, date);
-  s_date_line = space_text(date, s_gothic_14);
+  s_date_line = space_text(date, s_small);
   for (int k = 0; k < WEEK_DAYS; k++) {
     s_letters[k][0] = weekday_letter(today - (WEEK_DAYS - 1) + k);
   }
   for (int i = 0; i < overview->count; i++) {
     RowLook *look = &s_looks[i];
     look->color = hue_argb(overview->habits[i].color);
-    look->dimmed = dim(look->color);
     format_streak(overview->habits[i].streak, look->streak);
     look->streak_width = (int16_t)text_width(look->streak, s_streak.font);
   }
@@ -206,16 +197,6 @@ static SpacedText space_text(const char *text, Font font) {
 static uint8_t hue_argb(const char *hue) {
   uint8_t index = color_index(hue);
   return index == COLOR_UNKNOWN ? GColorLightGrayARGB8 : HUES[index];
-}
-
-// 40 % of each channel, in the display's four steps of a third.
-static uint8_t dim(uint8_t argb) {
-  uint8_t dimmed = 0xC0;
-  for (int shift = 0; shift < 6; shift += 2) {
-    int step = (argb >> shift) & 3;
-    dimmed |= (uint8_t)(((4 * step + 5) / 10) << shift);
-  }
-  return dimmed;
 }
 
 static int text_width(const char *text, GFont font) {
@@ -334,15 +315,13 @@ static void draw_row_text(GContext *ctx, const RowFrame *row, int index) {
                     font->size + 6),
               GTextAlignmentLeft, row->filled ? GColorBlackARGB8 : GColorWhiteARGB8);
   }
-  bool dimming = s_look[LOOK_DIMMING] == DIMMING_ON;
   for (int k = 0; k < WEEK_DAYS; k++) {
     const Marker *marker = &row->markers[k];
     if (!marker->letter) continue;
-    draw_line(ctx, s_letters[k], s_gothic_14.font,
-              GRect(marker->left + marker->size / 2 - 10, row->letters_baseline - s_gothic_14.size, 20,
-                    s_gothic_14.size + 6),
-              GTextAlignmentCenter,
-              dimming && k < WEEK_DAYS - 1 ? look->dimmed : GColorBlackARGB8);
+    draw_line(ctx, s_letters[k], s_small.font,
+              GRect(marker->left + marker->size / 2 - 10, row->letters_baseline - s_small.size, 20,
+                    s_small.size + 6),
+              GTextAlignmentCenter, GColorBlackARGB8);
   }
 }
 

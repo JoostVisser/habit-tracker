@@ -66,35 +66,32 @@ Hold Select for less than 2 s to open it. Up and Down pick the option, Select st
 values, Back closes it. The choices are stored in the meta record; Reset brings back the defaults,
 the first value of each option.
 
-Joost tried three rounds on the watch. The first settled the title (Silkscreen 32), the day letters
-(Gothic 14 Bold) and the half marker (left half); the second the date (Gothic 14 Bold, in both
-headers) and the streak (Barlow Bold 16). The third has the name fonts, the dots and the dimming of
-the day letters, taken by `take-tuning` and put on one sheet by `contact-sheet`:
+Joost tried four rounds on the watch. They settled the title (Silkscreen 32), the half marker (left
+half) and the day letters (never dimmed), and left two whole looks and two dot sizes to compare:
+
+- **Look: Gothic** (default): names Gothic 18 Bold; streak, date and day letters Gothic 14 Bold.
+  All system fonts.
+- **Look: Barlow:** names Barlow Semi Condensed SemiBold 16, Bold 16 in the selected row; streak
+  Bold 16; date and day letters Bold 14.
+- **Dots:** 10 / 12 (default) or 10 / 14 (past days / today, in a collapsed row).
+
+The screenshots are taken by `take-tuning` and put on one sheet by `contact-sheet`:
 
 ![](tuning/contact-sheet.png)
 
-- Every value fits. PT Sans Narrow 21 stands 1 px higher in its row than the other names, to keep
-  its parentheses off the outline.
-- Evenness of the vertical stems, measured in the screenshots of "Drink (jigsaw)", "Meditate",
-  "Piano, guitar" and "Read":
-  - 2 px everywhere: Gothic 18 Bold, Barlow SemiBold 16 / Bold 16, Saira SemiBold 17 and Carlito
-    Bold 17. PT Sans Narrow 21 has 2 px, and 3 px in its bold; PT Sans Narrow 18 has 1 px, and
-    2 px in its bold; Gothic 18 has 1 px, and 2 px in its bold.
-  - Ubuntu Condensed 20 has 2 px but for the "w", whose strokes run together.
-  - Jersey 20 has 2 px but for the "j", 3 px, and the "M", 3 px on one side.
-  - Barlow 17 is uneven: "D", "M" and "i" have 2 px, the other letters 1 px. In its Bold 18 the "t"
-    has 3 px beside 2 px.
-- Not about stems: at 16 px the holes in Barlow's "a" and "e" nearly close, and PT Sans Narrow Bold
-  21 is much heavier than its regular.
-- Meta's second byte holds a look version, now 4. A look stored by an earlier build is dropped for
-  the defaults; the habits and check-ins stay. Checked by installing this build over the second
-  round's, with other choices stored, a renamed habit and a new check-in.
+- Barlow Bold 14 is 11 px high where Gothic 14 Bold is 9. In the Barlow look the date stands 1 px
+  lower, which leaves 1 px less than Gothic both under the title and above the first row; the day
+  letters and the bar stand 1 px lower too, 2 px clear of today's marker and of each other.
+- A long name beside "364 days": Gothic shows "Practise the piano daily" whole, Barlow cuts it to
+  "Practise the piano dai…".
+- The empty list's hint and "Not saved" are still Silkscreen 12, and the overlay's own line Gothic
+  18 Bold, in both looks.
+- Meta's second byte holds the look version, now 5. A look stored by an earlier build is dropped for
+  the defaults; the habits and check-ins stay (host test).
 - The two shots of a long name beside a long streak come from a throwaway build with a year of
   check-ins for the third habit.
-- S1 on the emulator with this round: gap 34 / 36 ms, draw 2 / 5 ms, nothing dropped;
-  heap low 107,328 B (98.4 % of 109,064 B); resources 91,553 B.
-- Halfway through a tween the streak's descenders touch today's marker for a few frames, as with
-  every larger streak of the first round.
+- S1 on the emulator, Gothic look: gap 34 / 36 ms, draw 3 / 7 ms, nothing dropped; heap low
+  107,924 B (98.5 % of 109,600 B); resources 33,342 B.
 
 ## What was hard
 
@@ -148,5 +145,5 @@ the day letters, taken by `take-tuning` and put on one sheet by `contact-sheet`:
   A phone that changes timezone wasn't tested.
 - **Smooth drawing:** yes on the emulator, 34 ms a frame with 4 ms of it drawing. The real watch
   decides.
-- **Font for the names:** still open; the candidates with even stems are in the tuning overlay.
+- **Font for the names:** Gothic 18 Bold or Barlow Semi Condensed 16, both in the tuning overlay.
 - **Week start:** not in this version.

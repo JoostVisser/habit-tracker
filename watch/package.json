@@ -36,24 +36,6 @@
       "media": [
         {
           "type": "font",
-          "name": "FONT_PT_NARROW_21",
-          "file": "fonts/pt-sans-narrow/PT_Sans-Narrow-Web-Regular.ttf",
-          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
-        },
-        {
-          "type": "font",
-          "name": "FONT_PT_NARROW_BOLD_21",
-          "file": "fonts/pt-sans-narrow/PT_Sans-Narrow-Web-Bold.ttf",
-          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
-        },
-        {
-          "type": "font",
-          "name": "FONT_UBUNTU_20",
-          "file": "fonts/ubuntu-condensed/UbuntuCondensed-Regular.ttf",
-          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
-        },
-        {
-          "type": "font",
           "name": "FONT_BARLOW_SEMIBOLD_16",
           "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-SemiBold.ttf",
           "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
@@ -66,44 +48,8 @@
         },
         {
           "type": "font",
-          "name": "FONT_SAIRA_SEMIBOLD_17",
-          "file": "fonts/saira-semi-condensed/SairaSemiCondensed-SemiBold.ttf",
-          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
-        },
-        {
-          "type": "font",
-          "name": "FONT_CARLITO_BOLD_17",
-          "file": "fonts/carlito/HabitzNames-Bold.ttf",
-          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
-        },
-        {
-          "type": "font",
-          "name": "FONT_PT_NARROW_18",
-          "file": "fonts/pt-sans-narrow/PT_Sans-Narrow-Web-Regular.ttf",
-          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
-        },
-        {
-          "type": "font",
-          "name": "FONT_PT_NARROW_BOLD_18",
-          "file": "fonts/pt-sans-narrow/PT_Sans-Narrow-Web-Bold.ttf",
-          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
-        },
-        {
-          "type": "font",
-          "name": "FONT_BARLOW_17",
-          "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-Regular.ttf",
-          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
-        },
-        {
-          "type": "font",
-          "name": "FONT_BARLOW_BOLD_18",
+          "name": "FONT_BARLOW_BOLD_14",
           "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-Bold.ttf",
-          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
-        },
-        {
-          "type": "font",
-          "name": "FONT_JERSEY_20",
-          "file": "fonts/jersey-20/Jersey20-Regular.ttf",
           "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
         },
         {

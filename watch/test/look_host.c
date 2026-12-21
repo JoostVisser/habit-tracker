@@ -30,11 +30,12 @@ static void check_other_looks(void) {
       {1, 0, TODAY & 0xFF, TODAY >> 8, 0x3f, 0x11, 0x41, 0x20}, // the overlay's first build
       {1, 3, TODAY & 0xFF, TODAY >> 8, 0x3f, 0x22, 0x11, 0x01}, // its second
       {1, 2, TODAY & 0xFF, TODAY >> 8, 0x3f, 0, 0, 0},          // before it: another name font
+      {1, 4, TODAY & 0xFF, TODAY >> 8, 0x3f, 0x13, 0x01, 0},    // its third: ten name fonts
       {1, LOOK_VERSION + 1, TODAY & 0xFF, TODAY >> 8, 0x3f, 0x11, 0x11, 0x01},
       {1, LOOK_VERSION, TODAY & 0xFF, TODAY >> 8, 0x3f, 0xFF, 0xFF, 0xFF}, // no such values
   };
   const uint8_t defaults[LOOK_OPTIONS] = {0};
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 6; i++) {
     Store store;
     memset(&store, 0xFF, sizeof(store));
     CHECK(decode_meta(&store, metas[i], META_BYTES));
@@ -72,32 +73,19 @@ static void check_steps(void) {
 
 // The overlay names each value as what it draws.
 static void check_texts(void) {
-  static const char *const NAMES[NAME_VALUES] = {
-      [NAME_GOTHIC_BOLD_18] = "Name: Gothic 18 Bold",
-      [NAME_PT_NARROW_21] = "Name: PT Narrow 21",
-      [NAME_UBUNTU_20] = "Name: Ubuntu 20",
-      [NAME_BARLOW_SEMIBOLD_16] = "Name: Barlow Semi 16",
-      [NAME_SAIRA_SEMIBOLD_17] = "Name: Saira Semi 17",
-      [NAME_CARLITO_BOLD_17] = "Name: Carlito 17",
-      [NAME_PT_NARROW_18] = "Name: PT Narrow 18",
-      [NAME_BARLOW_17] = "Name: Barlow 17",
-      [NAME_GOTHIC_18] = "Name: Gothic 18",
-      [NAME_JERSEY_20] = "Name: Jersey 20",
+  static const char *const FONTS[FONTS_VALUES] = {
+      [FONTS_GOTHIC] = "Look: Gothic",
+      [FONTS_BARLOW] = "Look: Barlow",
   };
   static const char *const DOTS[DOTS_VALUES] = {
       [DOTS_10_12] = "Dots: 10 / 12",
       [DOTS_10_14] = "Dots: 10 / 14",
-      [DOTS_8_12] = "Dots: 8 / 12",
-      [DOTS_12_14] = "Dots: 12 / 14",
   };
-  static const char *const DAYS[DIMMING_VALUES] = {
-      [DIMMING_ON] = "Days: dimmed",
-      [DIMMING_OFF] = "Days: not dimmed",
-  };
-  static const char *const *const TEXTS[LOOK_OPTIONS] = {
-      [LOOK_NAME] = NAMES, [LOOK_DOTS] = DOTS, [LOOK_DIMMING] = DAYS};
+  static const char *const *const TEXTS[LOOK_OPTIONS] = {[LOOK_FONTS] = FONTS, [LOOK_DOTS] = DOTS};
+  CHECK_INT(LOOK_OPTIONS, 2);
   char text[LOOK_TEXT_SIZE];
   for (int option = 0; option < LOOK_OPTIONS; option++) {
+    CHECK_INT(look_values(option), 2);
     for (int value = 0; value < look_values(option); value++) {
       CHECK(strlen(TEXTS[option][value]) < LOOK_TEXT_SIZE);
       look_text(option, (uint8_t)value, text);
@@ -105,9 +93,8 @@ static void check_texts(void) {
     }
   }
   // The defaults.
-  CHECK_INT(NAME_GOTHIC_BOLD_18, 0);
+  CHECK_INT(FONTS_GOTHIC, 0);
   CHECK_INT(DOTS_10_12, 0);
-  CHECK_INT(DIMMING_ON, 0);
 }
 
 int main(void) {
