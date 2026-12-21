@@ -1,6 +1,6 @@
 // The HZ1 log: buffers each tween's frames and prints them once no tween has run for 300 ms,
-// so logging never falls inside a measured frame. The lines are in docs/architecture.md, Spike
-// measurement (tools/hz-summary.mjs reads them). Pure: no SDK imports.
+// so logging never falls inside a measured frame. tools/hz-summary.mjs reads the lines.
+// Pure: no SDK imports.
 
 import { msBetween } from "./clock.js";
 
@@ -85,8 +85,14 @@ export default class HzLog {
 		const tween = this.#running;
 		this.#running = undefined;
 		tween.cut = cut ? 1 : 0;
+		// A tween none of whose frames fitted has no figures to print.
+		if (!tween.frames) return this.#idle();
 		if (this.#tweens.length < TWEENS) this.#tweens.push(tween);
 		else this.#lost += tween.frames;
+		this.#idle();
+	}
+
+	#idle() {
 		this.#cancel = this.#schedule(() => this.#flush(), IDLE_MS);
 	}
 
@@ -127,12 +133,11 @@ export default class HzLog {
 	}
 
 	#tweenLine({ n, kind, src, first, frames, cut, dur }) {
-		const gaps = this.#gap.slice(first + 1, first + Math.max(frames, 1)).sort();
+		const gaps = this.#gap.slice(first + 1, first + frames).sort();
 		const draws = this.#draw.slice(first, first + frames).sort();
 		let drop = 0;
 		for (const gap of gaps) drop += Math.max(0, Math.floor((gap + 16) / FRAME_MS) - 1);
-		const lat = frames ? this.#gap[first] : 0;
-		return `HZ1 tw n=${n} kind=${kind} src=${src} cut=${cut} frames=${frames} dur=${dur} gap=${medMax(gaps)} draw=${medMax(draws)} drop=${drop} lat=${lat}`;
+		return `HZ1 tw n=${n} kind=${kind} src=${src} cut=${cut} frames=${frames} dur=${dur} gap=${medMax(gaps)} draw=${medMax(draws)} drop=${drop} lat=${this.#gap[first]}`;
 	}
 }
 

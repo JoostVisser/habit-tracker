@@ -84,8 +84,12 @@ test('full buffers count the lost frames', () => {
   log.tweenStart('down', 'btn', 0);
   for (let i = 0; i < 260; i++) log.frame(i, i);
   log.tweenEnd(false);
+  log.tweenStart('up', 'btn', 300);
+  log.frame(300, 305);
+  log.tweenEnd(false);
   timers.advance(2000);
-  assert.equal(lines.at(-1), 'HZ1 lost frames=4');
+  assert.equal(lines.at(-1), 'HZ1 lost frames=5');
+  assert.equal(lines.filter((l) => l.startsWith('HZ1 tw')).length, 1); // none for a tween without frames
 });
 
 test('other lines wait for a tween and its frames', () => {

@@ -1,29 +1,31 @@
 # WATCH-1 alloy report
 
-1S base: `1394337` (plus the emulator lock fix, `228187c`) · Head: see the PR · Agent: Claude Opus 5.6 (high) · Start/end: 20:52 / 21:59 (2026-12-21) · Review rounds: (orchestrator)
+1S base: `1394337` (plus the emulator lock fix, `228187c`) · Head: see the PR · Agent: Claude Opus 5.6 (high) · Start/end: 20:52 / 22:23 (2026-12-21) · Review rounds: (orchestrator)
 
 ## Numbers
 
 | | Emulator | Real watch (Joost) |
 |---|---|---|
 | gap median / worst (ms) | 33 / 35 | |
-| draw median / worst (ms) | 8 / 11 | |
+| draw median / worst (ms) | 7 / 10 | |
 | drop total | 0 | |
 | latency median (ms) | 1 (up, down), 10 (select) | |
 | tweens, cut | 26, 8 | |
-| heap start (B, % of total) | 29,656 (24.3 %) | |
-| heap low, S1, six habits | 21,352 (17.5 %) | |
-| heap low, eight 48-byte names, S1 × 4, all fonts | 8,852 (7.2 %) | |
-| heap total; firmware exit line | 122,120; "Used <102880B>" | |
+| heap start (B, % of total) | 28,044 (23.0 %) | |
+| heap low, S1, six habits | 17,684 (14.5 %) | |
+| heap low, eight 48-byte names, demo × 4, all fonts | 6,228 (5.1 %) | |
+| heap total; firmware exit line | 122,120; "Used <104732B>" (S1's own exit is logged at the next install, in `emulator-behaviours.log`) | |
 | storage bytes (six habits) / probe max | 648 / 6,656 beside the records | |
-| code: lines of src, without tests | 1,391 JS + 28 C | same |
-| .pbw / app binary / JavaScript mod (B) | 757,562 / 756 / 39,328 | same |
+| code: lines of src, without tests | 1,456 JS + 28 C | same |
+| .pbw / app binary / JavaScript mod (B) | 759,173 / 756 / 40,937 | same |
 | crashes | 0 in the finished app | |
-| streak cases | 20/20, plus 12 store tests (carry, ring, clock going back) | same |
+| streak cases | 20/20, plus the store's tests (carry, ring, clock going back) | same |
 
-- **Heap warning (low under 25 %)**: see "What was hard". In the emulator the 39 KB mod is loaded
+- **Heap warning (low under 25 %)**: see "What was hard". In the emulator the 40 KB mod is loaded
   into the app's heap. The SDK's loader maps it from flash where it can
-  (`applib_resource_mmap_or_load`), so the real watch may have up to 39 KB more; the `start` line shows it.
+  (`applib_resource_mmap_or_load`), so the real watch may have up to 40 KB more; the `start` line shows it.
+- **Logs**: `logs/emulator-s1.log` (the table), `emulator-behaviours.log` (demo, fonts, settings, probe, full
+  store) and `emulator-stress.log` (the eight long names).
 - **Clock**: `Date.now()` on the gabbro emulator jumps by −990 or +1,010 ms around each second. Gaps and
   draws are therefore differences modulo 1000, and the hold and the demo run on timers.
 - **Storage**: one key-value path holds about 7.6 KB (the records plus the probe's 6,656 B, or 7,680 B in an
@@ -55,7 +57,8 @@ No design PNGs in `watch/docs/design/` yet, so only the emulator's. The geometry
 - **Memory (about 45 min)**: the only real problem. XS uses 16-byte slots, and a function costs about 13
   of them, one per outer name it uses. Loading 12 modules takes 26 KB, and the first complete version had 1,948 B
   left in the worst case. Trimming (arrow functions, no key map, no per-row arrays, no cut-text maps, unused
-  fonts dropped) brought that to 8,852 B. Setting fixed engine sizes ends in "memory full" at start. Not done:
+  fonts dropped) brought that to 8,852 B; guarding every storage call then took
+  2.6 KB back (6,228 B). Setting fixed engine sizes ends in "memory full" at start. Not done:
   bundling and minifying the modules before the build, which freed another 12 KB in a trial.
 - **`Message` without `keys` never becomes readable (10 min)**: the constructor accepts it, but messages
   are dropped without a word. The app overrides the class's private `match`.
@@ -67,6 +70,8 @@ No design PNGs in `watch/docs/design/` yet, so only the emulator's. The geometry
 
 ## Deviations from the shared rules
 
+- `draw` also covers working out the frame's layout (`blend()`), not only Poco's begin to end, so it reads
+  slightly high.
 - The triangles' tips lie outside the 124 px circle (inside the screen), as on the canvas.
 - A header line disappears once the circle is too narrow for it, not at the canvas's scroll offset; the
   resting states are the same.

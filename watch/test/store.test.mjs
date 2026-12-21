@@ -108,9 +108,10 @@ test('habit bytes, with a multi-byte name', () => {
   assert.deepEqual(store.decodeHabit(bytes, habit.days), habit);
 });
 
-test('damaged records read as null', () => {
+test('a damaged habit record reads as null, damaged days as none', () => {
   const habit = store.newHabit('Read', 6, 2);
-  assert.equal(store.decodeHabit(store.encodeHabit(habit), undefined), null);
+  assert.deepEqual(store.decodeHabit(store.encodeHabit(habit), undefined), habit);
+  assert.deepEqual(store.decodeHabit(store.encodeHabit(habit), new Uint8Array(3)), habit);
   assert.equal(store.decodeHabit(store.encodeHabit(habit).subarray(0, 9), habit.days), null);
   assert.equal(store.decodeHabit(undefined, habit.days), null);
 });

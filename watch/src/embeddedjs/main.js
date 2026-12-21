@@ -9,7 +9,7 @@ import Timer from "timer";
 import Button from "pebble/button";
 import Message from "pebble/message";
 import Screen from "./draw.js";
-import Persist from "./persist.js";
+import Persist, { DAMAGED } from "./persist.js";
 import HzLog from "./hzlog.js";
 import { play } from "./demo.js";
 import { msBetween } from "./clock.js";
@@ -49,11 +49,11 @@ const start = () => {
 	persist = new Persist(onStoreError);
 	today = habitDayNow();
 	logDay();
-	model = persist.load();
+	model = persist.load(today);
 	if (!model) {
 		model = seedModel(today);
 		persist.saveAll(model);
-	} else if (advance(model, today)) {
+	} else if (advance(model, today) || persist.behind) {
 		persist.saveAll(model);
 	}
 	log.note(`HZ1 store bytes=${persist.usedBytes()}`);
@@ -98,7 +98,10 @@ const select = (src, now) => {
 	if (!layout.count) return;
 	cutTween();
 	const { id, level, maxLevel } = overview.habits[layout.sel];
-	if (!setLevel(model, model.habits[id], today, nextLevel(level, maxLevel))) return;
+	if (!setLevel(model, model.habits[id], today, nextLevel(level, maxLevel))) {
+		drawRest(); // the clock is a year behind the stored days
+		return;
+	}
 	log.tweenStart("select", src, now);
 	refresh();
 	const start = Date.now();
@@ -150,7 +153,7 @@ const onHold = (down) => {
 
 const nextFont = () => {
 	model.font = (model.font + 1) % FONTS;
-	persist.saveMeta(model);
+	persist.saveFont(model);
 	update();
 };
 
@@ -188,8 +191,7 @@ const onSettings = (message) => {
 		persist.wipe();
 		persist.saveAll(model);
 	} else if (result.touched.length) {
-		persist.saveMeta(model);
-		for (const slot of result.touched) persist.saveSlot(model, slot);
+		persist.saveSlots(model, result.touched);
 	}
 	log.note(`HZ1 settings applied added=${result.added} removed=${result.removed} changed=${result.changed}`);
 	if (result.probe) {
@@ -210,13 +212,15 @@ const onMinute = () => {
 
 const onStoreError = (key, code) => {
 	log.note(`HZ1 error store key=${key} code=${code}`);
+	if (code === DAMAGED) return; // found while loading: nothing failed to save
+	const shown = notice; // a save of every record can fail many times
 	notice = "Not saved";
 	cancelNotice?.();
 	cancelNotice = schedule(() => {
 		cancelNotice = notice = undefined;
 		if (!tween) drawRest();
 	}, NOTICE_MS);
-	if (layout && !tween) drawRest();
+	if (!shown && layout && !tween) drawRest();
 };
 
 // After a change to the model: the same habit stays selected, or the first with `fromTop`.

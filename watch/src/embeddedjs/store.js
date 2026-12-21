@@ -102,14 +102,13 @@ export const encodeHabit = (habit) => {
 	return bytes;
 };
 
-// The habit from its two records, or null when either is damaged.
+// The habit from its two records: null when the first is damaged, no levels when the second is.
 export const decodeHabit = (bytes, days) => {
 	if (!bytes || bytes.length < 8 || bytes.length !== 7 + bytes[6] || bytes[6] > NAME_BYTES) return null;
-	if (!days || days.length !== DAYS_BYTES) return null;
 	const habit = newHabit(utf8String(bytes.subarray(7)), bytes[0], bytes[1] === 2 ? 2 : 1);
 	habit.carry = getU16(bytes, 2);
 	habit.longestBefore = getU16(bytes, 4);
-	habit.days = days;
+	if (days?.length === DAYS_BYTES) habit.days = days;
 	return habit;
 };
 
@@ -168,7 +167,7 @@ const utf8String = (bytes) => {
 		const n = charLength(bytes[i]);
 		let c = n === 1 ? bytes[i] : bytes[i] & (0xff >> (n + 1));
 		for (let k = 1; k < n; k++) c = (c << 6) | (bytes[i + k] & 63);
-		out += String.fromCodePoint(c);
+		out += c > 0x10ffff ? "?" : String.fromCodePoint(c); // a damaged byte
 		i += n;
 	}
 	return out;

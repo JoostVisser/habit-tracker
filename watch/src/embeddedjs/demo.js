@@ -1,5 +1,5 @@
-// The demo: press sequence S1 (docs/architecture.md, Spike measurement) played by timers
-// through the same handlers as real presses, for the real watch. Pure: no SDK imports.
+// The demo: press sequence S1 (as tools/emu-s1) played by timers through the
+// same handlers as real presses, for the real watch. Pure: no SDK imports.
 
 const GROUP_GAP_MS = 1500;
 const END_MS = 1000; // after the last press: its tween is over
