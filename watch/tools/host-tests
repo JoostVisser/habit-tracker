@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Builds and runs the C host tests: the app's pure modules (src/c, no Pebble SDK) with
+# test/*_host.c, one program per test file.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+out=build/host
+pure=(src/c/{days,store,streaks,settings,overview,layout}.c)
+flags=(-std=c11 -Wall -Wextra -Werror -Isrc/c -Itest -I.)
+
+node tools/gen-cases.mjs "$out/streak_cases.h"
+failed=0
+for test in test/*_host.c; do
+  program="$out/$(basename "$test" .c)"
+  cc "${flags[@]}" "$test" "${pure[@]}" -o "$program"
+  "$program" || failed=1
+done
+exit "$failed"

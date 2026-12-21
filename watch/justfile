@@ -14,9 +14,10 @@ emulator platform="gabbro": build
 phone ip: build
     pebble install --phone {{ip}}
 
-# Run the watch tests (Node's test runner finds test/*.test.*)
+# Run the watch tests: Node (test/*.test.*), then the C modules on this machine
 test:
     node --test
+    tools/host-tests
 
 # Play press sequence S1 on the gabbro emulator, log to <out>/logs: just watch emu-s1 spike/c
 emu-s1 out:

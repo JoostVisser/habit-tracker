@@ -10,13 +10,12 @@
     "@rebble/clay": "1.1.0"
   },
   "pebble": {
-    "displayName": "Habitz",
-    "uuid": "3a7fe55b-5360-4b5d-87fa-cc839e29aeaf",
-    "projectType": "moddable",
+    "displayName": "Habitz C",
+    "uuid": "08ed0160-de2c-4176-9291-f93b55203b1a",
+    "projectType": "native",
     "sdkVersion": "3",
     "enableMultiJS": true,
     "targetPlatforms": [
-      "emery",
       "gabbro"
     ],
     "watchapp": {

@@ -1,0 +1,83 @@
+// Where everything goes: the layout at rest for a selection, and the frame between two of
+// them. Pure: positions only, in screen pixels; draw.c draws them. The geometry is the design
+// canvas's (docs/architecture.md, Screen design).
+#pragma once
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "overview.h"
+
+#define SCREEN_SIZE 260
+#define CENTER 130
+#define EDGE_RADIUS 124 // everything but the triangles stays inside this circle
+#define SAFE_TOP 46
+#define SAFE_BOTTOM 214
+#define STRIP_WIDTH 176
+#define ROW_HEIGHT 28
+#define SELECTED_HEIGHT 66
+#define ROW_GAP 4
+#define BAR_WIDTH 18
+#define BAR_HEIGHT 3
+#define PROGRESS_ONE 1024
+#define NO_ROW (-1)
+
+// A selection's layout at rest. Rows and a header that are scrolled off sit wholly outside
+// the circle, so a tween slides them behind its edge instead of dropping them.
+typedef struct {
+  int count;
+  int selected;
+  bool large_header;
+  int16_t title_y; // text box tops
+  int16_t date_y;
+  int16_t first_top;    // the first row's top, before `push`
+  int16_t push[SLOTS];  // extra distance that takes a hidden row outside the circle
+  int8_t hidden_above;  // the hidden row nearest to the top edge, or NO_ROW
+  int8_t hidden_below;
+} Layout;
+
+typedef struct {
+  bool shown;
+  bool letter; // its day letter fits inside the circle
+  int16_t left;
+  int16_t top;
+  int16_t size;
+} Marker;
+
+typedef struct {
+  bool shown;
+  bool filled; // the selected look: fill, bold name, streak, day letters, today bar
+  int16_t top;
+  int16_t bottom;
+  int16_t name_x;
+  int16_t name_right; // where the name must end; the streak, when there is one, ends here
+  int16_t name_baseline;
+  int16_t streak_y;
+  int16_t letters_y;
+  int16_t bar_y;
+  Marker markers[WEEK_DAYS]; // by day, today last
+} RowFrame;
+
+typedef struct {
+  int count;
+  bool large_header;
+  int16_t title_y;
+  int16_t date_y;
+  RowFrame rows[SLOTS];
+  int8_t hidden_above; // the row whose colour the triangle takes, or NO_ROW
+  int8_t hidden_below;
+} Frame;
+
+Layout layout_at_rest(int count, int selected);
+// The frame at `progress` (0 to PROGRESS_ONE, eased) from one layout to another with the same
+// count. What can't be interpolated switches halfway.
+void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t progress);
+// Ease-in-out cubic of elapsed / duration, 0 to PROGRESS_ONE.
+int32_t ease_in_out(int32_t elapsed, int32_t duration);
+
+// Half the width of pixel row `y` inside a circle around the screen's centre, 0 when outside:
+// pixels CENTER - half to CENTER + half - 1 lie wholly inside it.
+int half_width(int y, int radius);
+// Cuts the pixels [*left, *right) of row `y` to the edge circle; false when none are left.
+bool clip_to_edge(int y, int *left, int *right);
+// Centre x of day k's slot in the week strip, times two.
+int strip_center_x2(int k);
