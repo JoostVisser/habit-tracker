@@ -51,13 +51,16 @@ function messageFromResponse(response, getSettings, keys) {
 }
 
 // send(msg, onAck, onNack): Pebble.sendAppMessage. schedule(fn, ms): setTimeout.
-// storage: localStorage. A message no try gets through is kept and resent on the next ready.
+// storage: localStorage. A save is kept from its start until the watch acknowledges it, and
+// resent on the next ready.
 function createSender(deps) {
-  var latest = null; // only the newest save may set or clear the pending message
+  var latest = null; // only the newest save is retried and may clear the pending message
 
   function save(msg) {
     if (!msg || Object.keys(msg).length === 0) return;
     latest = msg;
+    // Stored before the first send: the phone app may stop during the retries.
+    deps.storage.setItem(PENDING_KEY, JSON.stringify(msg));
     trySend(msg, 1);
   }
 
@@ -81,13 +84,11 @@ function createSender(deps) {
         if (msg === latest) deps.storage.removeItem(PENDING_KEY);
       },
       function () {
-        if (msg !== latest) return; // a newer save took over: no retry, no pending
-        if (attempt < TRIES) {
+        // A newer save takes over: no more retries of this one.
+        if (msg === latest && attempt < TRIES) {
           deps.schedule(function () {
             if (msg === latest) trySend(msg, attempt + 1);
           }, RETRY_MS);
-        } else {
-          deps.storage.setItem(PENDING_KEY, JSON.stringify(msg));
         }
       }
     );

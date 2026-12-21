@@ -65,9 +65,10 @@ key a 7-byte header and its value. Eight names of 48 bytes plus the terminating 
 
 ### The phone's retry
 
-The phone tries to send the message up to 3 times, 1 s apart. If none is acknowledged, it
-keeps the message in its localStorage (`habitz-pending`) and resends it on the next `ready`
-(the next time the app starts with the phone connected). A newer save replaces it.
+The phone keeps the message in its localStorage (`habitz-pending`) from the save until the
+watch acknowledges it, and tries to send it up to 3 times, 1 s apart. A message still there
+is resent on the next `ready` (the next time the app starts with the phone connected), also
+when the app stopped during the tries. A newer save replaces it.
 
 ## Spike measurement
 

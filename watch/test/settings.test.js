@@ -129,6 +129,16 @@ test('sender: a newer save cancels the retries of an older one', () => {
   assert.equal(env.storage.getItem(PENDING_KEY), null);
 });
 
+test('sender: a save is kept when the app stops during its retries', () => {
+  const env = fakeEnv([false, true]);
+  env.storage.setItem(PENDING_KEY, JSON.stringify({ 10000: 'A', 10024: 1 }));
+  env.sender.save({ 10000: 'B', 10024: 1 }); // nacked once; the app stops, so no retry runs
+
+  env.newSender().resendPending();
+  assert.deepEqual(env.sent.map((m) => m[10000]), ['B', 'B']);
+  assert.equal(env.storage.getItem(PENDING_KEY), null);
+});
+
 test('sender: an empty message or nothing pending sends nothing', () => {
   const env = fakeEnv([]);
   env.sender.save(undefined);
@@ -171,7 +181,7 @@ function fakeEnv(results) {
       }
     }
   };
-  env.sender = createSender({
+  env.newSender = () => createSender({
     send(msg, onAck, onNack) {
       const ok = results[env.sent.length];
       env.sent.push(msg);
@@ -181,5 +191,6 @@ function fakeEnv(results) {
     schedule: (fn, ms) => timers.push({ at: now + ms, fn }),
     storage: env.storage
   });
+  env.sender = env.newSender();
   return env;
 }
