@@ -112,6 +112,13 @@ test('page: Remove asks once more; a tap elsewhere takes the question back', () 
   assert.equal(env.isHidden(0), true);
 });
 
+test('page: a section\'s heading follows the name as it is typed', () => {
+  const env = fakePage(SEED_NAMES);
+  assert.equal(env.heading(0), 'Read');
+  env.type(0, 'Read more');
+  assert.equal(env.heading(0), 'Read more');
+});
+
 test('page: submit writes the names to save into the fields before Clay reads them', () => {
   const env = fakePage(SEED_NAMES);
   env.tap('Remove0');
@@ -179,6 +186,11 @@ function fakePage(names) {
       items[id].handlers.forEach((handler) => handler());
     },
     submit: () => documentHandlers.submit.forEach((handler) => handler()),
+    type(i, name) {
+      items[`Name[${i}]`].set(name);
+      items[`Name[${i}]`].$manipulatorTarget[0].listeners.input();
+    },
+    heading: (i) => items[`Heading${i}`].$manipulatorTarget[0].textContent,
     isHidden: (i) => sections[i].classes.has('hide')
   };
 }
@@ -204,9 +216,10 @@ function fakeElement(parentNode) {
   const element = {
     parentNode,
     classes,
+    listeners: {},
     classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) },
     contains: (other) => other === element,
-    addEventListener() {},
+    addEventListener: (type, handler) => { element.listeners[type] = handler; },
     focus() {},
     scrollIntoView() {}
   };

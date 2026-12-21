@@ -33,6 +33,9 @@ Pebble.addEventListener('showConfiguration', function () {
 });
 
 Pebble.addEventListener('webviewclosed', function (e) {
+  // Before getSettings and setSettings write Clay's storage: with no record of the used slots,
+  // usedSlots takes that for an older build's save.
+  settings.keepUsedSlots(localStorage);
   var getSettings = clay.getSettings.bind(clay);
   var msg = settings.messageFromResponse(e && e.response, getSettings, keys);
   if (!msg) return;

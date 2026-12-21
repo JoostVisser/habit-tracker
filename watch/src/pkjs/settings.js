@@ -76,6 +76,11 @@ function usedSlots(storage) {
   return SEED.map(function (habit) { return saved || habit.name !== ''; });
 }
 
+// Stores what usedSlots says now, for when Clay's storage no longer tells.
+function keepUsedSlots(storage) {
+  storage.setItem(USED_KEY, JSON.stringify(usedSlots(storage)));
+}
+
 // send(msg, onAck, onNack): Pebble.sendAppMessage. schedule(fn, ms): setTimeout.
 // storage: localStorage. keys: the build's message_keys. A save is kept from its start until the watch acknowledges it, and
 // resent on the next ready.
@@ -180,5 +185,6 @@ module.exports = {
   messageFromResponse: messageFromResponse,
   sentNames: sentNames,
   usedSlots: usedSlots,
+  keepUsedSlots: keepUsedSlots,
   createSender: createSender
 };
