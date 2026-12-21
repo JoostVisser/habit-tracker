@@ -8,7 +8,7 @@ typedef struct {
 } Glyphs;
 
 static const Glyphs NAMES[NAME_VALUES] = {{13, 4}, {13, 4}, {11, 4}, {15, 5}, {13, 3},
-                                          {14, 4}, {13, 3}, {14, 4}, {13, 4}, {12, 3}};
+                                          {15, 4}, {13, 3}, {14, 4}, {13, 4}, {12, 3}};
 static const Glyphs STREAKS[STREAK_VALUES] = {{11, 4}, {9, 4}};
 static const Glyphs LETTERS = {9, 0};
 #define LETTER_HALF_WIDTH 7 // of the widest day letter

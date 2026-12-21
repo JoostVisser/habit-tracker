@@ -39,7 +39,7 @@ uvx --from fonttools fonttools varLib.instancer "SofiaSansCondensed[wght].ttf" w
 ## Resources
 
 `package.json` lists them in this order, which sets their ids; the code uses the names. The size
-is the number at the end of the name. All but the pixel sizes serve the options of the tuning
+is the number at the end of the name. All but `FONT_PIXEL_32` serve the options of the tuning
 overlay (`src/c/look.h`).
 
 | Id | Resource | File | Characters |

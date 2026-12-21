@@ -6,7 +6,8 @@ Review rounds: 1 by the implementer's reviewer; later rounds: (orchestrator)
 
 ## Numbers
 
-Emulator: press sequence S1, `logs/emulator-s1.log`. QEMU timings: they catch regressions, the
+Emulator: press sequence S1 before the tuning overlay; `logs/emulator-s1.log` is the latest run (see
+Tuning overlay). QEMU timings: they catch regressions, the
 watch's numbers count.
 
 | | Emulator | Real watch (Joost) |
@@ -62,21 +63,30 @@ to show beside them; the positions were checked against the design canvas's code
 ## Tuning overlay
 
 Hold Select for less than 2 s to open it. Up and Down pick the option, Select steps through its
-values, Back closes it. The choices are stored in the spare bytes of the meta record; Reset brings
-back the design's look. Every value, taken by `take-tuning`, the first of each option being the
-design's:
+values, Back closes it. The choices are stored in the meta record; Reset brings back the defaults,
+the first value of each option.
+
+Joost tried the first round on the watch. That settled the title (Silkscreen 32), the day letters
+(Gothic 14 Bold) and the half marker (left half). The second round has the name fonts, the date, the
+dots, the streak and the dimming of the day letters, taken by `take-tuning`:
 
 ![](tuning/contact-sheet.png)
 
-- Every value fits. The larger day letters sit 1 or 2 px lower in the row, and the today bar moves
-  1 px down for Barlow 14. The larger streaks stand on the name's baseline.
-- The left half was already split at the middle of the ring's inside, so it looks the same as
-  before. It looks fuller than half because the 2 px ring counts as filled too.
-- In the 8 px dots of a collapsed row, the small dot and the inner dot are the same 2 px.
-- "Pixel" is Silkscreen. The Gothic fonts, and Barlow for the letters and the streak, are bold.
-  The name's size is that of a collapsed row; the selected row's bold is 1 px larger, as before.
-- The numbers above are from before the overlay. With it, on the emulator: S1 gap 34 / 35 ms, draw
-  4 / 7 ms, nothing dropped; heap low 106,788 B (98.2 %); resources 103,884 B, for the extra fonts.
+- Every value fits. Gothic 24 stands 1 px higher in its row than the other names, to keep its
+  descenders off the outline. The Gothic dates also use Gothic 14 in the small header.
+- Evenness of the vertical stems, counted in the fonts' 1-bit glyphs (Gothic judged by eye only):
+  Jersey 20 has 2 px everywhere. Barlow Medium 18 and Saira Medium 17 have 2 px but for the "t" and
+  a stem of the "m". Barlow 17 and Plex 17 mix 1 and 2 px the most; Barlow's "i" is 2 px beside 1 px
+  for the "l" and "n".
+- Meta's second byte now holds a look version (3). A look stored by an earlier build is dropped for
+  the defaults; the habits and check-ins stay. Checked by installing this build over the first
+  round's with other choices stored.
+- `tween-halfway` and `long-name-long-streak` come from a throwaway build with a 20 s tween and a
+  year of check-ins for the third habit.
+- S1 on the emulator with this round: gap 34 / 35 ms, draw 4 / 8 ms, nothing dropped;
+  heap low 106,488 B (98.2 % of 108,464 B); resources 113,325 B.
+- Halfway through a tween the streak's descenders touch today's marker for a few frames, as with
+  every larger streak of the first round.
 
 ## What was hard
 
@@ -130,6 +140,7 @@ design's:
   A phone that changes timezone wasn't tested.
 - **Smooth drawing:** yes on the emulator, 34 ms a frame with 4 ms of it drawing. The real watch
   decides.
-- **Font for the names:** all three were compared on the watch and Barlow was picked. Atkinson is the widest. Silkscreen at 10 px is off its 8 px
-  grid and a few letters come out uneven (the C of "DEC").
+- **Font for the names:** all three were compared on the watch and Barlow was picked; more
+  fonts are in the tuning overlay. Atkinson is the widest. Silkscreen at 10 px is off its 8 px grid
+  and a few letters come out uneven (the C of "DEC").
 - **Week start:** not in this version.
