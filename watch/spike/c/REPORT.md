@@ -81,7 +81,7 @@ the day letters, taken by `take-tuning` and put on one sheet by `contact-sheet`:
     Bold 17. PT Sans Narrow 21 has 2 px, and 3 px in its bold; PT Sans Narrow 18 has 1 px, and
     2 px in its bold; Gothic 18 has 1 px, and 2 px in its bold.
   - Ubuntu Condensed 20 has 2 px but for the "w", whose strokes run together.
-  - Jersey 20 has 2 px but for the "M", 3 px on one side.
+  - Jersey 20 has 2 px but for the "j", 3 px, and the "M", 3 px on one side.
   - Barlow 17 is uneven: "D", "M" and "i" have 2 px, the other letters 1 px. In its Bold 18 the "t"
     has 3 px beside 2 px.
 - Not about stems: at 16 px the holes in Barlow's "a" and "e" nearly close, and PT Sans Narrow Bold

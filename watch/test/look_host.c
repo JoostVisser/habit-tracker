@@ -61,20 +61,53 @@ static void check_reset(void) {
 }
 
 static void check_steps(void) {
-  char text[LOOK_TEXT_SIZE];
   for (int option = 0; option < LOOK_OPTIONS; option++) {
     uint8_t value = 0;
     for (int i = 1; i <= look_values(option); i++) {
-      look_text(option, value, text);
-      CHECK(strlen(text) < LOOK_TEXT_SIZE);
       value = look_next(option, value);
       CHECK_INT(value, i % look_values(option));
     }
   }
-  look_text(LOOK_NAME, NAME_GOTHIC_BOLD_18, text);
-  CHECK_STR(text, "Name: Gothic 18 Bold");
-  look_text(LOOK_DIMMING, DIMMING_OFF, text);
-  CHECK_STR(text, "Days: not dimmed");
+}
+
+// The overlay names each value as what it draws.
+static void check_texts(void) {
+  static const char *const NAMES[NAME_VALUES] = {
+      [NAME_GOTHIC_BOLD_18] = "Name: Gothic 18 Bold",
+      [NAME_PT_NARROW_21] = "Name: PT Narrow 21",
+      [NAME_UBUNTU_20] = "Name: Ubuntu 20",
+      [NAME_BARLOW_SEMIBOLD_16] = "Name: Barlow Semi 16",
+      [NAME_SAIRA_SEMIBOLD_17] = "Name: Saira Semi 17",
+      [NAME_CARLITO_BOLD_17] = "Name: Carlito 17",
+      [NAME_PT_NARROW_18] = "Name: PT Narrow 18",
+      [NAME_BARLOW_17] = "Name: Barlow 17",
+      [NAME_GOTHIC_18] = "Name: Gothic 18",
+      [NAME_JERSEY_20] = "Name: Jersey 20",
+  };
+  static const char *const DOTS[DOTS_VALUES] = {
+      [DOTS_10_12] = "Dots: 10 / 12",
+      [DOTS_10_14] = "Dots: 10 / 14",
+      [DOTS_8_12] = "Dots: 8 / 12",
+      [DOTS_12_14] = "Dots: 12 / 14",
+  };
+  static const char *const DAYS[DIMMING_VALUES] = {
+      [DIMMING_ON] = "Days: dimmed",
+      [DIMMING_OFF] = "Days: not dimmed",
+  };
+  static const char *const *const TEXTS[LOOK_OPTIONS] = {
+      [LOOK_NAME] = NAMES, [LOOK_DOTS] = DOTS, [LOOK_DIMMING] = DAYS};
+  char text[LOOK_TEXT_SIZE];
+  for (int option = 0; option < LOOK_OPTIONS; option++) {
+    for (int value = 0; value < look_values(option); value++) {
+      CHECK(strlen(TEXTS[option][value]) < LOOK_TEXT_SIZE);
+      look_text(option, (uint8_t)value, text);
+      CHECK_STR(text, TEXTS[option][value]);
+    }
+  }
+  // The defaults.
+  CHECK_INT(NAME_GOTHIC_BOLD_18, 0);
+  CHECK_INT(DOTS_10_12, 0);
+  CHECK_INT(DIMMING_ON, 0);
 }
 
 int main(void) {
@@ -82,5 +115,6 @@ int main(void) {
   check_other_looks();
   check_reset();
   check_steps();
+  check_texts();
   return checks_done("look");
 }
