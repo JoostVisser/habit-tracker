@@ -21,10 +21,10 @@ fi
 EMU=(--emulator gabbro)
 
 # Logs start before the install, so they catch the app's start lines; unbuffered, so killing
-# the logger loses nothing.
+# the logger loses nothing. SIGTERM, not SIGINT: bash starts background jobs with SIGINT ignored.
 PYTHONUNBUFFERED=1 pebble logs "${EMU[@]}" >"$log" 2>&1 &
 logs_pid=$!
-trap 'kill -INT "$logs_pid" 2>/dev/null || true' EXIT
+trap 'kill "$logs_pid" 2>/dev/null; wait "$logs_pid" 2>/dev/null || true' EXIT
 sleep 3
 pebble install "${EMU[@]}"
 sleep 3
