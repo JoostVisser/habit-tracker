@@ -13,16 +13,37 @@ The habits are set on the phone, on a settings page (Clay, `@rebble/clay`) opene
 Pebble app. The page and its message are phone-side JavaScript in `src/pkjs/`; the watch
 stores and applies them.
 
+This page is for the standalone app, and for the spike. Once the app has a backend, a setting
+chooses where the habits come from: local or remote, never both. With the backend chosen, its
+habits are the ones shown, and the page's are not used.
+
 ### The page
 
-Eight fixed slots, "Habit 1" to "Habit 8", each with:
+One section per habit, headed by its name, with:
 
-- Name: at most 24 characters. Empty means no habit in that slot.
+- Name: at most 24 characters.
 - Colour: one of the eight hue names of [0008](../../docs/decisions/0008-colors-are-hue-names.md).
 - Steps: "Done or not" (max level 1) or "Half, then full" (max level 2).
 
 Its defaults are the six sample habits (Read, Meditate, Stretch, Journal, No social media,
-Water) and two empty slots (red, green). After a save the page shows the saved values.
+Water). After a save the page shows the names as sent to the watch.
+
+Underneath are eight fixed slots, in the watch's order; the page hides the empty ones
+(`src/pkjs/habits-page.js`, which runs inside the page):
+
+- **Add habit** shows an empty slot, below the last habit if there is one there. With eight
+  habits it gives way to a line saying so.
+- **Remove habit** asks for a second tap, then hides the section. The habit and its history
+  go only on Save; closing the page keeps them.
+- **A new habit never inherits a removed one's history.** The watch keeps a slot's history
+  when its name changes, so Add only takes slots that were empty when the page opened and are
+  empty on the watch too. The phone tracks the second in its localStorage
+  (`habitz-used-slots`): a slot counts as used from the first send that names it, and as empty
+  once the watch acknowledges a save without it. When only removed slots are left, the page
+  says to save first.
+- **An emptied name removes nothing:** the habit keeps its old name, and a new habit without a
+  name is not added.
+
 Save sends every slot in one AppMessage. A name is cut on the phone to 24 characters and 48
 UTF-8 bytes, at a character boundary, so the page and the watch show the same name.
 
@@ -72,18 +93,17 @@ when the app stopped during the tries. A newer save replaces it.
 
 ## Spike measurement
 
-Both spike arms (Alloy and C) log the same lines and play the same press sequence, so their
-numbers compare. `tools/hz-summary.mjs` reads these lines from a log; `tools/emu-s1` plays the
-sequence on the emulator.
+The C app logs the time of every frame. `tools/hz-summary.mjs` reads these lines from a log;
+`tools/emu-s1` plays a fixed press sequence on the emulator.
 
 ### Log lines
 
 Each line starts `HZ1 ` and stays under 120 characters. Frame lines are buffered (at least
 256 frames and 32 tweens) and printed once no tween has run for 300 ms, so logging never falls
-inside a measured frame. Times are in ms (C `time_ms`, Alloy `Date.now()`).
+inside a measured frame. Times are in ms (`time_ms`).
 
 ```
-HZ1 start arm=<alloy|c> heap=<free B|na> total=<B|na> xs=<used>/<size>|na
+HZ1 start arm=c heap=<free B> total=<B> xs=na
 HZ1 day today=<YYYY-MM-DD> local=<YYYY-MM-DDTHH:MM>
 HZ1 f n=<tween> i=<frame> t=<ms since press> gap=<ms> draw=<ms>
 HZ1 tw n=<tween> kind=<down|up|select> src=<btn|demo> cut=<0|1> frames=<k> dur=<ms> gap=<med>/<max> draw=<med>/<max> drop=<k> lat=<ms>
@@ -91,7 +111,7 @@ HZ1 heap low=<free B> n=<tween>
 HZ1 lost frames=<k>
 HZ1 demo start | HZ1 demo end tweens=<k> | HZ1 demo cancel
 HZ1 settings applied added=<k> removed=<k> changed=<k> | HZ1 settings ignored format=<v|none>
-HZ1 store bytes=<used> | HZ1 store probe bytes=<k> keys=<k> max=<persist_get_max_size|na> err=<code>
+HZ1 store bytes=<used> | HZ1 store probe bytes=<k> keys=<k> max=<persist_get_max_size> err=<code>
 HZ1 error store key=<k> code=<n>
 ```
 
@@ -99,13 +119,11 @@ HZ1 error store key=<k> code=<n>
 - `cut=1`: a press came during the tween, which ended at once without drawing the rest.
 - `gap`: for frame i ≥ 1, start(i) − start(i−1). For i = 0 it is start(0) − press time, the
   tween's `lat`.
-- `draw`: C, the layer's update proc from entry to exit; Alloy, `render.begin()` until
-  `render.end()` returns.
+- `draw`: the layer's update proc from entry to exit.
 - `med` = sorted[floor((k − 1) / 2)].
 - `drop` = Σ max(0, floor((gap + 16) / 33) − 1) over frames i ≥ 1 (a frame is due every 33 ms).
-- Heap: sampled after every frame. C: `heap_bytes_free()`, total = free + `heap_bytes_used()`.
-  Alloy: the app heap's free bytes where it can read them, else `na` with the XS chunk and
-  slot use in `xs=`.
+- Heap: `heap_bytes_free()`, sampled after every frame; total = free + `heap_bytes_used()`.
+- `arm` and `xs` are left from the comparison with an Alloy version, and always the same.
 
 ### Warnings
 

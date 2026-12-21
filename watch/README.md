@@ -33,6 +33,7 @@ src/embeddedjs/manifest.json   Moddable manifest
 src/pkjs/index.js              PebbleKit JS (phone-side): wiring for the settings page
 src/pkjs/settings.js           Settings message and its sender (retries, pending resend)
 src/pkjs/clay-config.js        The Clay settings page
+src/pkjs/habits-page.js        Script inside that page: add and remove habits
 resources/fonts/               Font files, their licences and resource ids (README.md)
 test/                          Node tests (just watch test)
 tools/emu-lock                 Runs a command under the shared emulator lock

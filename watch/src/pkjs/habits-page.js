@@ -1,0 +1,173 @@
+// The settings page's own script: shows only the slots that hold a habit, with "Add habit" and
+// "Remove habit". Both functions are copied into the page with toString() (habitsPage as Clay's
+// custom function, createHabitSlots through clay.meta.userData), so neither may use anything
+// from outside itself. ES5, and no "$" followed by "$", "&", "`" or a quote: Clay inserts the
+// source with String.replace.
+
+// Runs in the page, with the ClayConfig as `this`.
+function habitsPage() {
+  var clayConfig = this;
+  var REMOVE = 'Remove habit';
+  var REMOVE_ASK = 'Remove, with its history?';
+  var REMOVE_ASK_NEW = 'Remove this new habit?';
+  var NOTES = {
+    add: '',
+    full: 'Eight habits is the most.',
+    saveFirst: 'To add another habit, save first: the place of a removed habit is free once ' +
+      'the watch has the change.'
+  };
+
+  clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function () {
+    var userData = clayConfig.meta.userData;
+    var sections = findSections(userData.usedSlots.length);
+    var slots = userData.createHabitSlots(typedNames(), userData.usedSlots);
+    var addButton = clayConfig.getItemById('AddHabit');
+    var addNote = clayConfig.getItemById('AddNote');
+    var asking = -1; // the slot whose Remove button asks for the second tap
+
+    sections.forEach(function (section, i) {
+      section.name.$manipulatorTarget[0].addEventListener('input', render);
+      section.remove.on('click', function () {
+        if (asking === i) {
+          slots.remove(i);
+          asking = -1;
+        } else {
+          asking = i;
+        }
+        render();
+      });
+    });
+
+    addButton.on('click', function () {
+      var i = slots.add();
+      if (i < 0) return;
+      sections[i].name.set('');
+      render();
+      sections[i].name.$manipulatorTarget[0].focus();
+      sections[i].element.scrollIntoView(); // to the top: the keyboard covers the bottom
+    });
+
+    // A tap anywhere else takes the question back. Capture: before the buttons' own handlers.
+    document.addEventListener('click', function (event) {
+      if (asking < 0 || sections[asking].remove.$element[0].contains(event.target)) return;
+      asking = -1;
+      render();
+    }, true);
+
+    // Clay reads the fields in its own submit handler on the form; capture runs before it.
+    document.addEventListener('submit', function () {
+      slots.namesToSave(typedNames()).forEach(function (name, i) {
+        sections[i].name.set(name);
+      });
+    }, true);
+
+    render();
+
+    function typedNames() {
+      return sections.map(function (section) {
+        return section.name.get();
+      });
+    }
+
+    function render() {
+      sections.forEach(function (section, i) {
+        section.element.classList.toggle('hide', !slots.isShown(i));
+        // Not heading.set(): that writes HTML, and a name is any text.
+        section.heading.$manipulatorTarget[0].textContent = slots.heading(i, section.name.get());
+        var question = slots.isNew(i) ? REMOVE_ASK_NEW : REMOVE_ASK;
+        section.remove.set(asking === i ? question : REMOVE);
+        section.remove.$manipulatorTarget[0].classList.toggle('primary', asking === i);
+      });
+      var state = slots.addState();
+      addNote.set(NOTES[state]);
+      if (state === 'add') {
+        addButton.show();
+        addNote.hide();
+      } else {
+        addButton.hide();
+        addNote.show();
+      }
+    }
+  });
+
+  function findSections(count) {
+    var sections = [];
+    for (var i = 0; i < count; i++) {
+      var heading = clayConfig.getItemById('Heading' + i);
+      sections.push({
+        element: heading.$element[0].parentNode,
+        heading: heading,
+        name: clayConfig.getItemByMessageKey('Name[' + i + ']'),
+        remove: clayConfig.getItemById('Remove' + i)
+      });
+    }
+    return sections;
+  }
+}
+
+// The page's decisions, without the page. savedNames: the slots' names when the page opened.
+// usedSlots: per slot, whether the watch may still hold a habit there (settings.js, usedSlots).
+function createHabitSlots(savedNames, usedSlots) {
+  var slots = savedNames.map(function (savedName, i) {
+    var name = savedName.trim();
+    return {
+      name: name,
+      shown: name !== '',
+      // The watch keeps a slot's history when its name changes, so a new habit only goes where
+      // there is none: not in a slot removed on this page, or removed but not yet on the watch.
+      free: name === '' && !usedSlots[i]
+    };
+  });
+
+  // Shows a free slot and returns its index, or -1. Below the last habit if there is one there.
+  function add() {
+    var lastShown = -1;
+    var addable = [];
+    slots.forEach(function (slot, i) {
+      if (slot.shown) lastShown = i;
+      if (isAddable(slot)) addable.push(i);
+    });
+    if (addable.length === 0) return -1;
+    var below = addable.filter(function (i) { return i > lastShown; });
+    var added = below.length > 0 ? below[0] : addable[0];
+    slots[added].shown = true;
+    return added;
+  }
+
+  function remove(i) {
+    slots[i].shown = false;
+  }
+
+  // 'add', 'full' (every slot holds a habit) or 'saveFirst' (only removed slots are left).
+  function addState() {
+    if (slots.some(isAddable)) return 'add';
+    return slots.every(function (slot) { return slot.shown; }) ? 'full' : 'saveFirst';
+  }
+
+  // Removed, or added without a name: ''. A habit whose name was emptied keeps its old one.
+  function namesToSave(typedNames) {
+    return slots.map(function (slot, i) {
+      return slot.shown ? typedNames[i].trim() || slot.name : '';
+    });
+  }
+
+  function heading(i, typedName) {
+    return typedName.trim() || slots[i].name || 'New habit';
+  }
+
+  function isAddable(slot) {
+    return slot.free && !slot.shown;
+  }
+
+  return {
+    add: add,
+    remove: remove,
+    addState: addState,
+    namesToSave: namesToSave,
+    heading: heading,
+    isShown: function (i) { return slots[i].shown; },
+    isNew: function (i) { return slots[i].name === ''; }
+  };
+}
+
+module.exports = { habitsPage: habitsPage, createHabitSlots: createHabitSlots };

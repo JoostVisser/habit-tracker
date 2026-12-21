@@ -1,7 +1,9 @@
 // Settings page and sender (src/pkjs/settings.js, clay-config.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { PALETTE, SEED, PENDING_KEY, toMessage, messageFromResponse, createSender } = require('../src/pkjs/settings');
+const {
+  PALETTE, SEED, PENDING_KEY, toMessage, messageFromResponse, sentNames, usedSlots, createSender
+} = require('../src/pkjs/settings');
 const { buildConfig } = require('../src/pkjs/clay-config');
 
 const KEYS = { Name: 10000, Color: 10008, MaxLevel: 10016, Format: 10024, Reset: 10025, Probe: 10026 };
@@ -59,13 +61,14 @@ test('steps "2" and "1" pass, anything else is 1; an unknown colour is the slot 
   assert.deepEqual([msg[10008], msg[10014], msg[10009]], ['purple', 'red', 'pink']);
 });
 
-test('buildConfig: 8 habit sections with name, colour and steps, then Save', () => {
+test('buildConfig: 8 habit sections with name, colour, steps and Remove, then Add and Save', () => {
   const config = buildConfig(SEED, PALETTE);
   const sections = config.filter((item) => item.type === 'section');
   assert.equal(sections.length, 8);
   sections.forEach((section, i) => {
-    const [heading, name, color, steps] = section.items;
-    assert.equal(heading.defaultValue, `Habit ${i + 1}`);
+    const [heading, name, color, steps, remove] = section.items;
+    assert.equal(heading.id, `Heading${i}`);
+    assert.deepEqual([remove.type, remove.id], ['button', `Remove${i}`]);
     assert.deepEqual([name.type, name.messageKey, name.attributes.maxlength, name.defaultValue],
       ['input', `Name[${i}]`, 24, SEED[i].name]);
     assert.deepEqual([color.type, color.messageKey, color.defaultValue], ['select', `Color[${i}]`, SEED[i].color]);
@@ -79,7 +82,7 @@ test('buildConfig: 8 habit sections with name, colour and steps, then Save', () 
   });
   const submits = config.filter((item) => item.type === 'submit');
   assert.deepEqual(submits, [{ type: 'submit', defaultValue: 'Save' }]);
-  assert.equal(config[config.length - 1].type, 'submit');
+  assert.deepEqual(config.slice(-3).map((item) => item.id || item.type), ['AddHabit', 'AddNote', 'submit']);
 });
 
 test('sender: two failures then success is 3 sends 1000 ms apart, nothing pending', () => {
@@ -142,7 +145,7 @@ test('sender: a save is kept when the app stops during its retries', () => {
 test('sender: a late ack of an older save keeps the newer one pending', () => {
   const env = fakeEnv([]);
   const acks = [];
-  const sender = createSender({ send: (msg, onAck) => acks.push(onAck), schedule: () => {}, storage: env.storage });
+  const sender = createSender({ send: (msg, onAck) => acks.push(onAck), schedule: () => {}, storage: env.storage, keys: KEYS });
   sender.save({ 10000: 'A', 10024: 1 });
   sender.save({ 10000: 'B', 10024: 1 });
 
@@ -159,6 +162,38 @@ test('sender: an empty message or nothing pending sends nothing', () => {
   env.sender.resendPending();
   env.run();
   assert.equal(env.sent.length, 0);
+});
+
+test('sentNames gives the names as the watch gets them, for the page to show', () => {
+  const msg = toMessage({ 'Name[0]': { value: ' Read ' }, 'Name[2]': { value: '水'.repeat(20) } }, KEYS);
+  assert.deepEqual(sentNames(msg, KEYS), { 'Name[0]': 'Read', 'Name[2]': '水'.repeat(16) });
+});
+
+test('usedSlots: the seed habits before any save, also when the stored value is damaged', () => {
+  const env = fakeEnv([]);
+  const seed = [true, true, true, true, true, true, false, false];
+  assert.deepEqual(usedSlots(env.storage), seed);
+  env.storage.setItem('habitz-used-slots', '{oops');
+  assert.deepEqual(usedSlots(env.storage), seed);
+});
+
+test('usedSlots: an emptied slot stays used until the watch acknowledges it', () => {
+  const env = fakeEnv([false, false, false, true]);
+  env.sender.save({ 10000: '', 10024: 1 });
+  env.run();
+  assert.equal(usedSlots(env.storage)[0], true);
+
+  env.sender.resendPending();
+  assert.equal(usedSlots(env.storage)[0], false);
+  assert.equal(usedSlots(env.storage)[1], true); // not in the message: unchanged
+});
+
+test('usedSlots: a named slot is used from the first send, since its ack can get lost', () => {
+  const env = fakeEnv([false, false, false]);
+  env.sender.save({ 10006: 'Swim', 10024: 1 });
+  env.run();
+  env.sender.save({ 10006: '', 10024: 1 });
+  assert.equal(usedSlots(env.storage)[6], true);
 });
 
 // The response Clay gives when the page is saved untouched: each item's default.
@@ -202,7 +237,8 @@ function fakeEnv(results) {
       (ok ? onAck : onNack)({});
     },
     schedule: (fn, ms) => timers.push({ at: now + ms, fn }),
-    storage: env.storage
+    storage: env.storage,
+    keys: KEYS
   });
   env.sender = env.newSender();
   return env;
