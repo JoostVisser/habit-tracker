@@ -133,7 +133,7 @@ function num(v) {
   return v === undefined || v === 'na' || Number.isNaN(n) ? null : n;
 }
 
-// The median both spike arms log: sorted[floor((k − 1) / 2)].
+// The median the C app logs: sorted[floor((k − 1) / 2)].
 function median(values) {
   const v = values.filter((x) => x !== null).sort((a, b) => a - b);
   return v.length ? v[Math.floor((v.length - 1) / 2)] : null;

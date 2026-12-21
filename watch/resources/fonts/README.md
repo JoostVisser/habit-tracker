@@ -28,8 +28,8 @@ uvx --from fonttools fonttools varLib.instancer "RobotoCondensed[wght].ttf" wght
 
 ## Resources
 
-`package.json` lists them in this order, so the resource ids are fixed (both spike arms and
-the real build use them). The size is the number at the end of the name.
+`package.json` lists them in this order, so the resource ids are fixed (the C app
+and the real build use them). The size is the number at the end of the name.
 
 | Id | Resource | File | Characters |
 |---|---|---|---|
