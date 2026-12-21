@@ -1,4 +1,4 @@
-// Settings page and sender (src/pkjs/settings.js, clay-config.js): plan WATCH-1S Behaviours 1–5.
+// Settings page and sender (src/pkjs/settings.js, clay-config.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { PALETTE, SEED, PENDING_KEY, toMessage, createSender } = require('../src/pkjs/settings');

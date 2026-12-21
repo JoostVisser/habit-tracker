@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Summarises the HZ1 log lines of a spike run (plan WATCH-1, R8): per tween kind and for all,
+// Summarises the HZ1 log lines of a spike run: per tween kind and for all,
 // the frame gaps, draw times, dropped frames and latency; then the heap; then the warnings.
 // Usage: node tools/hz-summary.mjs <log>   (no file or "-": read stdin)
 import { readFileSync } from 'node:fs';
@@ -130,7 +130,7 @@ function num(v) {
   return v === undefined || v === 'na' || Number.isNaN(n) ? null : n;
 }
 
-// The plan's median: sorted[floor((k − 1) / 2)].
+// Median as both spike arms log it: sorted[floor((k − 1) / 2)].
 function median(values) {
   const v = values.filter((x) => x !== null).sort((a, b) => a - b);
   return v.length ? v[Math.floor((v.length - 1) / 2)] : null;

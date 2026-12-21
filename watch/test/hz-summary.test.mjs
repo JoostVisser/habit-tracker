@@ -1,4 +1,4 @@
-// The log summary tool (tools/hz-summary.mjs): plan WATCH-1S Behaviour 6.
+// The log summary tool (tools/hz-summary.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs a command under the gabbro emulator lock (plan WATCH-1, R10): the Pebble tool keeps one
+# Runs a command under the gabbro emulator lock: the Pebble tool keeps one
 # emulator per platform and SDK, so spokes take turns. Waits up to 30 minutes for the lock.
 # Wrap a whole session in one call (install → presses → screenshots), at most 10 minutes:
 #   tools/emu-lock bash -c 'pebble install --emulator gabbro && …'
