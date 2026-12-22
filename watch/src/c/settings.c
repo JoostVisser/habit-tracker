@@ -5,6 +5,7 @@
 typedef enum { SLOT_SAME, SLOT_ADDED, SLOT_REMOVED, SLOT_CHANGED } SlotChange;
 
 static SlotChange apply_slot(Store *store, int slot, const SlotSettings *settings, int32_t today);
+static bool apply_header(Store *store, const SettingsMessage *message);
 static void clean_name(const char *in, char out[NAME_BYTES + 1]);
 static bool is_space(char c);
 static uint8_t clamp_max_level(int32_t level);
@@ -23,6 +24,7 @@ SettingsResult settings_apply(Store *store, const SettingsMessage *message, int3
     result.removed += change == SLOT_REMOVED;
     result.changed += change == SLOT_CHANGED;
   }
+  result.header_changed = apply_header(store, message);
   return result;
 }
 
@@ -57,6 +59,13 @@ static SlotChange apply_slot(Store *store, int slot, const SlotSettings *setting
   habit->max_level = max_level;
   if (!had) return SLOT_ADDED;
   return same ? SLOT_SAME : SLOT_CHANGED;
+}
+
+static bool apply_header(Store *store, const SettingsMessage *message) {
+  if (!message->has_header || message->header < 0 || message->header >= HEADER_VALUES) return false;
+  if (message->header == store->header) return false;
+  store->header = (uint8_t)message->header;
+  return true;
 }
 
 // Trims, then cuts to NAME_BYTES without splitting a UTF-8 character.

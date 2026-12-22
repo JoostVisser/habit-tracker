@@ -221,7 +221,7 @@ static void clear_above_rows(GContext *ctx, const Frame *frame) {
   graphics_fill_rect(ctx, GRect(0, 0, SCREEN_SIZE, frame->rows_from), 0, GCornerNone);
 }
 
-// Today's level of every habit, in the header that has only these.
+// Today's level of every habit.
 static void draw_header_dots(GBitmap *fb, const Frame *frame) {
   for (int i = 0; i < frame->count; i++) {
     const OverviewHabit *habit = &s_overview->habits[i];
@@ -233,7 +233,7 @@ static void draw_header_dots(GBitmap *fb, const Frame *frame) {
 static void draw_header_line(GBitmap *fb, const HeaderLine *line) {
   uint8_t color = s_styles[line->row].color;
   for (int y = line->top; y < line->top + HEADER_LINE_HEIGHT; y++) {
-    fill_edge_span(fb, y, line->left, line->left + HEADER_DOT, color);
+    fill_edge_span(fb, y, line->left, line->left + line->width, color);
   }
 }
 
@@ -282,9 +282,9 @@ static void draw_row_text(GContext *ctx, const RowFrame *row, int index) {
 }
 
 static void draw_header(GContext *ctx, const Frame *frame) {
-  int bottom = frame->date_baseline + 1;
-  if (!frame->date || bottom <= CENTER - EDGE_RADIUS) return; // a title comes with the date
   if (frame->title) draw_spaced(ctx, &s_title_line, frame->title_baseline, GColorWhiteARGB8);
+  int bottom = frame->date_baseline + 1;
+  if (!frame->date || bottom <= CENTER - EDGE_RADIUS) return;
   draw_spaced(ctx, &s_date_line, frame->date_baseline, GColorLightGrayARGB8);
   if (frame->date_scrolling) cut_date_to_edge(ctx, bottom);
 }

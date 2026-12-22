@@ -37,6 +37,7 @@ static void check_unreadable(void);
 static void check_meta_lost(void);
 static void check_first_launch(void);
 static void check_failed_writes(void);
+static void check_ten_after_restart(void);
 
 int main(void) {
   check_format();
@@ -53,6 +54,7 @@ int main(void) {
   check_meta_lost();
   check_first_launch();
   check_failed_writes();
+  check_ten_after_restart();
   return checks_done("persist_store");
 }
 
@@ -520,4 +522,21 @@ static void check_failed_writes(void) {
   CHECK(persist_save(&store, 1));
   CHECK(persist_load(&read, TODAY));
   CHECK_INT(read.header, HEADER_DATE);
+}
+
+// A settings message with a ninth and a tenth habit and the date header, then a restart.
+static void check_ten_after_restart(void) {
+  memset(s_keys, 0, sizeof(s_keys));
+  static Store store, read;
+  CHECK(persist_load(&store, TODAY));
+  SettingsMessage message = {.has_format = true, .format = 1, .has_header = true, .header = HEADER_DATE};
+  for (int i = 6; i < SLOTS; i++) message.slots[i].name = "Floss";
+  SettingsResult result = settings_apply(&store, &message, TODAY);
+  CHECK(persist_save(&store, result.touched));
+  CHECK(result.header_changed && persist_save_meta(&store));
+  CHECK(persist_exists(38) && persist_exists(39) && !persist_exists(40));
+  CHECK(persist_load(&read, TODAY));
+  CHECK_INT(read.mask, 0x3ff);
+  CHECK_INT(read.header, HEADER_DATE);
+  CHECK(memcmp(&read, &store, sizeof(store)) == 0);
 }

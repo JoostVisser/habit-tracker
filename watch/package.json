@@ -28,7 +28,11 @@
       "Name": 10000,
       "Color": 10008,
       "MaxLevel": 10016,
-      "Format": 10024
+      "Format": 10024,
+      "NameMore": 10027,
+      "ColorMore": 10029,
+      "MaxLevelMore": 10031,
+      "Header": 10033
     },
     "resources": {
       "media": [

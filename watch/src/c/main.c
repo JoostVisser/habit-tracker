@@ -16,7 +16,8 @@
 #define FRAME_MS 33
 #define HOLD_STEP_MS 150 // a held button; the firmware waits 400 ms before the first repeat
 #define NOTICE_MS 3000
-#define INBOX_BYTES 1024 // a full settings message is about 660 B
+#define INBOX_BYTES 1024 // the largest settings message is 833 B (docs/architecture.md)
+#define SLOTS_FIRST 8 // what the first versions had: the later slots' message keys came after
 #define OUTBOX_BYTES 64  // nothing is sent
 
 static Window *s_window;
@@ -61,6 +62,7 @@ static void rebuild(void);
 static void on_minute(struct tm *local, TimeUnits changed);
 static void on_message(DictionaryIterator *message, void *context);
 static SettingsMessage read_message(DictionaryIterator *message);
+static uint32_t slot_key(uint32_t first, uint32_t more, int slot);
 static const char *read_text(DictionaryIterator *message, uint32_t key);
 static bool read_max_level(DictionaryIterator *message, uint32_t key, int32_t *value);
 static bool read_int(DictionaryIterator *message, uint32_t key, int32_t *value);
@@ -256,6 +258,7 @@ static void on_message(DictionaryIterator *message, void *context) {
   }
   end_tween(true);
   if (result.touched) check_saved(persist_save(&s_store, result.touched));
+  if (result.header_changed) check_saved(persist_save_meta(&s_store));
   rebuild();
   APP_LOG(APP_LOG_LEVEL_INFO, "HZ1 settings applied added=%d removed=%d changed=%d", result.added,
           result.removed, result.changed);
@@ -266,13 +269,20 @@ static void on_message(DictionaryIterator *message, void *context) {
 static SettingsMessage read_message(DictionaryIterator *message) {
   SettingsMessage settings = {0};
   settings.has_format = read_int(message, MESSAGE_KEY_Format, &settings.format);
+  settings.has_header = read_int(message, MESSAGE_KEY_Header, &settings.header);
   for (int i = 0; i < SLOTS; i++) {
     SlotSettings *slot = &settings.slots[i];
-    slot->name = read_text(message, MESSAGE_KEY_Name + i);
-    slot->color = read_text(message, MESSAGE_KEY_Color + i);
-    slot->has_max_level = read_max_level(message, MESSAGE_KEY_MaxLevel + i, &slot->max_level);
+    slot->name = read_text(message, slot_key(MESSAGE_KEY_Name, MESSAGE_KEY_NameMore, i));
+    slot->color = read_text(message, slot_key(MESSAGE_KEY_Color, MESSAGE_KEY_ColorMore, i));
+    slot->has_max_level = read_max_level(
+        message, slot_key(MESSAGE_KEY_MaxLevel, MESSAGE_KEY_MaxLevelMore, i), &slot->max_level);
   }
   return settings;
+}
+
+// The first eight slots have the keys from `first` on, the later ones those from `more` on.
+static uint32_t slot_key(uint32_t first, uint32_t more, int slot) {
+  return slot < SLOTS_FIRST ? first + (uint32_t)slot : more + (uint32_t)(slot - SLOTS_FIRST);
 }
 
 static const char *read_text(DictionaryIterator *message, uint32_t key) {

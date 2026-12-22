@@ -14,7 +14,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define SLOTS 8
+#define SLOTS 10
 #define NAME_BYTES 48
 #define WINDOW_DAYS 365
 #define RING_SLOTS 368
