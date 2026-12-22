@@ -26,7 +26,7 @@ test('summarises the sample log per kind, with heap and warnings', () => {
 
 test('warns on a gap median over 40 and heap under 25 %, and handles heap na', () => {
   const log = [
-    'HZ1 start arm=alloy heap=na total=na xs=1200/32768',
+    'HZ1 start arm=c heap=na total=na xs=1200/32768',
     'HZ1 f n=1 i=0 t=5 gap=5 draw=40',
     'HZ1 f n=1 i=1 t=50 gap=45 draw=40',
     'HZ1 tw n=1 kind=down src=btn cut=0 frames=2 dur=50 gap=45/45 draw=40/40 drop=0 lat=5'

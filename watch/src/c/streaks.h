@@ -1,5 +1,5 @@
 // The streak rule over a habit's window and its carry. Pure.
-// The rule is pinned by backend/tests/streak_cases.json.
+// The rule is pinned by the shared cases, copied in test/fixtures/streak_cases.json.
 #pragma once
 #include "store.h"
 
