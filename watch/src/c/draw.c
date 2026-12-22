@@ -258,7 +258,7 @@ static void draw_row_text(GContext *ctx, const RowFrame *row, int index) {
   if (row->filled && style->streak_width > 0) {
     int streak_left = row->name_right - style->streak_width;
     name_right = streak_left - NAME_TO_STREAK;
-    if (streak_left > row->name_x) {
+    if (row->streak && streak_left > row->name_x) {
       draw_line(ctx, style->streak, s_text.font,
                 GRect(streak_left, row->name_baseline - s_text.size, style->streak_width + 2,
                       s_text.size + 6),

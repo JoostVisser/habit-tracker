@@ -61,11 +61,13 @@ typedef struct {
 typedef struct {
   bool shown;
   bool filled; // the selected look: fill, bold name, streak, day letters, today bar
+  bool streak; // today's marker is clear of it
   bool bar;    // the bar under today's letter fits in the row
   int16_t top;
   int16_t bottom;
   int16_t name_x;
-  int16_t name_right; // where the name must end; the streak, when there is one, ends here
+  int16_t name_right; // where the name must end; the streak, when there is one, ends here and
+                      // takes its width from the name, also while it is hidden
   int16_t name_baseline; // the streak's too
   int16_t letters_baseline;
   int16_t bar_y;

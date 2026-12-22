@@ -389,6 +389,42 @@ static void check_date_moves(void) {
   CHECK_INT(f.date_baseline, 18);
 }
 
+// The streak stands above today's marker, which comes up from the row's first line in a tween: it
+// shows only while the two are apart.
+static void check_streak(void) {
+  for (int count = 1; count <= SLOTS; count++) {
+    for (int a = 0; a < count; a++) {
+      CHECK(rest_frame(count, a, HEADER_DOTS).rows[a].streak);
+      for (int b = a - 1; b <= a + 1; b += 2) {
+        if (b < 0 || b >= count) continue;
+        Layout from = layout_at_rest(count, a, HEADER_DOTS);
+        Layout to = layout_at_rest(count, b, HEADER_DOTS);
+        for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
+          Frame f;
+          layout_frame(&f, &from, &to, progress, HEADER_DOTS);
+          for (int i = 0; i < count; i++) {
+            const RowFrame *row = &f.rows[i];
+            if (!row->shown || !row->streak) continue;
+            CHECK(row->filled);
+            CHECK(row->markers[WEEK_DAYS - 1].top > row->name_baseline + TEXT.below);
+          }
+        }
+      }
+    }
+  }
+  // Down from the first habit to the second.
+  Layout from = layout_at_rest(5, 0, HEADER_DOTS), to = layout_at_rest(5, 1, HEADER_DOTS);
+  const struct { int percent; bool first; bool second; } steps[] = {
+      {0, true, false},   {10, true, false},  {30, false, false}, {50, false, false},
+      {75, false, false}, {85, false, true},  {100, false, true}};
+  for (int s = 0; s < 7; s++) {
+    Frame f;
+    layout_frame(&f, &from, &to, PROGRESS_ONE * steps[s].percent / 100, HEADER_DOTS);
+    CHECK_INT(f.rows[0].streak, steps[s].first);
+    CHECK_INT(f.rows[1].streak, steps[s].second);
+  }
+}
+
 int main(void) {
   check_edge();
   for (int header = 0; header < HEADER_VALUES; header++) {
@@ -401,6 +437,7 @@ int main(void) {
   check_header_line();
   check_empty_list();
   check_date_moves();
+  check_streak();
   CHECK_INT(ease_in_out(0, 250), 0);
   CHECK_INT(ease_in_out(125, 250), PROGRESS_ONE / 2);
   CHECK_INT(ease_in_out(250, 250), PROGRESS_ONE);

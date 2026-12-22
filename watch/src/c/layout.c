@@ -18,6 +18,8 @@
 #define EMPTY_DATE_BASELINE 157
 #define EMPTY_HINT_Y 169
 
+#define STREAK_CLEAR 5 // from the streak's baseline to today's marker: its letters reach 4 px below
+
 #define DOTS 3
 #define DOT_GAP 4
 #define TODAY (WEEK_DAYS - 1)
@@ -187,6 +189,7 @@ static void row_frame(RowFrame *row, int top, int height, int32_t expansion, boo
     marker->letter = filled && row->letters_baseline < row->bottom &&
                      letter_fits(marker->left + marker->size / 2, row->letters_baseline);
   }
+  row->streak = filled && row->markers[TODAY].top >= row->name_baseline + STREAK_CLEAR;
   row->name_right = (int16_t)(filled ? CENTER + half_name - 11
                                      : row->markers[WEEK_DAYS - DOTS].left - 8);
 }
