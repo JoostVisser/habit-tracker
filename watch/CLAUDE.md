@@ -21,8 +21,9 @@ tween, build with `TWEEN_MS=12000`; end with a plain `pebble build`. The project
 CI (`.github/workflows/ci.yml`) runs `just watch test` in the job `watch`, and `just watch build` in
 `watch-build`, which installs the SDK and keeps the built `watch.pbw` with the run for 7 days. A
 compile error or warning turns it red, except the kinds of warning the SDK lets through (such as an
-unused variable or function): those only show in the build's output. The versions, checksums and
-package date at the top of `watch-build` move together, on an SDK update.
+unused variable or function): those only show in the build's output. On an SDK update, the versions,
+checksums and package date at the top of `watch-build` move together, and so do the versions that
+`README.md` repeats under "Building and running". A new uv version there needs its new `checksum`.
 
 Wrap every pebble command that touches the emulator in `tools/emu-lock` (one session per lock, at
 most 10 minutes; never `--vnc`, `pebble kill` or `pebble wipe`): other spokes share the gabbro
