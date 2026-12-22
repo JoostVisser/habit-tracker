@@ -288,7 +288,7 @@ from the response instead.
 
 ### Storage
 
-The records, in `persist_*` keys, little-endian; 684 B for the six sample habits:
+The records, in `persist_*` keys, little-endian; 654 B for the six sample habits:
 
 | Key | Record | Bytes | Holds |
 |---|---|---|---|
@@ -308,8 +308,8 @@ the day it was added). Days after the anchor read 0.
 - A day that leaves the window is folded into `carry` (the run that ends just before the window)
   and `longest_before` (the longest run up to there), so streaks over a year stay exact.
 - Opening the app while the clock is wrong changes nothing. Known and accepted: a level set while
-  the clock is far ahead moves that habit's window there. Days that fall out of it are gone (their
-  streak isn't), and Select does nothing for that habit while today is before the window.
+  the clock is far ahead moves that habit's window there. Days that fall out of it are gone (the
+  longest streak stays), and Select does nothing for that habit while today is before the window.
 
 **What can't be read is never overwritten.** A habit's record with another version, an impossible
 size or a failed read is left out, and at the start a notice says "1 habit can't be read". The record
