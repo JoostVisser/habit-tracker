@@ -11,34 +11,48 @@
 // What a save still has to write or delete: a bit per slot, and meta.
 static uint16_t s_unsaved;
 static bool s_meta_unsaved;
-// The slots of the spike's habits whose read failed at this start.
+// The load couldn't tell what is stored: nothing is written until the next start.
+static bool s_load_failed;
+// The slots where the load found no record. A lookup that failed looks the same.
+static uint16_t s_not_seen;
+// The slots of the spike's habits whose read failed at this start, and of its damaged ones.
 static uint16_t s_failed_reads;
+static uint16_t s_damaged;
 
-static Header read_meta(void);
 static uint16_t read_habits(Store *store);
+static Header read_meta(void);
+static bool meta_unknown(void);
 static bool save_unsaved(const Store *store);
 static bool save_slot(const Store *store, int slot);
+static bool free_to_write(int slot);
 static bool write_meta(const Store *store);
 static bool write_key(uint32_t key, const void *data, int size);
 
-bool persist_load(Store *store, int32_t today) {
+LoadResult persist_load(Store *store, int32_t today) {
   memset(store, 0, sizeof(*store));
   s_unsaved = 0;
   s_meta_unsaved = false;
-  s_failed_reads = 0;
+  s_load_failed = false;
+  s_failed_reads = s_damaged = 0;
   uint16_t stored = read_habits(store);
+  s_not_seen = (uint16_t)~stored;
   if (persist_exists(KEY_META)) {
     store->header = read_meta();
-    return true;
+    return LOADED;
   }
-  if (stored || persist_v1_exists()) {
-    s_unsaved = persist_v1_load(store, (uint16_t)~stored, today, &s_failed_reads);
-  } else {
+  V1State v1 = persist_v1_state();
+  if (meta_unknown() || v1 == V1_FAILED) s_load_failed = true;
+  if (stored || v1 != V1_NONE) {
+    s_unsaved = persist_v1_load(store, s_not_seen, today, &s_failed_reads);
+    s_damaged = store->unreadable & s_not_seen & (uint16_t)~s_failed_reads;
+    s_unsaved |= s_damaged;
+  } else if (!s_load_failed) {
     store_seed(store, today);
     s_unsaved = store->mask;
   }
   s_meta_unsaved = true;
-  return save_unsaved(store);
+  if (s_load_failed) return LOAD_FAILED;
+  return save_unsaved(store) ? LOADED : LOAD_NOT_SAVED;
 }
 
 // The slots that have a record, readable or not.
@@ -65,6 +79,12 @@ static Header read_meta(void) {
   return decode_meta(bytes, size);
 }
 
+// Meta wasn't seen, but only "does not exist" means that it isn't there.
+static bool meta_unknown(void) {
+  uint8_t bytes[META_BYTES];
+  return persist_read_data(KEY_META, bytes, sizeof(bytes)) != E_DOES_NOT_EXIST;
+}
+
 bool persist_save(const Store *store, uint16_t slots) {
   s_unsaved |= slots & ALL_SLOTS;
   return save_unsaved(store);
@@ -78,6 +98,7 @@ bool persist_save_meta(const Store *store) {
 // Meta comes last: until it is there, a start takes the habits without a record from the spike's.
 // So it also waits while the read of one of those failed, for the next start to try again.
 static bool save_unsaved(const Store *store) {
+  if (s_load_failed) return false;
   for (int i = 0; i < SLOTS; i++) {
     uint16_t bit = (uint16_t)(1u << i);
     if ((s_unsaved & bit) && save_slot(store, i)) s_unsaved &= (uint16_t)~bit;
@@ -90,17 +111,36 @@ static bool save_unsaved(const Store *store) {
 
 static bool save_slot(const Store *store, int slot) {
   uint32_t key = KEY_HABIT + (uint32_t)slot;
-  if ((store->unreadable >> slot) & 1) return true;
+  if ((store->unreadable >> slot) & 1) {
+    // A damaged habit of the spike's gets a record too short to read: like any other that can't be
+    // read, it is left out until it is removed.
+    static const uint8_t DAMAGED[1] = {0};
+    if (!((s_damaged >> slot) & 1)) return true;
+    return free_to_write(slot) && write_key(key, DAMAGED, sizeof(DAMAGED));
+  }
+  if (!free_to_write(slot)) return false;
   if (store_has(store, slot)) {
     uint8_t bytes[HABIT_BYTES_MAX];
     int size = encode_habit(&store->habits[slot], bytes);
     return write_key(key, bytes, size);
   }
-  if (!persist_exists(key)) return true;
   int32_t status = persist_delete(key);
-  if (!persist_exists(key)) return true;
+  if (status >= 0 || status == E_DOES_NOT_EXIST) return true;
   APP_LOG(APP_LOG_LEVEL_ERROR, "HZ1 error store key=%d code=%d", (int)key, (int)status);
   return false;
+}
+
+// Looks again before the first write to a slot where the load saw nothing. A record that turns up
+// was missed then: it stays, and the next start finds it.
+static bool free_to_write(int slot) {
+  uint16_t bit = (uint16_t)(1u << slot);
+  if (!(s_not_seen & bit)) return true;
+  if (persist_exists(KEY_HABIT + slot)) {
+    APP_LOG(APP_LOG_LEVEL_ERROR, "HZ1 error store key=%d missed", KEY_HABIT + slot);
+    return false;
+  }
+  s_not_seen &= (uint16_t)~bit;
+  return true;
 }
 
 static bool write_meta(const Store *store) {

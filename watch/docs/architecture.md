@@ -309,7 +309,9 @@ the day it was added). Days after the anchor read 0.
   and `longest_before` (the longest run up to there), so streaks over a year stay exact.
 - Opening the app while the clock is wrong changes nothing. Known and accepted: a level set while
   the clock is far ahead moves that habit's window there. Days that fall out of it are gone (the
-  longest streak stays), and Select does nothing for that habit while today is before the window.
+  longest streak stays), and Select does nothing for that habit while today is before the window. The
+  same goes for a habit added while the clock is over a year ahead: Select ignores it once the clock
+  is right.
 
 **What can't be read is never overwritten.** A habit's record with another version, an impossible
 size or a failed read is left out, and at the start a notice says "1 habit can't be read". The record
@@ -317,19 +319,29 @@ stays until the habit is removed on the settings page. A meta that can't be read
 choosing a header writes it again. An unknown colour is drawn grey, and a max level outside 1–2 is
 clamped.
 
+**"Not found" isn't proof that nothing is there:** a lookup that fails looks the same.
+
+- Before the first write to a slot where the start found no record, the app looks again. If one turns
+  up, it stays, the save counts as failed, and the next start finds the habit.
+- When reading meta, or the meta of the spike's build, gives any error but "does not exist", the
+  notice says "Storage can't be read". That run saves nothing and shows no sample habits; the next
+  start tries again.
+
 **The first start** is one without meta. It writes the habits first and meta last, so an
 upgrade that was cut off runs again and finds the same habits:
 
 1. A slot with a record keeps it.
 2. The other slots come from the records of the spike's build (keys 1, 10–17 and 20–27), which are
-   only read: that build still finds its own data. A habit damaged there is left out, with the
-   notice at this start only. When the read itself failed, meta is not written, so every start
+   only read: that build still finds its own data. For a habit damaged there, a one-byte record is
+   written at its new key. That can't be read either, so the habit is left out with the notice, until
+   it is removed. When the read itself failed, meta is not written, so every start
    tries again until it goes well or the habit is removed.
 3. The sample habits come only when neither build stored anything. A first launch cut off
    halfway leaves only some of them.
 
-If meta gets lost later, this runs again: no habit is lost, but one of the spike's that was
-removed since can come back.
+While meta is missing (its write or such a read failed, or it got lost later), this runs at every
+start. No habit is lost, but one of the spike's that was removed on the page comes back at the next
+start, and a habit then added in that slot gets its days.
 
 **A failed write** shows "Not saved". The change stays in memory, and the next save of anything
 tries it again.

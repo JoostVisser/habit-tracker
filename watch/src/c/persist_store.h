@@ -6,10 +6,16 @@
 
 #include "store.h"
 
+typedef enum {
+  LOADED,
+  LOAD_NOT_SAVED, // loaded, but what a first start has to write isn't all written
+  LOAD_FAILED,    // what is stored isn't known: this run saves nothing
+} LoadResult;
+
 // Reads the store. A record that can't be read sets its slot's `unreadable` bit and stays as it is.
 // Without meta it's a first start, which takes over what the spike's build stored (persist_v1.h),
-// or else starts with the sample habits, and saves that. False when that save failed.
-bool persist_load(Store *store, int32_t today);
+// or else starts with the sample habits, and saves that.
+LoadResult persist_load(Store *store, int32_t today);
 // The slots whose bit is set in `slots`: written, or deleted when empty. An unreadable slot is
 // left alone. False when anything, also from an earlier save, isn't saved.
 bool persist_save(const Store *store, uint16_t slots);
