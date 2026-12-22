@@ -3,12 +3,12 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-const source = new URL('../../backend/tests/streak_cases.json', import.meta.url);
+const source = new URL('../test/fixtures/streak_cases.json', import.meta.url);
 const { cases } = JSON.parse(readFileSync(source, 'utf8'));
 const out = process.argv[2];
 
 mkdirSync(dirname(out), { recursive: true });
-writeFileSync(out, `// Made by tools/gen-cases.mjs from backend/tests/streak_cases.json.
+writeFileSync(out, `// Made by tools/gen-cases.mjs from test/fixtures/streak_cases.json.
 #pragma once
 #include <stdint.h>
 
