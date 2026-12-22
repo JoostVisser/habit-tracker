@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Puts take-tuning's screenshots on one sheet, tuning/contact-sheet.png, a row per look.
+# Needs ImageMagick.
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")/tuning"
+
+args=()
+for look in "gothic-18|Gothic 18" "gothic-14|Gothic 14" "barlow|Barlow"; do
+  for shot in "open|opening screen" "long-name-long-streak|long name, long streak" "date|date" \
+    "small-title|small title" "large-title|four habits" "overlay|the overlay"; do
+    args+=(-label "${look#*|}, ${shot#*|}" "${look%%|*}-${shot%%|*}.png")
+  done
+done
+montage "${args[@]}" -tile 6x -geometry +6+6 -background '#333' -fill white -pointsize 13 \
+  contact-sheet.png

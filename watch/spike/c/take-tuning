@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Takes the Look option's screenshots on the gabbro emulator, and resets the app:
+#   tools/emu-lock spike/c/take-tuning     (after a pebble build)
+# Per look: the opening screen (its selected habit has a streak and is half done today, and the row
+# of Stretch has a half day before today), the date header, the small and the large title, and the
+# overlay's own line.
+#   tools/emu-lock spike/c/take-tuning long
+# takes a long name beside a long streak per look instead. It needs a throwaway build whose sample
+# habits have a long streak for the third habit (store_seed).
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")/../.."
+EMU=(--emulator gabbro)
+out=spike/c/tuning
+looks=(gothic-18 gothic-14 barlow)
+
+click() { pebble emu-button "${EMU[@]}" click "$1" --duration 50; sleep 0.3; }
+open_overlay() { pebble emu-button "${EMU[@]}" click select --duration 800; sleep 0.3; }
+message() { pebble send-app-message "${EMU[@]}" "$@" --int 10024=1; }
+reset() { pebble send-app-message "${EMU[@]}" --int 10024=1 10025=1; sleep 1; } # one --int only: a second replaces it
+down() { pebble emu-button "${EMU[@]}" click down --repeat "$1" --duration 50 --interval 550; }
+shot() {
+  sleep 0.7
+  pebble screenshot "${EMU[@]}" --no-open --scale 1 "$out/$1.png"
+}
+# Steps an option to its next value and closes the overlay, which opens on the option it closed on:
+# the header, unless `next_look` just moved it.
+next_header() { open_overlay; click select; click back; }
+next_look() { open_overlay; click down; click down; click select; click down; click back; }
+
+pebble install "${EMU[@]}"
+sleep 3
+reset
+
+if [[ ${1:-} == long ]]; then
+  message --string 10002="Practise the piano daily"
+  down 2
+  for look in "${looks[@]}"; do
+    shot "$look-long-name-long-streak"
+    next_look
+  done
+else
+  for look in "${looks[@]}"; do
+    shot "$look-open"
+    open_overlay
+    click down
+    click down
+    shot "$look-overlay"
+    click down
+    click back
+    next_look
+  done
+  next_header
+  next_header # the date
+  for look in "${looks[@]}"; do shot "$look-date"; next_look; done
+  next_header # the small title
+  for look in "${looks[@]}"; do shot "$look-small-title"; next_look; done
+  message --string 10004= 10005= # four habits: the large title
+  for look in "${looks[@]}"; do shot "$look-large-title"; next_look; done
+fi
+reset

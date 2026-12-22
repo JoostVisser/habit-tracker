@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Puts take-headers' screenshots on one sheet, tuning/header-contact-sheet.png: the dots that stay
+# in three rows, a number of habits each, a row for their line in white, then a row per other header. Needs ImageMagick.
+set -euo pipefail
+cd "$(dirname "$(realpath "$0")")/tuning"
+
+args=()
+shot() { args+=(-label "$1" "header-$2.png"); }
+for count in 4 5 8; do
+  for state in "first|first" "middle|middle" "last|last" "done|all done"; do
+    shot "Dots stay, $count habits, ${state#*|}" "dots-stay-$count-${state%%|*}"
+  done
+  if [[ $count == 4 ]]; then
+    shot "the overlay" overlay
+    shot "its Line option" line-overlay
+  else
+    shot "halfway down" "dots-stay-$count-half-down"
+    shot "halfway up" "dots-stay-$count-half-up"
+  fi
+done
+for count in 5 8; do
+  shot "White line, $count habits, first" "line-white-$count-first"
+  shot "last" "line-white-$count-last"
+  shot "halfway" "line-white-$count-half"
+done
+for header in "dots-scroll|Dots scroll" "date|Date" "small-title|Small title"; do
+  for count in 5 8; do
+    for selected in first last; do
+      shot "${header#*|}, $count habits, $selected" "${header%%|*}-$count-$selected"
+    done
+  done
+  shot "${header#*|}, halfway down" "${header%%|*}-half"
+  args+=(-label "" null:)
+done
+montage "${args[@]}" -tile 6x -geometry 260x260+6+6 -background '#333' -fill white -pointsize 13 \
+  header-contact-sheet.png

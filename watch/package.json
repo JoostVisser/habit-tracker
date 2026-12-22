@@ -10,13 +10,12 @@
     "@rebble/clay": "1.1.0"
   },
   "pebble": {
-    "displayName": "Habitz",
-    "uuid": "3a7fe55b-5360-4b5d-87fa-cc839e29aeaf",
-    "projectType": "moddable",
+    "displayName": "Habitz C",
+    "uuid": "08ed0160-de2c-4176-9291-f93b55203b1a",
+    "projectType": "native",
     "sdkVersion": "3",
     "enableMultiJS": true,
     "targetPlatforms": [
-      "emery",
       "gabbro"
     ],
     "watchapp": {
@@ -37,51 +36,21 @@
       "media": [
         {
           "type": "font",
-          "name": "FONT_BARLOW_17",
-          "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-Regular.ttf",
+          "name": "FONT_BARLOW_SEMIBOLD_16",
+          "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-SemiBold.ttf",
           "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
         },
         {
           "type": "font",
-          "name": "FONT_BARLOW_BOLD_18",
+          "name": "FONT_BARLOW_BOLD_16",
           "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-Bold.ttf",
           "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
         },
         {
           "type": "font",
-          "name": "FONT_ROBOTO_17",
-          "file": "fonts/roboto-condensed/RobotoCondensed-Regular.ttf",
+          "name": "FONT_BARLOW_BOLD_14",
+          "file": "fonts/barlow-semi-condensed/BarlowSemiCondensed-Bold.ttf",
           "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
-        },
-        {
-          "type": "font",
-          "name": "FONT_ROBOTO_BOLD_18",
-          "file": "fonts/roboto-condensed/RobotoCondensed-Bold.ttf",
-          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
-        },
-        {
-          "type": "font",
-          "name": "FONT_ATKINSON_17",
-          "file": "fonts/atkinson-hyperlegible/AtkinsonHyperlegible-Regular.ttf",
-          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
-        },
-        {
-          "type": "font",
-          "name": "FONT_ATKINSON_BOLD_18",
-          "file": "fonts/atkinson-hyperlegible/AtkinsonHyperlegible-Bold.ttf",
-          "characterRegex": "[ -~\\u00a0-\\u017f\\u2026]"
-        },
-        {
-          "type": "font",
-          "name": "FONT_PIXEL_8",
-          "file": "fonts/silkscreen/Silkscreen-Regular.ttf",
-          "characterRegex": "[ -~]"
-        },
-        {
-          "type": "font",
-          "name": "FONT_PIXEL_10",
-          "file": "fonts/silkscreen/Silkscreen-Regular.ttf",
-          "characterRegex": "[ -~]"
         },
         {
           "type": "font",
@@ -97,7 +66,7 @@
         },
         {
           "type": "font",
-          "name": "FONT_PIXEL_26",
+          "name": "FONT_PIXEL_32",
           "file": "fonts/silkscreen/Silkscreen-Regular.ttf",
           "characterRegex": "[ -~]"
         }
