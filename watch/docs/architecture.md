@@ -173,7 +173,7 @@ What the spike ([report](spike-alloy-or-c.md)) showed for each question asked be
 - **Local time when I travel:** not tested. The habit date
   ([0005](../../docs/decisions/0005-day-boundary-on-the-client.md)) comes from the watch's
   `localtime`; with the emulator's clock moved past 04:00 the day changed as it should. The
-  `HZ1 day` log line shows both.
+  `HZ1 day` log line, in a timing build (see Measuring frames), shows both.
 - **Smooth drawing:** yes, in C. On the real watch a frame takes 16 ms to draw and comes every
   34 ms (medians).
 - **Font for the names:** Gothic 18 Bold, a system font: the most readable on the real screen.
