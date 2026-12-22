@@ -29,7 +29,7 @@ var RETRY_MS = 1000;
 
 // values: Clay's getSettings(response, false), {"Name[0]": {value: "Read"}, ...}.
 // keys: the build's message_keys, {Name: 10000, Color: 10008, ...}.
-// Returns {10000: "Read", ..., 10024: 1}. Never sets Reset or Probe (test hooks only).
+// Returns {10000: "Read", ..., 10024: 1}. Never sets 10025 or 10026 (retired).
 // A slot is all or nothing: without its Name[i] its three keys are left out, so the watch
 // keeps the slot as it is.
 function toMessage(values, keys) {

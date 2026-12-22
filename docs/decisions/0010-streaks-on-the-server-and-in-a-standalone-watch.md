@@ -1,6 +1,6 @@
 # 0010: Resource and view endpoints; streaks also in a standalone watch app
 
-- Status: accepted
+- Status: superseded by 0013
 - Date: 2026-12-18
 - Supersedes: [0007](0007-resource-and-view-endpoints.md)
 

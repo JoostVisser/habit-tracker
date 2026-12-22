@@ -19,7 +19,7 @@ showed no animation at all and felt much more sluggish.
 ## Numbers
 
 All from press sequence S1 (26 tweens, 8 cut short by the next press; see
-[Spike measurement](architecture.md#spike-measurement)). On the emulator the two are close; the
+[Measuring frames](architecture.md#measuring-frames)). On the emulator the two are close; the
 real watch separates them.
 
 | | C, emulator | Alloy, emulator | C, real watch | Alloy, real watch |
