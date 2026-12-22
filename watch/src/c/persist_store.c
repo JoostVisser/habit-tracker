@@ -11,6 +11,8 @@
 // What a save still has to write or delete: a bit per slot, and meta.
 static uint16_t s_unsaved;
 static bool s_meta_unsaved;
+// The slots of the spike's habits whose read failed at this start.
+static uint16_t s_failed_reads;
 
 static Header read_meta(void);
 static uint16_t read_habits(Store *store);
@@ -23,18 +25,20 @@ bool persist_load(Store *store, int32_t today) {
   memset(store, 0, sizeof(*store));
   s_unsaved = 0;
   s_meta_unsaved = false;
+  s_failed_reads = 0;
   uint16_t stored = read_habits(store);
   if (persist_exists(KEY_META)) {
     store->header = read_meta();
     return true;
   }
   if (stored || persist_v1_exists()) {
-    s_unsaved = persist_v1_load(store, (uint16_t)~stored, today);
+    s_unsaved = persist_v1_load(store, (uint16_t)~stored, today, &s_failed_reads);
   } else {
     store_seed(store, today);
     s_unsaved = store->mask;
   }
-  return persist_save_meta(store); // the habits first
+  s_meta_unsaved = true;
+  return save_unsaved(store);
 }
 
 // The slots that have a record, readable or not.
@@ -68,17 +72,19 @@ bool persist_save(const Store *store, uint16_t slots) {
 
 bool persist_save_meta(const Store *store) {
   s_meta_unsaved = true;
-  return save_unsaved(store);
+  return save_unsaved(store) && !s_meta_unsaved;
 }
 
 // Meta comes last: until it is there, a start takes the habits without a record from the spike's.
+// So it also waits while the read of one of those failed, for the next start to try again.
 static bool save_unsaved(const Store *store) {
   for (int i = 0; i < SLOTS; i++) {
     uint16_t bit = (uint16_t)(1u << i);
     if ((s_unsaved & bit) && save_slot(store, i)) s_unsaved &= (uint16_t)~bit;
   }
   if (s_unsaved) return false;
-  if (s_meta_unsaved) s_meta_unsaved = !write_meta(store);
+  if (!s_meta_unsaved || (s_failed_reads & store->unreadable)) return true;
+  s_meta_unsaved = !write_meta(store);
   return !s_meta_unsaved;
 }
 

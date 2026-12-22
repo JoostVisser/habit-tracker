@@ -13,5 +13,6 @@
 
 bool persist_v1_exists(void);
 // Adds its habits to the slots whose bit is set in `slots`, and returns the slots it filled. A
-// habit that can't be read whole gets its `unreadable` bit instead.
-uint16_t persist_v1_load(Store *store, uint16_t slots, int32_t today);
+// habit that can't be read whole gets its `unreadable` bit instead, and its bit in `failed_reads`
+// when a read failed, which can go well the next time.
+uint16_t persist_v1_load(Store *store, uint16_t slots, int32_t today, uint16_t *failed_reads);

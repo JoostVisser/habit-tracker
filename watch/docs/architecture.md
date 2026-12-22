@@ -317,14 +317,16 @@ stays until the habit is removed on the settings page. A meta that can't be read
 choosing a header writes it again. An unknown colour is drawn grey, and a max level outside 1–2 is
 clamped.
 
-**The first start** is one without meta. It writes the habits first and meta last, so a start that
-was cut off runs again and finds the same habits:
+**The first start** is one without meta. It writes the habits first and meta last, so an
+upgrade that was cut off runs again and finds the same habits:
 
 1. A slot with a record keeps it.
 2. The other slots come from the records of the spike's build (keys 1, 10–17 and 20–27), which are
    only read: that build still finds its own data. A habit damaged there is left out, with the
-   notice at this start only.
-3. The sample habits come only when neither build stored anything.
+   notice at this start only. When the read itself failed, meta is not written, so every start
+   tries again until it goes well or the habit is removed.
+3. The sample habits come only when neither build stored anything. A first launch cut off
+   halfway leaves only some of them.
 
 If meta gets lost later, this runs again: no habit is lost, but one of the spike's that was
 removed since can come back.

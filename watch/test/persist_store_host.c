@@ -22,12 +22,14 @@ static int s_writes_left = NO_LIMIT; // then storage is cut off, as when the app
 
 static const char *const NAMES[] = {"Read", "Meditate", "Stretch", "Journal", "No social media", "Water"};
 
+static bool may_write(uint32_t key);
 static void check_format(void);
 static void check_upgrade(void);
 static void check_upgrade_cut_off(void);
 static void check_upgrade_with_failing_write(void);
 static void check_upgrade_later(void);
 static void check_damaged_spike_records(void);
+static void check_failed_spike_read(void);
 static void check_days_away(void);
 static void check_wrong_clock(void);
 static void check_long_streak(void);
@@ -43,6 +45,7 @@ int main(void) {
   check_upgrade_with_failing_write();
   check_upgrade_later();
   check_damaged_spike_records();
+  check_failed_spike_read();
   check_days_away();
   check_wrong_clock();
   check_long_streak();
@@ -65,13 +68,6 @@ int persist_read_data(uint32_t key, void *buffer, size_t size) {
   return (int)count;
 }
 
-static bool may_write(uint32_t key) {
-  if ((int)key == s_failing_write || s_writes_left == 0) return false;
-  if (s_writes_left > 0) s_writes_left--;
-  s_writes++;
-  return true;
-}
-
 int persist_write_data(uint32_t key, const void *data, size_t size) {
   if (!may_write(key)) return -6;
   memcpy(s_keys[key].bytes, data, size);
@@ -84,6 +80,13 @@ int32_t persist_delete(uint32_t key) {
   if (!may_write(key)) return -6;
   s_keys[key].size = 0;
   return 1;
+}
+
+static bool may_write(uint32_t key) {
+  if ((int)key == s_failing_write || s_writes_left == 0) return false;
+  if (s_writes_left > 0) s_writes_left--;
+  s_writes++;
+  return true;
 }
 
 static void put(uint32_t key, const void *bytes, int size) {
@@ -296,6 +299,41 @@ static void check_damaged_spike_records(void) {
   put(1, (const uint8_t[]){1, 0, 0x45, 0x51, 0, 0, 0, 0}, 8);
   CHECK(persist_load(&store, TODAY));
   CHECK_INT(store.mask, 0);
+}
+
+// A read that fails once doesn't cost the habit: the next start tries again.
+static void check_failed_spike_read(void) {
+  static Store store;
+  for (int key = 12; key <= 22; key += 10) {
+    empty_storage();
+    put_spike_records();
+    s_failing_read = key;
+    CHECK(persist_load(&store, TODAY));
+    CHECK_INT(store.unreadable, 4);
+    CHECK(persist_save(&store, 1)); // a Select in between
+    s_failing_read = -1;
+    CHECK(persist_load(&store, TODAY));
+    check_spike_habits(&store, 0x3f);
+    CHECK_INT(store.unreadable, 0);
+    CHECK(persist_exists(2));
+  }
+
+  // It keeps failing: removing the habit on the page completes the upgrade.
+  empty_storage();
+  put_spike_records();
+  s_failing_read = 12;
+  persist_load(&store, TODAY);
+  persist_load(&store, TODAY);
+  CHECK_INT(store.unreadable, 4);
+  store.header = HEADER_DATE;
+  CHECK(!persist_save_meta(&store)); // the header has to wait too
+  SettingsMessage message = {.has_format = true, .format = 1};
+  message.slots[2].name = "";
+  CHECK(persist_save(&store, settings_apply(&store, &message, TODAY).touched));
+  CHECK(persist_load(&store, TODAY));
+  check_spike_habits(&store, 0x3b);
+  CHECK_INT(store.unreadable, 0);
+  CHECK_INT(store.header, HEADER_DATE);
 }
 
 static void check_days_away(void) {

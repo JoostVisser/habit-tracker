@@ -11,7 +11,8 @@
 
 static bool read_meta(int32_t *anchor, uint16_t *mask);
 static uint16_t stored_habits(void);
-static bool read_habit(Habit *habit, int slot);
+static bool read_habit(Habit *habit, int slot, bool *failed);
+static int read_key(uint32_t key, void *buffer, size_t size, bool *failed);
 static bool decode_head(Habit *habit, const uint8_t *in, int size);
 static uint16_t get_u16(const uint8_t *in);
 
@@ -19,7 +20,7 @@ bool persist_v1_exists(void) {
   return persist_exists(KEY_META) || stored_habits();
 }
 
-uint16_t persist_v1_load(Store *store, uint16_t slots, int32_t today) {
+uint16_t persist_v1_load(Store *store, uint16_t slots, int32_t today, uint16_t *failed_reads) {
   int32_t anchor;
   uint16_t mask;
   if (!read_meta(&anchor, &mask)) {
@@ -33,8 +34,10 @@ uint16_t persist_v1_load(Store *store, uint16_t slots, int32_t today) {
     if (!(slots & mask & bit)) continue;
     Habit habit;
     memset(&habit, 0, sizeof(habit));
-    if (!read_habit(&habit, i)) {
+    bool failed = false;
+    if (!read_habit(&habit, i, &failed)) {
       store->unreadable |= bit;
+      if (failed) *failed_reads |= bit;
       continue;
     }
     habit.anchor = anchor;
@@ -62,14 +65,21 @@ static uint16_t stored_habits(void) {
   return slots;
 }
 
-static bool read_habit(Habit *habit, int slot) {
+static bool read_habit(Habit *habit, int slot, bool *failed) {
   uint8_t head[V1_HEAD_BYTES + NAME_BYTES + 1];
-  int size = persist_read_data(KEY_HABIT + slot, head, sizeof(head));
+  int size = read_key(KEY_HABIT + (uint32_t)slot, head, sizeof(head), failed);
   if (!decode_head(habit, head, size)) return false;
   uint8_t days[DAYS_BYTES + 1];
-  if (persist_read_data(KEY_DAYS + slot, days, sizeof(days)) != DAYS_BYTES) return false;
+  size = read_key(KEY_DAYS + (uint32_t)slot, days, sizeof(days), failed);
+  if (size != DAYS_BYTES) return false;
   memcpy(habit->days, days, DAYS_BYTES);
   return true;
+}
+
+static int read_key(uint32_t key, void *buffer, size_t size, bool *failed) {
+  int read = persist_read_data(key, buffer, size);
+  if (read < 0 && persist_exists(key)) *failed = true;
+  return read;
 }
 
 static bool decode_head(Habit *habit, const uint8_t *in, int size) {
