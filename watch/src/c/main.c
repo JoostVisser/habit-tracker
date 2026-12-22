@@ -30,7 +30,7 @@ static Layer *s_list;
 static Store s_store;
 static Overview s_overview;
 static int32_t s_today;
-static bool s_stored; // storage holds what the screen shows
+static bool s_stored; // storage holds the habits the screen shows
 
 static int s_selected;
 static Layout s_from; // equal to s_to unless a tween runs
