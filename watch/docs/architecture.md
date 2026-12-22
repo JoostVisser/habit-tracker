@@ -43,8 +43,7 @@ Underneath are ten fixed slots, in the watch's order; the page hides the empty o
   empty on the watch too. The phone tracks the second in its localStorage
   (`habitz-used-slots`): a slot counts as used from the first send that names it, and as empty
   once the watch acknowledges a save without it. When only
-  removed slots are left, the page says to save first. Three cases the phone can't see, until
-  the next acknowledged save:
+  removed slots are left, the page says to save first. Four cases the phone can't see:
   - The watch's storage is gone and it starts over: a slot the phone knows as empty holds a
     sample habit again. Save doesn't remove it; adding a habit in its place and removing that
     does.
@@ -53,7 +52,10 @@ Underneath are ten fixed slots, in the watch's order; the page hides the empty o
     the sample names, with their days kept, and sets the header to dots; it leaves 7 to 10
     alone. A habit added there inherits the history of one the watch still holds.
   - An older version's page, with eight slots, was saved in between: the ninth and tenth habit stay
-    on the watch, but this page no longer shows them.
+    on the watch, but this page no longer shows them, and a habit added there inherits their history.
+  - The upgrade from the spike's build is still waiting for a habit it couldn't read (see
+    [Storage](#storage)): a habit removed meanwhile comes back at the next start, unseen by the page.
+    As in the first case, only adding a habit in its place and removing that takes it away.
 - **An emptied name removes nothing:** the habit keeps its old name, and a new habit without a
   name is not added.
 

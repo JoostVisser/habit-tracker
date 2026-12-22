@@ -719,4 +719,17 @@ static void check_ten_after_restart(void) {
   CHECK_INT(read.mask, 0x3ff);
   CHECK_INT(read.header, HEADER_DATE);
   CHECK(memcmp(&read, &store, sizeof(store)) == 0);
+
+  // Saving the same settings again changes nothing, but writes what failed the first time.
+  s_failing_write = 2;
+  store.header = HEADER_DOTS;
+  CHECK(!persist_save_meta(&store));
+  CHECK(!persist_save(&store, 0));
+  s_failing_write = -1;
+  CHECK(persist_save(&store, 0));
+  s_writes = 0;
+  CHECK(persist_save(&store, 0));
+  CHECK_INT(s_writes, 0);
+  CHECK_INT(persist_load(&read, TODAY), LOADED);
+  CHECK_INT(read.header, HEADER_DOTS);
 }

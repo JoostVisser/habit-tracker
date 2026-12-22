@@ -259,8 +259,10 @@ static void on_message(DictionaryIterator *message, void *context) {
     return;
   }
   end_tween(true);
-  check_saved(persist_save(&s_store, result.touched)); // also what an earlier save couldn't write
-  if (result.header_changed) check_saved(persist_save_meta(&s_store));
+  // Each also tries again what an earlier save couldn't write, so the last one tells.
+  bool saved = persist_save(&s_store, result.touched);
+  if (result.header_changed) saved = persist_save_meta(&s_store);
+  check_saved(saved);
   rebuild();
   APP_LOG(APP_LOG_LEVEL_INFO, "HZ1 settings applied added=%d removed=%d changed=%d", result.added,
           result.removed, result.changed);
