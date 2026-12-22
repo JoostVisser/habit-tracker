@@ -107,13 +107,13 @@ The three looks, taken by `take-tuning` and put on one sheet by `contact-sheet`:
 - Barlow Bold 14 is 11 px high where Gothic 14 Bold is 9. In the Barlow look the date stands 1 px
   lower, which leaves 1 px less than Gothic both under the title and above the first row; the day
   letters and the bar stand 1 px lower too, 2 px clear of today's marker and of each other.
-- Halfway through a tween the streak's descenders touch today's marker for a few frames, in every
-  look; with Gothic 18 more than with 14.
+- Halfway through a tween the streak's descenders touch today's marker for a few frames, as
+  the Gothic 18 shots show.
 - The empty list's hint and "Not saved" are still Silkscreen 12, and the overlay's own line Gothic
-  18 Bold, in both looks.
+  18 Bold, in every look.
 - Meta's second byte holds the look version, now 7. A look stored by an earlier build is dropped for
   the defaults; the habits and check-ins stay (host test).
-- The two shots of a long name beside a long streak come from a throwaway build with a year of
+- The three shots of a long name beside a long streak come from a throwaway build with a year of
   check-ins for the third habit.
 - S1 on the emulator, the default look, this round beside the one before (Date header): gap 34 / 36
   ms and 34 / 37, draw 1 / 3 ms and 3 / 6, nothing dropped in either; heap low 107,244 B (98.5 % of

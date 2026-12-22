@@ -233,6 +233,8 @@ static void check_staying_dots(const uint8_t *look) {
       CHECK(f.rows[first].top >= 46); // whole, not cut
       CHECK(f.rows[first].top - (f.header_dots[0].top + 12) >= 10);
       CHECK_INT(f.hidden_above, first - 1); // NO_ROW is -1
+      // A hidden row goes no further than just out of sight, so a tween slides it at the list's pace.
+      if (count == 5 && selected == 4) CHECK_INT(f.rows[0].bottom, 46);
       if (count >= 5 && selected == count - 1) {
         CHECK_INT(selected - first, 3); // three closed rows above the last habit
         CHECK_INT(f.rows[selected].bottom, SAFE_BOTTOM);

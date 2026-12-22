@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 // Stored with the values. Raise it when they change meaning: a look stored under another version
-// is dropped for the default one. Earlier builds wrote 0 to 5 in its place.
+// is dropped for the default one. Earlier builds wrote 0 to 6 in its place.
 #define LOOK_VERSION 7
 
 typedef enum { LOOK_HEADER, LOOK_FONTS, LOOK_OPTIONS } LookOption;
