@@ -3,11 +3,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const page = require('../src/pkjs/habits-page');
-const { SEED, toMessage } = require('../src/pkjs/settings');
+const { SEED, toMessage, escapeName } = require('../src/pkjs/settings');
+const { messageKeys } = require('../package.json').pebble;
 
 const createHabitSlots = new Function(`return ${page.createHabitSlots.toString()}`)();
 const SEED_NAMES = SEED.map((habit) => habit.name);
-const EIGHT = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+const TEN = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
 
 test('only slots with a habit show, each headed by its name', () => {
   const slots = open(SEED_NAMES);
@@ -19,12 +20,13 @@ test('only slots with a habit show, each headed by its name', () => {
   assert.equal(slots.heading(6, ''), 'New habit');
 });
 
-test('Add shows an empty slot below the last habit, up to eight', () => {
+test('Add shows an empty slot below the last habit, up to ten', () => {
   const slots = open(SEED_NAMES);
   assert.equal(slots.addState(), 'add');
-  assert.equal(slots.add(), 6);
-  assert.equal(slots.addState(), 'add');
-  assert.equal(slots.add(), 7);
+  for (const slot of [6, 7, 8, 9]) {
+    assert.equal(slots.addState(), 'add');
+    assert.equal(slots.add(), slot);
+  }
   assert.equal(slots.addState(), 'full');
   assert.equal(slots.add(), -1);
 });
@@ -43,26 +45,26 @@ test('Remove hides the habit and saves its slot empty, whatever its field holds'
 });
 
 test('Add never takes a slot removed on this page: that would inherit its history', () => {
-  const slots = open(EIGHT);
+  const slots = open(TEN);
   slots.remove(2);
   assert.equal(slots.addState(), 'saveFirst');
   assert.equal(slots.add(), -1);
 
   const seeded = open(SEED_NAMES);
   seeded.remove(5);
-  assert.deepEqual([seeded.add(), seeded.add(), seeded.add()], [6, 7, -1]);
+  assert.deepEqual([6, 7, 8, 9, 5].map(() => seeded.add()), [6, 7, 8, 9, -1]);
   assert.equal(seeded.addState(), 'saveFirst');
 });
 
 test('Add never takes a slot whose removal has not reached the watch', () => {
   const names = ['', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
-  const used = EIGHT.map(() => true);
+  const used = TEN.map(() => true);
   assert.equal(createHabitSlots(names, used).addState(), 'saveFirst');
   assert.equal(open(names).add(), 0); // acknowledged: free again
 });
 
 test('a saved habit has a history even when its slot is not marked as used', () => {
-  const slots = createHabitSlots(EIGHT, EIGHT.map(() => false));
+  const slots = createHabitSlots(TEN, TEN.map(() => false));
   slots.remove(6);
   assert.equal(slots.addState(), 'saveFirst');
 });
@@ -79,9 +81,9 @@ test('a new habit removed again leaves its slot free', () => {
 test('an emptied name keeps the old one; a new habit without a name is not added', () => {
   const slots = open(SEED_NAMES);
   slots.add();
-  const typed = ['', '  ', 'Yoga', 'Journal', 'No social media', 'Water', ' ', ''];
+  const typed = ['', '  ', 'Yoga', 'Journal', 'No social media', 'Water', ' ', '', '', ''];
   assert.deepEqual(slots.namesToSave(typed),
-    ['Read', 'Meditate', 'Yoga', 'Journal', 'No social media', 'Water', '', '']);
+    ['Read', 'Meditate', 'Yoga', 'Journal', 'No social media', 'Water', '', '', '', '']);
 });
 
 test('two habits removed and two added in one save all reach the message', () => {
@@ -90,11 +92,11 @@ test('two habits removed and two added in one save all reach the message', () =>
   slots.remove(3);
   slots.add();
   slots.add();
-  const names = slots.namesToSave([...SEED_NAMES.slice(0, 6), 'Swim', 'Draw']);
+  const names = slots.namesToSave([...SEED_NAMES.slice(0, 6), 'Swim', 'Draw', '', '']);
 
   const values = Object.fromEntries(names.map((value, i) => [`Name[${i}]`, { value }]));
-  const msg = toMessage(values, { Name: 0, Color: 8, MaxLevel: 16, Format: 24 });
-  assert.deepEqual(names.map((_, i) => msg[i]),
+  const msg = toMessage(values, messageKeys, SEED_NAMES.map((name) => name !== ''));
+  assert.deepEqual(names.slice(0, 8).map((_, i) => msg[messageKeys.Name + i]),
     ['', 'Meditate', 'Stretch', '', 'No social media', 'Water', 'Swim', 'Draw']);
 
   assert.deepEqual(shown(open(names)), [1, 2, 4, 5, 6, 7]); // reopened
@@ -129,16 +131,26 @@ test('page: submit writes the names to save into the fields before Clay reads th
   assert.equal(env.items['Name[0]'].get(), 'Read'); // nothing changes until Save
   env.submit();
   assert.deepEqual(SEED_NAMES.map((_, i) => env.items[`Name[${i}]`].get()),
-    ['', 'Meditate', 'Stretch', 'Journal', 'No social media', 'Water', 'Swim', '']);
+    ['', 'Meditate', 'Stretch', 'Journal', 'No social media', 'Water', 'Swim', '', '', '']);
 });
 
-test('page: Add gives way to a line at eight habits', () => {
-  const env = fakePage(SEED_NAMES);
+test('page: a ninth and a tenth habit can be added, then Add gives way to a line', () => {
+  const env = fakePage(TEN.map((name, i) => (i < 8 ? name : '')));
   assert.deepEqual([env.items.AddHabit.hidden, env.items.AddNote.hidden], [false, true]);
   env.tap('AddHabit');
   env.tap('AddHabit');
   assert.deepEqual([env.items.AddHabit.hidden, env.items.AddNote.hidden], [true, false]);
-  assert.equal(env.items.AddNote.get(), 'Eight habits is the most.');
+  assert.deepEqual([env.isHidden(8), env.isHidden(9)], [false, false]);
+  assert.equal(env.items.AddNote.get(), 'Ten habits is the most.');
+});
+
+test('page: an escaped name shows and is saved as it was typed', () => {
+  const names = ["a$'b", 'a$$b', '$$META$$', '</script>x', 'Read', '100%', '$100%', ''];
+  const env = fakePage(names.map(escapeName));
+  assert.deepEqual(names.map((_, i) => env.items[`Name[${i}]`].get()), names);
+  assert.equal(env.heading(0), "a$'b");
+  env.submit();
+  assert.deepEqual(names.map((_, i) => env.items[`Name[${i}]`].get()), names);
 });
 
 test('the sources copied into the page survive Clay\'s String.replace', () => {
@@ -227,5 +239,5 @@ function fakeElement(parentNode) {
 }
 
 function shown(slots) {
-  return EIGHT.map((_, i) => i).filter(slots.isShown);
+  return TEN.map((_, i) => i).filter(slots.isShown);
 }

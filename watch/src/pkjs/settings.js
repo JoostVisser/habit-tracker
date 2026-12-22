@@ -5,7 +5,7 @@
 // The hue names of ADR 0008, in its order.
 var PALETTE = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'];
 
-// The eight slots on first launch: the design canvas's sample habits, then two empty slots.
+// The slots on first launch: the design canvas's sample habits, then the empty ones.
 var SEED = [
   { name: 'Read', color: 'purple', maxLevel: 2 },
   { name: 'Meditate', color: 'teal', maxLevel: 2 },
@@ -14,10 +14,13 @@ var SEED = [
   { name: 'No social media', color: 'pink', maxLevel: 1 },
   { name: 'Water', color: 'yellow', maxLevel: 1 },
   { name: '', color: 'red', maxLevel: 1 },
-  { name: '', color: 'green', maxLevel: 1 }
+  { name: '', color: 'green', maxLevel: 1 },
+  { name: '', color: 'purple', maxLevel: 1 },
+  { name: '', color: 'teal', maxLevel: 1 }
 ];
 
 var SLOTS = SEED.length;
+var SLOTS_FIRST = 8; // what the first versions had: the later slots' message keys came after
 var NAME_MAX = 24; // characters, on the page and in the message
 var NAME_MAX_BYTES = 48; // UTF-8, as the watch stores it
 var FORMAT = 1;
@@ -28,28 +31,33 @@ var TRIES = 3;
 var RETRY_MS = 1000;
 
 // values: Clay's getSettings(response, false), {"Name[0]": {value: "Read"}, ...}.
-// keys: the build's message_keys, {Name: 10000, Color: 10008, ...}.
+// keys: the build's message_keys, {Name: 10000, Color: 10008, ...}. used: usedSlots.
 // Returns {10000: "Read", ..., 10024: 1}. Never sets 10025 or 10026 (retired).
 // A slot is all or nothing: without its Name[i] its three keys are left out, so the watch
-// keeps the slot as it is.
-function toMessage(values, keys) {
+// keeps the slot as it is. So is an empty slot that isn't in use as far as the phone knows: "" would
+// delete a habit there that the page didn't show.
+function toMessage(values, keys, used) {
   var msg = {};
   for (var i = 0; i < SLOTS; i++) {
     var name = valueOf(values, 'Name[' + i + ']');
     if (name === undefined) continue;
-    msg[keys.Name + i] = cleanName(name);
-    msg[keys.Color + i] = cleanColor(valueOf(values, 'Color[' + i + ']'), SEED[i].color);
-    msg[keys.MaxLevel + i] = cleanMaxLevel(valueOf(values, 'MaxLevel[' + i + ']'));
+    name = cleanName(name);
+    if (name === '' && !used[i]) continue;
+    msg[slotKey(keys, 'Name', i)] = name;
+    msg[slotKey(keys, 'Color', i)] = cleanColor(valueOf(values, 'Color[' + i + ']'), SEED[i].color);
+    msg[slotKey(keys, 'MaxLevel', i)] = cleanMaxLevel(valueOf(values, 'MaxLevel[' + i + ']'));
   }
+  var header = String(valueOf(values, 'Header'));
+  if (header === '0' || header === '1') msg[keys.Header] = Number(header);
   msg[keys.Format] = FORMAT;
   return msg;
 }
 
 // The message for a webviewclosed response, or null when the page was closed without saving.
 // getSettings: clay.getSettings bound to the Clay instance.
-function messageFromResponse(response, getSettings, keys) {
+function messageFromResponse(response, getSettings, keys, used) {
   if (!response) return null;
-  return toMessage(getSettings(response, false), keys);
+  return toMessage(getSettings(response, false), keys, used);
 }
 
 // The names as sent, {"Name[0]": "Read", ...}, for clay.setSettings: Clay stores them as typed,
@@ -57,23 +65,50 @@ function messageFromResponse(response, getSettings, keys) {
 function sentNames(msg, keys) {
   var names = {};
   for (var i = 0; i < SLOTS; i++) {
-    if (keys.Name + i in msg) names['Name[' + i + ']'] = msg[keys.Name + i];
+    var key = slotKey(keys, 'Name', i);
+    if (key in msg) names['Name[' + i + ']'] = msg[key];
   }
   return names;
 }
 
+// Clay pastes its stored values into the page's script with String.replace, so a "$" or "<" in a
+// name can break the page or come back changed. These are the stored names that hold one,
+// {"Name[1]": "a$b", ...}.
+function oddNames(storage) {
+  var stored;
+  try {
+    stored = JSON.parse(storage.getItem(CLAY_KEY)) || {};
+  } catch (e) {
+    return {}; // Clay doesn't read it either
+  }
+  var names = {};
+  for (var i = 0; i < SLOTS; i++) {
+    var key = 'Name[' + i + ']';
+    if (/[$<]/.test(stored[key])) names[key] = stored[key];
+  }
+  return names;
+}
+
+// A name that can go through that; the page undoes it (habits-page.js, unescapeName).
+function escapeName(name) {
+  return /[$<]/.test(name) ? '\u0001' + name.replace(/[$<%]/g, encodeURIComponent) : name;
+}
+
 // Per slot, whether the watch may hold a habit there: it was named in the last save the watch
 // acknowledged, or in one sent since. Before any save the watch has the seed habits; after a
-// save without a record (an older build made it), any slot may be used.
+// save without a record (an older build made it), any slot that build had may be used. A shorter
+// record is an older build's too: the slots it lacks were never used.
 function usedSlots(storage) {
   try {
     var used = JSON.parse(storage.getItem(USED_KEY));
-    if (Array.isArray(used) && used.length === SLOTS) return used;
+    if (Array.isArray(used)) return SEED.map(function (habit, i) { return used[i] === true; });
   } catch (e) {
     // Unreadable: as if never stored.
   }
   var saved = storage.getItem(CLAY_KEY) !== null;
-  return SEED.map(function (habit) { return saved || habit.name !== ''; });
+  return SEED.map(function (habit, i) {
+    return habit.name !== '' || (saved && i < SLOTS_FIRST);
+  });
 }
 
 // Stores what usedSlots says now, for when Clay's storage no longer tells.
@@ -132,7 +167,7 @@ function createSender(deps) {
   // in msg is free only once the watch acknowledged it.
   function storeUsedSlots(msg, acknowledged) {
     var used = usedSlots(deps.storage).map(function (wasUsed, i) {
-      var name = msg[deps.keys.Name + i];
+      var name = msg[slotKey(deps.keys, 'Name', i)];
       if (name === undefined) return wasUsed;
       return name !== '' || (wasUsed && !acknowledged);
     });
@@ -140,6 +175,11 @@ function createSender(deps) {
   }
 
   return { save: save, resendPending: resendPending };
+}
+
+// The number of a slot's message key; name: 'Name', 'Color' or 'MaxLevel'.
+function slotKey(keys, name, slot) {
+  return slot < SLOTS_FIRST ? keys[name] + slot : keys[name + 'More'] + slot - SLOTS_FIRST;
 }
 
 function valueOf(values, key) {
@@ -184,6 +224,8 @@ module.exports = {
   toMessage: toMessage,
   messageFromResponse: messageFromResponse,
   sentNames: sentNames,
+  oddNames: oddNames,
+  escapeName: escapeName,
   usedSlots: usedSlots,
   keepUsedSlots: keepUsedSlots,
   createSender: createSender

@@ -29,15 +29,29 @@ Pebble.addEventListener('showConfiguration', function () {
     createHabitSlots: page.createHabitSlots,
     usedSlots: settings.usedSlots(localStorage)
   };
-  Pebble.openURL(clay.generateUrl());
+  Pebble.openURL(pageUrl());
 });
+
+// Clay reads its stored values while it makes the page: the names are escaped only for that moment.
+function pageUrl() {
+  var names = settings.oddNames(localStorage);
+  var odd = Object.keys(names);
+  if (odd.length === 0) return clay.generateUrl();
+  var escaped = {};
+  odd.forEach(function (key) { escaped[key] = settings.escapeName(names[key]); });
+  clay.setSettings(escaped);
+  var url = clay.generateUrl();
+  clay.setSettings(names);
+  return url;
+}
 
 Pebble.addEventListener('webviewclosed', function (e) {
   // Before getSettings and setSettings write Clay's storage: with no record of the used slots,
   // usedSlots takes that for an older build's save.
   settings.keepUsedSlots(localStorage);
+  var used = settings.usedSlots(localStorage);
   var getSettings = clay.getSettings.bind(clay);
-  var msg = settings.messageFromResponse(e && e.response, getSettings, keys);
+  var msg = settings.messageFromResponse(e && e.response, getSettings, keys, used);
   if (!msg) return;
   clay.setSettings(settings.sentNames(msg, keys));
   sender.save(msg);
