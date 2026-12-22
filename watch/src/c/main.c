@@ -14,6 +14,7 @@
 #define TWEEN_MS 250
 #endif
 #define FRAME_MS 33
+#define HOLD_STEP_MS 150 // a held button; the firmware waits 400 ms before the first repeat
 #define NOTICE_MS 3000
 #define INBOX_BYTES 1024 // a full settings message is about 660 B
 #define OUTBOX_BYTES 64  // nothing is sent
@@ -118,10 +119,11 @@ static int32_t local_habit_day(void) {
   return habit_day(local->tm_year + 1900, local->tm_mon + 1, local->tm_mday, local->tm_hour);
 }
 
-// The buttons act on the press itself: a long click on one would delay it to the release.
+// The buttons act on the press itself: a long click on one would delay it to the release. Holding
+// Up or Down keeps scrolling, until the end of the list.
 static void configure_buttons(void *context) {
-  window_single_click_subscribe(BUTTON_ID_UP, on_button);
-  window_single_click_subscribe(BUTTON_ID_DOWN, on_button);
+  window_single_repeating_click_subscribe(BUTTON_ID_UP, HOLD_STEP_MS, on_button);
+  window_single_repeating_click_subscribe(BUTTON_ID_DOWN, HOLD_STEP_MS, on_button);
   window_single_click_subscribe(BUTTON_ID_SELECT, on_button);
 }
 
