@@ -101,5 +101,7 @@ In both: the emulator's clock jumps by about a second, so the times are differen
 - One demo run of the C app on the emulator had frame gaps of about 333 ms for its whole 25 s. The
   cause is unknown. Later emulator runs and the real-watch run didn't show it.
 - A crash halfway through the 04:00 rollover can count a day twice in a streak longer than a year.
+  Ruling it out needs another storage layout: the anchor day in each habit's record, or one record for
+  everything.
 - The C app writes the sample habits over the user's when its main record can't be read.
 - Halfway through a tween, the streak text touches today's marker for a few frames.

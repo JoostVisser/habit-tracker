@@ -284,7 +284,11 @@ from the response instead.
 
 ### Storage
 
-The spike's format, in `persist_*` keys, little-endian; 648 B for six habits:
+This is the spike's format, not the app's: the app replaces it with its own, so that a crash at the
+04:00 rollover can't count a day twice (see the [report](spike-alloy-or-c.md#left-for-the-real-build)).
+Keeping a year of days, with a running count for longer streaks, stays.
+
+The spike's records, in `persist_*` keys, little-endian; 648 B for six habits:
 
 | Key | Record | Bytes | Holds |
 |---|---|---|---|
