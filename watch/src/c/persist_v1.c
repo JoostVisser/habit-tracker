@@ -9,52 +9,46 @@
 #define V1_META_BYTES 8
 #define V1_HEAD_BYTES 7
 
-static bool read_meta(int32_t *anchor, uint16_t *mask);
 static uint16_t stored_habits(void);
 static bool read_habit(Habit *habit, int slot, bool *failed);
-static int read_key(uint32_t key, void *buffer, size_t size, bool *failed);
 static bool decode_head(Habit *habit, const uint8_t *in, int size);
 static uint16_t get_u16(const uint8_t *in);
 
-bool persist_v1_exists(void) {
-  return persist_exists(KEY_META) || stored_habits();
+V1Meta persist_v1_meta(int32_t today) {
+  uint8_t bytes[V1_META_BYTES + 1];
+  int size = persist_read_data(KEY_META, bytes, sizeof(bytes));
+  if (size == V1_META_BYTES && bytes[0] == 1) {
+    return (V1Meta){.state = V1_STORED, .anchor = get_u16(bytes + 2), .mask = bytes[4]};
+  }
+  // A day's place doesn't depend on the anchor, and this data is far younger than the window.
+  V1Meta meta = {.state = V1_STORED, .anchor = today, .mask = stored_habits()};
+  if (size == E_DOES_NOT_EXIST) {
+    if (!meta.mask) meta.state = V1_NONE;
+  } else if (size < 0) {
+    meta.state = V1_FAILED;
+  }
+  return meta;
 }
 
-uint16_t persist_v1_load(Store *store, uint16_t slots, int32_t today, uint16_t *failed_reads) {
-  int32_t anchor;
-  uint16_t mask;
-  if (!read_meta(&anchor, &mask)) {
-    // A day's place doesn't depend on the anchor, and this data is far younger than the window.
-    anchor = today;
-    mask = stored_habits();
-  }
+uint16_t persist_v1_load(Store *store, uint16_t slots, const V1Meta *meta, uint16_t *failed_reads) {
   uint16_t filled = 0;
   for (int i = 0; i < V1_SLOTS; i++) {
     uint16_t bit = (uint16_t)(1u << i);
-    if (!(slots & mask & bit)) continue;
+    if (!(slots & meta->mask & bit)) continue;
     Habit habit;
     memset(&habit, 0, sizeof(habit));
-    bool failed = false;
+    bool failed;
     if (!read_habit(&habit, i, &failed)) {
       store->unreadable |= bit;
       if (failed) *failed_reads |= bit;
       continue;
     }
-    habit.anchor = anchor;
+    habit.anchor = meta->anchor;
     store->habits[i] = habit;
     store->mask |= bit;
     filled |= bit;
   }
   return filled;
-}
-
-static bool read_meta(int32_t *anchor, uint16_t *mask) {
-  uint8_t bytes[V1_META_BYTES + 1];
-  int size = persist_read_data(KEY_META, bytes, sizeof(bytes));
-  if (size != V1_META_BYTES || bytes[0] != 1) return false;
-  *anchor = get_u16(bytes + 2);
-  *mask = bytes[4];
-  return true;
 }
 
 static uint16_t stored_habits(void) {
@@ -67,19 +61,15 @@ static uint16_t stored_habits(void) {
 
 static bool read_habit(Habit *habit, int slot, bool *failed) {
   uint8_t head[V1_HEAD_BYTES + NAME_BYTES + 1];
-  int size = read_key(KEY_HABIT + (uint32_t)slot, head, sizeof(head), failed);
+  int size = persist_read_data(KEY_HABIT + slot, head, sizeof(head));
+  *failed = size < 0;
   if (!decode_head(habit, head, size)) return false;
   uint8_t days[DAYS_BYTES + 1];
-  size = read_key(KEY_DAYS + (uint32_t)slot, days, sizeof(days), failed);
+  size = persist_read_data(KEY_DAYS + slot, days, sizeof(days));
+  *failed = size < 0;
   if (size != DAYS_BYTES) return false;
   memcpy(habit->days, days, DAYS_BYTES);
   return true;
-}
-
-static int read_key(uint32_t key, void *buffer, size_t size, bool *failed) {
-  int read = persist_read_data(key, buffer, size);
-  if (read < 0 && persist_exists(key)) *failed = true;
-  return read;
 }
 
 static bool decode_head(Habit *habit, const uint8_t *in, int size) {

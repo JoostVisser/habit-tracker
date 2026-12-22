@@ -108,8 +108,10 @@ static void deinit(void) {
 }
 
 static void load_store(void) {
-  check_saved(persist_load(&s_store, s_today));
+  LoadResult result = persist_load(&s_store, s_today);
+  check_saved(result != LOAD_NOT_SAVED);
   if (s_store.unreadable) show_unreadable();
+  if (result == LOAD_FAILED) show_notice("Storage can't be read");
 }
 
 static void show_unreadable(void) {

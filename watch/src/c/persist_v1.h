@@ -11,8 +11,17 @@
 
 #include "store.h"
 
-bool persist_v1_exists(void);
+typedef enum { V1_NONE, V1_STORED, V1_FAILED } V1State;
+
+// What its meta says. When that can't be read: every habit there is, with today as the anchor.
+typedef struct {
+  V1State state; // V1_FAILED when the read failed: what it stored isn't known
+  int32_t anchor;
+  uint16_t mask;
+} V1Meta;
+
+V1Meta persist_v1_meta(int32_t today);
 // Adds its habits to the slots whose bit is set in `slots`, and returns the slots it filled. A
 // habit that can't be read whole gets its `unreadable` bit instead, and its bit in `failed_reads`
-// when a read failed, which can go well the next time.
-uint16_t persist_v1_load(Store *store, uint16_t slots, int32_t today, uint16_t *failed_reads);
+// when a read failed or found nothing, which can go well the next time.
+uint16_t persist_v1_load(Store *store, uint16_t slots, const V1Meta *meta, uint16_t *failed_reads);
