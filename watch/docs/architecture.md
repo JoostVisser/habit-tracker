@@ -145,6 +145,7 @@ A normal build logs only these:
 ```
 HZ1 settings applied added=<k> removed=<k> changed=<k> | HZ1 settings ignored format=<v|none>
 HZ1 error store key=<k> code=<n>
+HZ1 error glance code=<n>
 ```
 
 - `n` counts tweens from 1 after each `start`; a Select is a tween of kind `select` with 1 frame.
@@ -283,6 +284,28 @@ As settled on the real watch. Sizes are in screen pixels on the 260×260 round s
 - Up and Down move the selection on the press. Held, they go on after 400 ms (the firmware's delay),
   a row every 150 ms, and stop at the ends of the list.
 - Select steps today's level on the press, once however long it is held.
+- Select also buzzes, so the level can be felt: 60 ms for half, 180 ms for full. Clearing a habit, a
+  level that isn't saved and Quiet Time give no buzz. The firmware ignores a buzz during another
+  one, so each press stops the running one first: after quick presses the last buzz felt is the
+  current level's.
+
+### App menu
+
+Under the app's name the watch's app menu shows how many habits are full today, "3 of 6", and "0 of
+6" from the next 04:00, also when the app isn't opened for days. Half doesn't count, nor does a habit
+that can't be read. Without habits, or when storage doesn't hold what the app showed (a change that
+isn't saved, storage that can't be read), there is no text.
+
+The app sets the text (its app glance) once, on closing: the firmware drops, without telling, a
+second update in the same second. It hands over both texts, the count with an expiry at 04:00.
+
+Known limits:
+
+- After a time zone change, the count goes back to 0 at 04:00 of the old zone, until the app is opened
+  and closed.
+- After the clock is set back, the text stays as it was until the clock passes the last update.
+- After a crash or a forced stop, the old text stays until the next normal close.
+- When the firmware removes the app from its cache, the text goes with it, until the next close.
 
 ## Layout
 
@@ -294,6 +317,7 @@ As settled on the real watch. Sizes are in screen pixels on the 260×260 round s
 | `draw` | Draws a frame: shapes straight into the frame buffer, then the text | no |
 | `layout` | Positions: the layout at rest for a selection, and any frame between two | yes |
 | `overview` | The one shape the screen reads (see below) | yes |
+| `progress` | The buzz for a level and the app menu's texts | yes |
 | `store` | Habits and a year of check-ins, in memory and as stored bytes | yes |
 | `persist_store` | Reads and writes the store's records in the watch's storage | no |
 | `persist_v1` | Reads the records of the spike's build at the first start over them; goes before the store release | no |
