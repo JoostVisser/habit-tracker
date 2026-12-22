@@ -18,6 +18,11 @@ compiler and `unzip`; its first run fetches the npm packages. For a screenshot h
 tween, build with `TWEEN_MS=12000`; end with a plain `pebble build`. The project layout is in
 `README.md`.
 
+CI (`.github/workflows/ci.yml`) runs `just watch test` in the job `watch`, and `just watch build` in
+`watch-build`, which installs the SDK and keeps the built `watch.pbw` with the run for 7 days. A
+compile error turns it red, a compiler warning does not: read the build's output for those. The
+versions, checksums and package date at the top of `watch-build` move together, on an SDK update.
+
 Wrap every pebble command that touches the emulator in `tools/emu-lock` (one session per lock, at
 most 10 minutes; never `--vnc`, `pebble kill` or `pebble wipe`): other spokes share the gabbro
 emulator.

@@ -69,3 +69,52 @@ jobs:
         run: npm ci --ignore-scripts
       # Node and C host tests: the runner has Node and gcc, and no Pebble SDK
       - run: just watch test
+
+  # Compiles the C that `watch` can't: main.c, draw.c and hzlog.c need the Pebble SDK
+  watch-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PEBBLE_TOOL_VERSION: "5.5.0"
+      SDK_VERSION: "4.44"
+      SDK_CORE_SHA256: f9ce98a335edb3a2b172a4432978bb03f7d434818ac87941486cb8e3b8003fd7
+      TOOLCHAIN_SHA256: 052a9e8018dd2e8dc0b0c0fc5dc5f41a23f215af2d9e2739200a82e9cd94e3a4
+      # pebble-tool and the SDK install name their Python and npm packages with open ranges and no
+      # lock file: uv and npm take no release from after this moment. Move it when a version moves.
+      UV_EXCLUDE_NEWER: "2026-12-17T00:00:00Z"
+      npm_config_before: "2026-12-17T00:00:00Z"
+      npm_config_ignore_scripts: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - run: uv tool install rust-just==1.43.0
+      - run: uv tool install "pebble-tool==$PEBBLE_TOOL_VERSION"
+      - name: Install dependencies
+        working-directory: watch
+        run: npm ci --ignore-scripts
+      - name: Download the Pebble SDK
+        run: |
+          mkdir "$RUNNER_TEMP/pebble-sdk"
+          cd "$RUNNER_TEMP/pebble-sdk"
+          for file in sdk-core.tar.gz toolchain-linux-x86_64.tar.gz; do
+            curl --fail --silent --show-error --location --retry 3 --remote-name \
+              "https://sdk.repebble.com/releases/$SDK_VERSION/$file"
+          done
+          sha256sum --check --strict <<EOF
+          $SDK_CORE_SHA256  sdk-core.tar.gz
+          $TOOLCHAIN_SHA256  toolchain-linux-x86_64.tar.gz
+          EOF
+      # Takes the toolchain that stands beside sdk-core.tar.gz, so it downloads neither file again
+      - name: Install the Pebble SDK
+        run: pebble sdk install "$RUNNER_TEMP/pebble-sdk/sdk-core.tar.gz"
+      - run: just watch build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: watch.pbw
+          path: watch/build/watch.pbw
+          retention-days: 7
+          if-no-files-found: error
