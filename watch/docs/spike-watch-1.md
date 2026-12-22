@@ -56,10 +56,12 @@ How to read them:
   It didn't: the free heap at start is the same as on the emulator.
 - Alloy's real-watch run includes three Selects pressed by hand before the sequence. They count in
   the Select median only.
-- The C numbers are from before its look was tuned on the watch. Later builds stayed at a 34 ms
+- The C numbers are from before its look was tuned on the watch (its emulator log is the one at
+  [670cd25](https://github.com/JoostVisser/habit-tracker/blob/670cd25/watch/spike/c/logs/emulator-s1.log);
+  the branch now has a later run). Later builds stayed at a 34 ms
   median gap on the emulator, with over 98 % of the heap free.
 
-The logs are on the branches, except the Alloy app's from the real watch, which was not committed.
+The other logs are on the branches, except the Alloy app's from the real watch, which was not committed.
 
 ## What was hard
 

@@ -146,7 +146,7 @@ HZ1 error store key=<k> code=<n>
 
 ### Sequence S1
 
-From the opening screen (first habit selected, large header, list at the top), five groups
+From the opening screen (first habit selected, list at the top), five groups
 1500 ms apart; it needs at least six habits:
 
 | Group | Presses | Period |
@@ -174,8 +174,8 @@ What the spike ([report](spike-watch-1.md)) showed for each question asked befor
 - **HTTP requests on the Round 2:** not tested. In C they go through the phone's JavaScript and
   AppMessage, the route the settings already use. (Alloy's documented route is `fetch()` through
   the phone-side package `@moddable/pebbleproxy`.)
-- **Phone out of range:** the standalone app doesn't need the phone. With Bluetooth off, Select
-  still stored its level. Whether a version with a backend queues changes is still open; if it
+- **Phone out of range:** the standalone app doesn't need the phone. With Bluetooth off on the
+  emulator, Select still stored its level. Whether a version with a backend queues changes is still open; if it
   does, check-ins need a `changed_at` (see
   [0006](../../docs/decisions/0006-check-ins-are-set-levels.md)).
 - **Local time when I travel:** not tested. The habit date
@@ -200,6 +200,7 @@ the large title above the dots. Sizes are in screen pixels on the 260×260 round
 | Names and streak | Gothic 18 Bold |
 | Date and day letters | Gothic 14 Bold, not dimmed |
 | Title | Silkscreen 32 |
+| Messages (an empty list's hint, "Not saved") | Silkscreen 12 |
 
 ### List
 
