@@ -11,9 +11,9 @@
 
 #define COMPACT_FROM 5 // habits: with a small header from the start, this many just fit
 
-#define HEADER_DOT 12
 #define HEADER_DOT_GAP 8
 #define HEADER_DOT_GAP_FULL 4 // with every slot in use
+#define HEADER_LINE_GAP 3 // from the dots to the line below them
 // From the small header's top: the date or the dots alone, centred above the first row.
 #define DATE_ALONE_Y 15
 #define DOTS_ALONE_Y 14
@@ -169,6 +169,15 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
   frame->title = empty || header == HEADER_SMALL_TITLE;
   frame->date = frame->title || header == HEADER_DATE;
   if (!frame->date) place_header_dots(frame, lerp(from->dots_y, to->dots_y, progress));
+  if (header == HEADER_DOTS_STAY && !empty && look[LOOK_LINE] != LINE_OFF) {
+    // From one dot to the next with the list; its colour switches when the rows do.
+    const Marker *dots = frame->header_dots;
+    frame->header_line = (HeaderLine){
+        .shown = true,
+        .row = (int8_t)(look[LOOK_LINE] == LINE_WHITE ? NO_ROW : nearest->selected),
+        .left = (int16_t)lerp(dots[from->selected].left, dots[to->selected].left, progress),
+        .top = (int16_t)(dots[0].top + HEADER_DOT + HEADER_LINE_GAP)};
+  }
   frame->rows_from = to->rows_from;
 
   int top = lerp(from->first_top, to->first_top, progress);

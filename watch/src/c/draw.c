@@ -95,6 +95,7 @@ static void draw_row_text(GContext *ctx, const RowFrame *row, int index);
 static void draw_marker(GBitmap *fb, const Marker *marker, int level, int max_level, uint8_t ink);
 static void clear_above_rows(GContext *ctx, const Frame *frame);
 static void draw_header_dots(GBitmap *fb, const Frame *frame);
+static void draw_header_line(GBitmap *fb, const HeaderLine *line);
 static void draw_triangles(GBitmap *fb, const Frame *frame);
 static void draw_header(GContext *ctx, const Frame *frame);
 static void draw_spaced(GContext *ctx, const SpacedText *line, int baseline, uint8_t argb);
@@ -225,6 +226,7 @@ void draw_frame(GContext *ctx, const Frame *frame, const char *tuning, const cha
   fb = graphics_capture_frame_buffer(ctx);
   if (!fb) return;
   draw_header_dots(fb, frame);
+  if (frame->header_line.shown) draw_header_line(fb, &frame->header_line);
   draw_triangles(fb, frame);
   graphics_release_frame_buffer(ctx, fb);
   draw_header(ctx, frame);
@@ -304,6 +306,13 @@ static void draw_header_dots(GBitmap *fb, const Frame *frame) {
     const OverviewHabit *habit = &s_overview->habits[i];
     if (!frame->header_dots[i].shown) continue;
     draw_marker(fb, &frame->header_dots[i], habit->level, habit->max_level, s_looks[i].color);
+  }
+}
+
+static void draw_header_line(GBitmap *fb, const HeaderLine *line) {
+  uint8_t color = line->row == NO_ROW ? GColorWhiteARGB8 : s_looks[line->row].color;
+  for (int y = line->top; y < line->top + HEADER_LINE_HEIGHT; y++) {
+    fill_edge_span(fb, y, line->left, line->left + HEADER_DOT, color);
   }
 }
 

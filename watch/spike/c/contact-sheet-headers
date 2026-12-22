@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Puts take-headers' screenshots on one sheet, tuning/header-contact-sheet.png: the dots that stay
-# in three rows, a number of habits each, then a row per other header. Needs ImageMagick.
+# in three rows, a number of habits each, a row for their line in white, then a row per other header. Needs ImageMagick.
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/tuning"
 
@@ -12,11 +12,16 @@ for count in 4 5 8; do
   done
   if [[ $count == 4 ]]; then
     shot "the overlay" overlay
-    args+=(-label "" null:)
+    shot "its Line option" line-overlay
   else
     shot "halfway down" "dots-stay-$count-half-down"
     shot "halfway up" "dots-stay-$count-half-up"
   fi
+done
+for count in 5 8; do
+  shot "White line, $count habits, first" "line-white-$count-first"
+  shot "last" "line-white-$count-last"
+  shot "halfway" "line-white-$count-half"
 done
 for header in "dots-scroll|Dots scroll" "date|Date" "small-title|Small title"; do
   for count in 5 8; do

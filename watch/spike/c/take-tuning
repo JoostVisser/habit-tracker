@@ -25,7 +25,7 @@ shot() {
 # Steps an option to its next value and closes the overlay, which opens on the option it closed on:
 # the header, unless `next_look` just moved it.
 next_header() { open_overlay; click select; click back; }
-next_look() { open_overlay; click down; click select; click down; click back; }
+next_look() { open_overlay; click down; click down; click select; click down; click back; }
 
 pebble install "${EMU[@]}"
 sleep 3
@@ -42,6 +42,7 @@ else
   for look in "${looks[@]}"; do
     shot "$look-open"
     open_overlay
+    click down
     click down
     shot "$look-overlay"
     click down

@@ -17,6 +17,7 @@ static const Glyphs LETTERS[FONTS_VALUES] = {
 static const uint8_t SCROLLING[LOOK_OPTIONS] = {[LOOK_HEADER] = HEADER_DOTS_SCROLL};
 
 static void check_staying_frame(const Frame *f, const Frame *open);
+static void check_line_place(const Frame *f, int line, int row);
 
 static bool in_circle(int x, int y) {
   int dx = x - CENTER, dy = y - CENTER;
@@ -252,6 +253,65 @@ static void check_staying_dots(const uint8_t *look) {
   }
 }
 
+// The line under the selected habit's dot: at rest, through every tween, and when a press ends one.
+static void check_header_line(void) {
+  for (int line = 0; line < LINE_VALUES; line++) {
+    const uint8_t look[LOOK_OPTIONS] = {[LOOK_LINE] = (uint8_t)line};
+    for (int count = 1; count <= SLOTS; count++) {
+      for (int selected = 0; selected < count; selected++) {
+        Frame rest = rest_frame(count, selected, look);
+        check_line_place(&rest, line, selected);
+        if (line == LINE_OFF) continue;
+        CHECK_INT(rest.header_line.left, rest.header_dots[selected].left);
+        for (int next = selected - 1; next <= selected + 1; next += 2) {
+          if (next < 0 || next >= count) continue;
+          Layout from = layout_at_rest(count, selected, look);
+          Layout to = layout_at_rest(count, next, look);
+          int start = rest.header_dots[selected].left, end = rest.header_dots[next].left;
+          Frame f;
+          for (int32_t progress = 0; progress <= PROGRESS_ONE; progress += PROGRESS_ONE / 32) {
+            layout_frame(&f, &from, &to, progress, look);
+            check_line_place(&f, line, progress * 2 >= PROGRESS_ONE ? next : selected);
+            // On the straight way between the dots, by the list's own progress, within a pixel.
+            int off = (f.header_line.left - start) * PROGRESS_ONE - (end - start) * progress;
+            CHECK(off < PROGRESS_ONE && off > -PROGRESS_ONE);
+          }
+          layout_frame(&f, &from, &to, PROGRESS_ONE / 2, look);
+          CHECK_INT(f.header_line.left, (start + end) / 2);
+          // A press during this tween ends it: the next one starts with the line under this dot.
+          for (int after = next - 1; after <= next + 1; after++) {
+            if (after < 0 || after >= count) continue;
+            Layout then = layout_at_rest(count, after, look);
+            layout_frame(&f, &to, &then, 0, look);
+            check_line_place(&f, line, next);
+            CHECK_INT(f.header_line.left, end);
+          }
+        }
+      }
+    }
+  }
+  // Only under dots that stay.
+  for (int header = 0; header < HEADER_VALUES; header++) {
+    const uint8_t look[LOOK_OPTIONS] = {[LOOK_HEADER] = (uint8_t)header};
+    CHECK_INT(rest_frame(5, 0, look).header_line.shown, header == HEADER_DOTS_STAY);
+    CHECK(!rest_frame(0, 0, look).header_line.shown);
+  }
+}
+
+static void check_line_place(const Frame *f, int line, int row) {
+  const HeaderLine *l = &f->header_line;
+  CHECK_INT(l->shown, line != LINE_OFF);
+  if (!l->shown) return;
+  CHECK_INT(l->row, line == LINE_WHITE ? NO_ROW : row);
+  CHECK_INT(l->top, f->header_dots[0].top + 12 + 3);
+  CHECK(pixels_in_circle(l->left, l->left + 12, l->top));
+  int bottom = l->top + 2;
+  if (f->count >= 5) CHECK(f->rows_from - bottom >= 4);
+  for (int i = 0; i < f->count; i++) {
+    if (f->count < 5) CHECK(f->rows[i].top - bottom >= 4);
+  }
+}
+
 static void check_staying_frame(const Frame *f, const Frame *open) {
   CHECK(memcmp(f->header_dots, open->header_dots, sizeof(f->header_dots)) == 0);
   CHECK(!f->title && !f->date && !f->header_scrolling);
@@ -382,6 +442,7 @@ int main(void) {
   }
   check_scrolling();
   check_opening_rows();
+  check_header_line();
   for (int header = 0; header < HEADER_VALUES; header++) {
     for (int fonts = 0; fonts < FONTS_VALUES; fonts++) {
       const uint8_t look[LOOK_OPTIONS] = {[LOOK_HEADER] = (uint8_t)header,

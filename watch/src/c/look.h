@@ -4,10 +4,10 @@
 #include <stdint.h>
 
 // Stored with the values. Raise it when they change meaning: a look stored under another version
-// is dropped for the default one. Earlier builds wrote 0 to 6 in its place.
-#define LOOK_VERSION 7
+// is dropped for the default one. Earlier builds wrote 0 to 7 in its place.
+#define LOOK_VERSION 8
 
-typedef enum { LOOK_HEADER, LOOK_FONTS, LOOK_OPTIONS } LookOption;
+typedef enum { LOOK_HEADER, LOOK_LINE, LOOK_FONTS, LOOK_OPTIONS } LookOption;
 
 // What stands above the list. The dots are one per habit, with today's level. A title comes with
 // the date; a list of four habits or fewer has room for a large one, which shrinks when the list
@@ -19,6 +19,8 @@ typedef enum {
   HEADER_SMALL_TITLE,
   HEADER_VALUES
 } HeaderLook;
+// A line under the selected habit's dot, only with the dots that stay.
+typedef enum { LINE_COLOR, LINE_WHITE, LINE_OFF, LINE_VALUES } LineLook; // the habit's colour
 // Every font below the title, together; draw.c lists them. The two Gothic looks differ in the
 // size of the streak.
 typedef enum { FONTS_GOTHIC_18, FONTS_GOTHIC_14, FONTS_BARLOW, FONTS_VALUES } FontsLook;

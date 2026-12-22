@@ -76,6 +76,8 @@ fifth settled the dots (10 px, today 14) and favoured dots above the list. This 
 - **Header: Date:** the date alone, in the look's font, centred above the list.
 - **Header: Small title:** the small title and date from the start with five habits or more. A
   shorter list keeps the large ones.
+- **Line** (with Dots stay only): a line of 12 x 2 px, 3 px under the selected habit's dot, in the
+  habit's **Colour** (default), in **White**, or **Off**.
 - **Look: Gothic 18** (default): names and streak Gothic 18 Bold, date and day letters Gothic 14
   Bold. All system fonts.
 - **Look: Gothic 14:** the same with the streak in Gothic 14 Bold.
@@ -90,6 +92,8 @@ The headers, taken by `take-headers` and put on one sheet by `contact-sheet-head
 - Dots that stay: no row shows above 46 px. A row scrolling off slides behind that line, 10 px below
   the dots, which are the same pixels in every screenshot. With the last habit selected three closed
   rows show above it, where dots that scroll leave room for four.
+- The line slides to the next dot in the list's own tween. In colour it switches halfway, when the
+  rows do. It ends 5 px above the line where rows are cut.
 - Dots that stay with four habits: the list stands 10 px higher than with the other headers, so that
   the last habit fits the safe band without scrolling (which would push the first row into the dots).
 - The dots are 8 px apart up to seven habits and 4 px apart with eight, where the outer two would
@@ -111,13 +115,13 @@ The three looks, taken by `take-tuning` and put on one sheet by `contact-sheet`:
   the Gothic 18 shots show.
 - The empty list's hint and "Not saved" are still Silkscreen 12, and the overlay's own line Gothic
   18 Bold, in every look.
-- Meta's second byte holds the look version, now 7. A look stored by an earlier build is dropped for
+- Meta's second byte holds the look version, now 8, as the new option moved the stored ones. A look stored by an earlier build is dropped for
   the defaults; the habits and check-ins stay (host test).
 - The three shots of a long name beside a long streak come from a throwaway build with a year of
   check-ins for the third habit.
-- S1 on the emulator, the default look, this round beside the one before (Date header): gap 34 / 36
-  ms and 34 / 37, draw 1 / 3 ms and 3 / 6, nothing dropped in either; heap low 107,244 B (98.5 % of
-  108,920 B) and 107,388 B (98.5 % of 109,064 B).
+- S1 on the emulator, the default look, this round beside the one before (Date header): gap 34 / 37
+  ms and 34 / 37, draw 2 / 5 ms and 3 / 6, nothing dropped in either; heap low 106,956 B (98.5 % of
+  108,632 B) and 107,388 B (98.5 % of 109,064 B).
 
 ## What was hard
 

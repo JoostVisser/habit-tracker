@@ -17,6 +17,8 @@
 #define ROW_HEIGHT 28
 #define SELECTED_HEIGHT 66
 #define ROW_GAP 4
+#define HEADER_DOT 12
+#define HEADER_LINE_HEIGHT 2
 #define BAR_WIDTH 18
 #define BAR_HEIGHT 3
 #define TRIANGLE_WIDTH 12
@@ -51,6 +53,14 @@ typedef struct {
   int16_t size;
 } Marker;
 
+// The line under the selected habit's dot.
+typedef struct {
+  bool shown;
+  int8_t row; // the row whose colour it takes, or NO_ROW for white
+  int16_t left;
+  int16_t top;
+} HeaderLine;
+
 typedef struct {
   bool shown;
   bool filled; // the selected look: fill, bold name, streak, day letters, today bar
@@ -72,6 +82,7 @@ typedef struct {
   bool large_header;
   bool header_scrolling; // it is on its way out, behind the edge
   Marker header_dots[SLOTS]; // by habit
+  HeaderLine header_line;
   int16_t rows_from; // no row shows above this line; 0 when only the edge cuts them
   int16_t title_baseline;
   int16_t date_baseline;

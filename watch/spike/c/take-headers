@@ -2,10 +2,11 @@
 # Takes the Header option's screenshots on the gabbro emulator, and resets the app:
 #   tools/emu-lock spike/c/take-headers     (after a pebble build)
 # The dots that stay with 4, 5 and 8 habits, the first, a middle and the last selected, and with
-# every habit done; the other headers with 5 and 8, the first and the last selected.
+# every habit done, and their line in white and off; the other headers with 5 and 8, the first and the last selected.
 #   tools/emu-lock spike/c/take-headers half
 # takes the dots that stay halfway through a tween instead, down and up again: 5 habits from the
-# fourth to the fifth, 8 from the fifth to the sixth; the other headers with 8, from the fourth to
+# fourth to the fifth, 8 from the fifth to the sixth, the line in
+# both colours; the other headers with 8, from the fourth to
 # the fifth. It needs a throwaway build with TWEEN_MS (main.c) at 20000.
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/../.."
@@ -35,6 +36,16 @@ step() {
   press select
   press back
 }
+# Steps the line under the selected dot to its next value, and leaves the overlay on the header.
+step_line() {
+  pebble emu-button "${EMU[@]}" click select --duration 800
+  sleep 0.3
+  press down
+  press select
+  [[ $# == 0 ]] || shot "$1"
+  press up
+  press back
+}
 # Selects each of the $1 habits in turn and presses Select until it is full, from the sample
 # habits' levels today. Ends on the last.
 finish() {
@@ -59,6 +70,10 @@ if [[ ${1:-} == half ]]; then
     press up
     sleep 8
     shot "dots-stay-$count-half-up"
+    step_line
+    press down
+    sleep 8
+    shot "line-white-$count-half"
   done
   habits 8
   for header in "${others[@]}"; do
@@ -79,6 +94,15 @@ else
     press up $((count - 1))
     finish $count
     shot "dots-stay-$count-done"
+  done
+  for count in 5 8; do
+    habits $count
+    step_line "line-overlay"
+    shot "line-white-$count-first"
+    press down $((count - 1))
+    shot "line-white-$count-last"
+    step_line
+    shot "line-off-$count-last"
   done
   for count in 5 8; do
     habits $count
