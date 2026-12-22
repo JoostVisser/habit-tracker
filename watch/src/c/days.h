@@ -1,0 +1,25 @@
+// Day numbers and the habit date. Pure: no SDK, no allocation.
+// A day number is days since 1970-01-01; a habit day runs from 04:00 to 04:00 local time.
+#pragma once
+#include <stdint.h>
+
+#define ROLLOVER_HOUR 4
+#define ISO_DATE_SIZE 11    // "2026-12-18" and its terminator
+#define HEADER_DATE_SIZE 11 // "FRI 18 DEC" and its terminator
+
+typedef struct {
+  int year;
+  int month; // 1-12
+  int day;   // 1-31
+} Date;
+
+int32_t day_number(int year, int month, int day);
+Date date_from_day(int32_t day);
+// The habit day of a local date and time.
+int32_t habit_day(int year, int month, int day, int hour);
+// 0 = Monday ... 6 = Sunday.
+int weekday(int32_t day);
+char weekday_letter(int32_t day);
+void format_iso_date(int32_t day, char out[ISO_DATE_SIZE]);
+int32_t parse_iso_date(const char *date);
+void format_header_date(int32_t day, char out[HEADER_DATE_SIZE]);
