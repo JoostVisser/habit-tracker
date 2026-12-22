@@ -340,10 +340,13 @@ int main(void) {
   check_opening_rows();
   for (int header = 0; header < HEADER_VALUES; header++) {
     for (int fonts = 0; fonts < FONTS_VALUES; fonts++) {
-      const uint8_t look[LOOK_OPTIONS] = {[LOOK_HEADER] = (uint8_t)header,
-                                          [LOOK_FONTS] = (uint8_t)fonts};
-      check_headers(look);
-      check_header_moves(look);
+      for (int dots = 0; dots < DOTS_VALUES; dots++) {
+        const uint8_t look[LOOK_OPTIONS] = {[LOOK_HEADER] = (uint8_t)header,
+                                            [LOOK_FONTS] = (uint8_t)fonts,
+                                            [LOOK_DOTS] = (uint8_t)dots};
+        check_headers(look);
+        check_header_moves(look);
+      }
     }
   }
   CHECK_INT(ease_in_out(0, 250), 0);

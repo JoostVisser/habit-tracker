@@ -184,7 +184,6 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
 }
 
 // The growing row gains exactly what the shrinking one loses, so the rows below don't jitter.
-static HeaderLook header_look(int count, const uint8_t *look);
 static int16_t row_height(const Layout *from, const Layout *to, int row, int32_t progress) {
   int moved = lerp(0, SELECTED_HEIGHT - ROW_HEIGHT, progress);
   bool was = row == from->selected;
