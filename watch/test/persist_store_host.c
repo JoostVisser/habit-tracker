@@ -18,12 +18,14 @@ static struct {
 static int s_failing_write = -1; // a key, or -1
 static int s_failing_read = -1;
 static int s_missed = -1;     // a key whose lookup fails: it looks as if nothing is there
+static int s_misses = NO_LIMIT; // that many times
 static bool s_unopened; // no lookup or read works, as when the storage file can't be opened
 static int s_writes;                // writes and deletes that were done
 static int s_writes_left = NO_LIMIT; // then storage is cut off, as when the app is killed
 
 static const char *const NAMES[] = {"Read", "Meditate", "Stretch", "Journal", "No social media", "Water"};
 
+static bool missed(uint32_t key);
 static bool may_write(uint32_t key);
 static void check_format(void);
 static void check_upgrade(void);
@@ -63,7 +65,13 @@ int main(void) {
 }
 
 bool persist_exists(uint32_t key) {
-  return s_keys[key].size > 0 && (int)key != s_missed && !s_unopened;
+  return s_keys[key].size > 0 && !s_unopened && !missed(key);
+}
+
+static bool missed(uint32_t key) {
+  if ((int)key != s_missed || s_misses == 0) return false;
+  if (s_misses > 0) s_misses--;
+  return true;
 }
 
 int persist_read_data(uint32_t key, void *buffer, size_t size) {
@@ -105,6 +113,7 @@ static void put(uint32_t key, const void *bytes, int size) {
 static void empty_storage(void) {
   memset(s_keys, 0, sizeof(s_keys));
   s_failing_write = s_failing_read = s_missed = -1;
+  s_misses = NO_LIMIT;
   s_unopened = false;
   s_writes = 0;
   s_writes_left = NO_LIMIT;
@@ -557,6 +566,23 @@ static void check_meta_lost(void) {
   CHECK_INT(store.header, HEADER_DOTS);
   CHECK_INT(s_writes, 1);
   CHECK(persist_exists(2));
+
+  // One lookup misses it: that is no first start, so the header stays and the removed habit too.
+  empty_storage();
+  put_spike_records();
+  persist_load(&store, TODAY);
+  store.mask &= (uint16_t)~1;
+  store.header = HEADER_DATE;
+  CHECK(persist_save(&store, 1));
+  CHECK(persist_save_meta(&store));
+  s_writes = 0;
+  s_missed = 2;
+  s_misses = 1;
+  CHECK_INT(persist_load(&store, TODAY), LOAD_FAILED);
+  CHECK_INT(s_writes, 0);
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  check_spike_habits(&store, 0x3e);
+  CHECK_INT(store.header, HEADER_DATE);
 
   // Not readable: left as it is.
   put(2, (const uint8_t[]){9, 9}, 2);
