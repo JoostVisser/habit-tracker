@@ -286,8 +286,10 @@ As settled on the real watch. Sizes are in screen pixels on the 260×260 round s
 - Select steps today's level on the press, once however long it is held.
 - Select also buzzes, so the level can be felt: 60 ms for half, 180 ms for full. Clearing a habit, a
   level that isn't saved and Quiet Time give no buzz. The firmware ignores a buzz during another
-  one, so each press stops the running one first: after quick presses the last buzz felt is the
-  current level's.
+  one, so each press stops the app's own running one first: after quick presses the last buzz felt
+  is the current level's. The app can't stop a notification's or an alarm's buzz: during one,
+  Select's is lost. Closing the app cuts its buzz off, so Back within 180 ms of full can feel like
+  half.
 
 ### App menu
 

@@ -214,7 +214,8 @@ static void step_level(Stopwatch pressed) {
 }
 
 // Tells the new level without looking. The firmware ignores a buzz during another one, so the
-// running one stops first, also when the new level has none.
+// app's own running one stops first, also when the new level has none. During a notification's or
+// an alarm's buzz, this one is lost.
 static void play_buzz(Buzz buzz) {
   static const uint32_t HALF[] = {BUZZ_HALF_MS};
   static const uint32_t FULL[] = {BUZZ_FULL_MS};
