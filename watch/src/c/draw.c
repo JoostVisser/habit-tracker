@@ -41,10 +41,14 @@ typedef struct {
 } Faces;
 
 static const Faces FACES[FONTS_VALUES] = {
-    [FONTS_GOTHIC] = {.name = {0, FONT_KEY_GOTHIC_18_BOLD, 18},
-                      .name_selected = {0, FONT_KEY_GOTHIC_18_BOLD, 18},
-                      .streak = {0, FONT_KEY_GOTHIC_14_BOLD, 14},
-                      .small = {0, FONT_KEY_GOTHIC_14_BOLD, 14}},
+    [FONTS_GOTHIC_18] = {.name = {0, FONT_KEY_GOTHIC_18_BOLD, 18},
+                         .name_selected = {0, FONT_KEY_GOTHIC_18_BOLD, 18},
+                         .streak = {0, FONT_KEY_GOTHIC_18_BOLD, 18},
+                         .small = {0, FONT_KEY_GOTHIC_14_BOLD, 14}},
+    [FONTS_GOTHIC_14] = {.name = {0, FONT_KEY_GOTHIC_18_BOLD, 18},
+                         .name_selected = {0, FONT_KEY_GOTHIC_18_BOLD, 18},
+                         .streak = {0, FONT_KEY_GOTHIC_14_BOLD, 14},
+                         .small = {0, FONT_KEY_GOTHIC_14_BOLD, 14}},
     [FONTS_BARLOW] = {.name = {RESOURCE_ID_FONT_BARLOW_SEMIBOLD_16, NULL, 16},
                       .name_selected = {RESOURCE_ID_FONT_BARLOW_BOLD_16, NULL, 16},
                       .streak = {RESOURCE_ID_FONT_BARLOW_BOLD_16, NULL, 16},
@@ -89,6 +93,7 @@ static int text_width(const char *text, GFont font);
 static void draw_row_shapes(GBitmap *fb, const RowFrame *row, int index);
 static void draw_row_text(GContext *ctx, const RowFrame *row, int index);
 static void draw_marker(GBitmap *fb, const Marker *marker, int level, int max_level, uint8_t ink);
+static void clear_above_rows(GContext *ctx, const Frame *frame);
 static void draw_header_dots(GBitmap *fb, const Frame *frame);
 static void draw_triangles(GBitmap *fb, const Frame *frame);
 static void draw_header(GContext *ctx, const Frame *frame);
@@ -211,13 +216,17 @@ void draw_frame(GContext *ctx, const Frame *frame, const char *tuning, const cha
   for (int i = 0; i < frame->count; i++) {
     if (frame->rows[i].shown) draw_row_shapes(fb, &frame->rows[i], i);
   }
-  draw_header_dots(fb, frame);
-  draw_triangles(fb, frame);
   graphics_release_frame_buffer(ctx, fb);
 
   for (int i = 0; i < frame->count; i++) {
     if (frame->rows[i].shown) draw_row_text(ctx, &frame->rows[i], i);
   }
+  clear_above_rows(ctx, frame);
+  fb = graphics_capture_frame_buffer(ctx);
+  if (!fb) return;
+  draw_header_dots(fb, frame);
+  draw_triangles(fb, frame);
+  graphics_release_frame_buffer(ctx, fb);
   draw_header(ctx, frame);
   if (frame->count == 0) {
     draw_line(ctx, "Add habits in Settings", s_pixel_12.font,
@@ -280,6 +289,13 @@ static void draw_marker(GBitmap *fb, const Marker *marker, int level, int max_le
     fill_edge_span(fb, y, left + inset, left + hole_left, ink);
     fill_edge_span(fb, y, left + size - hole_inset, left + size - inset, ink);
   }
+}
+
+// Under dots that stay, a row that scrolls off slides behind a straight edge, its text too.
+static void clear_above_rows(GContext *ctx, const Frame *frame) {
+  if (frame->rows_from == 0) return;
+  graphics_context_set_fill_color(ctx, GColorBlack);
+  graphics_fill_rect(ctx, GRect(0, 0, SCREEN_SIZE, frame->rows_from), 0, GCornerNone);
 }
 
 // Today's level of every habit, in the header that has only these.

@@ -27,7 +27,8 @@
 #define NO_ROW (-1)
 
 // A selection's layout at rest. Rows and a header that are scrolled off sit wholly outside
-// the circle, so a tween slides them behind its edge instead of dropping them.
+// the circle, or above `rows_from`, so a tween slides them behind that edge instead of dropping
+// them.
 typedef struct {
   int count;
   int selected;
@@ -35,8 +36,9 @@ typedef struct {
   int16_t title_y; // text box tops
   int16_t date_y;
   int16_t dots_y; // the header's dots
+  int16_t rows_from;    // see Frame
   int16_t first_top;    // the first row's top, before `push`
-  int16_t push[SLOTS];  // extra distance that takes a hidden row outside the circle
+  int16_t push[SLOTS];  // extra distance that takes a hidden row out of sight
   int8_t hidden_above;  // the hidden row nearest to the top edge, or NO_ROW
   int8_t hidden_below;
 } Layout;
@@ -70,6 +72,7 @@ typedef struct {
   bool large_header;
   bool header_scrolling; // it is on its way out, behind the edge
   Marker header_dots[SLOTS]; // by habit
+  int16_t rows_from; // no row shows above this line; 0 when only the edge cuts them
   int16_t title_baseline;
   int16_t date_baseline;
   int16_t hint_y; // the text of an empty list

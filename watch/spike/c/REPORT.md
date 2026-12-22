@@ -66,56 +66,58 @@ Hold Select for less than 2 s to open it. Up and Down pick the option, Select st
 values, Back closes it. The choices are stored in the meta record; Reset brings back the defaults,
 the first value of each option.
 
-This is the fifth round. The first three, on the watch, settled the title's size (Silkscreen 32), the
-half marker (left half) and the day letters (never dimmed); the fourth left two whole looks and two
-dot sizes to compare. This one adds what stands above the list:
+This is the sixth round. The first three, on the watch, settled the title's size (Silkscreen 32),
+the half marker (left half) and the day letters (never dimmed); the fourth left two whole looks; the
+fifth settled the dots (10 px, today 14) and favoured dots above the list. This one compares:
 
-- **Header: Date** (default): the date alone, in the look's font, centred above the list.
-- **Header: Dots:** a 12 px dot per habit in its colour, with today's level; no title, no date.
+- **Header: Dots stay** (default): a 12 px dot per habit in its colour, with today's level, that
+  keeps its place while the rows scroll away below it; no title, no date.
+- **Header: Dots scroll:** the same dots, scrolling away with the list.
+- **Header: Date:** the date alone, in the look's font, centred above the list.
 - **Header: Small title:** the small title and date from the start with five habits or more. A
   shorter list keeps the large ones.
-- **Header: Large title:** as before: large title and date, small ones once the list scrolls.
-- **Look: Gothic** (default): names Gothic 18 Bold; streak, date and day letters Gothic 14 Bold.
-  All system fonts.
+- **Look: Gothic 18** (default): names and streak Gothic 18 Bold, date and day letters Gothic 14
+  Bold. All system fonts.
+- **Look: Gothic 14:** the same with the streak in Gothic 14 Bold.
 - **Look: Barlow:** names Barlow Semi Condensed SemiBold 16, Bold 16 in the selected row; streak
   Bold 16; date and day letters Bold 14.
-- **Dots:** 10 / 12 (default) or 10 / 14 (past days / today, in a collapsed row).
 
 The headers, taken by `take-headers` and put on one sheet by `contact-sheet-headers`:
 
 ![](tuning/header-contact-sheet.png)
 
-- With Date, Dots and Small title the first row starts at 46 px instead of 78, so five habits are
-  whole on the opening screen instead of four.
-- With Date and Dots a list of four or fewer is centred together with its small header: the first row
-  starts at 62 px with four habits, 110 px with one. Selecting the last of four scrolls the list 10 px,
-  to keep the row in the safe band.
+- With five habits or more the first row starts at 46 px, so five are whole on the opening screen.
+- Dots that stay: no row shows above 46 px. A row scrolling off slides behind that line, 10 px below
+  the dots, which are the same pixels in every screenshot. With the last habit selected three closed
+  rows show above it, where dots that scroll leave room for four.
+- Dots that stay with four habits: the list stands 10 px higher than with the other headers, so that
+  the last habit fits the safe band without scrolling (which would push the first row into the dots).
 - The dots are 8 px apart up to seven habits and 4 px apart with eight, where the outer two would
-  otherwise cross the edge circle. They stay 12 px, whatever the Dots option.
-- The date and the dots scroll away with the list, cut to the edge circle like the rows.
+  otherwise cross the edge circle.
+- With Dots scroll and Date a list of four or fewer is centred together with its small header;
+  selecting the last of four scrolls it 10 px.
 - Without habits the title and the date show, whatever the option.
 
-The two looks and dot sizes, under the large title, taken by `take-tuning` and put on one sheet by
-`contact-sheet`:
+The three looks, taken by `take-tuning` and put on one sheet by `contact-sheet`:
 
 ![](tuning/contact-sheet.png)
 
+- "Practise the piano daily" beside "364 days" is whole in all three looks. With Gothic 18 the two
+  are 9 px apart.
 - Barlow Bold 14 is 11 px high where Gothic 14 Bold is 9. In the Barlow look the date stands 1 px
   lower, which leaves 1 px less than Gothic both under the title and above the first row; the day
   letters and the bar stand 1 px lower too, 2 px clear of today's marker and of each other.
-- A long name beside "364 days": Gothic shows "Practise the piano daily" whole, Barlow cuts it to
-  "Practise the piano dai…".
-- Halfway through a tween the streak's descenders can touch today's marker for a few frames, as
-  with every larger streak of the first round (seen with Barlow Bold 16; not rechecked here).
+- Halfway through a tween the streak's descenders touch today's marker for a few frames, in every
+  look; with Gothic 18 more than with 14.
 - The empty list's hint and "Not saved" are still Silkscreen 12, and the overlay's own line Gothic
   18 Bold, in both looks.
-- Meta's second byte holds the look version, now 6. A look stored by an earlier build is dropped for
+- Meta's second byte holds the look version, now 7. A look stored by an earlier build is dropped for
   the defaults; the habits and check-ins stay (host test).
 - The two shots of a long name beside a long streak come from a throwaway build with a year of
   check-ins for the third habit.
-- S1 on the emulator, Gothic look, this round (Date header) beside the one before (large title): gap
-  34 / 37 ms and 34 / 36, draw 3 / 6 ms and 3 / 7, nothing dropped in either; heap low 107,388 B
-  (98.5 % of 109,064 B) and 107,924 B (98.5 % of 109,600 B); resources 33,342 B in both.
+- S1 on the emulator, the default look, this round beside the one before (Date header): gap 34 / 36
+  ms and 34 / 37, draw 1 / 3 ms and 3 / 6, nothing dropped in either; heap low 107,244 B (98.5 % of
+  108,920 B) and 107,388 B (98.5 % of 109,064 B).
 
 ## What was hard
 

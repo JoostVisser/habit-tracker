@@ -5,8 +5,7 @@
 #define LIST_TOP 10
 #define LIST_BOTTOM 240
 #define HEADER_HEIGHT 32
-#define HEADER_GROW_OPEN 32 // a list that needs scrolling opens on a header this much taller
-#define HEADER_GROW_MAX 48  // the most spare height a short list gives to the header
+#define HEADER_GROW_MAX 48  // the most spare height a short list gives to the large title
 #define HEADER_LARGE_FROM 48
 #define HEADER_SMALL_TEXT 31 // title, gap and date of the small header
 
@@ -36,29 +35,21 @@
 #define LETTERS_BASELINE 19
 #define BAR_TOP 21
 
-// Diameters: a collapsed row's dots, and the markers they grow into. All even, so that a ring's
-// inside splits exactly in half.
-typedef struct {
-  int8_t dot;
-  int8_t dot_today;
-  int8_t marker;
-  int8_t marker_today;
-} DotSizes;
+// The days' diameters, in a collapsed row and in the selected one. Even, so that a ring's inside
+// splits exactly in half.
+#define DOT_PAST 10
+#define DOT_TODAY 14
 
-static const DotSizes DOT_SIZES[DOTS_VALUES] = {
-    [DOTS_10_12] = {10, 12, 10, 14},
-    [DOTS_10_14] = {10, 14, 10, 14},
-};
-
-static HeaderLook header_look(int count, const uint8_t *look);
+static bool large_title(int count, const uint8_t *look);
 static int16_t row_height(const Layout *from, const Layout *to, int row, int32_t progress);
 static void push_hidden_rows(Layout *layout);
-static bool row_fits(int top, int height);
+static bool row_fits(const Layout *layout, int top, int height);
 static void row_frame(RowFrame *row, int top, int height, int32_t expansion, bool filled,
                       const uint8_t *look);
 static void marker_frame(Marker *marker, int k, int center_y, int dots_right, int32_t expansion,
-                         bool filled, const DotSizes *sizes);
-static int dot_center_x2(int k, int dots_right, const DotSizes *sizes);
+                         bool filled);
+static int dot_center_x2(int k, int dots_right);
+static int dot_size(int k);
 static void place_header_dots(Frame *frame, int top);
 static int small_text_drop(const uint8_t *look);
 static bool letter_fits(int center_x, int baseline);
@@ -72,13 +63,20 @@ Layout layout_at_rest(int count, int selected, const uint8_t *look) {
   int rows_height = count == 0 ? 0 : (count - 1) * (ROW_HEIGHT + ROW_GAP) + SELECTED_HEIGHT;
   int content_height = HEADER_HEIGHT + (count == 0 ? 0 : ROW_GAP + rows_height);
   int spare = max(0, LIST_BOTTOM - LIST_TOP - content_height);
-  HeaderLook header = header_look(count, look);
-  bool compact = header != HEADER_LARGE_TITLE; // the header is small from the start
+  HeaderLook header = (HeaderLook)look[LOOK_HEADER];
+  bool compact = !large_title(count, look); // the header is small from the start
+  bool staying = header == HEADER_DOTS_STAY && count > 0;
 
   // First the roomy layout, with a larger header unless it is compact; it holds while the selected
   // row stays in the safe band. A short list splits what the header leaves above and below.
-  int grow = compact ? 0 : spare > 0 ? min(spare, HEADER_GROW_MAX) : HEADER_GROW_OPEN;
-  int offset = LIST_TOP + max(0, spare - grow) / 2;
+  int grow = compact ? 0 : min(spare, HEADER_GROW_MAX);
+  int offset = LIST_TOP + (spare - grow) / 2;
+  if (staying) {
+    // High enough that a list that fits the screen never scrolls, up to its dots.
+    offset = max(LIST_TOP, min(offset, SAFE_BOTTOM - content_height));
+    layout.rows_from = SAFE_TOP;
+  }
+  int opening_offset = offset;
   int selected_top = HEADER_HEIGHT + ROW_GAP + selected * (ROW_HEIGHT + ROW_GAP);
   int roomy_top = selected_top + grow + offset;
   bool roomy =
@@ -99,22 +97,22 @@ Layout layout_at_rest(int count, int selected, const uint8_t *look) {
   layout.first_top = (int16_t)(offset + header_height + ROW_GAP);
   // The small header scrolls away once it would touch the edge.
   int header_top = offset >= -2 ? offset : min(offset, CENTER - EDGE_RADIUS - HEADER_HEIGHT);
+  if (staying) header_top = opening_offset;
   // Text box tops: the canvas's line boxes, moved to where the Pebble font engine puts the same
   // baseline.
   int small_top = (header_height - HEADER_SMALL_TEXT) / 2;
   layout.title_y = (int16_t)(header_top + (layout.large_header ? header_height - 53 : small_top - 1));
   layout.date_y = (int16_t)(header_top + (layout.large_header ? header_height - 20 : small_top + 19));
-  if (header == HEADER_DATE) layout.date_y = (int16_t)(header_top + DATE_ALONE_Y);
+  if (header == HEADER_DATE && count > 0) layout.date_y = (int16_t)(header_top + DATE_ALONE_Y);
   layout.dots_y = (int16_t)(header_top + DOTS_ALONE_Y);
   push_hidden_rows(&layout);
   return layout;
 }
 
-// The option's value, or the large title where that stands in for it.
-static HeaderLook header_look(int count, const uint8_t *look) {
-  HeaderLook header = (HeaderLook)look[LOOK_HEADER];
-  bool titled = count == 0 || (header == HEADER_SMALL_TITLE && count < COMPACT_FROM);
-  return titled ? HEADER_LARGE_TITLE : header;
+// Whether the header opens on the large title: above an empty list whatever the option, and where
+// a short list leaves the small title room to grow.
+static bool large_title(int count, const uint8_t *look) {
+  return count == 0 || (look[LOOK_HEADER] == HEADER_SMALL_TITLE && count < COMPACT_FROM);
 }
 
 static void push_hidden_rows(Layout *layout) {
@@ -125,7 +123,7 @@ static void push_hidden_rows(Layout *layout) {
   for (int i = 0; i < layout->count; i++) {
     int height = i == layout->selected ? SELECTED_HEIGHT : ROW_HEIGHT;
     tops[i] = top;
-    if (!row_fits(top, height)) {
+    if (!row_fits(layout, top, height)) {
       if (top < CENTER) {
         layout->hidden_above = (int8_t)i;
       } else if (layout->hidden_below == NO_ROW) {
@@ -136,7 +134,7 @@ static void push_hidden_rows(Layout *layout) {
   }
   // Every row beyond the nearest hidden one moves with it, so they never overlap.
   if (layout->hidden_above != NO_ROW) {
-    int outside = CENTER - EDGE_RADIUS - ROW_HEIGHT;
+    int outside = max(layout->rows_from, CENTER - EDGE_RADIUS) - ROW_HEIGHT;
     int push = min(0, outside - tops[layout->hidden_above]);
     for (int i = 0; i <= layout->hidden_above; i++) layout->push[i] = (int16_t)push;
   }
@@ -146,8 +144,8 @@ static void push_hidden_rows(Layout *layout) {
   }
 }
 
-static bool row_fits(int top, int height) {
-  return top >= LIST_TOP - 2 && top + height <= LIST_BOTTOM + 2;
+static bool row_fits(const Layout *layout, int top, int height) {
+  return top >= max(layout->rows_from, LIST_TOP - 2) && top + height <= LIST_BOTTOM + 2;
 }
 
 void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t progress,
@@ -166,10 +164,12 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
   frame->date_baseline = (int16_t)(date_y + (large ? DATE_LARGE_BASELINE : DATE_SMALL_BASELINE) +
                                    small_text_drop(look));
   frame->header_scrolling = title_y < HEADER_REST_Y;
-  HeaderLook header = header_look(to->count, look);
-  frame->title = header == HEADER_SMALL_TITLE || header == HEADER_LARGE_TITLE;
-  frame->date = header != HEADER_DOTS;
-  if (header == HEADER_DOTS) place_header_dots(frame, lerp(from->dots_y, to->dots_y, progress));
+  HeaderLook header = (HeaderLook)look[LOOK_HEADER];
+  bool empty = to->count == 0;
+  frame->title = empty || header == HEADER_SMALL_TITLE;
+  frame->date = frame->title || header == HEADER_DATE;
+  if (!frame->date) place_header_dots(frame, lerp(from->dots_y, to->dots_y, progress));
+  frame->rows_from = to->rows_from;
 
   int top = lerp(from->first_top, to->first_top, progress);
   frame->hint_y = (int16_t)top;
@@ -179,6 +179,7 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
                              i == to->selected ? PROGRESS_ONE : 0, progress);
     int push = lerp(from->push[i], to->push[i], progress);
     row_frame(&frame->rows[i], top + push, height, expansion, i == nearest->selected, look);
+    if (frame->rows[i].bottom <= frame->rows_from) frame->rows[i].shown = false;
     top += height + ROW_GAP;
   }
 }
@@ -216,8 +217,7 @@ static void row_frame(RowFrame *row, int top, int height, int32_t expansion, boo
   row->bar = filled && row->bar_y + BAR_HEIGHT < row->bottom;
   for (int k = 0; k < WEEK_DAYS; k++) {
     Marker *marker = &row->markers[k];
-    marker_frame(marker, k, marker_y, dots_right, expansion, filled,
-                 &DOT_SIZES[look[LOOK_DOTS]]);
+    marker_frame(marker, k, marker_y, dots_right, expansion, filled);
     marker->letter = filled && row->letters_baseline < row->bottom &&
                      letter_fits(marker->left + marker->size / 2, row->letters_baseline);
   }
@@ -228,21 +228,23 @@ static void row_frame(RowFrame *row, int top, int height, int32_t expansion, boo
 // The last three days slide between the dots and the week strip. The four before them fan out
 // from the oldest dot once the row has switched to the selected look.
 static void marker_frame(Marker *marker, int k, int center_y, int dots_right, int32_t expansion,
-                         bool filled, const DotSizes *sizes) {
-  int dot = k == TODAY ? sizes->dot_today : sizes->dot;
-  int full = k == TODAY ? sizes->marker_today : sizes->marker;
-  int center_x2 = lerp(dot_center_x2(k, dots_right, sizes), strip_center_x2(k), expansion);
+                         bool filled) {
+  int center_x2 = lerp(dot_center_x2(k, dots_right), strip_center_x2(k), expansion);
   marker->shown = filled || k >= WEEK_DAYS - DOTS;
-  marker->size = (int16_t)(dot + 2 * lerp(0, (full - dot) / 2, expansion)); // stays even
+  marker->size = (int16_t)dot_size(k);
   marker->left = (int16_t)((center_x2 - marker->size) / 2);
   marker->top = (int16_t)(center_y - marker->size / 2);
 }
 
-static int dot_center_x2(int k, int dots_right, const DotSizes *sizes) {
-  if (k == TODAY) return 2 * dots_right - sizes->dot_today;
+static int dot_center_x2(int k, int dots_right) {
+  if (k == TODAY) return 2 * dots_right - DOT_TODAY;
   int from_today = min(TODAY - k, DOTS - 1);
-  return 2 * (dots_right - sizes->dot_today - DOT_GAP) - sizes->dot -
-         2 * (from_today - 1) * (sizes->dot + DOT_GAP);
+  return 2 * (dots_right - DOT_TODAY - DOT_GAP) - DOT_PAST -
+         2 * (from_today - 1) * (DOT_PAST + DOT_GAP);
+}
+
+static int dot_size(int k) {
+  return k == TODAY ? DOT_TODAY : DOT_PAST;
 }
 
 // All one size, and closer together only when eight would not fit the circle.

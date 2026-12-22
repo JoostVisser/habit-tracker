@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Takes the tuning overlay's screenshots on the gabbro emulator, and resets the app:
+# Takes the Look option's screenshots on the gabbro emulator, and resets the app:
 #   tools/emu-lock spike/c/take-tuning     (after a pebble build)
-# Per look: both dot sizes on the opening screen (its selected habit has a streak and is half done
-# today, and the row of Stretch has a half day before today), the small header, and the overlay's
-# own line.
+# Per look: the opening screen (its selected habit has a streak and is half done today, and the row
+# of Stretch has a half day before today), the date header, the small and the large title, and the
+# overlay's own line.
 #   tools/emu-lock spike/c/take-tuning long
 # takes a long name beside a long streak per look instead. It needs a throwaway build whose sample
 # habits have a long streak for the third habit (store_seed).
@@ -11,7 +11,7 @@ set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/../.."
 EMU=(--emulator gabbro)
 out=spike/c/tuning
-looks=(gothic barlow)
+looks=(gothic-18 gothic-14 barlow)
 
 click() { pebble emu-button "${EMU[@]}" click "$1" --duration 50; sleep 0.3; }
 open_overlay() { pebble emu-button "${EMU[@]}" click select --duration 800; sleep 0.3; }
@@ -22,46 +22,38 @@ shot() {
   sleep 0.7
   pebble screenshot "${EMU[@]}" --no-open --scale 1 "$out/$1.png"
 }
-# The overlay opens on the option it closed on. Goes to option $1: 0 the header, 1 the look, 2 the dots.
-at=0
-go() {
-  while ((at < $1)); do click down; at=$((at + 1)); done
-  while ((at > $1)); do click up; at=$((at - 1)); done
-}
-# Steps one option to its next value and closes the overlay.
-step() {
-  open_overlay
-  go "$1"
-  click select
-  click back
-}
+# Steps an option to its next value and closes the overlay, which opens on the option it closed on:
+# the header, unless `next_look` just moved it.
+next_header() { open_overlay; click select; click back; }
+next_look() { open_overlay; click down; click select; click down; click back; }
 
 pebble install "${EMU[@]}"
 sleep 3
 reset
-for _ in 1 2 3; do step 0; done # the large title; take-headers takes the other headers
 
 if [[ ${1:-} == long ]]; then
   message --string 10002="Practise the piano daily"
   down 2
   for look in "${looks[@]}"; do
     shot "$look-long-name-long-streak"
-    step 1
+    next_look
   done
 else
   for look in "${looks[@]}"; do
-    shot "$look-10-12"
-    step 2
-    shot "$look-10-14"
-    step 2
-    down 3
-    shot "$look-small-header"
-    pebble emu-button "${EMU[@]}" click up --repeat 3 --duration 50 --interval 550
+    shot "$look-open"
     open_overlay
-    go 1
+    click down
     shot "$look-overlay"
-    click select
+    click down
     click back
+    next_look
   done
+  next_header
+  next_header # the date
+  for look in "${looks[@]}"; do shot "$look-date"; next_look; done
+  next_header # the small title
+  for look in "${looks[@]}"; do shot "$look-small-title"; next_look; done
+  message --string 10004= 10005= # four habits: the large title
+  for look in "${looks[@]}"; do shot "$look-large-title"; next_look; done
 fi
 reset

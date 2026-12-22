@@ -1,69 +1,99 @@
 #!/usr/bin/env bash
 # Takes the Header option's screenshots on the gabbro emulator, and resets the app:
 #   tools/emu-lock spike/c/take-headers     (after a pebble build)
-# Every header with 4, 5, 6 and 8 habits, the first and the last selected, and the two titleless
-# headers in the Barlow look.
+# The dots that stay with 4, 5 and 8 habits, the first, a middle and the last selected, and with
+# every habit done; the other headers with 5 and 8, the first and the last selected.
 #   tools/emu-lock spike/c/take-headers half
-# takes every header halfway through the tween that scrolls it away (six habits, fourth to fifth)
-# instead. It needs a throwaway build with TWEEN_MS (main.c) at 20000.
+# takes the dots that stay halfway through a tween instead, down and up again: 5 habits from the
+# fourth to the fifth, 8 from the fifth to the sixth; the other headers with 8, from the fourth to
+# the fifth. It needs a throwaway build with TWEEN_MS (main.c) at 20000.
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/../.."
 EMU=(--emulator gabbro)
 out=spike/c/tuning
-headers=(date dots small-title large-title)
+others=(dots-scroll date small-title)
 
 press() { pebble emu-button "${EMU[@]}" click "$1" --repeat "${2:-1}" --duration 50 --interval 350; }
 message() { pebble send-app-message "${EMU[@]}" --int 10024=1 "$@"; sleep 0.5; }
 reset() { pebble send-app-message "${EMU[@]}" --int 10024=1 10025=1; sleep 1; }
+habits() {
+  reset
+  case $1 in
+    4) message --string 10004= 10005= ;;
+    5) message --string 10005= ;;
+    8) message --string 10006=Floss 10014=red 10007="Call home" 10015=green ;;
+  esac
+}
 shot() {
   sleep 0.6
   pebble screenshot "${EMU[@]}" --no-open --scale 1 "$out/header-$1.png"
 }
-# Steps an option to its next value; the overlay opens on the option it closed on, the header first.
+# Steps the header to its next value; the overlay opens on the header first.
 step() {
   pebble emu-button "${EMU[@]}" click select --duration 800
   sleep 0.3
   press select
   press back
 }
+# Selects each of the $1 habits in turn and presses Select until it is full, from the sample
+# habits' levels today. Ends on the last.
+finish() {
+  local presses=(1 2 2 2 0 0 1 1)
+  [[ $1 == 5 ]] || presses[5]=0
+  for ((i = 0; i < $1; i++)); do
+    ((i == 0)) || press down
+    ((presses[i] == 0)) || press select "${presses[i]}"
+  done
+}
 
 pebble install "${EMU[@]}"
 sleep 3
-reset
 
 if [[ ${1:-} == half ]]; then
-  for header in "${headers[@]}"; do
+  for count in 5 8; do
+    habits $count
+    from=$((count == 5 ? 3 : 4))
+    press down $((from + 1)) # each press ends the tween before it
+    sleep 8
+    shot "dots-stay-$count-half-down"
+    press up
+    sleep 8
+    shot "dots-stay-$count-half-up"
+  done
+  habits 8
+  for header in "${others[@]}"; do
+    step
     press down 4
     sleep 8
     shot "$header-half"
-    press up 4 # each press ends the tween before it
-    step
+    press up 4
   done
 else
-  for count in 4 5 6 8; do
-    case $count in
-      4) message --string 10004= 10005= ;;
-      5) message --string 10005= ;;
-      8) message --string 10006=Floss 10014=red 10007="Call home" 10015=green ;;
-    esac
-    for header in "${headers[@]}"; do
+  for count in 4 5 8; do
+    habits $count
+    shot "dots-stay-$count-first"
+    press down $((count / 2))
+    shot "dots-stay-$count-middle"
+    press down $((count - 1 - count / 2))
+    shot "dots-stay-$count-last"
+    press up $((count - 1))
+    finish $count
+    shot "dots-stay-$count-done"
+  done
+  for count in 5 8; do
+    habits $count
+    for header in "${others[@]}"; do
+      step
       shot "$header-$count-first"
       press down $((count - 1))
       shot "$header-$count-last"
       press up $((count - 1))
-      step
     done
-    reset
   done
+  reset
   pebble emu-button "${EMU[@]}" click select --duration 800
   sleep 0.3
   shot overlay
-  press down
-  press select # the Barlow look
-  press up
   press back
-  shot date-barlow
-  step
-  shot dots-barlow
 fi
 reset

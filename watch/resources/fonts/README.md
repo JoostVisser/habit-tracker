@@ -18,7 +18,7 @@ From [google/fonts](https://github.com/google/fonts) at commit
 
 `package.json` lists them in this order, which sets their ids; the code uses the names. The size
 is the number at the end of the name. The first three are the Barlow look of the tuning overlay
-(`src/c/look.h`); the Gothic look uses the system's fonts.
+(`src/c/look.h`); the Gothic looks use the system's fonts.
 
 | Id | Resource | File | Characters |
 |---|---|---|---|

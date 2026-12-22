@@ -32,6 +32,7 @@ static void check_other_looks(void) {
       {1, 2, TODAY & 0xFF, TODAY >> 8, 0x3f, 0, 0, 0},          // before it: another name font
       {1, 4, TODAY & 0xFF, TODAY >> 8, 0x3f, 0x13, 0x01, 0},    // its third: ten name fonts
       {1, 5, TODAY & 0xFF, TODAY >> 8, 0x3f, 0x11, 0, 0},       // its fourth: no header option
+      {1, 6, TODAY & 0xFF, TODAY >> 8, 0x3f, 0x13, 0x01, 0},    // its fifth: the large title
       {1, LOOK_VERSION + 1, TODAY & 0xFF, TODAY >> 8, 0x3f, 0x11, 0x11, 0x01},
       {1, LOOK_VERSION, TODAY & 0xFF, TODAY >> 8, 0x3f, 0xFF, 0xFF, 0xFF}, // no such values
   };
@@ -56,7 +57,7 @@ static void check_reset(void) {
   SettingsMessage rename = {.has_format = true, .format = 1};
   rename.slots[0].name = "Read more";
   settings_apply(&store, &rename, TODAY);
-  CHECK_INT(store.look[LOOK_DOTS], 1);
+  CHECK_INT(store.look[LOOK_FONTS], 1);
   SettingsMessage reset = {.has_format = true, .format = 1, .reset = 1};
   settings_apply(&store, &reset, TODAY);
   for (int i = 0; i < LOOK_OPTIONS; i++) CHECK_INT(store.look[i], 0);
@@ -75,23 +76,20 @@ static void check_steps(void) {
 // The overlay names each value as what it draws.
 static void check_texts(void) {
   static const char *const HEADERS[HEADER_VALUES] = {
+      [HEADER_DOTS_STAY] = "Header: Dots stay",
+      [HEADER_DOTS_SCROLL] = "Header: Dots scroll",
       [HEADER_DATE] = "Header: Date",
-      [HEADER_DOTS] = "Header: Dots",
       [HEADER_SMALL_TITLE] = "Header: Small title",
-      [HEADER_LARGE_TITLE] = "Header: Large title",
   };
   static const char *const FONTS[FONTS_VALUES] = {
-      [FONTS_GOTHIC] = "Look: Gothic",
+      [FONTS_GOTHIC_18] = "Look: Gothic 18",
+      [FONTS_GOTHIC_14] = "Look: Gothic 14",
       [FONTS_BARLOW] = "Look: Barlow",
   };
-  static const char *const DOTS[DOTS_VALUES] = {
-      [DOTS_10_12] = "Dots: 10 / 12",
-      [DOTS_10_14] = "Dots: 10 / 14",
-  };
-  static const char *const *const TEXTS[LOOK_OPTIONS] = {
-      [LOOK_HEADER] = HEADERS, [LOOK_FONTS] = FONTS, [LOOK_DOTS] = DOTS};
-  static const int VALUES[LOOK_OPTIONS] = {[LOOK_HEADER] = 4, [LOOK_FONTS] = 2, [LOOK_DOTS] = 2};
-  CHECK_INT(LOOK_OPTIONS, 3);
+  static const char *const *const TEXTS[LOOK_OPTIONS] = {[LOOK_HEADER] = HEADERS,
+                                                         [LOOK_FONTS] = FONTS};
+  static const int VALUES[LOOK_OPTIONS] = {[LOOK_HEADER] = 4, [LOOK_FONTS] = 3};
+  CHECK_INT(LOOK_OPTIONS, 2);
   CHECK_INT(LOOK_HEADER, 0); // the overlay opens on it
   char text[LOOK_TEXT_SIZE];
   for (int option = 0; option < LOOK_OPTIONS; option++) {
@@ -103,9 +101,8 @@ static void check_texts(void) {
     }
   }
   // The defaults.
-  CHECK_INT(HEADER_DATE, 0);
-  CHECK_INT(FONTS_GOTHIC, 0);
-  CHECK_INT(DOTS_10_12, 0);
+  CHECK_INT(HEADER_DOTS_STAY, 0);
+  CHECK_INT(FONTS_GOTHIC_18, 0);
 }
 
 int main(void) {

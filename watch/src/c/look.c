@@ -11,9 +11,8 @@ typedef struct {
 } Option;
 
 static const Option OPTIONS[LOOK_OPTIONS] = {
-    [LOOK_HEADER] = {"Header: ", HEADER_VALUES, {"Date", "Dots", "Small title", "Large title"}},
-    [LOOK_FONTS] = {"Look: ", FONTS_VALUES, {"Gothic", "Barlow"}},
-    [LOOK_DOTS] = {"Dots: ", DOTS_VALUES, {"10 / 12", "10 / 14"}},
+    [LOOK_HEADER] = {"Header: ", HEADER_VALUES, {"Dots stay", "Dots scroll", "Date", "Small title"}},
+    [LOOK_FONTS] = {"Look: ", FONTS_VALUES, {"Gothic 18", "Gothic 14", "Barlow"}},
 };
 
 int look_values(LookOption option) {

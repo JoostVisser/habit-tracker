@@ -8,11 +8,15 @@ typedef struct {
 } Glyphs;
 
 // Per look, the larger of the collapsed row's name font and the selected row's.
-static const Glyphs NAMES[FONTS_VALUES] = {[FONTS_GOTHIC] = {11, 4}, [FONTS_BARLOW] = {11, 3}};
-static const Glyphs STREAK = {11, 4};
-static const Glyphs LETTERS[FONTS_VALUES] = {[FONTS_GOTHIC] = {9, 0}, [FONTS_BARLOW] = {11, 0}};
+static const Glyphs NAMES[FONTS_VALUES] = {
+    [FONTS_GOTHIC_18] = {11, 4}, [FONTS_GOTHIC_14] = {11, 4}, [FONTS_BARLOW] = {11, 3}};
+static const Glyphs STREAK = {11, 4}; // of the largest look
+static const Glyphs LETTERS[FONTS_VALUES] = {
+    [FONTS_GOTHIC_18] = {9, 0}, [FONTS_GOTHIC_14] = {9, 0}, [FONTS_BARLOW] = {11, 0}};
 #define LETTER_HALF_WIDTH 7 // of the widest day letter
-static const uint8_t LARGE_TITLE[LOOK_OPTIONS] = {[LOOK_HEADER] = HEADER_LARGE_TITLE};
+static const uint8_t SCROLLING[LOOK_OPTIONS] = {[LOOK_HEADER] = HEADER_DOTS_SCROLL};
+
+static void check_staying_frame(const Frame *f, const Frame *open);
 
 static bool in_circle(int x, int y) {
   int dx = x - CENTER, dy = y - CENTER;
@@ -111,8 +115,6 @@ static void check_selected_at_rest(const Frame *f, int selected, const uint8_t *
 
 // The name fits between a collapsed row's outlines, and its dots in the circle.
 static void check_collapsed_at_rest(const Frame *f, const uint8_t *look) {
-  const int sizes[DOTS_VALUES][2] = {{10, 12}, {10, 14}};
-  const int *size = sizes[look[LOOK_DOTS]];
   const Glyphs *name = &NAMES[look[LOOK_FONTS]];
   for (int i = 0; i < f->count; i++) {
     const RowFrame *row = &f->rows[i];
@@ -122,10 +124,10 @@ static void check_collapsed_at_rest(const Frame *f, const uint8_t *look) {
     CHECK(row->name_right <= row->markers[4].left - 8);
     for (int k = 4; k < WEEK_DAYS; k++) {
       const Marker *m = &row->markers[k];
-      CHECK_INT(m->size, size[k == 6]);
+      CHECK_INT(m->size, k == 6 ? 14 : 10);
       CHECK(pixels_in_circle(m->left, m->left + m->size + 2, m->top));
       CHECK(pixels_in_circle(m->left, m->left + m->size + 2, m->top + m->size - 1));
-      if (k > 4) CHECK_INT(m->left - (row->markers[k - 1].left + size[0]), 4);
+      if (k > 4) CHECK_INT(m->left - (row->markers[k - 1].left + 10), 4);
     }
   }
 }
@@ -158,57 +160,51 @@ static Frame rest_frame(int count, int selected, const uint8_t *look) {
   return frame;
 }
 
-// The canvas's numbers for its six sample habits.
-static void check_canvas_positions(void) {
-  Frame f = rest_frame(6, 0, LARGE_TITLE);
-  CHECK(f.large_header);
-  CHECK_INT(f.rows[0].top, 78);
-  CHECK_INT(f.rows[1].top, 148);
-  CHECK_INT(f.rows[3].bottom, 240);
-  CHECK(!f.rows[4].shown);
+// Six habits below a small header, from the first selected to the last.
+static void check_scrolling(void) {
+  Frame f = rest_frame(6, 0, SCROLLING);
+  CHECK_INT(f.rows[0].top, 46);
+  CHECK_INT(f.rows[1].top, 116);
+  CHECK_INT(f.rows[4].bottom, 240);
+  CHECK(!f.rows[5].shown);
   CHECK_INT(f.hidden_above, NO_ROW);
-  CHECK_INT(f.hidden_below, 4);
+  CHECK_INT(f.hidden_below, 5);
 
-  f = rest_frame(6, 2, LARGE_TITLE);
-  CHECK(f.large_header);
-  CHECK_INT(f.rows[2].top, 142);
-
-  f = rest_frame(6, 3, LARGE_TITLE); // the small header, not scrolled yet
-  CHECK(!f.large_header);
+  f = rest_frame(6, 3, SCROLLING); // not scrolled yet
   CHECK_INT(f.rows[0].top, 46);
   CHECK_INT(f.rows[3].top, 142);
   CHECK_INT(f.rows[4].bottom, 240);
 
-  f = rest_frame(6, 4, LARGE_TITLE); // scrolled: the header is gone, the next row whole
+  f = rest_frame(6, 4, SCROLLING); // scrolled: the header is gone, the next row whole
   CHECK_INT(f.rows[0].top, 14);
   CHECK_INT(f.rows[5].bottom, 240);
   CHECK_INT(f.hidden_above, NO_ROW);
-  CHECK(f.date_baseline <= CENTER - EDGE_RADIUS);
+  CHECK(f.header_dots[0].top + 12 <= CENTER - EDGE_RADIUS);
 
-  f = rest_frame(6, 5, LARGE_TITLE);
+  f = rest_frame(6, 5, SCROLLING);
   CHECK_INT(f.rows[5].top, 148);
   CHECK(!f.rows[0].shown);
   CHECK_INT(f.hidden_above, 0);
   CHECK_INT(f.hidden_below, NO_ROW);
 
-  // The dots of a collapsed row: 10, 10 and 12 px, 4 px apart, ending 7 px from the edge.
-  f = rest_frame(6, 0, LARGE_TITLE);
-  const Marker *m = f.rows[1].markers;
+  // The dots of a collapsed row: 10, 10 and 14 px, 4 px apart, ending 7 px from the edge.
+  f = rest_frame(6, 0, SCROLLING);
+  const Marker *m = f.rows[2].markers;
   CHECK(!m[3].shown && m[4].shown);
   CHECK_INT(m[4].size, 10);
-  CHECK_INT(m[6].size, 12);
+  CHECK_INT(m[6].size, 14);
   CHECK_INT(m[5].left - m[4].left, 14);
   CHECK_INT(m[6].left - m[5].left, 14);
-  CHECK_INT(m[6].left + 12, CENTER + half_width(162 + 5, EDGE_RADIUS) - 7);
+  CHECK_INT(m[6].left + 14, CENTER + half_width(162 + 5, EDGE_RADIUS) - 7);
 }
 
 // The first row's top on the opening screen, per header and number of habits.
 static void check_opening_rows(void) {
   static const int TOPS[HEADER_VALUES][SLOTS] = {
+      [HEADER_DOTS_STAY] = {110, 94, 78, 52, 46, 46, 46, 46},
+      [HEADER_DOTS_SCROLL] = {110, 94, 78, 62, 46, 46, 46, 46},
       [HEADER_DATE] = {110, 94, 78, 62, 46, 46, 46, 46},
-      [HEADER_DOTS] = {110, 94, 78, 62, 46, 46, 46, 46},
       [HEADER_SMALL_TITLE] = {134, 118, 102, 78, 46, 46, 46, 46},
-      [HEADER_LARGE_TITLE] = {134, 118, 102, 78, 78, 78, 78, 78},
   };
   for (int header = 0; header < HEADER_VALUES; header++) {
     const uint8_t look[LOOK_OPTIONS] = {[LOOK_HEADER] = (uint8_t)header};
@@ -217,12 +213,53 @@ static void check_opening_rows(void) {
       CHECK_INT(f.rows[0].top, TOPS[header][count - 1]);
       int whole = 0;
       for (int i = 0; i < count; i++) whole += f.rows[i].shown;
-      int fit = header == HEADER_LARGE_TITLE ? 4 : 5;
-      CHECK_INT(whole, count < fit ? count : fit);
-      CHECK_INT(f.hidden_below, count > fit ? fit : NO_ROW);
+      CHECK_INT(whole, count < 5 ? count : 5);
+      CHECK_INT(f.hidden_below, count > 5 ? 5 : NO_ROW);
       CHECK(f.rows[whole - 1].bottom <= 240);
     }
   }
+}
+
+// The dots that stay: one place for every selection and in every frame, and no row reaches them.
+static void check_staying_dots(const uint8_t *look) {
+  for (int count = 1; count <= SLOTS; count++) {
+    const Frame open = rest_frame(count, 0, look);
+    CHECK(count < 5 || open.header_dots[0].top == 24);
+    for (int selected = 0; selected < count; selected++) {
+      Frame f = rest_frame(count, selected, look);
+      check_staying_frame(&f, &open);
+      int first = 0;
+      while (!f.rows[first].shown) first++;
+      CHECK(f.rows[first].top >= 46); // whole, not cut
+      CHECK(f.rows[first].top - (f.header_dots[0].top + 12) >= 10);
+      CHECK_INT(f.hidden_above, first - 1); // NO_ROW is -1
+      if (count >= 5 && selected == count - 1) {
+        CHECK_INT(selected - first, 3); // three closed rows above the last habit
+        CHECK_INT(f.rows[selected].bottom, SAFE_BOTTOM);
+      }
+      if (selected < count - 1) CHECK(f.rows[selected + 1].shown);
+      for (int next = selected - 1; next <= selected + 1; next += 2) {
+        if (next < 0 || next >= count) continue;
+        Layout from = layout_at_rest(count, selected, look), to = layout_at_rest(count, next, look);
+        for (int32_t progress = 0; progress <= PROGRESS_ONE; progress += PROGRESS_ONE / 32) {
+          layout_frame(&f, &from, &to, progress, look);
+          check_staying_frame(&f, &open);
+        }
+      }
+    }
+  }
+}
+
+static void check_staying_frame(const Frame *f, const Frame *open) {
+  CHECK(memcmp(f->header_dots, open->header_dots, sizeof(f->header_dots)) == 0);
+  CHECK(!f->title && !f->date && !f->header_scrolling);
+  CHECK_INT(f->rows_from, 46); // draw.c clears everything above it
+  for (int i = 0; i < f->count; i++) {
+    CHECK_INT(f->rows[i].shown, f->rows[i].bottom > 46 && f->rows[i].top < CENTER + EDGE_RADIUS);
+    // A short list's dots are lower, but its rows never come near them.
+    if (f->rows[i].shown) CHECK(f->rows[i].top >= f->header_dots[0].top + 12 || f->count >= 5);
+  }
+  if (f->count >= 5) CHECK(f->header_dots[0].top + 12 <= f->rows_from - 10);
 }
 
 static void check_header_dots(const Frame *f, bool at_rest) {
@@ -235,7 +272,9 @@ static void check_header_dots(const Frame *f, bool at_rest) {
     CHECK_INT(m->top, f->header_dots[0].top);
     if (i > 0) CHECK_INT(m->left - (f->header_dots[i - 1].left + 12), gap);
     bool visible = m->top + m->size > CENTER - EDGE_RADIUS;
-    if (visible) CHECK(f->rows[0].top - (m->top + m->size) >= (at_rest ? 10 : 1));
+    if (visible && f->rows[0].shown) {
+      CHECK(f->rows[0].top - (m->top + m->size) >= (at_rest ? 10 : 1));
+    }
     // The whole disc, not its box: the corners are empty.
     int dx = 2 * m->left + 12 - 2 * CENTER, dy = 2 * m->top + 12 - 2 * CENTER;
     int reach = 2 * EDGE_RADIUS - 12;
@@ -254,13 +293,14 @@ static void check_headers(const uint8_t *look) {
   for (int count = 0; count <= SLOTS; count++) {
     for (int selected = 0; selected == 0 || selected < count; selected++) {
       Frame f = rest_frame(count, selected, look);
-      bool titled = count == 0 || header == HEADER_SMALL_TITLE || header == HEADER_LARGE_TITLE;
+      bool titled = count == 0 || header == HEADER_SMALL_TITLE;
       CHECK_INT(f.title, titled);
       CHECK_INT(f.date, titled || header == HEADER_DATE);
       if (count == 0) CHECK(f.large_header);
+      if (header != HEADER_DOTS_STAY) CHECK_INT(f.rows_from, 0);
       if (!titled) CHECK(!f.large_header);
       if (header == HEADER_SMALL_TITLE && count >= 5) CHECK(!f.large_header);
-      bool dots = count > 0 && header == HEADER_DOTS;
+      bool dots = count > 0 && (header == HEADER_DOTS_STAY || header == HEADER_DOTS_SCROLL);
       CHECK_INT(f.header_dots[0].shown, dots);
       if (f.header_scrolling) {
         CHECK(!f.large_header);
@@ -292,6 +332,7 @@ static void check_headers(const uint8_t *look) {
 // Through a tween the header keeps its parts, moves one way and stays above the first row.
 static void check_header_moves(const uint8_t *look) {
   const int header = look[LOOK_HEADER];
+  const bool with_dots = header == HEADER_DOTS_STAY || header == HEADER_DOTS_SCROLL;
   for (int count = 2; count <= SLOTS; count++) {
     for (int selected = 1; selected < count; selected++) {
       Layout from = layout_at_rest(count, selected - 1, look);
@@ -302,27 +343,28 @@ static void check_header_moves(const uint8_t *look) {
       for (int32_t progress = 0; progress <= PROGRESS_ONE; progress += PROGRESS_ONE / 16) {
         layout_frame(&f, &from, &to, progress, look);
         CHECK(f.title == start.title && f.date == start.date);
-        CHECK_INT(f.header_dots[0].shown, header == HEADER_DOTS);
+        CHECK_INT(f.header_dots[0].shown, with_dots);
         if (f.rows[0].shown && f.date && f.date_baseline > CENTER - EDGE_RADIUS) {
           CHECK(f.rows[0].top > f.date_baseline);
         }
-        if (header == HEADER_LARGE_TITLE) continue; // its date moves with the switch of size
+        // The large title's date moves with the switch of size.
         if (header == HEADER_SMALL_TITLE && count < 5) continue;
         CHECK(!f.large_header);
         CHECK(f.date_baseline <= date && f.header_dots[0].top <= dots);
         date = f.date_baseline;
         dots = f.header_dots[0].top;
-        if (header == HEADER_DOTS) check_header_dots(&f, false);
+        if (header == HEADER_DOTS_SCROLL) check_header_dots(&f, false);
       }
     }
   }
+  if (header == HEADER_DOTS_STAY) return; // check_staying_dots
   // Six habits, from the fourth to the fifth: halfway, the header is half out.
   Layout from = layout_at_rest(6, 3, look), to = layout_at_rest(6, 4, look);
   Frame f;
   layout_frame(&f, &from, &to, PROGRESS_ONE / 2, look);
   CHECK(f.header_scrolling && !f.large_header);
-  if (header == HEADER_DOTS) CHECK_INT(f.header_dots[0].top, 6);
-  if (header == HEADER_DATE && look[LOOK_FONTS] == FONTS_GOTHIC) CHECK_INT(f.date_baseline, 18);
+  if (header == HEADER_DOTS_SCROLL) CHECK_INT(f.header_dots[0].top, 6);
+  if (header == HEADER_DATE && look[LOOK_FONTS] != FONTS_BARLOW) CHECK_INT(f.date_baseline, 18);
 }
 
 int main(void) {
@@ -336,17 +378,15 @@ int main(void) {
       }
     }
   }
-  check_canvas_positions();
+  check_scrolling();
   check_opening_rows();
   for (int header = 0; header < HEADER_VALUES; header++) {
     for (int fonts = 0; fonts < FONTS_VALUES; fonts++) {
-      for (int dots = 0; dots < DOTS_VALUES; dots++) {
-        const uint8_t look[LOOK_OPTIONS] = {[LOOK_HEADER] = (uint8_t)header,
-                                            [LOOK_FONTS] = (uint8_t)fonts,
-                                            [LOOK_DOTS] = (uint8_t)dots};
-        check_headers(look);
-        check_header_moves(look);
-      }
+      const uint8_t look[LOOK_OPTIONS] = {[LOOK_HEADER] = (uint8_t)header,
+                                          [LOOK_FONTS] = (uint8_t)fonts};
+      check_headers(look);
+      check_header_moves(look);
+      if (header == HEADER_DOTS_STAY) check_staying_dots(look);
     }
   }
   CHECK_INT(ease_in_out(0, 250), 0);
