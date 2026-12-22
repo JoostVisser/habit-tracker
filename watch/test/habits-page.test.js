@@ -145,7 +145,7 @@ test('page: a ninth and a tenth habit can be added, then Add gives way to a line
 });
 
 test('page: an escaped name shows and is saved as it was typed', () => {
-  const names = ["a$'b", 'a$$b', '$$META$$', '</script>x', 'Read', '100%', '$100%', ''];
+  const names = ["a$'b", 'a$$b', '$$META$$', '</script>x', 'Read', '100%', '\u0001x', '\u000150%', ''];
   const env = fakePage(names.map(escapeName));
   assert.deepEqual(names.map((_, i) => env.items[`Name[${i}]`].get()), names);
   assert.equal(env.heading(0), "a$'b");

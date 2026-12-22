@@ -65,6 +65,14 @@ test('names are trimmed and cut to 24 characters', () => {
   assert.equal(name('ééééééééééééééééééééééééé').length, 24);
 });
 
+test('half an emoji is dropped from a name, and never empties a slot', () => {
+  const name = (value) => toMessage({ 'Name[0]': { value } }, KEYS, ALL_USED)[10000];
+  assert.equal(name('Run \ud83d'), 'Run');
+  assert.equal(name('\udc4dR\ud83dun 👍'), 'Run 👍');
+  assert.equal(name('\ud83d' + 'a'.repeat(24)), 'a'.repeat(24)); // it doesn't count
+  assert.equal(name('\ud83d'), undefined); // "" would delete the habit
+});
+
 test('a slot without a name is left out whole, so the watch keeps it', () => {
   const msg = toMessage({ 'Color[3]': { value: 'red' }, 'MaxLevel[3]': { value: '2' } }, KEYS, ALL_USED);
   assert.ok(!(10003 in msg) && !(10011 in msg) && !(10019 in msg));
@@ -295,13 +303,14 @@ test('oddNames: the stored names that would break Clay\'s page', () => {
   env.storage.setItem('clay-settings', '{oops');
   assert.deepEqual(oddNames(env.storage), {});
   env.storage.setItem('clay-settings', JSON.stringify(
-    { 'Name[0]': 'Read', 'Name[1]': "a$'b", 'Name[2]': '100%', 'Name[9]': '<3', 'Color[0]': '$', Header: '1' }));
-  assert.deepEqual(oddNames(env.storage), { 'Name[1]': "a$'b", 'Name[9]': '<3' });
+    { 'Name[0]': 'Read', 'Name[1]': "a$'b", 'Name[2]': '100%', 'Name[8]': '\u0001x', 'Name[9]': '<3', 'Color[0]': '$', Header: '1' }));
+  assert.deepEqual(oddNames(env.storage), { 'Name[1]': "a$'b", 'Name[8]': '\u0001x', 'Name[9]': '<3' });
 });
 
 test('escapeName leaves no $ or <, and other names alone', () => {
   for (const name of ['Read', '100%', 'Crème & "x"', '']) assert.equal(escapeName(name), name);
   assert.equal(escapeName('$100% <'), '\u0001%24100%25 %3C');
+  assert.equal(escapeName('\u000150%'), '\u0001\u000150%25'); // the page would undo it otherwise
   assert.equal(escapeName('$\ud83d'), '\u0001%24\ud83d'); // half an emoji doesn't throw
 });
 

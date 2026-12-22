@@ -35,14 +35,14 @@ var RETRY_MS = 1000;
 // Returns {10000: "Read", ..., 10024: 1}. Never sets 10025 or 10026 (retired).
 // A slot is all or nothing: without its Name[i] its three keys are left out, so the watch
 // keeps the slot as it is. So is an empty slot that isn't in use as far as the phone knows: "" would
-// delete a habit there that the page didn't show.
+// delete a habit there that the page didn't show. And so is a name of which nothing can be sent.
 function toMessage(values, keys, used) {
   var msg = {};
   for (var i = 0; i < SLOTS; i++) {
-    var name = valueOf(values, 'Name[' + i + ']');
-    if (name === undefined) continue;
-    name = cleanName(name);
-    if (name === '' && !used[i]) continue;
+    var typed = valueOf(values, 'Name[' + i + ']');
+    if (typed === undefined) continue;
+    var name = cleanName(typed);
+    if (name === '' && (!used[i] || String(typed).trim() !== '')) continue;
     msg[slotKey(keys, 'Name', i)] = name;
     msg[slotKey(keys, 'Color', i)] = cleanColor(valueOf(values, 'Color[' + i + ']'), SEED[i].color);
     msg[slotKey(keys, 'MaxLevel', i)] = cleanMaxLevel(valueOf(values, 'MaxLevel[' + i + ']'));
@@ -72,21 +72,21 @@ function sentNames(msg, keys) {
 }
 
 // Clay pastes its stored values into the page's script with String.replace, so a "$" or "<" in a
-// name can break the page or come back changed. These are the stored names that hold one,
-// {"Name[1]": "a$b", ...}.
+// name can break the page or come back changed. These are the stored names that hold one, or the
+// mark of an escaped name: {"Name[1]": "a$b", ...}.
 function oddNames(storage) {
   var stored = storedValues(storage);
   var names = {};
   for (var i = 0; i < SLOTS; i++) {
     var key = 'Name[' + i + ']';
-    if (/[$<]/.test(stored[key])) names[key] = stored[key];
+    if (/[$<\u0001]/.test(stored[key])) names[key] = stored[key];
   }
   return names;
 }
 
 // A name that can go through that; the page undoes it (habits-page.js, unescapeName).
 function escapeName(name) {
-  return /[$<]/.test(name) ? '\u0001' + name.replace(/[$<%]/g, encodeURIComponent) : name;
+  return /[$<\u0001]/.test(name) ? '\u0001' + name.replace(/[$<%]/g, encodeURIComponent) : name;
 }
 
 // Per slot, whether the watch may hold a habit there: it was named in the last save the watch
@@ -196,11 +196,13 @@ function valueOf(values, key) {
   return v === null ? undefined : v;
 }
 
-// Trimmed, then at most 24 characters and 48 UTF-8 bytes, cut at a character boundary.
+// Without halves of an emoji (they have no UTF-8) and trimmed, then at most 24 characters and 48
+// UTF-8 bytes, cut at a character boundary.
 function cleanName(name) {
   var out = '';
   var bytes = 0;
-  var chars = Array.from(String(name).trim()).slice(0, NAME_MAX);
+  var whole = Array.from(String(name)).filter(function (c) { return !/^[\ud800-\udfff]$/.test(c); });
+  var chars = Array.from(whole.join('').trim()).slice(0, NAME_MAX);
   for (var i = 0; i < chars.length; i++) {
     bytes += utf8Length(chars[i].codePointAt(0));
     if (bytes > NAME_MAX_BYTES) break;

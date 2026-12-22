@@ -48,7 +48,7 @@ test('a removed habit is sent as an empty slot', () => {
 
 test('a name with $ or </script> comes back whole after a save, through the real Clay', () => {
   const plain = pageOf(['Read', 'x']);
-  for (const name of ["a$'b", 'a$$b', '$$META$$', '</script>x', 'a$&b', 'a$`b', '100%']) {
+  for (const name of ["a$'b", 'a$$b', '$$META$$', '</script>x', 'a$&b', 'a$`b', '100%', '\u0001x', '\u000150%']) {
     const phone = loadPhone({}, realClay);
     phone.open();
     phone.close(names(['Read', name]));
@@ -66,6 +66,14 @@ test('a name with $ or </script> comes back whole after a save, through the real
     assert.equal(page.scriptEnds, plain.scriptEnds);
     assert.equal(phone.stored()['Name[1]'], name); // kept as it is, for any build to read
   }
+});
+
+test('names stay stored as typed when making the page fails', () => {
+  const names = { 'Name[0]': 'Read', 'Name[1]': "a$'b" };
+  const phone = loadPhone({ 'clay-settings': JSON.stringify(names) });
+  phone.failPage();
+  assert.throws(() => phone.open(), /no page/);
+  assert.deepEqual(phone.stored(), names);
 });
 
 test('opening the page of a fresh install stores nothing', () => {
@@ -95,7 +103,7 @@ function names(list) {
 }
 
 // open() shows the settings page and returns what it gets; close(values) saves it. The watch
-// never acknowledges. openPage(), with the real Clay, runs the page's first script and returns the
+// never acknowledges. After failPage(), making the page throws. openPage(), with the real Clay, runs the page's first script and returns the
 // settings it holds.
 function loadPhone(stored = {}, loadClay = null) {
   const store = new Map(Object.entries(stored));
@@ -165,6 +173,9 @@ function loadPhone(stored = {}, loadClay = null) {
       const window = {};
       new Function('window', html.match(/<script>([^]*?)<\/script>/)[1])(window);
       return { settings: window.claySettings, scriptEnds: html.split('</script>').length };
+    },
+    failPage() {
+      clay.generateUrl = () => { throw new Error('no page'); };
     },
     stored: () => JSON.parse(store.get('clay-settings') || 'null'),
     close: (values) => listeners.webviewclosed({ response: JSON.stringify(values) })

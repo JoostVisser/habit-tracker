@@ -43,7 +43,7 @@ Underneath are ten fixed slots, in the watch's order; the page hides the empty o
   empty on the watch too. The phone tracks the second in its localStorage
   (`habitz-used-slots`): a slot counts as used from the first send that names it, and as empty
   once the watch acknowledges a save without it. When only
-  removed slots are left, the page says to save first. Four cases the phone can't see:
+  removed slots are left, the page says to save first. Five cases the phone can't see:
   - The watch's storage is gone and it starts over: a slot the phone knows as empty holds a
     sample habit again. Save doesn't remove it; adding a habit in its place and removing that
     does.
@@ -51,8 +51,12 @@ Underneath are ten fixed slots, in the watch's order; the page hides the empty o
     sample habits and the dots, so slots 7 to 10 count as empty. Save renames habits 1 to 6 to
     the sample names, with their days kept, and sets the header to dots; it leaves 7 to 10
     alone. A habit added there inherits the history of one the watch still holds.
-  - An older version's page, with eight slots, was saved in between: the ninth and tenth habit stay
-    on the watch, but this page no longer shows them, and a habit added there inherits their history.
+  - An older version's page, with eight slots, was saved, or resent a waiting save, in between: the
+    ninth and tenth habit stay on the watch, but this page no longer shows them, and a habit added
+    there inherits their history.
+  - A habit was removed on the page while the watch ran the spike's build, which has its own records:
+    it is still there in this build, unseen by the page, and a habit added in its slot inherits its
+    days. So don't edit habits on the page after going back to that build.
   - The upgrade from the spike's build is still waiting for a habit it couldn't read (see
     [Storage](#storage)): a habit removed meanwhile comes back at the next start, unseen by the page.
     As in the first case, only adding a habit in its place and removing that takes it away.
@@ -345,9 +349,10 @@ clamped.
 
 - Until a first write to a slot where the start found no record goes well, the app looks again. If one turns
   up, it stays, the save counts as failed, and the next start finds the habit.
-- When reading meta, or the meta of the spike's build, gives any error but "does not exist", the
-  notice says "Storage can't be read". That run saves nothing and shows no sample habits; the next
-  start tries again.
+- When the start doesn't find meta, it reads it too, and the meta of the spike's build. Any error but
+  "does not exist" gives the notice "Storage can't be read". That run saves nothing and shows no
+  sample habits; the next start tries again. A meta that is found but can't be read gives the dots,
+  as above.
 
 **The first start** is one without meta. It writes the habits first and meta last, so an
 upgrade that was cut off runs again and finds the same habits:

@@ -39,10 +39,12 @@ function pageUrl() {
   if (odd.length === 0) return clay.generateUrl();
   var escaped = {};
   odd.forEach(function (key) { escaped[key] = settings.escapeName(names[key]); });
-  clay.setSettings(escaped);
-  var url = clay.generateUrl();
-  clay.setSettings(names);
-  return url;
+  try {
+    clay.setSettings(escaped);
+    return clay.generateUrl();
+  } finally {
+    clay.setSettings(names);
+  }
 }
 
 Pebble.addEventListener('webviewclosed', function (e) {
