@@ -169,7 +169,7 @@ level back to where it started, for max level 1 or 2.
 
 ## Spike: answers
 
-What the spike ([report](spike-watch-1.md)) showed for each question asked before it:
+What the spike ([report](spike-alloy-or-c.md)) showed for each question asked before it:
 
 - **HTTP requests on the Round 2:** not tested. In C they go through the phone's JavaScript and
   AppMessage, the route the settings already use. (Alloy's documented route is `fetch()` through
@@ -273,6 +273,10 @@ These modules arrive with the C app; until then they are on
 
 The branch also has modules for the spike itself: `look` (the look options tried on the watch),
 `hzlog`, `stopwatch`, `demo` and `probe` (measuring).
+
+`streaks` runs on the watch, while
+[0010](../../docs/decisions/0010-streaks-on-the-server-and-in-a-standalone-watch.md) still puts the
+standalone app's streaks in its phone-side JavaScript. A new decision record comes with the app.
 
 **The overview is the seam for the backend.** The screen reads only an `Overview`, shaped like
 `GET /overview`. The standalone app builds it from the store; a version with a backend can fill it
