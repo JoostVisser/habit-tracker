@@ -92,8 +92,8 @@ int main(void) {
     CHECK(memcmp(&store, &seed, sizeof(store)) == 0);
   }
 
-  // Nothing but the format changes nothing: what is left of a test hook of the spike's build
-  // (keys 10025 and 10026), which this one doesn't read.
+  // A message with only the format is accepted and changes nothing. The spike's test hooks arrive
+  // like this: their keys, 10025 and 10026, are no longer read (message-keys.test.js).
   store = seed;
   m = message();
   r = settings_apply(&store, &m);

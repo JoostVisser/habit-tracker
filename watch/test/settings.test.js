@@ -6,7 +6,7 @@ const {
 } = require('../src/pkjs/settings');
 const { buildConfig } = require('../src/pkjs/clay-config');
 
-const KEYS = { Name: 10000, Color: 10008, MaxLevel: 10016, Format: 10024, Reset: 10025, Probe: 10026 };
+const KEYS = { Name: 10000, Color: 10008, MaxLevel: 10016, Format: 10024 };
 
 test('toMessage on the Clay defaults gives the seed slots and Format 1', () => {
   const msg = toMessage(clayDefaults(buildConfig(SEED, PALETTE)), KEYS);

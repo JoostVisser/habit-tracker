@@ -16,11 +16,11 @@ log="$out/logs/emulator-s1.log"
 # Build outside the lock, then re-run this script under it for the emulator session.
 if [ -z "${HABITZ_EMU_LOCKED:-}" ]; then
   mkdir -p "$out/logs"
+  trap 'pebble build' EXIT # also when the session fails or is interrupted
   HABITZ_TIMING=1 pebble build
-  status=0
-  HABITZ_EMU_LOCKED=1 tools/emu-lock "$self" "$@" || status=$?
+  HABITZ_EMU_LOCKED=1 tools/emu-lock "$self" "$@"
+  trap - EXIT
   pebble build
-  [ "$status" = 0 ] || exit "$status"
   exec node tools/hz-summary.mjs "$log"
 fi
 

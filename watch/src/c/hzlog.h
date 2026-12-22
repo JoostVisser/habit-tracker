@@ -8,7 +8,7 @@
 
 typedef enum { TWEEN_DOWN, TWEEN_UP, TWEEN_SELECT } TweenKind;
 
-#ifdef HABITZ_TIMING
+#if HABITZ_TIMING
 void hz_start(void);
 void hz_day(void);
 void hz_store(int bytes);

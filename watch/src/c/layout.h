@@ -60,7 +60,7 @@ typedef struct {
 
 typedef struct {
   bool shown;
-  bool filled; // the selected look: fill, bold name, streak, day letters, today bar
+  bool filled; // the selected look: filled, with the week strip
   bool streak; // today's marker is clear of it
   bool bar;    // the bar under today's letter fits in the row
   int16_t top;
