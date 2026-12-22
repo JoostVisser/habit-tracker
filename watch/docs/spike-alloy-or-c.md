@@ -39,9 +39,9 @@ real watch separates them.
 | Code on the watch (B) | 14,448 | 40,937 JavaScript + 756 C |
 | `.pbw` (B) | 731,915 | 759,173 |
 | Storage used by six habits (B) | 648 | 648 |
-| Storage limit measured | 1,000,704 B | about 7.6 KB per key-value path |
+| Storage limit measured, emulator | 1,000,704 B | about 7.6 KB per key-value path |
 | Shared streak cases passed | 20 of 20 | 20 of 20 |
-| Crashes | 1, in the storage test hook (fixed) | 0 in the finished app |
+| Crashes, emulator | 1, in the storage test hook (fixed) | 0 in the finished app |
 
 How to read them:
 
@@ -61,7 +61,19 @@ How to read them:
   the branch now has a later run). Later builds stayed at a 34 ms
   median gap on the emulator, with over 98 % of the heap free.
 
-The other logs are on the branches, except the Alloy app's from the real watch, which was not committed.
+The other logs are on the branches, except the Alloy app's from the real watch, which was not
+committed. This is what `tools/hz-summary.mjs` prints for it:
+
+```
+kind    tweens  cut  gap med/max  draw med/max  drop  lat med
+down        10    4        43/58         41/56     7        3
+up          10    4        43/53         42/50     5        3
+select       9    0          -/-         42/44     0       52
+all         29    8        43/58         42/56    12        5
+heap start 28044 B (23%) · low 13488 B (11%) · total 122120 B
+WARN gap median 43 > 40
+WARN heap low 11% < 25%
+```
 
 ## What was hard
 
@@ -86,6 +98,10 @@ In both: the emulator's clock jumps by about a second, so the times are differen
 
 ## Left for the real build
 
+- One demo run of the C app on the emulator had frame gaps of about 333 ms for its whole 25 s. The
+  cause is unknown. Later emulator runs and the real-watch run didn't show it.
 - A crash halfway through the 04:00 rollover can count a day twice in a streak longer than a year.
+  Ruling it out needs another storage layout: the anchor day in each habit's record, or one record for
+  everything.
 - The C app writes the sample habits over the user's when its main record can't be read.
 - Halfway through a tween, the streak text touches today's marker for a few frames.
