@@ -77,6 +77,8 @@ key a 7-byte header and its value. Eight names of 48 bytes plus the terminating 
   - A changed name, colour or steps keeps that slot's history.
   - Name "" clears the slot and its history.
   - A name in an empty slot starts an empty history.
+  - A slot whose record can't be read (see [Storage](#storage)) takes no settings. Only name ""
+    does something: it deletes the record and frees the slot.
   - A slot without `Name[i]` is unchanged: its `Color[i]` and `MaxLevel[i]` are ignored.
     (The phone sends a slot whole or not at all.)
 - Names are trimmed and cut to 48 bytes at a UTF-8 boundary.
@@ -192,7 +194,7 @@ in screen pixels on the 260×260 round screen.
 | Names and streak | Gothic 18 Bold |
 | Date and day letters | Gothic 14 Bold, not dimmed |
 | Title | Silkscreen 32 |
-| Messages (an empty list's hint, "Not saved") | Gothic 18 Bold |
+| Messages (an empty list's hint, "Not saved", "1 habit can't be read") | Gothic 18 Bold |
 
 ### List
 
@@ -268,6 +270,7 @@ in screen pixels on the 260×260 round screen.
 | `overview` | The one shape the screen reads (see below) | yes |
 | `store` | Habits and a year of check-ins, in memory and as stored bytes | yes |
 | `persist_store` | Reads and writes the store's records in the watch's storage | no |
+| `persist_v1` | Reads the records of the spike's build at the first start over them; goes before the store release | no |
 | `streaks` | The streak rule, pinned by the shared streak cases | yes |
 | `days` | Day numbers and the habit date (04:00 rollover) | yes |
 | `settings` | Applies a settings message to the store | yes |
@@ -285,20 +288,46 @@ from the response instead.
 
 ### Storage
 
-For now this is still the spike's format; the app will replace it with its own, so that a crash at the
-04:00 rollover can't count a day twice (see the [report](spike-alloy-or-c.md#left-for-the-real-build)).
-Keeping a year of days, with a running count for longer streaks, stays.
-
-The records, in `persist_*` keys, little-endian; 648 B for six habits:
+The records, in `persist_*` keys, little-endian; 684 B for the six sample habits:
 
 | Key | Record | Bytes | Holds |
 |---|---|---|---|
-| 1 | meta | 8 | version, 0, anchor day (2 B), slot mask, 0 (3 B) |
-| 10 + i | habit i | 7 + name | colour, max level, `carry` (2 B), `longest_before` (2 B), name length, name (UTF-8, ≤ 48 B) |
-| 20 + i | days i | 92 | 368 levels of 2 bits; day d is in place d % 368 |
+| 2 | meta | 2 | version (2), header (0 dots, 1 date) |
+| 30 + i | habit i | 101 + name | version (2), colour, max level, anchor day (2 B), `carry` (2 B), `longest_before` (2 B), days (92 B), name (UTF-8, 1–48 B) |
 
-- The bytes of meta that are 0 held the look in the spike's build; they are ignored when read.
-- The stored window is the 365 days up to the anchor day.
+Keys 30–39 are kept for ten habits. The days are 368 levels of 2 bits; day d is in place d % 368.
+
+**A habit is one record and one write**, and no record depends on another, so a crash can't leave
+half a change. The keys themselves say which slots hold a habit.
+
+**Each habit has its own window:** the 365 days up to its anchor, the last day a level was set (or
+the day it was added). Days after the anchor read 0.
+
+- Nothing is written when the day changes. Setting a level for a later day moves that habit's window
+  there, in the same write as the level.
 - A day that leaves the window is folded into `carry` (the run that ends just before the window)
   and `longest_before` (the longest run up to there), so streaks over a year stay exact.
-- After a failed write, the next save writes every record.
+- Opening the app while the clock is wrong changes nothing. Known and accepted: a level set while
+  the clock is far ahead moves that habit's window there. Days that fall out of it are gone (their
+  streak isn't), and Select does nothing for that habit while today is before the window.
+
+**What can't be read is never overwritten.** A habit's record with another version, an impossible
+size or a failed read is left out, and at the start a notice says "1 habit can't be read". The record
+stays until the habit is removed on the settings page. A meta that can't be read gives the dots; only
+choosing a header writes it again. An unknown colour is drawn grey, and a max level outside 1–2 is
+clamped.
+
+**The first start** is one without meta. It writes the habits first and meta last, so a start that
+was cut off runs again and finds the same habits:
+
+1. A slot with a record keeps it.
+2. The other slots come from the records of the spike's build (keys 1, 10–17 and 20–27), which are
+   only read: that build still finds its own data. A habit damaged there is left out, with the
+   notice at this start only.
+3. The sample habits come only when neither build stored anything.
+
+If meta gets lost later, this runs again: no habit is lost, but one of the spike's that was
+removed since can come back.
+
+**A failed write** shows "Not saved". The change stays in memory, and the next save of anything
+tries it again.

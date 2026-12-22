@@ -2,92 +2,105 @@
 
 #include <pebble.h>
 
-#define KEY_META 1
-#define KEY_HABIT 10
-#define KEY_DAYS 20
+#include "persist_v1.h"
 
-// A write failed since the last complete save.
-static bool s_incomplete;
+#define KEY_META 2
+#define KEY_HABIT 30
+#define ALL_SLOTS ((1u << SLOTS) - 1)
 
-static bool write_slots(const Store *store, uint8_t slots);
+// What a save still has to write or delete: a bit per slot, and meta.
+static uint16_t s_unsaved;
+static bool s_meta_unsaved;
+
+static Header read_meta(void);
+static uint16_t read_habits(Store *store);
+static bool save_unsaved(const Store *store);
+static bool save_slot(const Store *store, int slot);
 static bool write_meta(const Store *store);
-static bool write_habit(const Store *store, int slot);
-static bool write_days(const Store *store, int slot);
 static bool write_key(uint32_t key, const void *data, int size);
 
-bool persist_load(Store *store) {
-  uint8_t bytes[HABIT_BYTES_MAX];
+bool persist_load(Store *store, int32_t today) {
   memset(store, 0, sizeof(*store));
-  int size = persist_read_data(KEY_META, bytes, sizeof(bytes));
-  if (size < 0 || !decode_meta(store, bytes, size)) return false;
+  s_unsaved = 0;
+  s_meta_unsaved = false;
+  uint16_t stored = read_habits(store);
+  if (persist_exists(KEY_META)) {
+    store->header = read_meta();
+    return true;
+  }
+  if (stored || persist_v1_exists()) {
+    s_unsaved = persist_v1_load(store, (uint16_t)~stored, today);
+  } else {
+    store_seed(store, today);
+    s_unsaved = store->mask;
+  }
+  return persist_save_meta(store); // the habits first
+}
+
+// The slots that have a record, readable or not.
+static uint16_t read_habits(Store *store) {
+  uint16_t stored = 0;
+  uint8_t bytes[HABIT_BYTES_MAX + 1]; // a longer record fills it, and doesn't decode
   for (int i = 0; i < SLOTS; i++) {
-    if (!store_has(store, i)) continue;
-    Habit *habit = &store->habits[i];
-    size = persist_read_data(KEY_HABIT + i, bytes, sizeof(bytes));
-    if (size < 0 || !decode_habit(habit, bytes, size)) {
-      store->mask &= (uint8_t)~(1u << i);
-      continue;
-    }
-    if (persist_read_data(KEY_DAYS + i, habit->days, DAYS_BYTES) != DAYS_BYTES) {
-      memset(habit->days, 0, DAYS_BYTES);
+    if (!persist_exists(KEY_HABIT + i)) continue;
+    uint16_t bit = (uint16_t)(1u << i);
+    stored |= bit;
+    int size = persist_read_data(KEY_HABIT + i, bytes, sizeof(bytes));
+    if (decode_habit(&store->habits[i], bytes, size)) {
+      store->mask |= bit;
+    } else {
+      store->unreadable |= bit;
     }
   }
-  return true;
+  return stored;
 }
 
-bool persist_save_all(const Store *store) {
-  s_incomplete = !write_slots(store, 0xFF);
-  return !s_incomplete;
+static Header read_meta(void) {
+  uint8_t bytes[META_BYTES + 1];
+  int size = persist_read_data(KEY_META, bytes, sizeof(bytes));
+  return decode_meta(bytes, size);
 }
 
-bool persist_save_slots(const Store *store, uint8_t slots) {
-  if (s_incomplete) return persist_save_all(store);
-  s_incomplete = !write_slots(store, slots);
-  return !s_incomplete;
+bool persist_save(const Store *store, uint16_t slots) {
+  s_unsaved |= slots & ALL_SLOTS;
+  return save_unsaved(store);
 }
 
 bool persist_save_meta(const Store *store) {
-  if (s_incomplete) return persist_save_all(store);
-  s_incomplete = !write_meta(store);
-  return !s_incomplete;
+  s_meta_unsaved = true;
+  return save_unsaved(store);
 }
 
-bool persist_save_days(const Store *store, int slot) {
-  if (s_incomplete) return persist_save_all(store);
-  s_incomplete = !write_days(store, slot);
-  return !s_incomplete;
+// Meta comes last: until it is there, a start takes the habits without a record from the spike's.
+static bool save_unsaved(const Store *store) {
+  for (int i = 0; i < SLOTS; i++) {
+    uint16_t bit = (uint16_t)(1u << i);
+    if ((s_unsaved & bit) && save_slot(store, i)) s_unsaved &= (uint16_t)~bit;
+  }
+  if (s_unsaved) return false;
+  if (s_meta_unsaved) s_meta_unsaved = !write_meta(store);
+  return !s_meta_unsaved;
 }
 
-static bool write_slots(const Store *store, uint8_t slots) {
-  bool saved = true;
-  for (int i = 0; i < SLOTS; i++) {
-    if (!((slots >> i) & 1) || !store_has(store, i)) continue;
-    saved &= write_habit(store, i);
-    saved &= write_days(store, i);
+static bool save_slot(const Store *store, int slot) {
+  uint32_t key = KEY_HABIT + (uint32_t)slot;
+  if ((store->unreadable >> slot) & 1) return true;
+  if (store_has(store, slot)) {
+    uint8_t bytes[HABIT_BYTES_MAX];
+    int size = encode_habit(&store->habits[slot], bytes);
+    return write_key(key, bytes, size);
   }
-  saved &= write_meta(store);
-  for (int i = 0; i < SLOTS; i++) {
-    if (!((slots >> i) & 1) || store_has(store, i)) continue;
-    persist_delete(KEY_HABIT + i);
-    persist_delete(KEY_DAYS + i);
-  }
-  return saved;
+  if (!persist_exists(key)) return true;
+  int32_t status = persist_delete(key);
+  if (!persist_exists(key)) return true;
+  APP_LOG(APP_LOG_LEVEL_ERROR, "HZ1 error store key=%d code=%d", (int)key, (int)status);
+  return false;
 }
 
 static bool write_meta(const Store *store) {
   uint8_t bytes[META_BYTES];
-  encode_meta(store, bytes);
+  encode_meta(store->header, bytes);
   return write_key(KEY_META, bytes, META_BYTES);
-}
-
-static bool write_habit(const Store *store, int slot) {
-  uint8_t bytes[HABIT_BYTES_MAX];
-  int size = encode_habit(&store->habits[slot], bytes);
-  return write_key(KEY_HABIT + slot, bytes, size);
-}
-
-static bool write_days(const Store *store, int slot) {
-  return write_key(KEY_DAYS + slot, store->habits[slot].days, DAYS_BYTES);
 }
 
 static bool write_key(uint32_t key, const void *data, int size) {
@@ -100,9 +113,7 @@ static bool write_key(uint32_t key, const void *data, int size) {
 int persist_bytes(const Store *store) {
   int bytes = META_BYTES;
   for (int i = 0; i < SLOTS; i++) {
-    if (store_has(store, i)) {
-      bytes += HABIT_HEAD_BYTES + (int)strlen(store->habits[i].name) + DAYS_BYTES;
-    }
+    if (store_has(store, i)) bytes += HABIT_FIXED_BYTES + (int)strlen(store->habits[i].name);
   }
   return bytes;
 }

@@ -1,13 +1,15 @@
 // The habits and a year of check-ins, in memory and as the bytes written to storage. Pure.
 //
 // Records, little-endian:
-//   meta      8 B: u8 version, u8 zero, u16 anchor day, u8 slot mask, 3 B zero
-//   habit i   7 + n B: u8 colour, u8 max level, u16 carry, u16 longest before, u8 n, name (UTF-8)
-//   days i   92 B: 368 two-bit levels; day d sits in slot d % 368
+//   meta      2 B: u8 version, u8 header
+//   habit   101 + n B: u8 version, u8 colour, u8 max level, u16 anchor day, u16 carry,
+//             u16 longest before, 92 B days, name (UTF-8, n bytes)
+//   days     368 two-bit levels; day d sits in place d % 368
 //
-// The window is the 365 days up to the anchor day. A day that falls out of it is folded into
-// `carry` (the run of done days that ends just before the window) and `longest_before` (the
-// longest run that ended there), so streaks stay exact without keeping the days.
+// A habit's window is the 365 days up to its anchor: the last day a level was set, or the day the
+// habit was added. A day that falls out of the window is folded into `carry` (the run of done days
+// that ends just before the window) and `longest_before` (the longest run that ended there), so
+// streaks stay exact without keeping the days.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
@@ -18,11 +20,11 @@
 #define RING_SLOTS 368
 #define COLOR_UNKNOWN 255
 
-#define STORE_VERSION 1
-#define META_BYTES 8
-#define HABIT_HEAD_BYTES 7
-#define HABIT_BYTES_MAX (HABIT_HEAD_BYTES + NAME_BYTES)
 #define DAYS_BYTES (RING_SLOTS / 4)
+#define STORE_VERSION 2
+#define META_BYTES 2
+#define HABIT_FIXED_BYTES (9 + DAYS_BYTES)
+#define HABIT_BYTES_MAX (HABIT_FIXED_BYTES + NAME_BYTES)
 
 // What stands above the list: a dot per habit with today's level, or the date.
 typedef enum { HEADER_DOTS, HEADER_DATE, HEADER_VALUES } Header;
@@ -31,14 +33,16 @@ typedef struct {
   char name[NAME_BYTES + 1];
   uint8_t color; // index in PALETTE, or COLOR_UNKNOWN
   uint8_t max_level;
+  int32_t anchor; // the window's last day
   uint16_t carry;
   uint16_t longest_before;
   uint8_t days[DAYS_BYTES];
 } Habit;
 
 typedef struct {
-  uint8_t mask; // bit i: slot i holds a habit
-  int32_t anchor;
+  uint16_t mask;       // bit i: slot i holds a habit
+  uint16_t unreadable; // bit i: slot i holds a record that can't be read; not in mask
+  uint8_t header;      // a Header
   Habit habits[SLOTS];
 } Store;
 
@@ -50,25 +54,23 @@ uint8_t color_index(const char *hue);
 // The sample habits with their last seven days, ending on `today`.
 void store_seed(Store *store, int32_t today);
 // Fills a slot's name, colour and max level with its first-launch defaults, with no history.
-void store_default_habit(Habit *habit, int slot);
+void store_default_habit(Habit *habit, int slot, int32_t today);
 bool store_has(const Store *store, int slot);
 
-// Moves the window forward to end on `today`. False when it already ends there or later
-// (the clock went back: the anchor stays).
-bool store_advance(Store *store, int32_t today);
-
 int capped_level(int level, int max_level);
-// The stored level, 0 outside the window ending on `anchor`.
-int habit_level(const Habit *habit, int32_t anchor, int32_t day);
-// False, changing nothing, when the day is outside the window.
-bool habit_set_level(Habit *habit, int32_t anchor, int32_t day, int level);
-// Steps the day's level: 0, 1 ... max level, 0. False when the day is outside the window.
-bool habit_cycle_level(Habit *habit, int32_t anchor, int32_t day);
+// The stored level, 0 outside the window.
+int habit_level(const Habit *habit, int32_t day);
+// A day after the anchor moves the window there. False, changing nothing, when the day is before
+// the window.
+bool habit_set_level(Habit *habit, int32_t day, int level);
+// Steps today's level: 0, 1 ... max level, 0. False when today is before the window.
+bool habit_cycle_level(Habit *habit, int32_t today);
 
-void encode_meta(const Store *store, uint8_t out[META_BYTES]);
-// Reads anchor and mask. False for another version or length. The bytes written as zero can hold
-// the look an earlier build stored; they are ignored.
-bool decode_meta(Store *store, const uint8_t *in, int size);
+void encode_meta(uint8_t header, uint8_t out[META_BYTES]);
+// HEADER_DOTS for what can't be read.
+Header decode_meta(const uint8_t *in, int size);
 // Returns the number of bytes written.
 int encode_habit(const Habit *habit, uint8_t out[HABIT_BYTES_MAX]);
+// False for another version, a size that can't be right, or no name. An unknown colour becomes
+// COLOR_UNKNOWN and the max level is clamped to 1..2.
 bool decode_habit(Habit *habit, const uint8_t *in, int size);

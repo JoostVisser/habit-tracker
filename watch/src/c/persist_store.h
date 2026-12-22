@@ -1,16 +1,18 @@
-// The store in the watch's persistent storage: keys 1 = meta, 10 + i = habit i,
-// 20 + i = days i. A failed write logs `HZ1 error store` and returns false; the next save of
-// anything then writes everything, so the records never drift apart.
+// The store in the watch's persistent storage: keys 2 = meta, 30 + i = habit i (30-39 are kept for
+// ten habits). Each habit is one record and one write, and no record depends on another.
+// A failed write logs `HZ1 error store`; the next save of anything tries it again.
 #pragma once
 #include <stdbool.h>
 
 #include "store.h"
 
-// False when there is nothing (readable) yet.
-bool persist_load(Store *store);
-bool persist_save_all(const Store *store);
-// Meta, and the slots whose bit is set in `slots`: written, or deleted when empty.
-bool persist_save_slots(const Store *store, uint8_t slots);
+// Reads the store. A record that can't be read sets its slot's `unreadable` bit and stays as it is.
+// Without meta it's a first start, which takes over what the spike's build stored (persist_v1.h),
+// or else starts with the sample habits, and saves that. False when that save failed.
+bool persist_load(Store *store, int32_t today);
+// The slots whose bit is set in `slots`: written, or deleted when empty. An unreadable slot is
+// left alone. False when anything, also from an earlier save, isn't saved.
+bool persist_save(const Store *store, uint16_t slots);
+// The header. Also over a meta that can't be read: it holds nothing else.
 bool persist_save_meta(const Store *store);
-bool persist_save_days(const Store *store, int slot);
 int persist_bytes(const Store *store);
