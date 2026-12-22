@@ -1,3 +1,4 @@
 # Pebble SDK build output
 build/
 .lock-waf*
+node_modules/

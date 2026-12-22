@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Plays press sequence S1 on the gabbro emulator and summarises the log:
+#   tools/emu-s1 <outdir>     writes <outdir>/logs/emulator-s1.log (outdir relative to watch/)
+# S1 starts on the opening screen and needs at least six habits. Groups 1.5 s apart:
+# Down ×5, Select ×6 and Up ×5 at 600 ms (each tween runs out), then Down ×5 and Up ×5 at
+# 150 ms (each press cuts the running tween short). 26 tweens, 8 of them cut.
+# The sequence and the log lines: docs/architecture.md, "Spike measurement".
+set -euo pipefail
+self=$(realpath "$0")
+cd "$(dirname "$self")/.."
+out=${1:?usage: tools/emu-s1 <outdir>}
+log="$out/logs/emulator-s1.log"
+
+# Build outside the lock, then re-run this script under it for the emulator session.
+if [ -z "${HABITZ_EMU_LOCKED:-}" ]; then
+  mkdir -p "$out/logs"
+  pebble build
+  HABITZ_EMU_LOCKED=1 tools/emu-lock "$self" "$@"
+  exec node tools/hz-summary.mjs "$log"
+fi
+
+EMU=(--emulator gabbro)
+
+# Logs start before the install, so they catch the app's start lines; unbuffered, so killing
+# the logger loses nothing. SIGTERM, not SIGINT: bash starts background jobs with SIGINT ignored.
+PYTHONUNBUFFERED=1 pebble logs "${EMU[@]}" >"$log" 2>&1 &
+logs_pid=$!
+trap 'kill "$logs_pid" 2>/dev/null; wait "$logs_pid" 2>/dev/null || true' EXIT
+sleep 3
+pebble install "${EMU[@]}"
+sleep 3
+
+# press <button> <count> <period ms>: clicks of 50 ms, one every period.
+press() {
+  pebble emu-button "${EMU[@]}" click "$1" --repeat "$2" --duration 50 --interval $(($3 - 50))
+}
+
+press down 5 600   # G1
+sleep 1.5
+press select 6 600 # G2
+sleep 1.5
+press up 5 600     # G3
+sleep 1.5
+press down 5 150   # G4
+sleep 1.5
+press up 5 150     # G5
+sleep 1.5          # the app prints its buffered frames 300 ms after the last tween
