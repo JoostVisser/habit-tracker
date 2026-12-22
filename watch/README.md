@@ -1,7 +1,10 @@
 # Watch app
 
-The habit tracker's Pebble app, in Alloy: JavaScript on the watch (Moddable XS), next to a
-little C. How it works and what it should look like: [docs/architecture.md](docs/architecture.md).
+The habit tracker's Pebble app. It will be written in C
+([0012](docs/decisions/0012-c-for-the-watch.md)); until that app lands, this folder still holds the
+Alloy scaffold: JavaScript on the watch (Moddable XS), next to a little C. The commands and the
+layout below are the scaffold's. How the app works and what it should look like:
+[docs/architecture.md](docs/architecture.md).
 
 ## Building and running
 
@@ -14,6 +17,7 @@ just watch emulator emery        # ... or on the emery emulator
 just watch phone 192.168.1.20    # build, then install on the watch paired with this phone
 just watch test                  # Node tests: settings page and log summary
 just watch emu-s1 spike/c        # press sequence S1 on the emulator, log in spike/c/logs
+                                 # (the scaffold logs nothing to summarise, so this fails on it)
 ```
 
 Every pebble command that touches the emulator runs under `tools/emu-lock`, since spokes
@@ -21,8 +25,8 @@ share one gabbro emulator.
 
 ## Target platforms
 
-Alloy targets the modern Pebble hardware: **gabbro** (Pebble Round 2, the one this app is
-for) and **emery** (Pebble Time 2). Other platforms are not supported.
+The app is for **gabbro** (Pebble Round 2). The Alloy scaffold also builds for **emery** (Pebble
+Time 2); the C app's design is for the round screen only.
 
 ## Project layout
 

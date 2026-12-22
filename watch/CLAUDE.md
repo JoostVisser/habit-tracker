@@ -1,7 +1,8 @@
 # Watch
 
-The Pebble Round 2 app, written in Alloy (JavaScript). How it is built is in
-`docs/architecture.md`, and its decisions are in `docs/decisions/`.
+The Pebble Round 2 app. New watch code is written in C (`docs/decisions/0012-c-for-the-watch.md`).
+Until the C app lands, `src/` still holds the Alloy (JavaScript) scaffold: don't build on it. How
+the app is built is in `docs/architecture.md`, and its decisions are in `docs/decisions/`.
 
 ## Build and test
 

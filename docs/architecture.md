@@ -27,7 +27,7 @@ the big choices were made is in the decision records ([index](decisions/README.m
 | Component   | Folder      | Hardware                                            | Stack                                            | Decision                                                            |
 | ----------- | ----------- | --------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------- |
 | Backend     | `backend/`  | OpenClaw server                                     | Python, uv, FastAPI, SQLAlchemy, Alembic, SQLite | [0001](../backend/docs/decisions/0001-fastapi-sqlalchemy-sqlite.md) |
-| Watch app   | `watch/`    | Pebble Round 2                                      | Alloy (JavaScript)                               | [0002](../watch/docs/decisions/0002-alloy-on-pebble.md)             |
+| Watch app   | `watch/`    | Pebble Round 2                                      | C (Pebble SDK); Alloy scaffold until it lands    | [0012](../watch/docs/decisions/0012-c-for-the-watch.md)             |
 | Display app | `display/`  | Guition ESP32-4848S040 (ESP32-S3, 4" 480×480 touch) | Rust, ESP-IDF, Slint                             | [0004](../display/docs/decisions/0004-rust-esp-idf-slint.md)        |
 | LAN gateway | `infra/pi/` | Raspberry Pi on the panel's network                 | Reverse proxy or Tailscale subnet router         | [0003](decisions/0003-panel-via-raspberry-pi.md)                    |
 
