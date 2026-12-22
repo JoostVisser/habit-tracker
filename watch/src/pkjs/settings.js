@@ -75,12 +75,7 @@ function sentNames(msg, keys) {
 // name can break the page or come back changed. These are the stored names that hold one,
 // {"Name[1]": "a$b", ...}.
 function oddNames(storage) {
-  var stored;
-  try {
-    stored = JSON.parse(storage.getItem(CLAY_KEY)) || {};
-  } catch (e) {
-    return {}; // Clay doesn't read it either
-  }
+  var stored = storedValues(storage);
   var names = {};
   for (var i = 0; i < SLOTS; i++) {
     var key = 'Name[' + i + ']';
@@ -111,9 +106,22 @@ function usedSlots(storage) {
   });
 }
 
-// Stores what usedSlots says now, for when Clay's storage no longer tells.
+// Stores what usedSlots says now, for when Clay's storage no longer tells. A slot with a stored name
+// is used too: going back to an older build and here again shortens the record, not the names.
 function keepUsedSlots(storage) {
-  storage.setItem(USED_KEY, JSON.stringify(usedSlots(storage)));
+  var stored = storedValues(storage);
+  var used = usedSlots(storage).map(function (wasUsed, i) {
+    return wasUsed || Boolean(stored['Name[' + i + ']']);
+  });
+  storage.setItem(USED_KEY, JSON.stringify(used));
+}
+
+function storedValues(storage) {
+  try {
+    return JSON.parse(storage.getItem(CLAY_KEY)) || {};
+  } catch (e) {
+    return {}; // Clay doesn't read it either
+  }
 }
 
 // send(msg, onAck, onNack): Pebble.sendAppMessage. schedule(fn, ms): setTimeout.

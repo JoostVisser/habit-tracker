@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const {
-  PALETTE, SEED, PENDING_KEY, toMessage, messageFromResponse, sentNames, usedSlots, oddNames, escapeName,
+  PALETTE, SEED, PENDING_KEY, toMessage, messageFromResponse, sentNames, usedSlots, keepUsedSlots, oddNames, escapeName,
   createSender
 } = require('../src/pkjs/settings');
 const { buildConfig } = require('../src/pkjs/clay-config');
@@ -241,6 +241,14 @@ test('usedSlots: a list of eight, from an older page, leaves slots 9 and 10 free
   const env = fakeEnv([]);
   env.storage.setItem('habitz-used-slots', JSON.stringify(Array(8).fill(true)));
   assert.deepEqual(usedSlots(env.storage), [...Array(8).fill(true), false, false]);
+});
+
+test('keepUsedSlots: a habit the page has stored counts as used, whatever the record says', () => {
+  const env = fakeEnv([]);
+  env.storage.setItem('habitz-used-slots', JSON.stringify(Array(8).fill(true))); // an older build's
+  env.storage.setItem('clay-settings', '{"Name[8]":"Draw","Name[9]":""}');
+  keepUsedSlots(env.storage);
+  assert.deepEqual(usedSlots(env.storage).slice(8), [true, false]); // so removing Draw is sent
 });
 
 test('usedSlots: slots 9 and 10 are tracked like the others', () => {
