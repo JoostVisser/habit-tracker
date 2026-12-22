@@ -336,3 +336,4 @@ static void clear_notice(void *data) {
   s_notice = NULL;
   layer_mark_dirty(s_list);
 }
+int broken_probe(void) { return nothing; }
