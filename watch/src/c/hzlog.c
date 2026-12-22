@@ -1,5 +1,7 @@
 #include "hzlog.h"
 
+#ifdef HABITZ_TIMING
+
 #include <pebble.h>
 
 #include "days.h"
@@ -20,7 +22,6 @@ typedef struct {
 typedef struct {
   uint16_t number;
   uint8_t kind;
-  bool demo;
   bool cut;
   uint32_t last_start;
   uint16_t frames; // drawn, of which the last `lost` weren't kept
@@ -42,7 +43,6 @@ static uint16_t s_number;
 static int s_printed_frames; // of the tween at the head
 static int s_lost_tween_frames;
 static AppTimer *s_timer;
-static void (*s_when_printed)(void);
 
 static void print_next(void *data);
 static void print_frame(const Tween *tween, int i);
@@ -69,7 +69,11 @@ void hz_day(void) {
   APP_LOG(APP_LOG_LEVEL_INFO, "HZ1 day today=%s local=%s", today, stamp);
 }
 
-void hz_tween_begin(TweenKind kind, bool demo) {
+void hz_store(int bytes) {
+  APP_LOG(APP_LOG_LEVEL_INFO, "HZ1 store bytes=%d", bytes);
+}
+
+void hz_tween_begin(TweenKind kind) {
   if (s_timer) app_timer_cancel(s_timer);
   s_timer = NULL;
   s_running = true;
@@ -77,7 +81,7 @@ void hz_tween_begin(TweenKind kind, bool demo) {
   s_kept = s_tween_count < TWEENS_MAX;
   if (!s_kept) return;
   s_tweens[(s_tween_head + s_tween_count++) % TWEENS_MAX] = (Tween){
-      .number = s_number, .kind = kind, .demo = demo, .heap_low = UINT32_MAX};
+      .number = s_number, .kind = kind, .heap_low = UINT32_MAX};
 }
 
 void hz_frame(uint32_t start, uint32_t draw) {
@@ -108,11 +112,6 @@ void hz_tween_end(bool cut) {
   schedule(IDLE_MS);
 }
 
-void hz_when_printed(void (*done)(void)) {
-  s_when_printed = done;
-  if (!s_running && !s_timer) schedule(LINE_MS);
-}
-
 // One line per call; the timer brings the next one.
 static void print_next(void *data) {
   s_timer = NULL;
@@ -121,9 +120,6 @@ static void print_next(void *data) {
       APP_LOG(APP_LOG_LEVEL_INFO, "HZ1 lost frames=%d", s_lost_tween_frames);
       s_lost_tween_frames = 0;
     }
-    void (*done)(void) = s_when_printed;
-    s_when_printed = NULL;
-    if (done) done();
     return;
   }
   const Tween *tween = &s_tweens[s_tween_head];
@@ -151,14 +147,13 @@ static void print_tween(const Tween *tween) {
   static uint16_t gaps[FRAME_STATS_MAX];
   static uint16_t draws[FRAME_STATS_MAX];
   const char *kind = KINDS[tween->kind];
-  const char *src = tween->demo ? "demo" : "btn";
   int kept = tween->frames - tween->lost;
   if (kept > FRAME_STATS_MAX) kept = FRAME_STATS_MAX;
   if (kept == 0) {
     // Cut before its first frame.
     APP_LOG(APP_LOG_LEVEL_INFO,
-            "HZ1 tw n=%d kind=%s src=%s cut=%d frames=0 dur=0 gap=na/na draw=na/na drop=0 lat=na",
-            tween->number, kind, src, tween->cut);
+            "HZ1 tw n=%d kind=%s src=btn cut=%d frames=0 dur=0 gap=na/na draw=na/na drop=0 lat=na",
+            tween->number, kind, tween->cut);
     return;
   }
   int dropped = 0;
@@ -175,8 +170,8 @@ static void print_tween(const Tween *tween) {
   int gap_max = largest(gaps + first, kept - first);
   int draw_max = largest(draws, kept);
   APP_LOG(APP_LOG_LEVEL_INFO,
-          "HZ1 tw n=%d kind=%s src=%s cut=%d frames=%d dur=%d gap=%d/%d draw=%d/%d drop=%d lat=%d",
-          tween->number, kind, src, tween->cut, tween->frames,
+          "HZ1 tw n=%d kind=%s src=btn cut=%d frames=%d dur=%d gap=%d/%d draw=%d/%d drop=%d lat=%d",
+          tween->number, kind, tween->cut, tween->frames,
           (int)tween->last_start, median(gaps + first, kept - first), gap_max,
           median(draws, kept), draw_max, dropped, latency);
   APP_LOG(APP_LOG_LEVEL_INFO, "HZ1 heap low=%d n=%d", (int)tween->heap_low, tween->number);
@@ -210,3 +205,5 @@ static void schedule(uint32_t ms) {
   if (s_timer) app_timer_cancel(s_timer);
   s_timer = app_timer_register(ms, print_next, NULL);
 }
+
+#endif

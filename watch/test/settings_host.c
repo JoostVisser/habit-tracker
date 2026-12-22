@@ -25,7 +25,7 @@ int main(void) {
   Store store = seed;
   SettingsMessage m = message();
   m.slots[0].name = "  Read more ";
-  SettingsResult r = settings_apply(&store, &m, TODAY);
+  SettingsResult r = settings_apply(&store, &m);
   CHECK_INT(r.changed, 1);
   CHECK_INT(r.touched, 1);
   CHECK_STR(store.habits[0].name, "Read more");
@@ -37,7 +37,7 @@ int main(void) {
   store = seed;
   m = message();
   m.slots[2].name = "";
-  r = settings_apply(&store, &m, TODAY);
+  r = settings_apply(&store, &m);
   CHECK_INT(r.removed, 1);
   CHECK(!store_has(&store, 2));
   for (int i = 0; i < DAYS_BYTES; i++) CHECK_INT(store.habits[2].days[i], 0);
@@ -46,14 +46,14 @@ int main(void) {
   store = seed;
   m = message();
   m.slots[6].name = "Floss";
-  r = settings_apply(&store, &m, TODAY);
+  r = settings_apply(&store, &m);
   CHECK_INT(r.added, 1);
   CHECK(store_has(&store, 6));
   CHECK_INT(store.habits[6].color, color_index("red"));
   CHECK_INT(habit_level(&store.habits[6], TODAY, TODAY), 0);
   store = seed;
   m.slots[6].color = "teal";
-  settings_apply(&store, &m, TODAY);
+  settings_apply(&store, &m);
   CHECK_INT(store.habits[6].color, color_index("teal"));
 
   // Unknown colour, and steps outside 1..2.
@@ -61,7 +61,7 @@ int main(void) {
   m = message();
   m.slots[0] = (SlotSettings){.name = "Read", .color = "magenta", .has_max_level = true, .max_level = 5};
   m.slots[1] = (SlotSettings){.name = "Meditate", .has_max_level = true, .max_level = 0};
-  settings_apply(&store, &m, TODAY);
+  settings_apply(&store, &m);
   CHECK_INT(store.habits[0].color, COLOR_UNKNOWN);
   CHECK_INT(store.habits[0].max_level, 2);
   CHECK_INT(store.habits[1].max_level, 1);
@@ -72,41 +72,40 @@ int main(void) {
   store = seed;
   m = message();
   m.slots[0].color = "red";
-  r = settings_apply(&store, &m, TODAY);
+  r = settings_apply(&store, &m);
   CHECK_INT(r.touched, 0);
   CHECK(same_habit(&store, &seed, 0));
 
   // The same values again change nothing.
   m = message();
   m.slots[0] = (SlotSettings){.name = "Read", .color = "purple", .has_max_level = true, .max_level = 2};
-  CHECK_INT(settings_apply(&store, &m, TODAY).touched, 0);
+  CHECK_INT(settings_apply(&store, &m).touched, 0);
 
-  // Without format 1 the message is ignored, reset included.
+  // Without format 1 the message is ignored.
   for (int format = 0; format <= 2; format += 2) {
     store = seed;
     m = message();
     m.has_format = format != 0;
     m.format = format;
-    m.reset = 1;
     m.slots[0].name = "Other";
-    CHECK(settings_apply(&store, &m, TODAY).ignored);
+    CHECK(settings_apply(&store, &m).ignored);
     CHECK(memcmp(&store, &seed, sizeof(store)) == 0);
   }
 
-  // Reset gives the seed.
+  // Nothing but the format changes nothing: what is left of a test hook of the spike's build
+  // (keys 10025 and 10026), which this one doesn't read.
+  store = seed;
   m = message();
-  m.slots[0].name = "";
-  settings_apply(&store, &m, TODAY);
-  m = message();
-  m.reset = 1;
-  CHECK(settings_apply(&store, &m, TODAY).reset);
+  r = settings_apply(&store, &m);
+  CHECK(!r.ignored);
+  CHECK_INT(r.touched, 0);
   CHECK(memcmp(&store, &seed, sizeof(store)) == 0);
 
   // Names are cut to 48 bytes without splitting a character: 47 bytes, then a two-byte é.
   store = seed;
   m = message();
   m.slots[0].name = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxé";
-  settings_apply(&store, &m, TODAY);
+  settings_apply(&store, &m);
   CHECK_INT(strlen(store.habits[0].name), 47);
   return checks_done("settings");
 }

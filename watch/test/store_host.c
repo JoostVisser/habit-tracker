@@ -74,17 +74,18 @@ static void check_cycle(void) {
 static void check_codec(void) {
   Store store;
   store_seed(&store, DAY);
-  const uint8_t look[LOOK_OPTIONS] = {3, 1, 2};
-  memcpy(store.look, look, LOOK_OPTIONS);
   uint8_t meta[META_BYTES];
   encode_meta(&store, meta);
-  const uint8_t expected_meta[META_BYTES] = {1, LOOK_VERSION, 0x45, 0x51, 0x3f, 0x13, 0x02, 0x00};
+  const uint8_t expected_meta[META_BYTES] = {1, 0, 0x45, 0x51, 0x3f, 0, 0, 0};
   CHECK(memcmp(meta, expected_meta, META_BYTES) == 0);
   Store read = {0};
-  CHECK(decode_meta(&read, meta, META_BYTES));
-  CHECK(memcmp(read.look, look, LOOK_OPTIONS) == 0);
+  // The spike's build stored its look in the bytes that are zero now.
+  const uint8_t spike_meta[META_BYTES] = {1, 8, 0x45, 0x51, 0x3f, 0x10, 2, 0};
+  CHECK(decode_meta(&read, spike_meta, META_BYTES));
   CHECK_INT(read.anchor, DAY);
   CHECK_INT(read.mask, 0x3f);
+  encode_meta(&read, meta);
+  CHECK(memcmp(meta, expected_meta, META_BYTES) == 0);
   meta[0] = 2;
   CHECK(!decode_meta(&read, meta, META_BYTES));
 

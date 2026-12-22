@@ -2,9 +2,6 @@
 
 #include <string.h>
 
-#define META_LOOK_VERSION 1 // the look's bytes in meta
-#define META_LOOK 5
-
 const char *const PALETTE[PALETTE_COUNT] = {"red",  "orange", "yellow", "green",
                                             "teal", "blue",   "purple", "pink"};
 
@@ -135,23 +132,14 @@ static void write_slot(Habit *habit, int32_t day, int level) {
 void encode_meta(const Store *store, uint8_t out[META_BYTES]) {
   memset(out, 0, META_BYTES);
   out[0] = STORE_VERSION;
-  out[META_LOOK_VERSION] = LOOK_VERSION;
   put_u16(out + 2, (uint16_t)store->anchor);
   out[4] = store->mask;
-  for (int i = 0; i < LOOK_OPTIONS; i++) {
-    out[META_LOOK + i / 2] |= (uint8_t)(store->look[i] << (4 * (i % 2)));
-  }
 }
 
 bool decode_meta(Store *store, const uint8_t *in, int size) {
   if (size != META_BYTES || in[0] != STORE_VERSION) return false;
   store->anchor = get_u16(in + 2);
   store->mask = in[4];
-  bool known = in[META_LOOK_VERSION] == LOOK_VERSION;
-  for (int i = 0; i < LOOK_OPTIONS; i++) {
-    uint8_t value = (in[META_LOOK + i / 2] >> (4 * (i % 2))) & 0xF;
-    store->look[i] = known && value < look_values(i) ? value : 0;
-  }
   return true;
 }
 

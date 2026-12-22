@@ -9,15 +9,10 @@ static void clean_name(const char *in, char out[NAME_BYTES + 1]);
 static bool is_space(char c);
 static uint8_t clamp_max_level(int32_t level);
 
-SettingsResult settings_apply(Store *store, const SettingsMessage *message, int32_t today) {
+SettingsResult settings_apply(Store *store, const SettingsMessage *message) {
   SettingsResult result = {0};
   if (!message->has_format || message->format != SETTINGS_FORMAT) {
     result.ignored = true;
-    return result;
-  }
-  if (message->reset == 1) {
-    store_seed(store, today);
-    result.reset = true;
     return result;
   }
   for (int i = 0; i < SLOTS; i++) {

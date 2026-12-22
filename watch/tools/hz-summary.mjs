@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Summarises the HZ1 log lines of a spike run: per tween kind and for all,
+// Summarises the HZ1 log lines of a run: per tween kind and for all,
 // the frame gaps, draw times, dropped frames and latency; then the heap; then the warnings.
 // The line formats, the median and drop rules and the thresholds: docs/architecture.md,
-// "Spike measurement".
+// "Measuring frames".
 // Usage: node tools/hz-summary.mjs <log>   (no file or "-": read stdin)
 import { readFileSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';

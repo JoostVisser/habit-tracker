@@ -5,24 +5,18 @@
 #define LIST_TOP 10
 #define LIST_BOTTOM 240
 #define HEADER_HEIGHT 32
-#define HEADER_GROW_MAX 48  // the most spare height a short list gives to the large title
-#define HEADER_LARGE_FROM 48
-#define HEADER_SMALL_TEXT 31 // title, gap and date of the small header
-
-#define COMPACT_FROM 5 // habits: with a small header from the start, this many just fit
 
 #define HEADER_DOT_GAP 8
 #define HEADER_DOT_GAP_FULL 4 // with every slot in use
 #define HEADER_LINE_GAP 3 // from the dots to the line below them
-// From the small header's top: the date or the dots alone, centred above the first row.
-#define DATE_ALONE_Y 15
-#define DOTS_ALONE_Y 14
+// From the header's top, both centred above the first row.
+#define DATE_BASELINE 26
+#define DOTS_Y 14
 
-#define TITLE_LARGE_BASELINE 26 // from its box's top
-#define TITLE_SMALL_BASELINE 16
-#define DATE_LARGE_BASELINE 12
-#define DATE_SMALL_BASELINE 11
-#define HEADER_REST_Y 9 // the small header's title at rest; above it, it is scrolling away
+// An empty list's title, date and hint, centred together.
+#define EMPTY_TITLE_BASELINE 138
+#define EMPTY_DATE_BASELINE 157
+#define EMPTY_HINT_Y 169
 
 #define DOTS 3
 #define DOT_GAP 4
@@ -30,7 +24,7 @@
 
 // A selected row's day letters, from the markers' centre line: midway between today's marker and
 // its bar.
-#define LETTERS_HEIGHT 11 // of the taller look
+#define LETTERS_HEIGHT 11
 #define LETTERS_HALF_WIDTH 7 // of the widest letter
 #define LETTERS_BASELINE 19
 #define BAR_TOP 21
@@ -40,86 +34,57 @@
 #define DOT_PAST 10
 #define DOT_TODAY 14
 
-static bool large_title(int count, const uint8_t *look);
 static int16_t row_height(const Layout *from, const Layout *to, int row, int32_t progress);
 static void push_hidden_rows(Layout *layout);
 static bool row_fits(const Layout *layout, int top, int height);
-static void row_frame(RowFrame *row, int top, int height, int32_t expansion, bool filled,
-                      const uint8_t *look);
+static void row_frame(RowFrame *row, int top, int height, int32_t expansion, bool filled);
 static void marker_frame(Marker *marker, int k, int center_y, int dots_right, int32_t expansion,
                          bool filled);
 static int dot_center_x2(int k, int dots_right);
 static int dot_size(int k);
 static void place_header_dots(Frame *frame, int top);
-static int small_text_drop(const uint8_t *look);
 static bool letter_fits(int center_x, int baseline);
 static int half_at(int y, int margin);
 static int32_t lerp(int32_t from, int32_t to, int32_t progress);
 static int min(int a, int b);
 static int max(int a, int b);
 
-Layout layout_at_rest(int count, int selected, const uint8_t *look) {
-  Layout layout = {.count = count, .selected = selected};
-  int rows_height = count == 0 ? 0 : (count - 1) * (ROW_HEIGHT + ROW_GAP) + SELECTED_HEIGHT;
-  int content_height = HEADER_HEIGHT + (count == 0 ? 0 : ROW_GAP + rows_height);
-  int spare = max(0, LIST_BOTTOM - LIST_TOP - content_height);
-  HeaderLook header = (HeaderLook)look[LOOK_HEADER];
-  bool compact = !large_title(count, look); // the header is small from the start
-  bool staying = header == HEADER_DOTS_STAY && count > 0;
-
-  // First the roomy layout, with a larger header unless it is compact; it holds while the selected
-  // row stays in the safe band. A short list splits what the header leaves above and below.
-  int grow = compact ? 0 : min(spare, HEADER_GROW_MAX);
-  int offset = LIST_TOP + (spare - grow) / 2;
-  if (staying) {
+Layout layout_at_rest(int count, int selected, Header header) {
+  Layout layout = {
+      .count = count, .selected = selected, .hidden_above = NO_ROW, .hidden_below = NO_ROW};
+  if (count == 0) {
+    layout.date_baseline = EMPTY_DATE_BASELINE;
+    return layout;
+  }
+  int content_height = HEADER_HEIGHT + count * (ROW_GAP + ROW_HEIGHT) + SELECTED_HEIGHT - ROW_HEIGHT;
+  // A short list splits what it leaves above and below.
+  int opening_offset = LIST_TOP + max(0, LIST_BOTTOM - LIST_TOP - content_height) / 2;
+  if (header == HEADER_DOTS) {
     // High enough that a list that fits the screen never scrolls, up to its dots.
-    offset = max(LIST_TOP, min(offset, SAFE_BOTTOM - content_height));
+    opening_offset = max(LIST_TOP, min(opening_offset, SAFE_BOTTOM - content_height));
     layout.rows_from = SAFE_TOP;
   }
-  int opening_offset = offset;
-  int selected_top = HEADER_HEIGHT + ROW_GAP + selected * (ROW_HEIGHT + ROW_GAP);
-  int roomy_top = selected_top + grow + offset;
-  bool roomy =
-      count == 0 || (roomy_top >= SAFE_TOP && roomy_top + SELECTED_HEIGHT <= SAFE_BOTTOM);
-  if (!roomy) {
-    // Scroll just far enough to keep the selected row in the band and the next one whole.
-    grow = 0;
-    int selected_bottom = selected_top + SELECTED_HEIGHT;
-    int wanted = SAFE_BOTTOM - selected_bottom;
-    if (selected < count - 1) {
-      wanted = min(wanted, LIST_BOTTOM - (selected_bottom + ROW_GAP + ROW_HEIGHT));
-    }
-    offset = min(compact ? offset : LIST_TOP, wanted);
-  }
 
-  int header_height = HEADER_HEIGHT + grow;
-  layout.large_header = header_height >= HEADER_LARGE_FROM;
-  layout.first_top = (int16_t)(offset + header_height + ROW_GAP);
-  // The small header scrolls away once it would touch the edge.
-  int header_top = offset >= -2 ? offset : min(offset, CENTER - EDGE_RADIUS - HEADER_HEIGHT);
-  if (staying) header_top = opening_offset;
-  // Text box tops: the canvas's line boxes, moved to where the Pebble font engine puts the same
-  // baseline.
-  int small_top = (header_height - HEADER_SMALL_TEXT) / 2;
-  layout.title_y = (int16_t)(header_top + (layout.large_header ? header_height - 53 : small_top - 1));
-  layout.date_y = (int16_t)(header_top + (layout.large_header ? header_height - 20 : small_top + 19));
-  if (header == HEADER_DATE && count > 0) layout.date_y = (int16_t)(header_top + DATE_ALONE_Y);
-  layout.dots_y = (int16_t)(header_top + DOTS_ALONE_Y);
+  // Scrolled just far enough to keep the selected row in the safe band and the next one whole.
+  int selected_bottom =
+      HEADER_HEIGHT + ROW_GAP + selected * (ROW_HEIGHT + ROW_GAP) + SELECTED_HEIGHT;
+  int offset = min(opening_offset, SAFE_BOTTOM - selected_bottom);
+  if (selected < count - 1) {
+    offset = min(offset, LIST_BOTTOM - (selected_bottom + ROW_GAP + ROW_HEIGHT));
+  }
+  layout.first_top = (int16_t)(offset + HEADER_HEIGHT + ROW_GAP);
+
+  // The dots stay. The date scrolls away once it would touch the edge.
+  int date_top = offset >= -2 ? offset : min(offset, CENTER - EDGE_RADIUS - HEADER_HEIGHT);
+  layout.date_baseline = (int16_t)(date_top + DATE_BASELINE);
+  layout.dots_y = (int16_t)(opening_offset + DOTS_Y);
   push_hidden_rows(&layout);
   return layout;
-}
-
-// Whether the header opens on the large title: above an empty list whatever the option, and where
-// a short list leaves the small title room to grow.
-static bool large_title(int count, const uint8_t *look) {
-  return count == 0 || (look[LOOK_HEADER] == HEADER_SMALL_TITLE && count < COMPACT_FROM);
 }
 
 static void push_hidden_rows(Layout *layout) {
   int tops[SLOTS];
   int top = layout->first_top;
-  layout->hidden_above = NO_ROW;
-  layout->hidden_below = NO_ROW;
   for (int i = 0; i < layout->count; i++) {
     int height = i == layout->selected ? SELECTED_HEIGHT : ROW_HEIGHT;
     tops[i] = top;
@@ -149,45 +114,38 @@ static bool row_fits(const Layout *layout, int top, int height) {
 }
 
 void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t progress,
-                  const uint8_t *look) {
+                  Header header) {
   bool switched = progress * 2 >= PROGRESS_ONE;
   const Layout *nearest = switched ? to : from;
   memset(frame, 0, sizeof(*frame));
   frame->count = to->count;
-  frame->large_header = nearest->large_header;
   frame->hidden_above = nearest->hidden_above;
   frame->hidden_below = nearest->hidden_below;
-  int title_y = lerp(from->title_y, to->title_y, progress);
-  int date_y = lerp(from->date_y, to->date_y, progress);
-  bool large = frame->large_header;
-  frame->title_baseline = (int16_t)(title_y + (large ? TITLE_LARGE_BASELINE : TITLE_SMALL_BASELINE));
-  frame->date_baseline = (int16_t)(date_y + (large ? DATE_LARGE_BASELINE : DATE_SMALL_BASELINE) +
-                                   small_text_drop(look));
-  frame->header_scrolling = title_y < HEADER_REST_Y;
-  HeaderLook header = (HeaderLook)look[LOOK_HEADER];
-  bool empty = to->count == 0;
-  frame->title = empty || header == HEADER_SMALL_TITLE;
+  frame->title = to->count == 0;
+  frame->title_baseline = EMPTY_TITLE_BASELINE;
+  frame->hint_y = EMPTY_HINT_Y;
   frame->date = frame->title || header == HEADER_DATE;
-  if (!frame->date) place_header_dots(frame, lerp(from->dots_y, to->dots_y, progress));
-  if (header == HEADER_DOTS_STAY && !empty && look[LOOK_LINE] != LINE_OFF) {
+  frame->date_baseline = (int16_t)lerp(from->date_baseline, to->date_baseline, progress);
+  frame->date_scrolling = frame->date_baseline < LIST_TOP + DATE_BASELINE;
+  if (!frame->date) {
+    place_header_dots(frame, to->dots_y);
     // From one dot to the next with the list; its colour switches when the rows do.
     const Marker *dots = frame->header_dots;
     frame->header_line = (HeaderLine){
         .shown = true,
-        .row = (int8_t)(look[LOOK_LINE] == LINE_WHITE ? NO_ROW : nearest->selected),
+        .row = (int8_t)nearest->selected,
         .left = (int16_t)lerp(dots[from->selected].left, dots[to->selected].left, progress),
         .top = (int16_t)(dots[0].top + HEADER_DOT + HEADER_LINE_GAP)};
   }
   frame->rows_from = to->rows_from;
 
   int top = lerp(from->first_top, to->first_top, progress);
-  frame->hint_y = (int16_t)top;
   for (int i = 0; i < to->count; i++) {
     int height = row_height(from, to, i, progress);
     int32_t expansion = lerp(i == from->selected ? PROGRESS_ONE : 0,
                              i == to->selected ? PROGRESS_ONE : 0, progress);
     int push = lerp(from->push[i], to->push[i], progress);
-    row_frame(&frame->rows[i], top + push, height, expansion, i == nearest->selected, look);
+    row_frame(&frame->rows[i], top + push, height, expansion, i == nearest->selected);
     if (frame->rows[i].bottom <= frame->rows_from) frame->rows[i].shown = false;
     top += height + ROW_GAP;
   }
@@ -205,8 +163,7 @@ static int16_t row_height(const Layout *from, const Layout *to, int row, int32_t
 }
 
 // expansion: 0 = collapsed, PROGRESS_ONE = selected.
-static void row_frame(RowFrame *row, int top, int height, int32_t expansion, bool filled,
-                      const uint8_t *look) {
+static void row_frame(RowFrame *row, int top, int height, int32_t expansion, bool filled) {
   row->top = (int16_t)top;
   row->bottom = (int16_t)(top + height);
   row->shown = row->bottom > CENTER - EDGE_RADIUS && top < CENTER + EDGE_RADIUS;
@@ -221,8 +178,8 @@ static void row_frame(RowFrame *row, int top, int height, int32_t expansion, boo
   int dots_right = CENTER + half_at(marker_y, 6) - 7;
   row->name_x = (int16_t)(CENTER - half_name + 11);
   row->name_baseline = (int16_t)(top + 21);
-  row->letters_baseline = (int16_t)(marker_y + LETTERS_BASELINE + small_text_drop(look));
-  row->bar_y = (int16_t)(marker_y + BAR_TOP + small_text_drop(look));
+  row->letters_baseline = (int16_t)(marker_y + LETTERS_BASELINE);
+  row->bar_y = (int16_t)(marker_y + BAR_TOP);
   row->bar = filled && row->bar_y + BAR_HEIGHT < row->bottom;
   for (int k = 0; k < WEEK_DAYS; k++) {
     Marker *marker = &row->markers[k];
@@ -266,12 +223,6 @@ static void place_header_dots(Frame *frame, int top) {
                                      .top = (int16_t)top,
                                      .size = HEADER_DOT};
   }
-}
-
-// Barlow's date and day letters are 2 px taller than Gothic's: 1 px lower, they stay clear of the
-// title and of today's marker.
-static int small_text_drop(const uint8_t *look) {
-  return look[LOOK_FONTS] == FONTS_BARLOW ? 1 : 0;
 }
 
 int strip_center_x2(int k) {

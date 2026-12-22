@@ -97,14 +97,6 @@ static bool write_key(uint32_t key, const void *data, int size) {
   return false;
 }
 
-void persist_wipe(void) {
-  persist_delete(KEY_META);
-  for (int i = 0; i < SLOTS; i++) {
-    persist_delete(KEY_HABIT + i);
-    persist_delete(KEY_DAYS + i);
-  }
-}
-
 int persist_bytes(const Store *store) {
   int bytes = META_BYTES;
   for (int i = 0; i < SLOTS; i++) {

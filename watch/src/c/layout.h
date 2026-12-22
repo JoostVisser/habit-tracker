@@ -5,7 +5,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "look.h"
 #include "overview.h"
 
 #define SCREEN_SIZE 260
@@ -28,16 +27,14 @@
 #define PROGRESS_ONE 1024
 #define NO_ROW (-1)
 
-// A selection's layout at rest. Rows and a header that are scrolled off sit wholly outside
+// A selection's layout at rest. Rows and a date that are scrolled off sit wholly outside
 // the circle, or above `rows_from`, so a tween slides them behind that edge instead of dropping
 // them.
 typedef struct {
   int count;
   int selected;
-  bool large_header;
-  int16_t title_y; // text box tops
-  int16_t date_y;
-  int16_t dots_y; // the header's dots
+  int16_t date_baseline;
+  int16_t dots_y;       // the header's dots
   int16_t rows_from;    // see Frame
   int16_t first_top;    // the first row's top, before `push`
   int16_t push[SLOTS];  // extra distance that takes a hidden row out of sight
@@ -56,7 +53,7 @@ typedef struct {
 // The line under the selected habit's dot.
 typedef struct {
   bool shown;
-  int8_t row; // the row whose colour it takes, or NO_ROW for white
+  int8_t row; // the row whose colour it takes
   int16_t left;
   int16_t top;
 } HeaderLine;
@@ -77,27 +74,25 @@ typedef struct {
 
 typedef struct {
   int count;
-  bool title; // the header shows it, and so for the date
+  bool title; // above an empty list, with the date
   bool date;
-  bool large_header;
-  bool header_scrolling; // it is on its way out, behind the edge
+  bool date_scrolling; // it is on its way out, behind the edge
   Marker header_dots[SLOTS]; // by habit
   HeaderLine header_line;
   int16_t rows_from; // no row shows above this line; 0 when only the edge cuts them
   int16_t title_baseline;
   int16_t date_baseline;
-  int16_t hint_y; // the text of an empty list
+  int16_t hint_y; // the text box of an empty list's hint
   RowFrame rows[SLOTS];
   int8_t hidden_above; // the row whose colour the triangle takes, or NO_ROW
   int8_t hidden_below;
 } Frame;
 
-// `look` holds a value per LookOption.
-Layout layout_at_rest(int count, int selected, const uint8_t *look);
+Layout layout_at_rest(int count, int selected, Header header);
 // The frame at `progress` (0 to PROGRESS_ONE, eased) from one layout to another with the same
-// count and look. What can't be interpolated switches halfway.
+// count and header. What can't be interpolated switches halfway.
 void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t progress,
-                  const uint8_t *look);
+                  Header header);
 // Ease-in-out cubic of elapsed / duration, 0 to PROGRESS_ONE.
 int32_t ease_in_out(int32_t elapsed, int32_t duration);
 

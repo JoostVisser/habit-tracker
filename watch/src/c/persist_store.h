@@ -13,6 +13,4 @@ bool persist_save_all(const Store *store);
 bool persist_save_slots(const Store *store, uint8_t slots);
 bool persist_save_meta(const Store *store);
 bool persist_save_days(const Store *store, int slot);
-// Deletes every record, not the probe's blocks (probe.h).
-void persist_wipe(void);
 int persist_bytes(const Store *store);

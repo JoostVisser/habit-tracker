@@ -7,60 +7,26 @@
 #define NAME_TO_STREAK 6
 #define NOTICE_Y 226
 
-// Where a font comes from: a resource of the app, or a system font when `system` is set.
-typedef struct {
-  uint32_t resource;
-  const char *system;
-  int16_t size;
-} Face;
-
 // The Pebble font engine puts the baseline `size` px below a text box's top.
 typedef struct {
   GFont font;
   int16_t size;
-  bool custom;
 } Font;
 
 typedef struct {
   uint8_t color;
   int16_t streak_width;
   char streak[STREAK_TEXT_SIZE];
-} RowLook;
+} RowStyle;
 
 static const uint8_t HUES[PALETTE_COUNT] = {
     GColorSunsetOrangeARGB8, GColorOrangeARGB8,     GColorIcterineARGB8,
     GColorScreaminGreenARGB8, GColorTiffanyBlueARGB8, GColorPictonBlueARGB8,
     GColorLavenderIndigoARGB8, GColorBrilliantRoseARGB8};
 
-// Every font below the title, per look.
-typedef struct {
-  Face name;
-  Face name_selected;
-  Face streak;
-  Face small; // the date and the day letters
-} Faces;
-
-static const Faces FACES[FONTS_VALUES] = {
-    [FONTS_GOTHIC_18] = {.name = {0, FONT_KEY_GOTHIC_18_BOLD, 18},
-                         .name_selected = {0, FONT_KEY_GOTHIC_18_BOLD, 18},
-                         .streak = {0, FONT_KEY_GOTHIC_18_BOLD, 18},
-                         .small = {0, FONT_KEY_GOTHIC_14_BOLD, 14}},
-    [FONTS_GOTHIC_14] = {.name = {0, FONT_KEY_GOTHIC_18_BOLD, 18},
-                         .name_selected = {0, FONT_KEY_GOTHIC_18_BOLD, 18},
-                         .streak = {0, FONT_KEY_GOTHIC_14_BOLD, 14},
-                         .small = {0, FONT_KEY_GOTHIC_14_BOLD, 14}},
-    [FONTS_BARLOW] = {.name = {RESOURCE_ID_FONT_BARLOW_SEMIBOLD_16, NULL, 16},
-                      .name_selected = {RESOURCE_ID_FONT_BARLOW_BOLD_16, NULL, 16},
-                      .streak = {RESOURCE_ID_FONT_BARLOW_BOLD_16, NULL, 16},
-                      .small = {RESOURCE_ID_FONT_BARLOW_BOLD_14, NULL, 14}},
-};
-static const Face PIXEL_12 = {RESOURCE_ID_FONT_PIXEL_12, NULL, 12};
-static const Face PIXEL_16 = {RESOURCE_ID_FONT_PIXEL_16, NULL, 16};
-static const Face PIXEL_32 = {RESOURCE_ID_FONT_PIXEL_32, NULL, 32};
-static const Face GOTHIC_18 = {0, FONT_KEY_GOTHIC_18_BOLD, 18};
-
-static Font s_name, s_name_selected, s_streak, s_small; // follow the look
-static Font s_pixel_12, s_title_small_font, s_title_large_font, s_tuning;
+static Font s_text;  // names, streaks and messages
+static Font s_small; // the date and the day letters
+static Font s_title;
 
 // A header line. The design spaces its letters 1 px wider, which the text API can't do, so
 // they are placed one by one.
@@ -72,8 +38,8 @@ typedef struct {
 } SpacedText;
 
 static const Overview *s_overview;
-static RowLook s_looks[SLOTS];
-static SpacedText s_title_small, s_title_large, s_date_line;
+static RowStyle s_styles[SLOTS];
+static SpacedText s_title_line, s_date_line;
 static char s_letters[WEEK_DAYS][2];
 
 // Half widths of the outline's inner side, by pixel row.
@@ -81,10 +47,6 @@ static uint8_t s_inner[SCREEN_SIZE];
 // Empty pixels on the left of each row of a disc, by diameter.
 static uint8_t s_disc_inset[MARKER_SIZE_MAX + 1][MARKER_SIZE_MAX];
 
-static void load_look(const uint8_t *look);
-static void unload_look(void);
-static Font load_font(const Face *face);
-static void unload_font(Font *font);
 static void fill_disc_insets(void);
 static SpacedText space_text(const char *text, Font font);
 static uint8_t hue_argb(const char *hue);
@@ -99,64 +61,26 @@ static void draw_header_line(GBitmap *fb, const HeaderLine *line);
 static void draw_triangles(GBitmap *fb, const Frame *frame);
 static void draw_header(GContext *ctx, const Frame *frame);
 static void draw_spaced(GContext *ctx, const SpacedText *line, int baseline, uint8_t argb);
-static void draw_bottom_line(GContext *ctx, const Frame *frame, const char *text, const Font *font);
-static void cut_header_to_edge(GContext *ctx, int bottom);
+static void draw_notice(GContext *ctx, const Frame *frame, const char *notice);
+static void cut_date_to_edge(GContext *ctx, int bottom);
 static void draw_line(GContext *ctx, const char *text, GFont font, GRect box,
                       GTextAlignment alignment, uint8_t argb);
 static void fill_edge_span(GBitmap *fb, int y, int left, int right, uint8_t argb);
 static void fill_span(GBitmap *fb, int y, int left, int right, uint8_t argb);
 
-void draw_init(const uint8_t *look) {
-  s_pixel_12 = load_font(&PIXEL_12);
-  s_title_small_font = load_font(&PIXEL_16);
-  s_title_large_font = load_font(&PIXEL_32);
-  s_tuning = load_font(&GOTHIC_18);
-  load_look(look);
+void draw_init(void) {
+  s_text = (Font){fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD), 18};
+  s_small = (Font){fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD), 14};
+  s_title = (Font){fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_PIXEL_32)), 32};
   for (int y = 0; y < SCREEN_SIZE; y++) {
     s_inner[y] = (uint8_t)half_width(y, EDGE_RADIUS - OUTLINE);
   }
   fill_disc_insets();
-  s_title_small = space_text("Habitz", s_title_small_font);
-  s_title_large = space_text("Habitz", s_title_large_font);
+  s_title_line = space_text("Habitz", s_title);
 }
 
 void draw_deinit(void) {
-  unload_look();
-  unload_font(&s_pixel_12);
-  unload_font(&s_title_small_font);
-  unload_font(&s_title_large_font);
-  unload_font(&s_tuning);
-}
-
-void draw_set_look(const uint8_t *look) {
-  unload_look();
-  load_look(look);
-  if (s_overview) draw_set_overview(s_overview); // the date and the streaks are measured
-}
-
-static void load_look(const uint8_t *look) {
-  const Faces *faces = &FACES[look[LOOK_FONTS]];
-  s_name = load_font(&faces->name);
-  s_name_selected = load_font(&faces->name_selected);
-  s_streak = load_font(&faces->streak);
-  s_small = load_font(&faces->small);
-}
-
-static void unload_look(void) {
-  unload_font(&s_name);
-  unload_font(&s_name_selected);
-  unload_font(&s_streak);
-  unload_font(&s_small);
-}
-
-static Font load_font(const Face *face) {
-  GFont font = face->system ? fonts_get_system_font(face->system)
-                            : fonts_load_custom_font(resource_get_handle(face->resource));
-  return (Font){.font = font, .size = face->size, .custom = !face->system};
-}
-
-static void unload_font(Font *font) {
-  if (font->custom) fonts_unload_custom_font(font->font);
+  fonts_unload_custom_font(s_title.font);
 }
 
 static void fill_disc_insets(void) {
@@ -181,10 +105,10 @@ void draw_set_overview(const Overview *overview) {
     s_letters[k][0] = weekday_letter(today - (WEEK_DAYS - 1) + k);
   }
   for (int i = 0; i < overview->count; i++) {
-    RowLook *look = &s_looks[i];
-    look->color = hue_argb(overview->habits[i].color);
-    format_streak(overview->habits[i].streak, look->streak);
-    look->streak_width = (int16_t)text_width(look->streak, s_streak.font);
+    RowStyle *style = &s_styles[i];
+    style->color = hue_argb(overview->habits[i].color);
+    format_streak(overview->habits[i].streak, style->streak);
+    style->streak_width = (int16_t)text_width(style->streak, s_text.font);
   }
 }
 
@@ -211,7 +135,7 @@ static int text_width(const char *text, GFont font) {
                                                GTextOverflowModeFill, GTextAlignmentLeft).w;
 }
 
-void draw_frame(GContext *ctx, const Frame *frame, const char *tuning, const char *notice) {
+void draw_frame(GContext *ctx, const Frame *frame, const char *notice) {
   GBitmap *fb = graphics_capture_frame_buffer(ctx);
   if (!fb) return;
   for (int i = 0; i < frame->count; i++) {
@@ -231,19 +155,16 @@ void draw_frame(GContext *ctx, const Frame *frame, const char *tuning, const cha
   graphics_release_frame_buffer(ctx, fb);
   draw_header(ctx, frame);
   if (frame->count == 0) {
-    draw_line(ctx, "Add habits in Settings", s_pixel_12.font,
-              GRect(0, frame->hint_y, SCREEN_SIZE, 16), GTextAlignmentCenter, GColorLightGrayARGB8);
+    draw_line(ctx, "Add habits in Settings", s_text.font,
+              GRect(0, frame->hint_y, SCREEN_SIZE, s_text.size + 6), GTextAlignmentCenter,
+              GColorLightGrayARGB8);
   }
-  if (notice) {
-    draw_bottom_line(ctx, frame, notice, &s_pixel_12);
-  } else if (tuning) {
-    draw_bottom_line(ctx, frame, tuning, &s_tuning);
-  }
+  if (notice) draw_notice(ctx, frame, notice);
 }
 
 static void draw_row_shapes(GBitmap *fb, const RowFrame *row, int index) {
   const OverviewHabit *habit = &s_overview->habits[index];
-  uint8_t color = s_looks[index].color;
+  uint8_t color = s_styles[index].color;
   int first = row->top < 0 ? 0 : row->top;
   int last = row->bottom > SCREEN_SIZE ? SCREEN_SIZE : row->bottom;
   for (int y = first; y < last; y++) {
@@ -305,12 +226,12 @@ static void draw_header_dots(GBitmap *fb, const Frame *frame) {
   for (int i = 0; i < frame->count; i++) {
     const OverviewHabit *habit = &s_overview->habits[i];
     if (!frame->header_dots[i].shown) continue;
-    draw_marker(fb, &frame->header_dots[i], habit->level, habit->max_level, s_looks[i].color);
+    draw_marker(fb, &frame->header_dots[i], habit->level, habit->max_level, s_styles[i].color);
   }
 }
 
 static void draw_header_line(GBitmap *fb, const HeaderLine *line) {
-  uint8_t color = line->row == NO_ROW ? GColorWhiteARGB8 : s_looks[line->row].color;
+  uint8_t color = s_styles[line->row].color;
   for (int y = line->top; y < line->top + HEADER_LINE_HEIGHT; y++) {
     fill_edge_span(fb, y, line->left, line->left + HEADER_DOT, color);
   }
@@ -322,33 +243,32 @@ static void draw_triangles(GBitmap *fb, const Frame *frame) {
     int half = (row + 1) * TRIANGLE_WIDTH / 2 / TRIANGLE_HEIGHT;
     if (frame->hidden_above != NO_ROW) {
       fill_span(fb, TRIANGLE_UP_Y + row, CENTER - half, CENTER + half,
-                s_looks[frame->hidden_above].color);
+                s_styles[frame->hidden_above].color);
     }
     if (frame->hidden_below != NO_ROW) {
       fill_span(fb, TRIANGLE_DOWN_Y - row, CENTER - half, CENTER + half,
-                s_looks[frame->hidden_below].color);
+                s_styles[frame->hidden_below].color);
     }
   }
 }
 
 static void draw_row_text(GContext *ctx, const RowFrame *row, int index) {
-  const RowLook *look = &s_looks[index];
+  const RowStyle *style = &s_styles[index];
   int name_right = row->name_right;
-  if (row->filled && look->streak_width > 0) {
-    int streak_left = row->name_right - look->streak_width;
+  if (row->filled && style->streak_width > 0) {
+    int streak_left = row->name_right - style->streak_width;
     name_right = streak_left - NAME_TO_STREAK;
     if (streak_left > row->name_x) {
-      draw_line(ctx, look->streak, s_streak.font,
-                GRect(streak_left, row->name_baseline - s_streak.size, look->streak_width + 2,
-                      s_streak.size + 6),
+      draw_line(ctx, style->streak, s_text.font,
+                GRect(streak_left, row->name_baseline - s_text.size, style->streak_width + 2,
+                      s_text.size + 6),
                 GTextAlignmentLeft, GColorBlackARGB8);
     }
   }
   if (name_right > row->name_x) {
-    const Font *font = row->filled ? &s_name_selected : &s_name;
-    draw_line(ctx, s_overview->habits[index].name, font->font,
-              GRect(row->name_x, row->name_baseline - font->size, name_right - row->name_x,
-                    font->size + 6),
+    draw_line(ctx, s_overview->habits[index].name, s_text.font,
+              GRect(row->name_x, row->name_baseline - s_text.size, name_right - row->name_x,
+                    s_text.size + 6),
               GTextAlignmentLeft, row->filled ? GColorBlackARGB8 : GColorWhiteARGB8);
   }
   for (int k = 0; k < WEEK_DAYS; k++) {
@@ -362,17 +282,11 @@ static void draw_row_text(GContext *ctx, const RowFrame *row, int index) {
 }
 
 static void draw_header(GContext *ctx, const Frame *frame) {
-  const SpacedText *title = frame->large_header ? &s_title_large : &s_title_small;
   int bottom = frame->date_baseline + 1;
   if (!frame->date || bottom <= CENTER - EDGE_RADIUS) return; // a title comes with the date
-  if (frame->title) draw_spaced(ctx, title, frame->title_baseline, GColorWhiteARGB8);
+  if (frame->title) draw_spaced(ctx, &s_title_line, frame->title_baseline, GColorWhiteARGB8);
   draw_spaced(ctx, &s_date_line, frame->date_baseline, GColorLightGrayARGB8);
-  // The large title can reach the edge before that. Its letters are 5/8 of its size high.
-  int letters_top = frame->title_baseline - title->font.size * 5 / 8;
-  bool title_wide = frame->title && 2 * half_width(letters_top, EDGE_RADIUS) < title->width;
-  if (frame->header_scrolling || title_wide) {
-    cut_header_to_edge(ctx, bottom);
-  }
+  if (frame->date_scrolling) cut_date_to_edge(ctx, bottom);
 }
 
 static void draw_spaced(GContext *ctx, const SpacedText *line, int baseline, uint8_t argb) {
@@ -386,8 +300,8 @@ static void draw_spaced(GContext *ctx, const SpacedText *line, int baseline, uin
   }
 }
 
-// Scrolling away, the header slides behind the edge circle like the rows do.
-static void cut_header_to_edge(GContext *ctx, int bottom) {
+// Scrolling away, the date slides behind the edge circle like the rows do.
+static void cut_date_to_edge(GContext *ctx, int bottom) {
   GBitmap *fb = graphics_capture_frame_buffer(ctx);
   if (!fb) return;
   for (int y = 0; y < bottom; y++) {
@@ -400,7 +314,7 @@ static void cut_header_to_edge(GContext *ctx, int bottom) {
 
 // In place of the list's last row, which it covers whole, wherever that starts. The selected row
 // stays clear of it.
-static void draw_bottom_line(GContext *ctx, const Frame *frame, const char *text, const Font *font) {
+static void draw_notice(GContext *ctx, const Frame *frame, const char *notice) {
   int top = NOTICE_Y - 14;
   for (int i = 0; i < frame->count; i++) {
     const RowFrame *row = &frame->rows[i];
@@ -409,8 +323,8 @@ static void draw_bottom_line(GContext *ctx, const Frame *frame, const char *text
   }
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_rect(ctx, GRect(0, top, SCREEN_SIZE, NOTICE_Y + 15 - top), 0, GCornerNone);
-  draw_line(ctx, text, font->font, GRect(0, NOTICE_Y + 4 - font->size, SCREEN_SIZE, font->size + 6),
-            GTextAlignmentCenter, GColorWhiteARGB8);
+  draw_line(ctx, notice, s_text.font,
+            GRect(0, NOTICE_Y + 4 - s_text.size, SCREEN_SIZE, s_text.size + 6), GTextAlignmentCenter, GColorWhiteARGB8);
 }
 
 static void draw_line(GContext *ctx, const char *text, GFont font, GRect box,
