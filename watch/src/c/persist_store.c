@@ -13,7 +13,8 @@ static uint16_t s_unsaved;
 static bool s_meta_unsaved;
 // The load couldn't tell what is stored: nothing is written until the next start.
 static bool s_load_failed;
-// The slots where the load found no record. A lookup that failed looks the same.
+// The slots where the load found no record, and nothing is written yet. A lookup that failed looks
+// the same.
 static uint16_t s_not_seen;
 // The slots of the spike's habits whose read failed at this start, and of its damaged ones.
 static uint16_t s_failed_reads;
@@ -24,6 +25,7 @@ static Header read_meta(void);
 static bool meta_unknown(void);
 static bool save_unsaved(const Store *store);
 static bool save_slot(const Store *store, int slot);
+static bool write_slot(int slot, const uint8_t *bytes, int size);
 static bool free_to_write(int slot);
 static bool write_meta(const Store *store);
 static bool write_key(uint32_t key, const void *data, int size);
@@ -40,10 +42,10 @@ LoadResult persist_load(Store *store, int32_t today) {
     store->header = read_meta();
     return LOADED;
   }
-  V1State v1 = persist_v1_state();
-  if (meta_unknown() || v1 == V1_FAILED) s_load_failed = true;
-  if (stored || v1 != V1_NONE) {
-    s_unsaved = persist_v1_load(store, s_not_seen, today, &s_failed_reads);
+  V1Meta v1 = persist_v1_meta(today);
+  if (meta_unknown() || v1.state == V1_FAILED) s_load_failed = true;
+  if (stored || v1.state != V1_NONE) {
+    s_unsaved = persist_v1_load(store, s_not_seen, &v1, &s_failed_reads);
     s_damaged = store->unreadable & s_not_seen & (uint16_t)~s_failed_reads;
     s_unsaved |= s_damaged;
   } else if (!s_load_failed) {
@@ -110,37 +112,42 @@ static bool save_unsaved(const Store *store) {
 }
 
 static bool save_slot(const Store *store, int slot) {
-  uint32_t key = KEY_HABIT + (uint32_t)slot;
   if ((store->unreadable >> slot) & 1) {
     // A damaged habit of the spike's gets a record too short to read: like any other that can't be
     // read, it is left out until it is removed.
     static const uint8_t DAMAGED[1] = {0};
     if (!((s_damaged >> slot) & 1)) return true;
-    return free_to_write(slot) && write_key(key, DAMAGED, sizeof(DAMAGED));
+    return write_slot(slot, DAMAGED, sizeof(DAMAGED));
   }
-  if (!free_to_write(slot)) return false;
   if (store_has(store, slot)) {
     uint8_t bytes[HABIT_BYTES_MAX];
     int size = encode_habit(&store->habits[slot], bytes);
-    return write_key(key, bytes, size);
+    return write_slot(slot, bytes, size);
   }
+  if (!free_to_write(slot)) return false;
+  uint32_t key = KEY_HABIT + (uint32_t)slot;
   int32_t status = persist_delete(key);
   if (status >= 0 || status == E_DOES_NOT_EXIST) return true;
   APP_LOG(APP_LOG_LEVEL_ERROR, "HZ1 error store key=%d code=%d", (int)key, (int)status);
   return false;
 }
 
-// Looks again before the first write to a slot where the load saw nothing. A record that turns up
-// was missed then: it stays, and the next start finds it.
-static bool free_to_write(int slot) {
-  uint16_t bit = (uint16_t)(1u << slot);
-  if (!(s_not_seen & bit)) return true;
-  if (persist_exists(KEY_HABIT + slot)) {
-    APP_LOG(APP_LOG_LEVEL_ERROR, "HZ1 error store key=%d missed", KEY_HABIT + slot);
-    return false;
-  }
-  s_not_seen &= (uint16_t)~bit;
+static bool write_slot(int slot, const uint8_t *bytes, int size) {
+  if (!free_to_write(slot)) return false;
+  if (!write_key(KEY_HABIT + (uint32_t)slot, bytes, size)) return false;
+  s_not_seen &= (uint16_t)~(1u << slot);
   return true;
+}
+
+// Looks again, until a first write went well, in a slot where the load saw nothing. A record that
+// turns up was missed then: it stays, and the next start finds it.
+static bool free_to_write(int slot) {
+  if (!((s_not_seen >> slot) & 1)) return true;
+  uint8_t byte;
+  int status = persist_read_data(KEY_HABIT + slot, &byte, sizeof(byte));
+  if (status == E_DOES_NOT_EXIST && !persist_exists(KEY_HABIT + slot)) return true;
+  APP_LOG(APP_LOG_LEVEL_ERROR, "HZ1 error store key=%d code=%d", KEY_HABIT + slot, status);
+  return false;
 }
 
 static bool write_meta(const Store *store) {

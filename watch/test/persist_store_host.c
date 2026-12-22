@@ -17,6 +17,7 @@ static struct {
 } s_keys[KEYS];
 static int s_failing_write = -1; // a key, or -1
 static int s_failing_read = -1;
+static int s_good_reads; // of that key, before they fail
 static int s_missed = -1;     // a key whose lookup fails: it looks as if nothing is there
 static int s_misses = NO_LIMIT; // that many times
 static bool s_unopened; // no lookup or read works, as when the storage file can't be opened
@@ -77,7 +78,7 @@ static bool missed(uint32_t key) {
 int persist_read_data(uint32_t key, void *buffer, size_t size) {
   if (s_unopened) return -4;
   if (!persist_exists(key)) return E_DOES_NOT_EXIST;
-  if ((int)key == s_failing_read) return -4;
+  if ((int)key == s_failing_read && s_good_reads-- <= 0) return -4;
   size_t count = (size_t)s_keys[key].size < size ? (size_t)s_keys[key].size : size;
   memcpy(buffer, s_keys[key].bytes, count);
   return (int)count;
@@ -113,6 +114,7 @@ static void put(uint32_t key, const void *bytes, int size) {
 static void empty_storage(void) {
   memset(s_keys, 0, sizeof(s_keys));
   s_failing_write = s_failing_read = s_missed = -1;
+  s_good_reads = 0;
   s_misses = NO_LIMIT;
   s_unopened = false;
   s_writes = 0;
@@ -388,6 +390,16 @@ static void check_failed_spike_read(void) {
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   check_spike_habits(&store, 0x3f);
 
+  // Also when a first read of it goes well: whatever that start does, the last day is still there.
+  empty_storage();
+  put_spike_records();
+  s_failing_read = 1;
+  s_good_reads = 1;
+  persist_load(&store, TODAY - 1);
+  s_failing_read = -1;
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  check_spike_habits(&store, 0x3f);
+
   // It keeps failing: removing the habit on the page completes the upgrade.
   empty_storage();
   put_spike_records();
@@ -448,6 +460,29 @@ static void check_missed_record(void) {
   message.slots[2].name = "";
   CHECK(!persist_save(&store, settings_apply(&store, &message, TODAY).touched));
   CHECK(same_keys(before, 0, KEYS - 1));
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  check_spike_habits(&store, 0x3f);
+
+  // Nor by a later try, after a save while the storage couldn't be opened.
+  s_missed = 32;
+  persist_load(&store, TODAY);
+  s_missed = -1;
+  s_unopened = true;
+  s_failing_write = 32;
+  message.slots[2].name = "Stretch";
+  CHECK(!persist_save(&store, settings_apply(&store, &message, TODAY).touched));
+  s_unopened = false;
+  s_failing_write = -1;
+  CHECK(!persist_save(&store, 1)); // a Select on another habit
+  CHECK(same_keys(before, 0, KEYS - 1));
+
+  // Nor by the one byte for a damaged habit of the spike's, when meta is gone too.
+  put(12, "\x01\x02", 2);
+  s_keys[2].size = 0;
+  s_missed = 32;
+  s_misses = 1;
+  CHECK_INT(persist_load(&store, TODAY), LOAD_NOT_SAVED);
+  CHECK(same_keys(before, 32, 32));
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   check_spike_habits(&store, 0x3f);
 

@@ -321,7 +321,7 @@ clamped.
 
 **"Not found" isn't proof that nothing is there:** a lookup that fails looks the same.
 
-- Before the first write to a slot where the start found no record, the app looks again. If one turns
+- Until a first write to a slot where the start found no record goes well, the app looks again. If one turns
   up, it stays, the save counts as failed, and the next start finds the habit.
 - When reading meta, or the meta of the spike's build, gives any error but "does not exist", the
   notice says "Storage can't be read". That run saves nothing and shows no sample habits; the next
