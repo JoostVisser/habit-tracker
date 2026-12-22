@@ -1,4 +1,4 @@
-// The store in the watch's persistent storage: keys 2 = meta, 30 + i = habit i (30-39 are kept for
+// The store in the watch's persistent storage: keys 2 = meta, 30 + i = habit i (30-39, for
 // ten habits). Each habit is one record and one write, and no record depends on another.
 // A failed write logs `HZ1 error store`; the next save of anything tries it again.
 #pragma once
