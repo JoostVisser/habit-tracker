@@ -305,7 +305,8 @@ static void check_line_place(const Frame *f, int line, int row) {
   CHECK_INT(l->row, line == LINE_WHITE ? NO_ROW : row);
   CHECK_INT(l->top, f->header_dots[0].top + 12 + 3);
   CHECK(pixels_in_circle(l->left, l->left + 12, l->top));
-  int bottom = l->top + 2;
+  CHECK_INT(HEADER_LINE_HEIGHT, 2);
+  int bottom = l->top + HEADER_LINE_HEIGHT;
   if (f->count >= 5) CHECK(f->rows_from - bottom >= 4);
   for (int i = 0; i < f->count; i++) {
     if (f->count < 5) CHECK(f->rows[i].top - bottom >= 4);

@@ -115,8 +115,9 @@ The three looks, taken by `take-tuning` and put on one sheet by `contact-sheet`:
   the Gothic 18 shots show.
 - The empty list's hint and "Not saved" are still Silkscreen 12, and the overlay's own line Gothic
   18 Bold, in every look.
-- Meta's second byte holds the look version, now 8, as the new option moved the stored ones. A look stored by an earlier build is dropped for
-  the defaults; the habits and check-ins stay (host test).
+- Meta's second byte holds the look version, now 8, as the Line option moved the stored
+  values. A look stored by an earlier build is dropped for the defaults; the habits and check-ins
+  stay (host test).
 - The three shots of a long name beside a long streak come from a throwaway build with a year of
   check-ins for the third habit.
 - S1 on the emulator, the default look, this round beside the one before (Date header): gap 34 / 37
