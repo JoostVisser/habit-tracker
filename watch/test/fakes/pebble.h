@@ -1,5 +1,5 @@
-// The few SDK calls persist_store.c and persist_v1.c make, for the host tests: storage in memory
-// that can fail (persist_store_host.c).
+// The few SDK calls persist_store.c makes, for the host tests: storage in memory that can fail
+// (persist_store_host.c).
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>

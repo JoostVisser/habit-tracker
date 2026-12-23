@@ -270,7 +270,6 @@ in screen pixels on the 260×260 round screen.
 | `overview` | The one shape the screen reads (see below) | yes |
 | `store` | Habits and a year of check-ins, in memory and as stored bytes | yes |
 | `persist_store` | Reads and writes the store's records in the watch's storage | no |
-| `persist_v1` | Reads the records of the spike's build at the first start over them; goes before the store release | no |
 | `streaks` | The streak rule, pinned by the shared streak cases | yes |
 | `days` | Day numbers and the habit date (04:00 rollover) | yes |
 | `settings` | Applies a settings message to the store | yes |
@@ -295,7 +294,9 @@ The records, in `persist_*` keys, little-endian; 654 B for the six sample habits
 | 2 | meta | 2 | version (2), header (0 dots, 1 date) |
 | 30 + i | habit i | 101 + name | version (2), colour, max level, anchor day (2 B), `carry` (2 B), `longest_before` (2 B), days (92 B), name (UTF-8, 1–48 B) |
 
-Keys 30–39 are kept for ten habits. The days are 368 levels of 2 bits; day d is in place d % 368.
+Keys 30–39 are kept for ten habits. Keys 1, 10–17 and 20–27 are never used again: a trial build
+kept its records there, which the app doesn't read, count as data or delete. The days are 368 levels
+of 2 bits; day d is in place d % 368.
 
 **A habit is one record and one write**, and no record depends on another, so a crash can't leave
 half a change. The keys themselves say which slots hold a habit.
@@ -323,25 +324,13 @@ clamped.
 
 - Until a first write to a slot where the start found no record goes well, the app looks again. If one turns
   up, it stays, the save counts as failed, and the next start finds the habit.
-- When reading meta, or the meta of the spike's build, gives any error but "does not exist", the
-  notice says "Storage can't be read". That run saves nothing and shows no sample habits; the next
-  start tries again.
+- When looking for meta gives any error but "does not exist", the notice says "Storage can't be
+  read". That run saves nothing and shows no sample habits; the next start tries again.
 
-**The first start** is one without meta. It writes the habits first and meta last, so an
-upgrade that was cut off runs again and finds the same habits:
-
-1. A slot with a record keeps it.
-2. The other slots come from the records of the spike's build (keys 1, 10–17 and 20–27), which are
-   only read: that build still finds its own data. For a habit damaged there, a one-byte record is
-   written at its new key. That can't be read either, so the habit is left out with the notice, until
-   it is removed. When the read itself failed, meta is not written, so every start
-   tries again until it goes well or the habit is removed.
-3. The sample habits come only when neither build stored anything. A first launch cut off
-   halfway leaves only some of them.
-
-While meta is missing (its write or such a read failed, or it got lost later), this runs at every
-start. No habit is lost, but one of the spike's that was removed on the page comes back at the next
-start, and a habit then added in that slot gets its days.
+**The first start** is one without meta. When no slot has a record it starts with the sample habits;
+otherwise the slots keep what they have. It writes the habits first and meta last, so a first launch
+cut off before its first write starts over, and one cut off later keeps only the sample habits it
+wrote. When meta got lost later, the habits stay and the header is the dots again.
 
 **A failed write** shows "Not saved". The change stays in memory, and the next save of anything
 tries it again.
