@@ -28,7 +28,8 @@ keeps equal. The server stays the reference; a change to the rule changes the ca
 - The standalone app keeps its days on the watch and works without the phone, so the streak
   has to be computed where the days are.
 - A copy of the cases keeps `watch/` free of paths outside it, so it can move to a repository
-  of its own.
+  of its own. At that move we decide: either compare the copy with the backend's file from
+  there, or let the watch app have its own streak rule.
 
 ## Rejected
 

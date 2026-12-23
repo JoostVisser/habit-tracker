@@ -59,7 +59,7 @@ function loadPhone(stored = {}) {
   };
   const stubs = {
     '@rebble/clay': Clay,
-    message_keys: { Name: 10000, Color: 10008, MaxLevel: 10016, Format: 10024 }
+    message_keys: { Name: 10100, Color: 10116, MaxLevel: 10132, Format: 10148 }
   };
   const load = Module._load;
   Module._load = (request, ...rest) => stubs[request] || load(request, ...rest);

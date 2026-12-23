@@ -57,13 +57,16 @@ UTF-8 bytes, at a character boundary, so the page and the watch show the same na
 
 | Key | Number | Type | Value |
 |---|---|---|---|
-| `Name[0..7]` | 10000–10007 | string | the slot's name, trimmed, ≤ 24 characters; "" = empty slot |
-| `Color[0..7]` | 10008–10015 | string | hue name (`red` … `pink`) |
-| `MaxLevel[0..7]` | 10016–10023 | int | 1 or 2 |
-| `Format` | 10024 | int | 1; a message without it is ignored |
+| `Name[0..7]` | 10100–10107 | string | the slot's name, trimmed, ≤ 24 characters; "" = empty slot |
+| `Color[0..7]` | 10116–10123 | string | hue name (`red` … `pink`) |
+| `MaxLevel[0..7]` | 10132–10139 | int | 1 or 2 |
+| `Format` | 10148 | int | 1; a message without it is ignored |
 
-The numbers are append-only: one never moves and is never used again. 10025 and 10026 were test
-hooks of the spike's build and stay retired; the watch ignores them.
+A field with a value per slot has 16 numbers set aside, so the slots can grow without moving a
+key. From here on the numbers are append-only: one never moves and is never used again. Everything
+below 10100 is retired: earlier builds used numbers there. A save such a build left waiting on the
+phone changes nothing: the watch acknowledges it but finds no `Format` in it, and the phone then
+drops it.
 
 The largest message is 660 B, within the watch's 1024-byte inbox: a 1-byte count, then per
 key a 7-byte header and its value. Eight names of 48 bytes plus the terminating zero
