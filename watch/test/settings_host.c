@@ -102,7 +102,8 @@ int main(void) {
   m.slots[0] = (SlotSettings){.name = "Read", .color = "purple", .has_max_level = true, .max_level = 2};
   CHECK_INT(settings_apply(&store, &m, TODAY).touched, 0);
 
-  // Without format 1 the message is ignored.
+  // Without format 1 the message is ignored. A message with the key numbers of an earlier build
+  // arrives like this: the watch finds no format in it.
   for (int format = 0; format <= 2; format += 2) {
     store = seed;
     m = message();
@@ -113,8 +114,7 @@ int main(void) {
     CHECK(memcmp(&store, &seed, sizeof(store)) == 0);
   }
 
-  // A message with only the format is accepted and changes nothing. The spike's test hooks arrive
-  // like this: their keys, 10025 and 10026, are no longer read (message-keys.test.js).
+  // A message with only the format is accepted and changes nothing.
   store = seed;
   m = message();
   r = settings_apply(&store, &m, TODAY);

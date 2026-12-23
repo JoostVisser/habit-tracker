@@ -6,21 +6,22 @@ const {
 } = require('../src/pkjs/settings');
 const { buildConfig } = require('../src/pkjs/clay-config');
 
-const KEYS = { Name: 10000, Color: 10008, MaxLevel: 10016, Format: 10024 };
+const KEYS = { Name: 10100, Color: 10116, MaxLevel: 10132, Format: 10148 };
+const OLD_NAME = 10000; // the numbers of earlier builds, now retired
+const OLD_FORMAT = 10024;
 
 test('toMessage on the Clay defaults gives the seed slots and Format 1', () => {
   const msg = toMessage(clayDefaults(buildConfig(SEED, PALETTE)), KEYS);
   const range = (from) => Array.from({ length: 8 }, (_, i) => msg[from + i]);
-  assert.deepEqual(range(10000), ['Read', 'Meditate', 'Stretch', 'Journal', 'No social media', 'Water', '', '']);
-  assert.deepEqual(range(10008), ['purple', 'teal', 'orange', 'blue', 'pink', 'yellow', 'red', 'green']);
-  assert.deepEqual(range(10016), [2, 2, 2, 2, 1, 1, 1, 1]);
-  assert.equal(msg[10024], 1);
-  assert.ok(!(10025 in msg) && !(10026 in msg));
+  assert.deepEqual(range(10100), ['Read', 'Meditate', 'Stretch', 'Journal', 'No social media', 'Water', '', '']);
+  assert.deepEqual(range(10116), ['purple', 'teal', 'orange', 'blue', 'pink', 'yellow', 'red', 'green']);
+  assert.deepEqual(range(10132), [2, 2, 2, 2, 1, 1, 1, 1]);
+  assert.equal(msg[10148], 1);
   assert.equal(Object.keys(msg).length, 25);
 });
 
 test('names are trimmed and cut to 24 characters', () => {
-  const name = (value) => toMessage({ 'Name[0]': { value } }, KEYS)[10000];
+  const name = (value) => toMessage({ 'Name[0]': { value } }, KEYS)[10100];
   assert.equal(name('  Read  '), 'Read');
   assert.equal(name('   '), '');
   assert.equal(name('abcdefghijklmnopqrstuvwxyz1234'), 'abcdefghijklmnopqrstuvwx');
@@ -30,12 +31,12 @@ test('names are trimmed and cut to 24 characters', () => {
 
 test('a slot without a name is left out whole, so the watch keeps it', () => {
   const msg = toMessage({ 'Color[3]': { value: 'red' }, 'MaxLevel[3]': { value: '2' } }, KEYS);
-  assert.ok(!(10003 in msg) && !(10011 in msg) && !(10019 in msg));
-  assert.deepEqual(Object.keys(msg), ['10024']);
+  assert.ok(!(10103 in msg) && !(10119 in msg) && !(10135 in msg));
+  assert.deepEqual(Object.keys(msg), ['10148']);
 });
 
 test('names are also cut to 48 UTF-8 bytes at a character boundary', () => {
-  const name = (value) => toMessage({ 'Name[0]': { value } }, KEYS)[10000];
+  const name = (value) => toMessage({ 'Name[0]': { value } }, KEYS)[10100];
   assert.equal(name('水'.repeat(20)), '水'.repeat(16)); // 3 bytes each: 16 fit in 48
   assert.equal(name('é'.repeat(24)), 'é'.repeat(24)); // 2 bytes each: exactly 48
   assert.equal(name('a' + '水'.repeat(16)), 'a' + '水'.repeat(15)); // 49 bytes → drop the last
@@ -57,8 +58,8 @@ test('steps "2" and "1" pass, anything else is 1; an unknown colour is the slot 
     },
     KEYS
   );
-  assert.deepEqual([msg[10016], msg[10017], msg[10018], msg[10019], msg[10020]], [2, 1, 1, 1, 2]);
-  assert.deepEqual([msg[10008], msg[10014], msg[10009]], ['purple', 'red', 'pink']);
+  assert.deepEqual([msg[10132], msg[10133], msg[10134], msg[10135], msg[10136]], [2, 1, 1, 1, 2]);
+  assert.deepEqual([msg[10116], msg[10122], msg[10117]], ['purple', 'red', 'pink']);
 });
 
 test('buildConfig: 8 habit sections with name, colour, steps and Remove, then Add and Save', () => {
@@ -87,7 +88,7 @@ test('buildConfig: 8 habit sections with name, colour, steps and Remove, then Ad
 
 test('sender: two failures then success is 3 sends 1000 ms apart, nothing pending', () => {
   const env = fakeEnv([false, false, true]);
-  env.sender.save({ 10024: 1 });
+  env.sender.save({ 10148: 1 });
   env.run();
   assert.deepEqual(env.sentAt, [0, 1000, 2000]);
   assert.equal(env.storage.getItem(PENDING_KEY), null);
@@ -95,15 +96,15 @@ test('sender: two failures then success is 3 sends 1000 ms apart, nothing pendin
 
 test('sender: three failures keep the message pending; resendPending sends and clears it', () => {
   const env = fakeEnv([false, false, false, true]);
-  env.sender.save({ 10000: 'Read', 10024: 1 });
+  env.sender.save({ 10100: 'Read', 10148: 1 });
   env.run();
   assert.equal(env.sentAt.length, 3);
-  assert.deepEqual(JSON.parse(env.storage.getItem(PENDING_KEY)), { 10000: 'Read', 10024: 1 });
+  assert.deepEqual(JSON.parse(env.storage.getItem(PENDING_KEY)), { 10100: 'Read', 10148: 1 });
 
   env.sender.resendPending();
   env.run();
   assert.equal(env.sentAt.length, 4);
-  assert.deepEqual(env.sent[3], { 10000: 'Read', 10024: 1 });
+  assert.deepEqual(env.sent[3], { 10100: 'Read', 10148: 1 });
   assert.equal(env.storage.getItem(PENDING_KEY), null);
 });
 
@@ -112,33 +113,33 @@ test('a page closed without saving gives no message, so nothing is sent', () => 
   assert.equal(messageFromResponse('', getSettings, KEYS), null);
   assert.equal(messageFromResponse(undefined, getSettings, KEYS), null);
   const saved = messageFromResponse('{}', () => ({ 'Name[0]': { value: 'Read' } }), KEYS);
-  assert.equal(saved[10000], 'Read');
+  assert.equal(saved[10100], 'Read');
 });
 
 test('sender: a late failure of an older save does not replace a newer one', () => {
   const env = fakeEnv([false, true, false, false]);
-  env.sender.save({ 10000: 'A', 10024: 1 }); // fails at 0, retries at 1000 and 2000
-  env.sender.save({ 10000: 'B', 10024: 1 }); // acknowledged at once
+  env.sender.save({ 10100: 'A', 10148: 1 }); // fails at 0, retries at 1000 and 2000
+  env.sender.save({ 10100: 'B', 10148: 1 }); // acknowledged at once
   env.run();
   assert.equal(env.storage.getItem(PENDING_KEY), null);
 });
 
 test('sender: a newer save cancels the retries of an older one', () => {
   const env = fakeEnv([false, true, true]); // A's retry would succeed if it were sent
-  env.sender.save({ 10000: 'A', 10024: 1 });
-  env.sender.save({ 10000: 'B', 10024: 1 });
+  env.sender.save({ 10100: 'A', 10148: 1 });
+  env.sender.save({ 10100: 'B', 10148: 1 });
   env.run();
-  assert.deepEqual(env.sent.map((m) => m[10000]), ['A', 'B']);
+  assert.deepEqual(env.sent.map((m) => m[10100]), ['A', 'B']);
   assert.equal(env.storage.getItem(PENDING_KEY), null);
 });
 
 test('sender: a save is kept when the app stops during its retries', () => {
   const env = fakeEnv([false, true]);
-  env.storage.setItem(PENDING_KEY, JSON.stringify({ 10000: 'A', 10024: 1 }));
-  env.sender.save({ 10000: 'B', 10024: 1 }); // nacked once; the app stops, so no retry runs
+  env.storage.setItem(PENDING_KEY, JSON.stringify({ 10100: 'A', 10148: 1 }));
+  env.sender.save({ 10100: 'B', 10148: 1 }); // nacked once; the app stops, so no retry runs
 
   env.newSender().resendPending();
-  assert.deepEqual(env.sent.map((m) => m[10000]), ['B', 'B']);
+  assert.deepEqual(env.sent.map((m) => m[10100]), ['B', 'B']);
   assert.equal(env.storage.getItem(PENDING_KEY), null);
 });
 
@@ -146,13 +147,29 @@ test('sender: a late ack of an older save keeps the newer one pending', () => {
   const env = fakeEnv([]);
   const acks = [];
   const sender = createSender({ send: (msg, onAck) => acks.push(onAck), schedule: () => {}, storage: env.storage, keys: KEYS });
-  sender.save({ 10000: 'A', 10024: 1 });
-  sender.save({ 10000: 'B', 10024: 1 });
+  sender.save({ 10100: 'A', 10148: 1 });
+  sender.save({ 10100: 'B', 10148: 1 });
 
   acks[0]({});
-  assert.equal(JSON.parse(env.storage.getItem(PENDING_KEY))[10000], 'B');
+  assert.equal(JSON.parse(env.storage.getItem(PENDING_KEY))[10100], 'B');
   acks[1]({});
   assert.equal(env.storage.getItem(PENDING_KEY), null);
+});
+
+test('sender: a save left waiting by a build with the old key numbers is sent once, then dropped', () => {
+  const env = fakeEnv([true]);
+  const old = { [OLD_NAME]: 'Swim', [OLD_FORMAT]: 1 };
+  env.storage.setItem(PENDING_KEY, JSON.stringify(old));
+  const used = usedSlots(env.storage);
+
+  env.sender.resendPending(); // the watch acknowledges it, then ignores it: no Format it knows
+  assert.deepEqual(env.sent, [old]);
+  assert.ok(!(KEYS.Format in env.sent[0]));
+  assert.equal(env.storage.getItem(PENDING_KEY), null);
+  assert.deepEqual(usedSlots(env.storage), used);
+
+  env.newSender().resendPending();
+  assert.equal(env.sent.length, 1);
 });
 
 test('sender: an empty message or nothing pending sends nothing', () => {
@@ -180,7 +197,7 @@ test('usedSlots: the seed habits before any save, also when the stored value is 
 test('usedSlots: after an older build\'s save every slot counts as used until an ack', () => {
   const env = fakeEnv([false, false, false, true]);
   env.storage.setItem('clay-settings', '{"Name[6]":"Swim"}');
-  env.sender.save({ 10006: '', 10024: 1 });
+  env.sender.save({ 10106: '', 10148: 1 });
   env.run();
   assert.equal(usedSlots(env.storage)[6], true); // Swim may still be on the watch
   env.sender.resendPending();
@@ -189,7 +206,7 @@ test('usedSlots: after an older build\'s save every slot counts as used until an
 
 test('usedSlots: an emptied slot stays used until the watch acknowledges it', () => {
   const env = fakeEnv([false, false, false, true]);
-  env.sender.save({ 10000: '', 10024: 1 });
+  env.sender.save({ 10100: '', 10148: 1 });
   env.run();
   assert.equal(usedSlots(env.storage)[0], true);
 
@@ -200,9 +217,9 @@ test('usedSlots: an emptied slot stays used until the watch acknowledges it', ()
 
 test('usedSlots: a named slot is used from the first send, since its ack can get lost', () => {
   const env = fakeEnv([false, false, false]);
-  env.sender.save({ 10006: 'Swim', 10024: 1 });
+  env.sender.save({ 10106: 'Swim', 10148: 1 });
   env.run();
-  env.sender.save({ 10006: '', 10024: 1 });
+  env.sender.save({ 10106: '', 10148: 1 });
   assert.equal(usedSlots(env.storage)[6], true);
 });
 
