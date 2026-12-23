@@ -324,8 +324,9 @@ clamped.
 
 - Until a first write to a slot where the start found no record goes well, the app looks again. If one turns
   up, it stays, the save counts as failed, and the next start finds the habit.
-- When looking for meta gives any error but "does not exist", the notice says "Storage can't be
-  read". That run saves nothing and shows no sample habits; the next start tries again.
+- When meta isn't found, the app also reads it. Unless that says "does not exist" too, the notice
+  says "Storage can't be read". That run saves nothing and shows no sample habits; the next start
+  tries again.
 
 **The first start** is one without meta. When no slot has a record it starts with the sample habits;
 otherwise the slots keep what they have. It writes the habits first and meta last, so a first launch

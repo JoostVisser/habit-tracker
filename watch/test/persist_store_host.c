@@ -398,13 +398,16 @@ static void check_meta_lost(void) {
   check_habits(&store, 0x3e);
   CHECK_INT(store.header, HEADER_DATE);
 
-  // Not readable: left as it is.
-  put(2, (const uint8_t[]){9, 9}, 2);
-  s_writes = 0;
-  CHECK_INT(persist_load(&store, TODAY), LOADED);
-  CHECK_INT(store.mask, 0x3e);
-  CHECK_INT(store.header, HEADER_DOTS);
-  CHECK_INT(s_writes, 0);
+  // Not readable, or its read fails: left as it is.
+  for (int damaged = 0; damaged < 2; damaged++) {
+    s_failing_read = damaged ? -1 : 2;
+    if (damaged) put(2, (const uint8_t[]){9, 9}, 2);
+    s_writes = 0;
+    CHECK_INT(persist_load(&store, TODAY), LOADED);
+    CHECK_INT(store.mask, 0x3e);
+    CHECK_INT(store.header, HEADER_DOTS);
+    CHECK_INT(s_writes, 0);
+  }
 
   // Gone with a habit that can't be read: that record stays too.
   empty_storage();
