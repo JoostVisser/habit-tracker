@@ -6,7 +6,7 @@ watch app and a dedicated 4" ESP32 touch panel, both backed by a small self-host
 | Folder     | What                                                      |
 | ---------- | --------------------------------------------------------- |
 | `backend/` | API and database: Python, FastAPI, SQLAlchemy, SQLite     |
-| `watch/`   | Pebble Round 2 app: Alloy                                 |
+| `watch/`   | Pebble Round 2 app: C (still an Alloy scaffold for now)   |
 | `display/` | ESP32-4848S040 touch panel firmware: Rust, ESP-IDF, Slint |
 | `infra/`   | Raspberry Pi gateway and server setup                     |
 | `docs/`    | System architecture and decisions                         |

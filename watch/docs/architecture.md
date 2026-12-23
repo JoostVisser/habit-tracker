@@ -1,6 +1,10 @@
 # Watch architecture
 
-The Pebble Round 2 app, in Alloy. Why Alloy: [0002](decisions/0002-alloy-on-pebble.md).
+The Pebble Round 2 app, in C. Why C: [0012](decisions/0012-c-for-the-watch.md).
+
+**The C app is not on `main` yet.** `main` holds an Alloy scaffold, the phone's settings page and
+the measuring tools. What this page says about the watch side describes the C spike,
+[PR #15](https://github.com/JoostVisser/habit-tracker/pull/15), which the real app is built from.
 
 ## Network path
 
@@ -99,7 +103,7 @@ when the app stopped during the tries. A newer save replaces it.
 
 ## Spike measurement
 
-The C app logs the time of every frame. `tools/hz-summary.mjs` reads these lines from a log;
+The C spike logs the time of every frame. `tools/hz-summary.mjs` reads these lines from a log;
 `tools/emu-s1` plays a fixed press sequence on the emulator.
 
 ### Log lines
@@ -142,7 +146,7 @@ HZ1 error store key=<k> code=<n>
 
 ### Sequence S1
 
-From the opening screen (first habit selected, large header, list at the top), five groups
+From the opening screen (first habit selected, list at the top), five groups
 1500 ms apart; it needs at least six habits:
 
 | Group | Presses | Period |
@@ -163,72 +167,136 @@ level back to where it started, for max level 1 or 2.
   (`src=demo`); any real press cancels it. Run `pebble logs --phone <ip>` into a file, then
   `node tools/hz-summary.mjs <file>`.
 
-## Spike: open questions
+## Spike: answers
 
-To answer before the real build:
+What the spike ([report](spike-alloy-or-c.md)) showed for each question asked before it:
 
-- Can Alloy make HTTP requests on the Round 2, and how?
-- What happens when the phone is out of range? Show cached data, queue changes, or refuse?
-  If it queues changes, check-ins need a `changed_at` (see
+- **HTTP requests on the Round 2:** not tested. In C they go through the phone's JavaScript and
+  AppMessage, the route the settings already use. (Alloy's documented route is `fetch()` through
+  the phone-side package `@moddable/pebbleproxy`.)
+- **Phone out of range:** the standalone app doesn't need the phone. With Bluetooth off on the
+  emulator, Select still stored its level. Whether a version with a backend queues changes is still open; if it
+  does, check-ins need a `changed_at` (see
   [0006](../../docs/decisions/0006-check-ins-are-set-levels.md)).
-- Does the watch's local time follow the phone's timezone when I travel? The habit date is
-  worked out from it ([0005](../../docs/decisions/0005-day-boundary-on-the-client.md)).
-- Can the screen design below be drawn and animated smoothly: rows that follow the circle,
-  and one tween between two layouts at a steady frame rate?
-- Which font for the habit names reads best on the real screen? Try a few as resources.
-- Where does the week-start setting live (see Week below), and how does it reach the app?
+- **Local time when I travel:** not tested. The habit date
+  ([0005](../../docs/decisions/0005-day-boundary-on-the-client.md)) comes from the watch's
+  `localtime`; with the emulator's clock moved past 04:00 the day changed as it should. The
+  `HZ1 day` log line shows both.
+- **Smooth drawing:** yes, in C. On the real watch a frame takes 16 ms to draw and comes every
+  34 ms (medians).
+- **Font for the names:** Gothic 18 Bold, a system font: the most readable on the real screen.
+- **Week start:** not needed for the rolling week. If a calendar week comes, it is a watch setting
+  (see Week strip).
 
 ## Screen design
 
-The target for the first version; nothing of it is built yet. Sizes are in screen pixels on
-the 260×260 round screen.
+The target for the first version, as settled on the real watch. The C spike draws all of it except
+the large title above the dots. Sizes are in screen pixels on the 260×260 round screen.
+
+### Fonts
+
+| Text | Font |
+|---|---|
+| Names and streak | Gothic 18 Bold |
+| Date and day letters | Gothic 14 Bold, not dimmed |
+| Title | Silkscreen 32 |
+| Messages (an empty list's hint, "Not saved") | Silkscreen 12 |
 
 ### List
 
 - One row per habit, stacked with 4 px between them. A row's left and right edges follow a
   circle 6 px inside the screen's edge, so rows narrow towards the top and bottom.
-- A collapsed row (28 px) has a 2 px outline in the habit's colour, its name (17 px) on the
-  left, and on the right three dots for the last three days: 8 px, with today 12 px. A name
-  that doesn't fit ends in "…"; the dots always stay.
+- A collapsed row (28 px) has a 2 px outline in the habit's colour, its name on the left, and on
+  the right three dots for the last three days: 10 px, with today 14 px. A name that doesn't fit
+  ends in "…"; the dots always stay.
 - The selected row (66 px) is filled with the habit's colour, its text black. Line one: the
-  name (18 px bold) and, on the right, the streak ("5 days", pixel font 10 px), hidden when
-  the streak is zero. Line two: the week strip. The name line uses the full width at its
-  height; the week strip has a fixed width (below).
+  name and, on the right, the streak ("5 days") on the same baseline, hidden when the streak is
+  zero. Line two: the week strip. The name line uses the full width at its height; the week strip
+  has a fixed width (below).
 - Colours: one shade per hue name from the palette's 64 colours (see
   [0008](../../docs/decisions/0008-colors-are-hue-names.md)).
 
 ### Week strip
 
-- The last 7 days, today on the right: a marker per day with its letter below (pixel font
-  10 px, dimmed except today's). A bar of 3 × 18 px under today's letter marks today.
+- The last 7 days, today on the right: a marker per day with its letter below. A bar of
+  18 × 3 px under today's letter marks today.
 - 176 px wide, centred, whatever the row's position, so the days keep the same spacing.
-- Markers are circles of 10 px (today 14 px): an empty ring, half (left half filled) or
-  full, following the habit's levels
+- Markers are the same circles as the dots, 10 px and today 14 px: an empty ring, half (left half
+  filled) or full, following the habit's levels
   ([0006](../../docs/decisions/0006-check-ins-are-set-levels.md)).
 - The week start only matters for a calendar-week view, which is not in the first version.
   If it comes back, the first day is a watch setting (Monday by default), not a backend one.
 
 ### Header and scrolling
 
-- The app opens on a large header: "Habitz" (pixel font 26 px) and the date ("FRI 18 DEC",
-  12 px, grey), resting 6 px above the first row, where the circle is wide enough for them.
-  Below it as many habits as fit.
+- The header is one 12 px dot per habit, in its colour and with today's level, so a full row of
+  dots means a finished day. The dots are 8 px apart (4 px with eight habits) and stay in place
+  while the list scrolls below them.
+- A 2 px line, as wide as a dot and 3 px below it, marks the selected habit's dot in that habit's
+  colour.
+- With three habits or fewer the large title "Habitz" stands above the dots, and nothing scrolls.
+  With four or more there are only the dots.
+- Without habits, the title and the date ("FRI 18 DEC") show above "Add habits in Settings".
 - The selected row stays between 46 and 214 px from the top, where the screen is wide
   enough for its week strip. When the next selection would leave that band, the list
-  scrolls just far enough to keep it inside and to show the row after it whole; the header
-  shrinks to a small one ("Habitz" 16 px, date 10 px) and then scrolls away with the list.
-- Rows that are scrolled off are not drawn. A small triangle at the top or bottom edge, in
-  the colour of the nearest hidden habit, points to them.
-- Open: how a short list (three or four habits) uses its spare height, for example by
-  giving it to a larger header.
+  scrolls just far enough to keep it inside and to show the row after it whole.
+- No row shows above 46 px: rows that scroll off slide behind that line, clear of the dots, or
+  behind the round edge at the bottom. A small triangle at the top or bottom edge, in the colour of
+  the nearest hidden habit, points to them.
 
 ### Motion
 
-- Moving the selection is one tween from the old layout to the new: the old row shrinks to
-  collapsed, the new one grows, the list scrolls and the header shrinks at the same time.
+- Moving the selection is one tween of 250 ms (ease in and out) from the old layout to the new: the
+  old row shrinks to collapsed, the new one grows, the list scrolls and the line slides to the next
+  dot at the same time. Colours and fills switch halfway.
   Rows are matched by habit and days by date, so the three dots slide into the week strip.
   No fades: with 64 colours they would step.
+- A press during a tween jumps to its end and starts the next.
 
 ## Layout
 
-Not yet created; it follows from the spike.
+These modules arrive with the C app; until then they are on
+[PR #15's branch](https://github.com/JoostVisser/habit-tracker/tree/feature/WATCH-1-c-spike/watch/src/c).
+"Pure" modules don't use the Pebble SDK, so their tests run on the computer.
+
+| Module in `src/c/` | What | Pure |
+|---|---|---|
+| `main.c` | The window and its buttons; wires the other modules together | no |
+| `draw` | Draws a frame: shapes straight into the frame buffer, then the text | no |
+| `layout` | Positions: the layout at rest for a selection, and any frame between two | yes |
+| `overview` | The one shape the screen reads (see below) | yes |
+| `store` | Habits and a year of check-ins, in memory and as stored bytes | yes |
+| `persist_store` | Reads and writes the store's records in the watch's storage | no |
+| `streaks` | The streak rule, pinned by `backend/tests/streak_cases.json` | yes |
+| `days` | Day numbers and the habit date (04:00 rollover) | yes |
+| `settings` | Applies a settings message to the store | yes |
+
+The branch also has modules for the spike itself: `look` (the look options tried on the watch),
+`hzlog`, `stopwatch`, `demo` and `probe` (measuring).
+
+`streaks` runs on the watch, while
+[0010](../../docs/decisions/0010-streaks-on-the-server-and-in-a-standalone-watch.md) still puts the
+standalone app's streaks in its phone-side JavaScript. A new decision record comes with the app.
+
+**The overview is the seam for the backend.** The screen reads only an `Overview`, shaped like
+`GET /overview`. The standalone app builds it from the store; a version with a backend can fill it
+from the response instead.
+
+### Storage
+
+This is the spike's format, not the app's: the app replaces it with its own, so that a crash at the
+04:00 rollover can't count a day twice (see the [report](spike-alloy-or-c.md#left-for-the-real-build)).
+Keeping a year of days, with a running count for longer streaks, stays.
+
+The spike's records, in `persist_*` keys, little-endian; 648 B for six habits:
+
+| Key | Record | Bytes | Holds |
+|---|---|---|---|
+| 1 | meta | 8 | version, look version, anchor day (2 B), slot mask, look options (3 B) |
+| 10 + i | habit i | 7 + name | colour, max level, `carry` (2 B), `longest_before` (2 B), name length, name (UTF-8, ≤ 48 B) |
+| 20 + i | days i | 92 | 368 levels of 2 bits; day d is in place d % 368 |
+
+- The stored window is the 365 days up to the anchor day.
+- A day that leaves the window is folded into `carry` (the run that ends just before the window)
+  and `longest_before` (the longest run up to there), so streaks over a year stay exact.
+- After a failed write, the next save writes every record.

@@ -1,6 +1,6 @@
 # 0002: The Pebble app is written in Alloy
 
-- Status: accepted, pending its spike
+- Status: superseded by [0012](0012-c-for-the-watch.md)
 - Date: 2026-12-13
 
 ## Decision

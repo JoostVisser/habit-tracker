@@ -22,7 +22,8 @@ rejected. They stay short and are not rewritten once accepted.
 
 ### Watch (`watch/docs/decisions/`)
 
-- [0002](../../watch/docs/decisions/0002-alloy-on-pebble.md): Alloy on the Pebble. Accepted, pending its spike.
+- [0002](../../watch/docs/decisions/0002-alloy-on-pebble.md): Alloy on the Pebble. Superseded by 0012.
+- [0012](../../watch/docs/decisions/0012-c-for-the-watch.md): C on the Pebble, after a spike of both. Accepted.
 
 ### Display (`display/docs/decisions/`)
 

@@ -28,8 +28,9 @@ uvx --from fonttools fonttools varLib.instancer "RobotoCondensed[wght].ttf" wght
 
 ## Resources
 
-`package.json` lists them in this order, so the resource ids are fixed (the C app
-and the real build use them). The size is the number at the end of the name.
+`package.json` lists them in this order, which fixes the resource ids. These are the
+scaffold's: the C app brings its own list and ids, and its fonts are in
+[docs/architecture.md](../../docs/architecture.md#fonts). The size is the number at the end of the name.
 
 | Id | Resource | File | Characters |
 |---|---|---|---|
@@ -45,8 +46,8 @@ and the real build use them). The size is the number at the end of the name.
 | 10 | `FONT_PIXEL_16` | Silkscreen-Regular | pixel |
 | 11 | `FONT_PIXEL_26` | Silkscreen-Regular | pixel |
 
-`FONT_PIXEL_8` is unused since the streak text went to 10 px, but stays so the ids 1–11
-don't move.
+`FONT_PIXEL_8` is unused since the first design's streak text went to 10 px, but stays so the
+scaffold's ids 1–11 don't move. (The C app's streak is Gothic 18 Bold.)
 
 Characters: names take `[ -~\u00a0-\u017f\u2026]` (ASCII, Latin-1, Latin Extended-A and
 "…"); the pixel fonts take printable ASCII `[ -~]`.
