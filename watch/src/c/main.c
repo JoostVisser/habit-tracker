@@ -39,6 +39,9 @@ static int s_selected;
 static Layout s_from; // equal to s_to unless a tween runs
 static Layout s_to;
 
+static int s_pressed_slot = -1; // the habit and the day on screen when Select went down in the list
+static int32_t s_pressed_day;
+
 static bool s_in_month; // the selected habit's month covers the list
 static MonthView s_view;
 static Month s_month;
@@ -63,8 +66,10 @@ static void show_unreadable(void);
 static int32_t local_habit_day(void);
 
 static void configure_buttons(void *context);
+static void on_select_down(ClickRecognizerRef recognizer, void *context);
 static void on_select(ClickRecognizerRef recognizer, void *context);
 static void on_select_held(ClickRecognizerRef recognizer, void *context);
+static bool is_as_pressed(void);
 static void on_up_or_down(ClickRecognizerRef recognizer, void *context);
 static void on_back(ClickRecognizerRef recognizer, void *context);
 static bool is_editing(void);
@@ -75,6 +80,7 @@ static void stop_editing(void);
 static void move_month(int step, Stopwatch pressed);
 static void show_month(void);
 static const Habit *selected_habit(void);
+static int selected_slot(void);
 static void move_selection(int step, Stopwatch pressed);
 static void step_level(int32_t day, Stopwatch pressed);
 static void play_buzz(Buzz buzz);
@@ -204,22 +210,36 @@ static void configure_buttons(void *context) {
   window_single_repeating_click_subscribe(BUTTON_ID_DOWN, repeat_ms, on_up_or_down);
   window_single_click_subscribe(BUTTON_ID_SELECT, on_select);
   if (!s_in_month) {
+    window_raw_click_subscribe(BUTTON_ID_SELECT, on_select_down, NULL, NULL);
     window_long_click_subscribe(BUTTON_ID_SELECT, HOLD_OPEN_MS, on_select_held, NULL);
   }
   // In the list too: a window that has handled Back once never gets the firmware's own back.
   window_single_click_subscribe(BUTTON_ID_BACK, on_back);
 }
 
+static void on_select_down(ClickRecognizerRef recognizer, void *context) {
+  s_pressed_slot = selected_slot();
+  s_pressed_day = s_today;
+}
+
 static void on_select(ClickRecognizerRef recognizer, void *context) {
-  if (s_in_month && !is_editing()) {
+  if (is_editing()) {
+    step_level(s_view.edited, start_now());
+  } else if (s_in_month) {
     edit_month();
-  } else {
-    step_level(is_editing() ? s_view.edited : s_today, start_now());
+  } else if (is_as_pressed()) {
+    step_level(s_today, start_now());
   }
 }
 
 static void on_select_held(ClickRecognizerRef recognizer, void *context) {
-  if (s_overview.count > 0) open_month(start_now());
+  if (is_as_pressed()) open_month(start_now());
+}
+
+// While Select is down in the list, another button, 04:00 or a settings message can put another
+// habit or day under it. It then does nothing.
+static bool is_as_pressed(void) {
+  return s_overview.count > 0 && selected_slot() == s_pressed_slot && s_today == s_pressed_day;
 }
 
 static void on_up_or_down(ClickRecognizerRef recognizer, void *context) {
@@ -298,7 +318,12 @@ static void show_month(void) {
 }
 
 static const Habit *selected_habit(void) {
-  return &s_store.habits[s_overview.habits[s_selected].id];
+  return &s_store.habits[selected_slot()];
+}
+
+// -1 without habits.
+static int selected_slot(void) {
+  return s_overview.count > 0 ? s_overview.habits[s_selected].id : -1;
 }
 
 static void move_selection(int step, Stopwatch pressed) {
@@ -311,8 +336,7 @@ static void move_selection(int step, Stopwatch pressed) {
 }
 
 static void step_level(int32_t day, Stopwatch pressed) {
-  if (s_overview.count == 0) return;
-  int slot = s_overview.habits[s_selected].id;
+  int slot = selected_slot();
   Habit *habit = &s_store.habits[slot];
   if (!habit_cycle_level(habit, day)) return;
   end_tween(true);
@@ -411,14 +435,14 @@ static void show_at_rest(void) {
 // After every change to the store or the day, with no tween running. The selection stays on its
 // habit, or moves to the one after it when that habit is gone, which also closes its month.
 static void rebuild(void) {
-  int slot = s_overview.count > 0 ? s_overview.habits[s_selected].id : 0;
+  int slot = selected_slot();
   overview_build(&s_overview, &s_store, s_today);
   s_selected = 0;
   while (s_selected < s_overview.count - 1 && s_overview.habits[s_selected].id < slot) s_selected++;
   draw_set_overview(&s_overview);
   show_at_rest();
   if (!s_in_month) return;
-  if (s_overview.count > 0 && s_overview.habits[s_selected].id == slot) {
+  if (selected_slot() == slot) {
     month_limit(&s_view, s_today);
     show_month();
   } else {

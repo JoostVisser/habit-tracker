@@ -92,10 +92,16 @@ int32_t next_month_start(int32_t day) {
 void format_day(int32_t day, int32_t today, char out[DAY_TEXT_SIZE]) {
   static const char *const NAMES[] = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
   Date date = date_from_day(day);
-  const char *name = NAMES[weekday(day)];
-  if (day == today) name = "Today,";
-  if (day == today - 1) name = "Yesterday,";
-  snprintf(out, DAY_TEXT_SIZE, "%s %d %.3s", name, date.day, MONTH_NAMES[date.month - 1]);
+  const char *month = MONTH_NAMES[date.month - 1];
+  if (day == today) {
+    snprintf(out, DAY_TEXT_SIZE, "Today, %d %.3s", date.day, month);
+  } else if (day == today - 1) {
+    snprintf(out, DAY_TEXT_SIZE, "Yesterday, %d %.3s", date.day, month);
+  } else if (date.year == date_from_day(today).year) {
+    snprintf(out, DAY_TEXT_SIZE, "%s %d %.3s", NAMES[weekday(day)], date.day, month);
+  } else {
+    snprintf(out, DAY_TEXT_SIZE, "%s %d %.3s %d", NAMES[weekday(day)], date.day, month, date.year);
+  }
 }
 
 void format_month(int32_t day, int32_t today, char out[MONTH_TEXT_SIZE]) {

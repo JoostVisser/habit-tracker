@@ -125,6 +125,7 @@ static void check_opening_ends(void) {
   for (int i = 0; i <= month.today; i++) {
     int k = i - (month.today - 6);
     check_marker(k >= 0 ? &f.week[k] : &f.days[i], days[i].left, days[i].top, days[i].size);
+    if (k >= 0) CHECK(!f.days[i].shown); // each day once
   }
   CHECK(f.title && f.letters && f.summary);
 }

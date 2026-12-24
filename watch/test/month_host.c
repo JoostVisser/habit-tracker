@@ -180,7 +180,7 @@ static void check_editing_earlier_month(void) {
   while (view.edited > oldest) {
     if (!month_move(&view, &habit, TODAY, -1)) break;
   }
-  check_edited(&habit, &view, oldest, "Fri 19 Dec");
+  check_edited(&habit, &view, oldest, "Fri 19 Dec 2025");
   Month m = built(&habit, &view, TODAY);
   CHECK(!m.earlier && m.later);
   CHECK(!month_move(&view, &habit, TODAY, -1));

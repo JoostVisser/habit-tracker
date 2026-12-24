@@ -208,7 +208,8 @@ What the spike ([report](spike-alloy-or-c.md)) showed for each question asked be
 
 ## Screen design
 
-As settled on the real watch. Sizes are in screen pixels on the 260×260 round screen.
+As settled on the real watch, except the month view, which has only been on the emulator. Sizes are
+in screen pixels on the 260×260 round screen.
 
 ### Fonts
 
@@ -274,8 +275,9 @@ opens it.
 - Weeks start on Monday, in the week strip's columns and 21 px apart. A month takes 4 to 6 of them.
 - A day is the same circle as in the list, 10 px and today 14 px. A day before the habit's first one
   is a 4 px speck; a day after today is left out.
-- Only the days on the watch can show: the habit's window, a year at most (see [Storage](#storage)).
-  Older days are specks too, and don't count.
+- Only the days on the watch can show: the habit's window (see [Storage](#storage)). It is the year up
+  to today for a habit in use, but up to its last level for one left alone: with a last level 300
+  days ago it goes 22 months back. Older days are specks too, and don't count.
 - An earlier year's months have the year: "December 2025".
 - The line below says "Streak 2, best 20" in today's month and "22 of 30 days" in an earlier one,
   where half counts, as in a streak. Only days with a circle count. A notice ("Not saved")
@@ -283,7 +285,8 @@ opens it.
 - Up goes a month earlier, to the one with the habit's first day, and Down a month later, to
   today's. A black triangle at that edge shows that there is one.
 - Select starts editing: a frame of 24 × 22 px surrounds one day, the month's name makes place for
-  that day ("Today, 18 Dec", "Yesterday, 17 Dec", "Wed 16 Dec") and the line below says "Edit days".
+  that day ("Today, 18 Dec", "Yesterday, 17 Dec", "Wed 16 Dec", in another year
+  "Fri 19 Dec 2025") and the line below says "Edit days".
   It starts on today, in an earlier month on that month's last day.
 - Any stored day can be edited, also one before the habit's first day, which then moves there.
 - At 04:00 the month and the edited day stay on screen; on the 1st the month becomes an earlier one.
@@ -319,7 +322,8 @@ its frames only read it.
 - Up and Down move the selection on the press. Held, they go on after 400 ms (the firmware's delay),
   a row every 150 ms, and stop at the ends of the list.
 - Select steps today's level on the release. Held for 500 ms it opens the habit's month instead, and
-  its release then does nothing.
+  its release then does nothing. Both do nothing when Up, Down, 04:00 or a settings message has put
+  another habit or day under Select since the press.
 - In the month view Up and Down change the month. Held, they go on every 300 ms.
 - Select in the month view starts editing. Then Up and Down move to the day before or after, also
   into another month and every 150 ms when held, and Select steps that day's level. These all act on

@@ -47,6 +47,8 @@ int main(void) {
   check_day(20803, 20805, "Wed 16 Dec");
   check_day(day_number(2026, 12, 6), 20805, "Sun 6 Dec");
   check_day(day_number(2026, 12, 31), day_number(2027, 1, 1), "Yesterday, 31 Dec");
+  check_day(day_number(2026, 12, 30), day_number(2027, 1, 1), "Wed 30 Dec 2026");
+  check_day(day_number(2025, 12, 19), 20805, "Fri 19 Dec 2025");
 
   // A month in another year than today's has its year.
   int32_t new_year = day_number(2027, 1, 1);

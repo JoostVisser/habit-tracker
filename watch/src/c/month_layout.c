@@ -11,10 +11,10 @@
 #define GROW_FROM (PROGRESS_ONE * 3 / 5) // from here the month's other days grow in
 
 // How far the texts reach from their baseline, and from the centre: the widest is
-// "Streak 365, best 1365".
+// "Streak 1365, best 1365", 153 px.
 #define TEXT_ABOVE 11
 #define TEXT_BELOW 4
-#define TEXT_HALF_WIDTH 73
+#define TEXT_HALF_WIDTH 77
 #define LETTERS_HALF_WIDTH 83 // a whole week's
 
 static Marker day_marker(const Month *month, int i, int offset, int size);
