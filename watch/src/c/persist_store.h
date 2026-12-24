@@ -1,5 +1,6 @@
 // The store in the watch's persistent storage: keys 2 = meta, 30 + i = habit i (30-39, for
-// ten habits). Each habit is one record and one write, and no record depends on another.
+// ten habits). Each habit is one record and one write, and no record depends on another. Keys 1,
+// 10-17 and 20-27 are never used: they can still hold a trial build's records.
 // A failed write logs `HZ1 error store`; the next save of anything tries it again.
 #pragma once
 #include <stdbool.h>
@@ -13,8 +14,8 @@ typedef enum {
 } LoadResult;
 
 // Reads the store. A record that can't be read sets its slot's `unreadable` bit and stays as it is.
-// Without meta it's a first start, which takes over what the spike's build stored (persist_v1.h),
-// or else starts with the sample habits, and saves that.
+// Without meta it's a first start: it starts with the sample habits when there is no record at all,
+// and saves that.
 LoadResult persist_load(Store *store, int32_t today);
 // The slots whose bit is set in `slots`: written, or deleted when empty. An unreadable slot is
 // left alone. False when anything, also from an earlier save, isn't saved.

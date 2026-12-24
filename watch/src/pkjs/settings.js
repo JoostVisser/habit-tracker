@@ -20,7 +20,6 @@ var SEED = [
 ];
 
 var SLOTS = SEED.length;
-var SLOTS_FIRST = 8; // what the first versions had: the later slots' message keys came after
 var NAME_MAX = 24; // characters, on the page and in the message
 var NAME_MAX_BYTES = 48; // UTF-8, as the watch stores it
 var FORMAT = 1;
@@ -31,8 +30,8 @@ var TRIES = 3;
 var RETRY_MS = 1000;
 
 // values: Clay's getSettings(response, false), {"Name[0]": {value: "Read"}, ...}.
-// keys: the build's message_keys, {Name: 10000, Color: 10008, ...}. used: usedSlots.
-// Returns {10000: "Read", ..., 10024: 1}. Never sets 10025 or 10026 (retired).
+// keys: the build's message_keys, {Name: 10100, Color: 10116, ...}. used: usedSlots.
+// Returns {10100: "Read", ..., 10148: 1, 10149: 0}.
 // A slot is all or nothing: without its Name[i] its three keys are left out, so the watch
 // keeps the slot as it is. So is an empty slot that isn't in use as far as the phone knows: "" would
 // delete a habit there that the page didn't show. And so is a name of which nothing can be sent.
@@ -43,9 +42,9 @@ function toMessage(values, keys, used) {
     if (typed === undefined) continue;
     var name = cleanName(typed);
     if (name === '' && (!used[i] || String(typed).trim() !== '')) continue;
-    msg[slotKey(keys, 'Name', i)] = name;
-    msg[slotKey(keys, 'Color', i)] = cleanColor(valueOf(values, 'Color[' + i + ']'), SEED[i].color);
-    msg[slotKey(keys, 'MaxLevel', i)] = cleanMaxLevel(valueOf(values, 'MaxLevel[' + i + ']'));
+    msg[keys.Name + i] = name;
+    msg[keys.Color + i] = cleanColor(valueOf(values, 'Color[' + i + ']'), SEED[i].color);
+    msg[keys.MaxLevel + i] = cleanMaxLevel(valueOf(values, 'MaxLevel[' + i + ']'));
   }
   var header = String(valueOf(values, 'Header'));
   if (header === '0' || header === '1') msg[keys.Header] = Number(header);
@@ -65,8 +64,7 @@ function messageFromResponse(response, getSettings, keys, used) {
 function sentNames(msg, keys) {
   var names = {};
   for (var i = 0; i < SLOTS; i++) {
-    var key = slotKey(keys, 'Name', i);
-    if (key in msg) names['Name[' + i + ']'] = msg[key];
+    if (keys.Name + i in msg) names['Name[' + i + ']'] = msg[keys.Name + i];
   }
   return names;
 }
@@ -90,9 +88,8 @@ function escapeName(name) {
 }
 
 // Per slot, whether the watch may hold a habit there: it was named in the last save the watch
-// acknowledged, or in one sent since. Before any save the watch has the seed habits; after a
-// save without a record (an older build made it), any slot that build had may be used. A shorter
-// record is an older build's too: the slots it lacks were never used.
+// acknowledged, or in one sent since. Without a record (no save yet) the watch has the seed habits.
+// A shorter record is that of a build with fewer slots: the ones it lacks were never used.
 function usedSlots(storage) {
   try {
     var used = JSON.parse(storage.getItem(USED_KEY));
@@ -100,14 +97,11 @@ function usedSlots(storage) {
   } catch (e) {
     // Unreadable: as if never stored.
   }
-  var saved = storage.getItem(CLAY_KEY) !== null;
-  return SEED.map(function (habit, i) {
-    return habit.name !== '' || (saved && i < SLOTS_FIRST);
-  });
+  return SEED.map(function (habit) { return habit.name !== ''; });
 }
 
 // Stores what usedSlots says now, for when Clay's storage no longer tells. A slot with a stored name
-// is used too: going back to an older build and here again shortens the record, not the names.
+// is used too: a build with fewer slots, run in between, shortens the record, not the names.
 function keepUsedSlots(storage) {
   var stored = storedValues(storage);
   var used = usedSlots(storage).map(function (wasUsed, i) {
@@ -175,7 +169,7 @@ function createSender(deps) {
   // in msg is free only once the watch acknowledged it.
   function storeUsedSlots(msg, acknowledged) {
     var used = usedSlots(deps.storage).map(function (wasUsed, i) {
-      var name = msg[slotKey(deps.keys, 'Name', i)];
+      var name = msg[deps.keys.Name + i];
       if (name === undefined) return wasUsed;
       return name !== '' || (wasUsed && !acknowledged);
     });
@@ -183,11 +177,6 @@ function createSender(deps) {
   }
 
   return { save: save, resendPending: resendPending };
-}
-
-// The number of a slot's message key; name: 'Name', 'Color' or 'MaxLevel'.
-function slotKey(keys, name, slot) {
-  return slot < SLOTS_FIRST ? keys[name] + slot : keys[name + 'More'] + slot - SLOTS_FIRST;
 }
 
 function valueOf(values, key) {

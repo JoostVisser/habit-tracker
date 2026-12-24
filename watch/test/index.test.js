@@ -13,11 +13,13 @@ test('a fresh install: its first save, not yet acknowledged, leaves slots 7 to 1
   assert.deepEqual(phone.open().usedSlots.slice(6), [false, false, false, false]);
 });
 
-test('after an older build\'s save every slot still counts as used', () => {
+test('without a record of the used slots, a habit the page has stored can still be removed', () => {
   const phone = loadPhone({ 'clay-settings': '{"Name[6]":"Swim"}' });
   phone.open();
-  phone.close({ 'Name[0]': { value: 'Read' } });
-  assert.deepEqual(phone.open().usedSlots, [...Array(8).fill(true), false, false]); // it had eight
+  phone.close(names(['Read']));
+  assert.equal(phone.sent[0][10106], '');
+  assert.ok(!(10107 in phone.sent[0])); // never named
+  assert.deepEqual(phone.open().usedSlots.slice(6), [true, false, false, false]); // until the ack
 });
 
 test('with every slot of the eight-slot page in use, Add takes the ninth and the tenth', () => {
@@ -32,9 +34,8 @@ test('a phone that lost its storage sends nothing for slots 7 to 10', () => {
   phone.open();
   phone.close(names(['Read', 'Meditate', 'Stretch', 'Journal', 'No social media', 'Water']));
   const sent = Object.keys(phone.sent[0]).map(Number);
-  assert.deepEqual(sent.filter((key) => key < 10008), [10000, 10001, 10002, 10003, 10004, 10005]);
-  assert.ok(![10014, 10015, 10022, 10023].some((key) => sent.includes(key)));
-  assert.deepEqual(sent.filter((key) => key > 10024), []);
+  const slots1To6 = (first) => Array.from({ length: 6 }, (_, i) => first + i);
+  assert.deepEqual(sent, [...slots1To6(10100), ...slots1To6(10116), ...slots1To6(10132), 10148]);
 });
 
 test('a removed habit is sent as an empty slot', () => {
@@ -42,8 +43,8 @@ test('a removed habit is sent as an empty slot', () => {
   phone.open();
   phone.close(names(['Read', '', '', '', '', '', '', '', '', 'Draw']));
   phone.close(names(['Read']));
-  assert.equal(phone.sent[1][10028], '');
-  assert.ok(!(10027 in phone.sent[1])); // never used
+  assert.equal(phone.sent[1][10109], '');
+  assert.ok(!(10108 in phone.sent[1])); // never used
 });
 
 test('a name with $ or </script> comes back whole after a save, through the real Clay', () => {
@@ -52,7 +53,7 @@ test('a name with $ or </script> comes back whole after a save, through the real
     const phone = loadPhone({}, realClay);
     phone.open();
     phone.close(names(['Read', name]));
-    assert.equal(phone.sent[0][10001], name);
+    assert.equal(phone.sent[0][10101], name);
     check(phone, name);
     // The same when an older build stored it.
     check(loadPhone({ 'clay-settings': JSON.stringify({ 'Name[0]': 'Read', 'Name[1]': name }) }, realClay), name);
