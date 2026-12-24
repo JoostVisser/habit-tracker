@@ -4,6 +4,7 @@
 #define TODAY 20805
 
 static void check_buzz(void);
+static void check_all_full(void);
 static void check_glance(void);
 static void check_glance_of_the_store(void);
 static void fill(Overview *overview, int count, int full);
@@ -12,6 +13,7 @@ static void check_no_texts(const Overview *overview, bool stored);
 
 int main(void) {
   check_buzz();
+  check_all_full();
   check_glance();
   check_glance_of_the_store();
   return checks_done("progress");
@@ -28,6 +30,31 @@ static void check_buzz(void) {
   CHECK_INT(buzz_for_level(1, 2, false), BUZZ_NONE);
   CHECK_INT(buzz_for_level(2, 2, false), BUZZ_NONE);
   CHECK_INT(buzz_for_level(1, 1, false), BUZZ_NONE);
+}
+
+static void check_all_full(void) {
+  static Overview overview;
+  fill(&overview, 6, 6);
+  CHECK(all_full(&overview));
+  overview.habits[4].level = 1; // half
+  CHECK(!all_full(&overview));
+  fill(&overview, 6, 5);
+  CHECK(!all_full(&overview));
+  fill(&overview, 1, 1);
+  CHECK(all_full(&overview));
+  fill(&overview, 0, 0);
+  CHECK(!all_full(&overview));
+
+  // A habit that can't be read doesn't keep the day from being finished.
+  static Store store;
+  store_seed(&store, TODAY);
+  for (int i = 1; i < 6; i++) CHECK(habit_set_level(&store.habits[i], TODAY, store.habits[i].max_level));
+  overview_build(&overview, &store, TODAY);
+  CHECK(!all_full(&overview));
+  store.mask &= (uint16_t)~(1u << 0);
+  store.unreadable = 1u << 0;
+  overview_build(&overview, &store, TODAY);
+  CHECK(all_full(&overview));
 }
 
 static void check_glance(void) {

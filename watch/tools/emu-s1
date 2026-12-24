@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Plays press sequence S1 on the gabbro emulator and summarises the log:
 #   tools/emu-s1 <outdir>     writes <outdir>/logs/emulator-s1.log (outdir relative to watch/)
-# S1 starts on the opening screen and needs at least six habits. Groups 1.5 s apart:
+# S1 starts on the opening screen and needs at least six habits, one besides the sixth not full today
+# (or the Selects start the celebration). Groups 1.5 s apart:
 # Down ×5, Select ×6 and Up ×5 at 600 ms (each tween runs out), then Down ×5 and Up ×5 at
 # 150 ms (each press cuts the running tween short). 26 tweens, 8 of them cut.
 # The build has the frame timer in (HABITZ_TIMING); afterwards build/ holds the normal app again,

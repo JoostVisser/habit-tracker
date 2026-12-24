@@ -12,7 +12,8 @@ typedef enum {
   TWEEN_SELECT,
   TWEEN_OPEN,
   TWEEN_CLOSE,
-  TWEEN_MONTH
+  TWEEN_MONTH,
+  TWEEN_HOP
 } TweenKind;
 
 #if HABITZ_TIMING

@@ -21,6 +21,13 @@
 
 #define STREAK_CLEAR 5 // from the streak's baseline to today's marker: its letters reach 4 px below
 
+// The celebration, in ms of its own 1140.
+#define WAVE_MS 420 // from the first dot's start to the last one's
+#define HOP_MS 240
+#define HOP_HEIGHT 8
+#define TOGETHER 2 // hops, after the wave
+#define CELEBRATION_MS (WAVE_MS + HOP_MS + TOGETHER * HOP_MS)
+
 #define DOTS 3
 #define DOT_GAP 4
 #define TODAY (WEEK_DAYS - 1)
@@ -48,6 +55,7 @@ static int dot_center_x2(int k, int dots_right);
 static int dot_size(int k);
 static HeaderDots header_dots(int count);
 static void place_header_dots(Frame *frame, int top);
+static int hop_height(int32_t ms);
 static bool letter_fits(int center_x, int baseline);
 static int half_at(int y, int margin);
 static int min(int a, int b);
@@ -241,6 +249,23 @@ static void place_header_dots(Frame *frame, int top) {
   }
 }
 
+void layout_celebrate(Frame *frame, int32_t elapsed, int32_t duration) {
+  if (elapsed >= duration) return;
+  int32_t ms = elapsed * CELEBRATION_MS / duration;
+  int32_t together = ms - WAVE_MS - HOP_MS;
+  for (int i = 0; i < frame->count; i++) {
+    int32_t start = i * WAVE_MS / max(1, frame->count - 1);
+    int up = hop_height(ms - start) + hop_height(together) + hop_height(together - HOP_MS);
+    frame->header_dots[i].top = (int16_t)(frame->header_dots[i].top - up);
+  }
+}
+
+// A thrown ball's curve, to the nearest pixel.
+static int hop_height(int32_t ms) {
+  if (ms <= 0 || ms >= HOP_MS) return 0;
+  return (4 * HOP_HEIGHT * ms * (HOP_MS - ms) + HOP_MS * HOP_MS / 2) / (HOP_MS * HOP_MS);
+}
+
 int strip_center_x2(int k) {
   return 2 * CENTER - STRIP_WIDTH + (2 * k + 1) * STRIP_WIDTH / WEEK_DAYS;
 }
@@ -262,7 +287,11 @@ int32_t ease_in_out(int32_t elapsed, int32_t duration) {
 }
 
 bool clip_to_edge(int y, int *left, int *right) {
-  int half = half_width(y, EDGE_RADIUS);
+  return clip_to_circle(y, EDGE_RADIUS, left, right);
+}
+
+bool clip_to_circle(int y, int radius, int *left, int *right) {
+  int half = half_width(y, radius);
   *left = max(*left, CENTER - half);
   *right = min(*right, CENTER + half);
   return *left < *right;

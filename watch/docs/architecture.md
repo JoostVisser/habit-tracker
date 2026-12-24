@@ -132,7 +132,7 @@ inside a measured frame. Times are in ms (`time_ms`).
 HZ1 start arm=c heap=<free B> total=<B> xs=na
 HZ1 day today=<YYYY-MM-DD> local=<YYYY-MM-DDTHH:MM>
 HZ1 f n=<tween> i=<frame> t=<ms since press> gap=<ms> draw=<ms>
-HZ1 tw n=<tween> kind=<down|up|select|open|close|month> src=btn cut=<0|1> frames=<k> dur=<ms> gap=<med>/<max> draw=<med>/<max> drop=<k> lat=<ms>
+HZ1 tw n=<tween> kind=<down|up|select|hop|open|close|month> src=btn cut=<0|1> frames=<k> dur=<ms> gap=<med>/<max> draw=<med>/<max> drop=<k> lat=<ms>
 HZ1 heap low=<free B> n=<tween>
 HZ1 lost frames=<k>
 HZ1 store bytes=<used>
@@ -146,9 +146,10 @@ HZ1 error store key=<k> code=<n>
 HZ1 error glance code=<n>
 ```
 
-- `n` counts tweens from 1 after each `start`; a Select is a tween of kind `select` with 1 frame.
+- `n` counts tweens from 1 after each `start`; a Select is a tween of kind `select` with 1 frame,
+  or of kind `hop` when it finishes the day: the celebration (see Motion).
 - `open` and `close` are the month view's opening and closing, `month` is from one month to another.
-  The summary shows a row for each only when the run has one.
+  The summary shows a row for these and for `hop` only when the run has one.
 - `t` counts from the press. In the list, Select acts on its release and its hold after 500 ms: there
   `t` counts from that moment.
 - `cut=1`: a press came during the tween, which ended at once without drawing the rest.
@@ -172,7 +173,8 @@ HZ1 error glance code=<n>
 ### Sequence S1
 
 From the opening screen (first habit selected, list at the top), five groups
-1500 ms apart; it needs at least six habits:
+1500 ms apart. It needs at least six habits, and one besides the sixth that isn't full today:
+otherwise G2's Selects finish the day and start celebrations, which changes the counts below.
 
 | Group | Presses | Period |
 |---|---|---|
@@ -258,6 +260,8 @@ in screen pixels on the 260×260 round screen.
   4 px apart and 3 px lower: ten are 136 px wide, and the circle leaves 138 px there.
 - A 2 px line, as wide as a dot and 3 px below it, marks the selected habit's dot in that habit's
   colour.
+- The dots are cut at the screen's own edge, not at the rows' circle: during the celebration (see
+  Motion) 6 to 10 dots go past that circle.
 - With three habits or fewer the large title "Habitz" stands above the dots, and nothing scrolls.
   With four or more there are only the dots.
 - With "Date" chosen on the settings page, the date ("FRI 18 DEC") stands there alone, without
@@ -316,7 +320,8 @@ its frames only read it.
   No fades: with 64 colours they would step.
 - The streak shows only once today's marker, which moves down from the name's line, is clear of it.
   Until then the name keeps the width it has beside the streak.
-- A press during a tween jumps to its end and starts the next. One with nowhere to go changes nothing.
+- A press during a tween jumps to its end and starts the next. One with nowhere to go changes nothing,
+  except that it ends the celebration.
 - Opening a month is one tween of 320 ms, over the list at rest. The row's colour grows to the whole
   screen, the name moves to the top and the seven days move to their places in the month. A day of
   the month before has no place there: it stays where it was and goes halfway. From 60 % on the
@@ -326,6 +331,15 @@ its frames only read it.
   row's days.
 - From one month to another takes 250 ms. The days slide up or down between the day letters and the
   line below; the texts switch halfway.
+- When Select fills the last habit of today, the header's dots celebrate for 1.14 s: each hops 8 px, one
+  after another from left to right (240 ms each, their starts spread over 420 ms), then all together
+  twice (240 ms each). The line under the selected dot and the rest of the screen stay. One dot
+  hops, waits 420 ms and hops twice.
+  - It starts with that press, once the level is saved, and plays again after clearing and refilling.
+    A habit that can't be read doesn't count.
+  - It doesn't play with the date as header, for a level set in the month view (today's too), for one
+    that isn't saved, or when a settings message, a removal, 04:00 or a start leaves only full habits.
+  - Any button going down, 04:00 and an applied settings message end it at once. A notice doesn't.
 
 ### Buttons
 
@@ -335,6 +349,8 @@ its frames only read it.
 - Select steps today's level on the release. Held for 500 ms it opens the habit's month instead, and
   its release then does nothing. Both do nothing when Up, Down, 04:00 or a settings message has put
   another habit or day under Select since the press.
+- Any button that goes down during the celebration (see Motion) ends it and still does its own job.
+  Select ends it when it goes down, before its release or hold acts.
 - In the month view Up and Down change the month. Held, they go on every 300 ms.
 - Select in the month view starts editing. Then Up and Down move to the day before or after, also
   into another month and every 150 ms when held, and Select steps that day's level. These all act on
@@ -379,7 +395,7 @@ Known limits:
 | `month` | One habit's month: how far back it goes and what shows of it | yes |
 | `month_layout` | Positions in the month view, and any frame of its opening | yes |
 | `overview` | The one shape the list reads (see below) | yes |
-| `progress` | The buzz for a level and the app menu's texts | yes |
+| `progress` | The buzz for a level, whether the day is finished, and the app menu's texts | yes |
 | `store` | Habits and their last year of check-ins, in memory and as stored bytes | yes |
 | `archive` | The days older than that: which ones leave a habit's year, and their stored bytes | yes |
 | `persist_store` | Reads and writes the store's and the archive's records in the watch's storage | no |

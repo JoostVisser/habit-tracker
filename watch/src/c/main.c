@@ -15,6 +15,7 @@
 #define TWEEN_MS 250
 #endif
 #define OPEN_MS (TWEEN_MS * 32 / 25) // from a row to its month, and back
+#define CELEBRATE_MS (TWEEN_MS * 114 / 25) // the header's dots hopping, on a finished day
 #define FRAME_MS 33
 #define HOLD_OPEN_MS 500 // Select held, before the month opens
 // Between the steps of a held Up or Down; the firmware waits 400 ms before the first one.
@@ -48,7 +49,7 @@ static Month s_month;
 static Month s_month_from; // the one that slides away for it
 static bool s_earlier;     // it slides to an earlier month
 
-typedef enum { STILL, MOVING, LEVEL_CHANGE, OPENING, CLOSING, MONTH_CHANGE } Motion;
+typedef enum { STILL, MOVING, LEVEL_CHANGE, OPENING, CLOSING, MONTH_CHANGE, CELEBRATING } Motion;
 static Motion s_motion;
 static Stopwatch s_since_press; // of the running tween's button
 static AppTimer *s_frame_timer;
@@ -72,6 +73,7 @@ static void on_select_held(ClickRecognizerRef recognizer, void *context);
 static bool is_as_pressed(void);
 static void on_up_or_down(ClickRecognizerRef recognizer, void *context);
 static void on_back(ClickRecognizerRef recognizer, void *context);
+static void stop_celebrating(void);
 static bool is_editing(void);
 static void open_month(Stopwatch pressed);
 static void close_month(Stopwatch pressed);
@@ -83,13 +85,15 @@ static const Habit *selected_habit(void);
 static int selected_slot(void);
 static void move_selection(int step, Stopwatch pressed);
 static void step_level(int32_t day, Stopwatch pressed);
+static bool finishes_day(void);
 static void show_too_early(const Habit *habit);
 static void play_buzz(Buzz buzz);
 
 static void begin_tween(Motion motion, TweenKind kind, Stopwatch pressed);
 static void end_tween(bool cut);
 static void draw_screen(Layer *layer, GContext *ctx);
-static void draw_view(GContext *ctx, int32_t progress);
+static int32_t motion_ms(void);
+static void draw_view(GContext *ctx, int32_t elapsed, int32_t duration);
 static void next_frame(void *data);
 static Stopwatch start_now(void);
 static uint32_t since_press(void);
@@ -219,6 +223,7 @@ static void configure_buttons(void *context) {
 }
 
 static void on_select_down(ClickRecognizerRef recognizer, void *context) {
+  stop_celebrating();
   s_pressed_slot = selected_slot();
   s_pressed_day = s_today;
 }
@@ -245,6 +250,7 @@ static bool is_as_pressed(void) {
 
 static void on_up_or_down(ClickRecognizerRef recognizer, void *context) {
   Stopwatch pressed = start_now();
+  stop_celebrating();
   int step = click_recognizer_get_button_id(recognizer) == BUTTON_ID_DOWN ? 1 : -1;
   if (s_in_month) {
     move_month(step, pressed);
@@ -255,6 +261,7 @@ static void on_up_or_down(ClickRecognizerRef recognizer, void *context) {
 
 // Undoes one thing: editing, then the month, then the app.
 static void on_back(ClickRecognizerRef recognizer, void *context) {
+  stop_celebrating();
   if (is_editing()) {
     stop_editing();
   } else if (s_in_month) {
@@ -262,6 +269,13 @@ static void on_back(ClickRecognizerRef recognizer, void *context) {
   } else {
     window_stack_pop(true);
   }
+}
+
+// Any button ends it on the press: also one with nowhere to go, and Select before its release.
+static void stop_celebrating(void) {
+  if (s_motion != CELEBRATING) return;
+  end_tween(true);
+  layer_mark_dirty(s_screen);
 }
 
 static bool is_editing(void) {
@@ -353,8 +367,17 @@ static void step_level(int32_t day, Stopwatch pressed) {
   end_tween(true);
   check_saved(persist_save(&s_store, (uint16_t)(1u << slot)));
   rebuild();
-  begin_tween(LEVEL_CHANGE, TWEEN_SELECT, pressed);
+  if (finishes_day()) {
+    begin_tween(CELEBRATING, TWEEN_HOP, pressed);
+  } else {
+    begin_tween(LEVEL_CHANGE, TWEEN_SELECT, pressed);
+  }
   play_buzz(buzz_for_level(habit_level(habit, day), habit->max_level, s_stored));
+}
+
+// The press just filled today's last habit, with the header's dots on screen to show it.
+static bool finishes_day(void) {
+  return !s_in_month && s_store.header == HEADER_DOTS && s_stored && all_full(&s_overview);
 }
 
 // For a day before the window. Today itself is one only when a level was set, or the habit added,
@@ -395,9 +418,9 @@ static void end_tween(bool cut) {
 static void draw_screen(Layer *layer, GContext *ctx) {
   uint32_t start = since_press();
   bool moves = s_motion != STILL && s_motion != LEVEL_CHANGE;
-  int32_t duration = s_motion == OPENING || s_motion == CLOSING ? OPEN_MS : TWEEN_MS;
+  int32_t duration = motion_ms();
   int32_t elapsed = moves ? (int32_t)start : duration;
-  draw_view(ctx, ease_in_out(elapsed, duration));
+  draw_view(ctx, elapsed, duration);
   uint32_t drawn = since_press() - start;
 
   if (s_motion == STILL) return;
@@ -410,8 +433,14 @@ static void draw_screen(Layer *layer, GContext *ctx) {
   }
 }
 
-static void draw_view(GContext *ctx, int32_t progress) {
+static int32_t motion_ms(void) {
+  if (s_motion == CELEBRATING) return CELEBRATE_MS;
+  return s_motion == OPENING || s_motion == CLOSING ? OPEN_MS : TWEEN_MS;
+}
+
+static void draw_view(GContext *ctx, int32_t elapsed, int32_t duration) {
   static Frame frame;
+  int32_t progress = ease_in_out(elapsed, duration);
   if (progress < PROGRESS_ONE && (s_motion == OPENING || s_motion == CLOSING)) {
     layout_frame(&frame, &s_to, &s_to, PROGRESS_ONE, s_store.header);
     int32_t opened = s_motion == OPENING ? progress : PROGRESS_ONE - progress;
@@ -420,6 +449,7 @@ static void draw_view(GContext *ctx, int32_t progress) {
     draw_month(ctx, s_selected, &s_month_from, &s_month, s_earlier, progress, s_notice);
   } else {
     layout_frame(&frame, &s_from, &s_to, progress, s_store.header);
+    if (s_motion == CELEBRATING) layout_celebrate(&frame, elapsed, duration);
     draw_frame(ctx, &frame, s_notice);
   }
 }

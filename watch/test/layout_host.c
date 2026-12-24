@@ -17,6 +17,13 @@ static void check_title_in_circle(const Frame *f);
 static void check_date(const Frame *f);
 static int dot_size(int count);
 static int dots_top(int count);
+static void check_wave(void);
+static void check_starts(void);
+static void check_one_dot(void);
+static void check_celebration_frames(void);
+static void check_disc_on_screen(const Marker *m);
+static Frame celebration_frame(int count, int selected, int32_t elapsed, int32_t duration);
+static int lift(int count, int i, int32_t ms);
 
 static bool in_circle(int x, int y) {
   int dx = x - CENTER, dy = y - CENTER;
@@ -356,6 +363,91 @@ static void check_staying_frame(const Frame *f, const Frame *open) {
   if (f->count >= 5) CHECK(f->header_dots[0].top + dot_size(f->count) <= f->rows_from - 9);
 }
 
+#define CELEBRATION 1140 // ms
+
+// One after another, then twice together.
+static void check_wave(void) {
+  const struct { int ms; int up[7]; } moments[] = {
+      {0, {0}},
+      {120, {8, 5, 0, 0, 0, 0, 0}},
+      {350, {0, 0, 4, 8, 7, 0, 0}},
+      {540, {0, 0, 0, 0, 0, 5, 8}},
+      {660, {0}},
+      {780, {8, 8, 8, 8, 8, 8, 8}},
+      {900, {0}},
+      {1020, {8, 8, 8, 8, 8, 8, 8}},
+      {1140, {0}},
+      {5000, {0}},
+      {3767635, {0}}}; // times 1140 it wraps around to a dot's top
+  for (size_t m = 0; m < sizeof(moments) / sizeof(moments[0]); m++) {
+    for (int i = 0; i < 7; i++) CHECK_INT(lift(7, i, moments[m].ms), moments[m].up[i]);
+  }
+}
+
+// Each dot is at its top 120 ms after its start, with the same heights on both sides of it.
+static void check_starts(void) {
+  static const int TEN[] = {0, 46, 93, 140, 186, 233, 280, 326, 373, 420};
+  static const int TWO[] = {0, 420};
+  for (int ms = 0; ms <= 240; ms++) {
+    int up = lift(1, 0, ms);
+    for (int i = 0; i < 10; i++) CHECK_INT(lift(10, i, TEN[i] + ms), up);
+    for (int i = 0; i < 2; i++) CHECK_INT(lift(2, i, TWO[i] + ms), up);
+    CHECK_INT(lift(1, 0, 240 - ms), up);
+  }
+}
+
+static void check_one_dot(void) {
+  CHECK_INT(lift(1, 0, 120), 8);
+  for (int ms = 240; ms <= 660; ms++) CHECK_INT(lift(1, 0, ms), 0);
+  CHECK_INT(lift(1, 0, 780), 8);
+  CHECK_INT(lift(1, 0, 1020), 8);
+}
+
+// At every ms: only the dots move, up to 8 px, and they stay whole and clear of the title.
+static void check_celebration_frames(void) {
+  const int slow = CELEBRATION * 48; // a build with TWEEN_MS=12000
+  for (int count = 1; count <= SLOTS; count++) {
+    int selected = count - 1;
+    const Frame rest = rest_frame(count, selected, HEADER_DOTS);
+    for (int ms = 0; ms <= CELEBRATION; ms++) {
+      Frame f = celebration_frame(count, selected, ms, CELEBRATION);
+      const Frame slowed = celebration_frame(count, selected, ms * 48, slow);
+      CHECK(memcmp(&f, &slowed, sizeof(f)) == 0);
+      for (int i = 0; i < count; i++) {
+        int up = rest.header_dots[i].top - f.header_dots[i].top;
+        CHECK(up >= 0 && up <= 8);
+        check_disc_on_screen(&f.header_dots[i]);
+        if (f.title) CHECK(f.header_dots[i].top - f.title_baseline >= 3);
+        f.header_dots[i].top = rest.header_dots[i].top;
+      }
+      CHECK(memcmp(&f, &rest, sizeof(f)) == 0);
+    }
+  }
+}
+
+// draw.c cuts the header's dots to the screen's own circle: none of the disc's pixels may go.
+static void check_disc_on_screen(const Marker *m) {
+  for (int row = 0; row < m->size; row++) {
+    int dy = 2 * row + 1 - m->size;
+    int inset = 0; // as in draw.c: the first pixel whose centre lies inside the disc
+    while ((2 * inset + 1 - m->size) * (2 * inset + 1 - m->size) + dy * dy > m->size * m->size) inset++;
+    int left = m->left + inset, right = m->left + m->size - inset;
+    int width = right - left;
+    CHECK(clip_to_circle(m->top + row, CENTER, &left, &right) && right - left == width);
+  }
+}
+
+static int lift(int count, int i, int32_t ms) {
+  Frame f = celebration_frame(count, 0, ms, CELEBRATION);
+  return rest_frame(count, 0, HEADER_DOTS).header_dots[i].top - f.header_dots[i].top;
+}
+
+static Frame celebration_frame(int count, int selected, int32_t elapsed, int32_t duration) {
+  Frame f = rest_frame(count, selected, HEADER_DOTS);
+  layout_celebrate(&f, elapsed, duration);
+  return f;
+}
+
 static int dot_size(int count) {
   return count > 8 ? 10 : 12;
 }
@@ -500,6 +592,10 @@ int main(void) {
   check_ten();
   check_staying_dots();
   check_header_line();
+  check_wave();
+  check_starts();
+  check_one_dot();
+  check_celebration_frames();
   check_empty_list();
   check_date_moves();
   check_streak();
