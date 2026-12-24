@@ -173,7 +173,8 @@ HZ1 error glance code=<n>
 ### Sequence S1
 
 From the opening screen (first habit selected, list at the top), five groups
-1500 ms apart; it needs at least six habits:
+1500 ms apart. It needs at least six habits, and one besides the sixth that isn't full today:
+otherwise G2's Selects finish the day and start celebrations, which changes the counts below.
 
 | Group | Presses | Period |
 |---|---|---|

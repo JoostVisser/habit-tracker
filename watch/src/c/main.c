@@ -85,7 +85,7 @@ static const Habit *selected_habit(void);
 static int selected_slot(void);
 static void move_selection(int step, Stopwatch pressed);
 static void step_level(int32_t day, Stopwatch pressed);
-static bool finishes_day(int level, int max_level);
+static bool finishes_day(void);
 static void show_too_early(const Habit *habit);
 static void play_buzz(Buzz buzz);
 
@@ -367,7 +367,7 @@ static void step_level(int32_t day, Stopwatch pressed) {
   end_tween(true);
   check_saved(persist_save(&s_store, (uint16_t)(1u << slot)));
   rebuild();
-  if (finishes_day(habit_level(habit, day), habit->max_level)) {
+  if (finishes_day()) {
     begin_tween(CELEBRATING, TWEEN_HOP, pressed);
   } else {
     begin_tween(LEVEL_CHANGE, TWEEN_SELECT, pressed);
@@ -376,9 +376,8 @@ static void step_level(int32_t day, Stopwatch pressed) {
 }
 
 // The press just filled today's last habit, with the header's dots on screen to show it.
-static bool finishes_day(int level, int max_level) {
-  return !s_in_month && s_store.header == HEADER_DOTS && s_stored && level == max_level &&
-         all_full(&s_overview);
+static bool finishes_day(void) {
+  return !s_in_month && s_store.header == HEADER_DOTS && s_stored && all_full(&s_overview);
 }
 
 // For a day before the window. Today itself is one only when a level was set, or the habit added,
