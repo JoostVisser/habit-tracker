@@ -1,6 +1,6 @@
-// The store in the watch's persistent storage: keys 2 = meta, 30 + i = habit i (30-39 are kept for
-// ten habits). Each habit is one record and one write, and no record depends on another. Keys 1,
-// 10-17 and 20-27 are never used: they can still hold a trial build's records.
+// The store in the watch's persistent storage: keys 3 = meta, 40 + i = habit i (40-49 are kept for
+// ten habits). Each habit is one record and one write, and no record depends on another. Keys 1, 2,
+// 10-17, 20-27 and 30-39 are never used: they can still hold an earlier build's records.
 // A failed write logs `HZ1 error store`; the next save of anything tries it again.
 #pragma once
 #include <stdbool.h>

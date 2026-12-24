@@ -30,6 +30,7 @@ static bool may_write(uint32_t key);
 static void check_format(void);
 static void check_storage_not_opened(void);
 static void check_missed_record(void);
+static void check_start_day(void);
 static void check_days_away(void);
 static void check_wrong_clock(void);
 static void check_long_streak(void);
@@ -39,12 +40,15 @@ static void check_first_launch(void);
 static void check_first_launch_cut_off(void);
 static void check_first_launch_with_failing_write(void);
 static void check_old_records(void);
+static void put_trial_records(void);
+static void put_version_2_records(void);
 static void check_failed_writes(void);
 
 int main(void) {
   check_format();
   check_storage_not_opened();
   check_missed_record();
+  check_start_day();
   check_days_away();
   check_wrong_clock();
   check_long_streak();
@@ -135,9 +139,9 @@ static void put_records(void) {
   for (int i = 0; i < 6; i++) {
     uint8_t bytes[HABIT_BYTES_MAX];
     int size = encode_habit(&store.habits[i], bytes);
-    put(30 + (uint32_t)i, bytes, size);
+    put(40 + (uint32_t)i, bytes, size);
   }
-  put(2, (const uint8_t[]){2, 0}, 2);
+  put(3, (const uint8_t[]){3, 0}, 2);
 }
 
 // The slots in `slots` hold what put_records wrote, and no other slot holds a habit.
@@ -156,23 +160,25 @@ static void check_format(void) {
   empty_storage();
   static Store store;
   store_seed(&store, TODAY);
+  store_default_habit(&store.habits[0], 0, TODAY);
+  store.habits[0].days[91] = 0xe4;
   CHECK(persist_save(&store, 1));
-  CHECK_INT(s_keys[30].size, 105);
-  const uint8_t head[] = {2, 6, 2, 0x45, 0x51, 0, 0, 0, 0};
-  CHECK(memcmp(s_keys[30].bytes, head, sizeof(head)) == 0);
-  CHECK(memcmp(s_keys[30].bytes + 9, store.habits[0].days, 92) == 0);
-  CHECK(memcmp(s_keys[30].bytes + 101, "Read", 4) == 0);
+  CHECK_INT(s_keys[40].size, 107);
+  const uint8_t head[] = {3, 6, 2, 0x45, 0x51, 0x45, 0x51, 0, 0, 0, 0};
+  CHECK(memcmp(s_keys[40].bytes, head, sizeof(head)) == 0);
+  CHECK(memcmp(s_keys[40].bytes + 11, store.habits[0].days, 92) == 0);
+  CHECK(memcmp(s_keys[40].bytes + 103, "Read", 4) == 0);
 
   memset(store.habits[0].name, 'x', NAME_BYTES);
   CHECK(persist_save(&store, 1));
-  CHECK_INT(s_keys[30].size, 149);
+  CHECK_INT(s_keys[40].size, 151);
   CHECK_INT(s_writes, 2);
 
   store.header = HEADER_DATE;
   CHECK(persist_save_meta(&store));
-  CHECK_INT(s_keys[2].size, 2);
-  CHECK_INT(s_keys[2].bytes[0], 2);
-  CHECK_INT(s_keys[2].bytes[1], 1);
+  CHECK_INT(s_keys[3].size, 2);
+  CHECK_INT(s_keys[3].bytes[0], 3);
+  CHECK_INT(s_keys[3].bytes[1], 1);
   static Store read;
   CHECK_INT(persist_load(&read, TODAY), LOADED);
   CHECK_INT(read.header, HEADER_DATE);
@@ -210,7 +216,7 @@ static void check_missed_record(void) {
   persist_load(&store, TODAY);
   static uint8_t before[sizeof(s_keys)];
   memcpy(before, s_keys, sizeof(s_keys));
-  s_missed = 32;
+  s_missed = 42;
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   CHECK_INT(store.mask, 0x3b);
   s_missed = -1;
@@ -226,7 +232,7 @@ static void check_missed_record(void) {
 
   // Nor while the storage can't be opened, or by a later try.
   message.slots[2].name = "Stretch";
-  s_missed = 32;
+  s_missed = 42;
   persist_load(&store, TODAY);
   s_missed = -1;
   s_unopened = true;
@@ -237,9 +243,9 @@ static void check_missed_record(void) {
 
   // Nor when the second look misses it once more (it asks twice), or misses it and the write fails.
   for (int misses = 2; misses <= 3; misses++) {
-    s_missed = 32;
+    s_missed = 42;
     s_misses = misses;
-    s_failing_write = 32;
+    s_failing_write = 42;
     persist_load(&store, TODAY);
     if (misses == 2) s_failing_write = -1;
     CHECK(!persist_save(&store, settings_apply(&store, &message, TODAY).touched));
@@ -252,15 +258,15 @@ static void check_missed_record(void) {
   // Nor by a sample habit, when it is the only record and meta is gone too.
   empty_storage();
   put_records();
-  for (int key = 30; key < 36; key++) {
-    if (key != 32) s_keys[key].size = 0;
+  for (int key = 40; key < 46; key++) {
+    if (key != 42) s_keys[key].size = 0;
   }
-  s_keys[2].size = 0;
+  s_keys[3].size = 0;
   memcpy(before, s_keys, sizeof(s_keys));
-  s_missed = 32;
+  s_missed = 42;
   s_misses = 1;
   CHECK_INT(persist_load(&store, TODAY), LOAD_NOT_SAVED);
-  CHECK(same_keys(before, 32, 32));
+  CHECK(same_keys(before, 42, 42));
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   CHECK_INT(store.unreadable, 0);
   CHECK(store_has(&store, 2));
@@ -273,6 +279,25 @@ static void check_missed_record(void) {
   CHECK(persist_save(&store, 0x40));
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   CHECK_INT(habit_level(&store.habits[6], TODAY), 1);
+}
+
+// The day a habit was added stays when its window moves, and when the app starts again.
+static void check_start_day(void) {
+  empty_storage();
+  static Store store;
+  persist_load(&store, TODAY);
+  SettingsMessage message = {.has_format = true, .format = 1};
+  message.slots[6].name = "Floss";
+  CHECK(persist_save(&store, settings_apply(&store, &message, TODAY).touched));
+  CHECK_INT(persist_load(&store, TODAY + 1), LOADED);
+  CHECK_INT(store.habits[6].start, TODAY);
+  CHECK_INT(store.habits[6].anchor, TODAY);
+
+  CHECK(habit_cycle_level(&store.habits[6], TODAY + 1));
+  CHECK(persist_save(&store, 0x40));
+  CHECK_INT(persist_load(&store, TODAY + 1), LOADED);
+  CHECK_INT(store.habits[6].start, TODAY);
+  CHECK_INT(store.habits[6].anchor, TODAY + 1);
 }
 
 static void check_days_away(void) {
@@ -295,10 +320,10 @@ static void check_days_away(void) {
   CHECK(habit_cycle_level(&store.habits[0], TODAY + 3));
   CHECK(persist_save(&store, 1));
   CHECK_INT(s_writes, 1);
-  CHECK_INT(s_keys[30].bytes[3], 0x48);
-  CHECK_INT(s_keys[30].bytes[4], 0x51);
-  CHECK(same_keys(before, 0, 29));
-  CHECK(same_keys(before, 31, KEYS - 1));
+  CHECK_INT(s_keys[40].bytes[3], 0x48);
+  CHECK_INT(s_keys[40].bytes[4], 0x51);
+  CHECK(same_keys(before, 0, 39));
+  CHECK(same_keys(before, 41, KEYS - 1));
 }
 
 static void check_wrong_clock(void) {
@@ -324,6 +349,7 @@ static void check_long_streak(void) {
     CHECK(persist_save(&store, 1));
     CHECK_INT(persist_load(&store, day), LOADED);
     CHECK_INT(habit_streaks(&store.habits[0], day).current, day - TODAY + 1);
+    CHECK_INT(store.habits[0].start, TODAY);
   }
   CHECK_INT(habit_streaks(&store.habits[0], TODAY + 399).longest, 400);
 }
@@ -333,12 +359,12 @@ static void check_unreadable(void) {
     empty_storage();
     static Store store;
     persist_load(&store, TODAY);
-    if (damage == 0) s_keys[32].bytes[0] = 3;
-    if (damage == 1) s_keys[32].size = 50;
-    if (damage == 2) s_failing_read = 32;
+    if (damage == 0) s_keys[42].bytes[0] = 4;
+    if (damage == 1) s_keys[42].size = 50;
+    if (damage == 2) s_failing_read = 42;
     if (damage == 3) {
-      memset(s_keys[32].bytes + s_keys[32].size, 'x', (size_t)(200 - s_keys[32].size));
-      s_keys[32].size = 200;
+      memset(s_keys[42].bytes + s_keys[42].size, 'x', (size_t)(200 - s_keys[42].size));
+      s_keys[42].size = 200;
     }
     static uint8_t before[sizeof(s_keys)];
     memcpy(before, s_keys, sizeof(s_keys));
@@ -355,11 +381,11 @@ static void check_unreadable(void) {
     message.slots[2].name = "Stretch more";
     CHECK(persist_save(&store, settings_apply(&store, &message, TODAY).touched));
     CHECK(persist_save(&store, 0xffff)); // whatever is asked for
-    CHECK(same_keys(before, 32, 32));
+    CHECK(same_keys(before, 42, 42));
 
     message.slots[2].name = "";
     CHECK(persist_save(&store, settings_apply(&store, &message, TODAY).touched));
-    CHECK(!persist_exists(32));
+    CHECK(!persist_exists(42));
     CHECK_INT(persist_load(&store, TODAY), LOADED);
     CHECK_INT(store.mask, 0x3b);
     CHECK_INT(store.unreadable, 0);
@@ -373,13 +399,13 @@ static void check_meta_lost(void) {
   persist_load(&store, TODAY);
   store.mask &= (uint16_t)~1;
   persist_save(&store, 1);
-  s_keys[2].size = 0;
+  s_keys[3].size = 0;
   s_writes = 0;
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   CHECK_INT(store.mask, 0x3e);
   CHECK_INT(store.header, HEADER_DOTS);
   CHECK_INT(s_writes, 1);
-  CHECK(persist_exists(2));
+  CHECK(persist_exists(3));
 
   // One lookup misses it: that is no first start, so the header stays and the removed habit too.
   empty_storage();
@@ -390,7 +416,7 @@ static void check_meta_lost(void) {
   CHECK(persist_save(&store, 1));
   CHECK(persist_save_meta(&store));
   s_writes = 0;
-  s_missed = 2;
+  s_missed = 3;
   s_misses = 1;
   CHECK_INT(persist_load(&store, TODAY), LOAD_FAILED);
   CHECK_INT(s_writes, 0);
@@ -400,8 +426,8 @@ static void check_meta_lost(void) {
 
   // Not readable, or its read fails: left as it is.
   for (int damaged = 0; damaged < 2; damaged++) {
-    s_failing_read = damaged ? -1 : 2;
-    if (damaged) put(2, (const uint8_t[]){9, 9}, 2);
+    s_failing_read = damaged ? -1 : 3;
+    if (damaged) put(3, (const uint8_t[]){9, 9}, 2);
     s_writes = 0;
     CHECK_INT(persist_load(&store, TODAY), LOADED);
     CHECK_INT(store.mask, 0x3e);
@@ -415,21 +441,21 @@ static void check_meta_lost(void) {
   persist_load(&store, TODAY);
   habit_set_level(&store.habits[0], TODAY + 1, 2);
   persist_save(&store, 1);
-  s_keys[31].bytes[0] = 3;
-  s_keys[2].size = 0;
+  s_keys[41].bytes[0] = 4;
+  s_keys[3].size = 0;
   CHECK_INT(persist_load(&store, TODAY + 1), LOADED);
   CHECK_INT(habit_level(&store.habits[0], TODAY + 1), 2);
   CHECK_INT(store.mask, 0x3d);
   CHECK_INT(store.unreadable, 2);
-  CHECK_INT(s_keys[31].bytes[0], 3);
+  CHECK_INT(s_keys[41].bytes[0], 4);
 
   // Every record there, none of them readable: still no sample habits.
   empty_storage();
-  put(30, "\x03", 1);
+  put(40, "\x04", 1);
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   CHECK_INT(store.mask, 0);
   CHECK_INT(store.unreadable, 1);
-  CHECK_INT(s_keys[30].size, 1);
+  CHECK_INT(s_keys[40].size, 1);
 }
 
 static void check_first_launch(void) {
@@ -439,8 +465,8 @@ static void check_first_launch(void) {
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   CHECK(memcmp(&store, &seed, sizeof(store)) == 0);
   CHECK_INT(s_writes, 7);
-  int bytes = s_keys[2].size;
-  for (int key = 30; key < 40; key++) bytes += s_keys[key].size;
+  int bytes = s_keys[3].size;
+  for (int key = 40; key < 50; key++) bytes += s_keys[key].size;
   CHECK_INT(persist_bytes(&store), bytes);
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   CHECK(memcmp(&store, &seed, sizeof(store)) == 0);
@@ -473,7 +499,7 @@ static void check_first_launch_cut_off(void) {
     for (int i = 0; i < habits; i++) {
       CHECK(memcmp(&store.habits[i], &seed.habits[i], sizeof(Habit)) == 0);
     }
-    CHECK(persist_exists(2));
+    CHECK(persist_exists(3));
   }
 }
 
@@ -481,20 +507,39 @@ static void check_first_launch_cut_off(void) {
 static void check_first_launch_with_failing_write(void) {
   empty_storage();
   static Store store;
-  s_failing_write = 32;
+  s_failing_write = 42;
   CHECK_INT(persist_load(&store, TODAY), LOAD_NOT_SAVED);
-  CHECK(!persist_exists(2));
+  CHECK(!persist_exists(3));
   CHECK(!persist_save(&store, 1)); // still failing
-  CHECK(!persist_exists(2));
+  CHECK(!persist_exists(3));
   s_failing_write = -1;
   CHECK(persist_save(&store, 1));
-  CHECK(persist_exists(32));
-  CHECK(persist_exists(2));
+  CHECK(persist_exists(42));
+  CHECK(persist_exists(3));
 }
 
-// The trial build's records (keys 1, 10-17 and 20-27) don't count as data, and stay.
+// Records of earlier builds don't count as data, and stay: the trial build's (keys 1, 10-17 and
+// 20-27), then version 2 (keys 2 and 30-39).
 static void check_old_records(void) {
-  empty_storage();
+  for (int version = 1; version <= 2; version++) {
+    empty_storage();
+    if (version == 1) put_trial_records();
+    if (version == 2) put_version_2_records();
+    static uint8_t before[sizeof(s_keys)];
+    memcpy(before, s_keys, sizeof(s_keys));
+    static Store store, seed;
+    store_seed(&seed, TODAY);
+    for (int start = 0; start < 2; start++) {
+      CHECK_INT(persist_load(&store, TODAY), LOADED);
+      CHECK(memcmp(&store, &seed, sizeof(store)) == 0);
+      CHECK_INT(s_writes, 7);
+      CHECK(same_keys(before, 0, 2));
+      CHECK(same_keys(before, 4, 39));
+    }
+  }
+}
+
+static void put_trial_records(void) {
   const uint8_t meta[8] = {1, 8, 0x45, 0x51, 0x81, 0x10, 2, 0};
   const uint8_t days[DAYS_BYTES] = {0xff};
   put(1, meta, sizeof(meta));
@@ -502,16 +547,15 @@ static void check_old_records(void) {
     put(10 + slot, "\x06\x02\x00\x00\x00\x00\x03Run", 10);
     put(20 + slot, days, sizeof(days));
   }
-  static uint8_t before[sizeof(s_keys)];
-  memcpy(before, s_keys, sizeof(s_keys));
-  static Store store, seed;
-  store_seed(&seed, TODAY);
-  for (int start = 0; start < 2; start++) {
-    CHECK_INT(persist_load(&store, TODAY), LOADED);
-    CHECK(memcmp(&store, &seed, sizeof(store)) == 0);
-    CHECK_INT(s_writes, 7);
-    CHECK(same_keys(before, 0, 1));
-    CHECK(same_keys(before, 3, 29));
+}
+
+// Version 2: 9 bytes, the days, the name.
+static void put_version_2_records(void) {
+  put(2, (const uint8_t[]){2, 1}, 2);
+  for (uint32_t slot = 0; slot < 6; slot++) {
+    uint8_t bytes[9 + DAYS_BYTES + 3] = {2, 6, 2, 0x45, 0x51, 0, 0, 0, 0, 0xff};
+    memcpy(bytes + 9 + DAYS_BYTES, "Run", 3);
+    put(30 + slot, bytes, sizeof(bytes));
   }
 }
 
@@ -519,7 +563,7 @@ static void check_failed_writes(void) {
   empty_storage();
   static Store store, read;
   persist_load(&store, TODAY);
-  s_failing_write = 30;
+  s_failing_write = 40;
   habit_set_level(&store.habits[0], TODAY, 2);
   CHECK(!persist_save(&store, 1));
   s_failing_write = -1;
@@ -532,15 +576,15 @@ static void check_failed_writes(void) {
   CHECK_INT(habit_level(&read.habits[1], TODAY), 1);
 
   // A failed removal is tried again too.
-  s_failing_write = 33;
+  s_failing_write = 43;
   store.mask &= (uint16_t)~8;
   CHECK(!persist_save(&store, 8));
   s_failing_write = -1;
   CHECK(persist_save(&store, 1));
-  CHECK(!persist_exists(33));
+  CHECK(!persist_exists(43));
 
   // And a failed header.
-  s_failing_write = 2;
+  s_failing_write = 3;
   store.header = HEADER_DATE;
   CHECK(!persist_save_meta(&store));
   s_failing_write = -1;

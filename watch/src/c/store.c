@@ -36,7 +36,7 @@ void store_seed(Store *store, int32_t today) {
   memset(store, 0, sizeof(*store));
   for (int i = 0; i < SLOTS; i++) {
     if (SEED[i].name[0] == '\0') continue;
-    store_default_habit(&store->habits[i], i, today);
+    store_default_habit(&store->habits[i], i, today - 6);
     store->mask |= (uint16_t)(1u << i);
     for (int k = 0; k < 7; k++) {
       habit_set_level(&store->habits[i], today - 6 + k, SEED[i].week[k]);
@@ -50,6 +50,7 @@ void store_default_habit(Habit *habit, int slot, int32_t today) {
   habit->color = color_index(SEED[slot].color);
   habit->max_level = SEED[slot].max_level;
   habit->anchor = today;
+  habit->start = today;
 }
 
 uint8_t color_index(const char *hue) {
@@ -79,6 +80,7 @@ int habit_level(const Habit *habit, int32_t day) {
 bool habit_set_level(Habit *habit, int32_t day, int level) {
   if (before_window(habit, day)) return false;
   if (day > habit->anchor) move_window(habit, day);
+  if (level > 0 && day < habit->start) habit->start = day;
   write_slot(habit, day, level);
   return true;
 }
@@ -142,9 +144,10 @@ int encode_habit(const Habit *habit, uint8_t out[HABIT_BYTES_MAX]) {
   out[1] = habit->color;
   out[2] = habit->max_level;
   put_u16(out + 3, (uint16_t)habit->anchor);
-  put_u16(out + 5, habit->carry);
-  put_u16(out + 7, habit->longest_before);
-  memcpy(out + 9, habit->days, DAYS_BYTES);
+  put_u16(out + 5, (uint16_t)habit->start);
+  put_u16(out + 7, habit->carry);
+  put_u16(out + 9, habit->longest_before);
+  memcpy(out + 11, habit->days, DAYS_BYTES);
   memcpy(out + HABIT_FIXED_BYTES, habit->name, name_bytes);
   return HABIT_FIXED_BYTES + (int)name_bytes;
 }
@@ -156,9 +159,11 @@ bool decode_habit(Habit *habit, const uint8_t *in, int size) {
   habit->color = in[1] < PALETTE_COUNT ? in[1] : COLOR_UNKNOWN;
   habit->max_level = in[2] < 1 ? 1 : in[2] > 2 ? 2 : in[2];
   habit->anchor = get_u16(in + 3);
-  habit->carry = get_u16(in + 5);
-  habit->longest_before = get_u16(in + 7);
-  memcpy(habit->days, in + 9, DAYS_BYTES);
+  habit->start = get_u16(in + 5);
+  if (habit->start > habit->anchor) habit->start = habit->anchor;
+  habit->carry = get_u16(in + 7);
+  habit->longest_before = get_u16(in + 9);
+  memcpy(habit->days, in + 11, DAYS_BYTES);
   memcpy(habit->name, in + HABIT_FIXED_BYTES, (size_t)name_bytes);
   habit->name[name_bytes] = '\0';
   return true;

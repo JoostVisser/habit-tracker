@@ -52,10 +52,26 @@ int main(void) {
   CHECK_INT(store.habits[6].color, color_index("red"));
   CHECK_INT(habit_level(&store.habits[6], TODAY), 0);
   CHECK_INT(store.habits[6].anchor, TODAY);
+  CHECK_INT(store.habits[6].start, TODAY);
   store = seed;
   m.slots[6].color = "teal";
   settings_apply(&store, &m, TODAY);
   CHECK_INT(store.habits[6].color, color_index("teal"));
+
+  // The day it was added stays through a new name, colour and number of steps. Removed and added
+  // again, the habit starts on the new day.
+  store = seed;
+  m = message();
+  m.slots[6].name = "Floss";
+  settings_apply(&store, &m, TODAY);
+  m.slots[6] = (SlotSettings){.name = "Teeth", .color = "blue", .has_max_level = true, .max_level = 2};
+  CHECK_INT(settings_apply(&store, &m, 20850).changed, 1);
+  CHECK_INT(store.habits[6].start, TODAY);
+  m.slots[6].name = "";
+  settings_apply(&store, &m, 20900);
+  m.slots[6].name = "Teeth";
+  CHECK_INT(settings_apply(&store, &m, 20900).added, 1);
+  CHECK_INT(store.habits[6].start, 20900);
 
   // A slot whose record can't be read takes no settings; only removing it frees the slot.
   store = seed;
