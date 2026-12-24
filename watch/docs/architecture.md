@@ -127,7 +127,7 @@ inside a measured frame. Times are in ms (`time_ms`).
 HZ1 start arm=c heap=<free B> total=<B> xs=na
 HZ1 day today=<YYYY-MM-DD> local=<YYYY-MM-DDTHH:MM>
 HZ1 f n=<tween> i=<frame> t=<ms since press> gap=<ms> draw=<ms>
-HZ1 tw n=<tween> kind=<down|up|select> src=btn cut=<0|1> frames=<k> dur=<ms> gap=<med>/<max> draw=<med>/<max> drop=<k> lat=<ms>
+HZ1 tw n=<tween> kind=<down|up|select|open|close|month> src=btn cut=<0|1> frames=<k> dur=<ms> gap=<med>/<max> draw=<med>/<max> drop=<k> lat=<ms>
 HZ1 heap low=<free B> n=<tween>
 HZ1 lost frames=<k>
 HZ1 store bytes=<used>
@@ -142,6 +142,10 @@ HZ1 error glance code=<n>
 ```
 
 - `n` counts tweens from 1 after each `start`; a Select is a tween of kind `select` with 1 frame.
+- `open` and `close` are the month view's opening and closing, `month` is from one month to another.
+  The summary shows a row for each only when the run has one.
+- `t` counts from the press. In the list, Select acts on its release and its hold after 500 ms: there
+  `t` counts from that moment.
 - `cut=1`: a press came during the tween, which ended at once without drawing the rest.
 - `gap`: for frame i ≥ 1, start(i) − start(i−1). For i = 0 it is start(0) − press time, the
   tween's `lat`.
@@ -199,18 +203,19 @@ What the spike ([report](spike-alloy-or-c.md)) showed for each question asked be
 - **Smooth drawing:** yes, in C. On the real watch a frame takes 16 ms to draw and comes every
   34 ms (medians).
 - **Font for the names:** Gothic 18 Bold, a system font: the most readable on the real screen.
-- **Week start:** not needed for the rolling week. If a calendar week comes, it is a watch setting
-  (see Week strip).
+- **Week start:** not needed for the rolling week. The month view starts its weeks on Monday, without
+  a setting.
 
 ## Screen design
 
-As settled on the real watch. Sizes are in screen pixels on the 260×260 round screen.
+As settled on the real watch, except the month view, which has only been on the emulator. Sizes are
+in screen pixels on the 260×260 round screen.
 
 ### Fonts
 
 | Text | Font |
 |---|---|
-| Names and streak | Gothic 18 Bold |
+| Names and streak; the month view's texts | Gothic 18 Bold |
 | Date and day letters | Gothic 14 Bold, not dimmed |
 | Title | Silkscreen 32 |
 | Messages (an empty list's hint, "Not saved", "1 habit can't be read") | Gothic 18 Bold |
@@ -237,8 +242,8 @@ As settled on the real watch. Sizes are in screen pixels on the 260×260 round s
 - Markers are the same circles as the dots, 10 px and today 14 px: an empty ring, half (left half
   filled) or full, following the habit's levels
   ([0006](../../docs/decisions/0006-check-ins-are-set-levels.md)).
-- The week start only matters for a calendar-week view, which is not in the first version.
-  If it comes back, the first day is a watch setting (Monday by default), not a backend one.
+- The week start only matters in the month view, where it is Monday. If it becomes a choice, it is a
+  watch setting, not a backend one.
 
 ### Header and scrolling
 
@@ -260,6 +265,37 @@ As settled on the real watch. Sizes are in screen pixels on the 260×260 round s
   behind the round edge at the bottom. A small triangle at the top or bottom edge, in the colour of
   the nearest hidden habit, points to them.
 
+### Month view
+
+One habit's month, over the whole screen in its colour, all else black. Holding Select on a habit
+opens it.
+
+- From the top: the name (cut to 146 px with "…", which most 24-character names need), the month's
+  name, the day letters, the days and a line of text.
+- Weeks start on Monday, in the week strip's columns and 21 px apart. A month takes 4 to 6 of them.
+- A day is the same circle as in the list, 10 px and today 14 px. A day before the habit's first one
+  is a 4 px speck; a day after today is left out.
+- Only the days on the watch can show: the habit's window (see [Storage](#storage)). It is the year up
+  to today for a habit in use, but up to its last level for one left alone: with a last level 300
+  days ago it goes 22 months back. Older days are specks too, and don't count.
+- An earlier year's months have the year: "December 2025".
+- The line below says "Streak 2, best 20" in today's month and "22 of 30 days" in an earlier one,
+  where half counts, as in a streak. Only days with a circle count. A notice ("Not saved")
+  takes the line's place for 3 s.
+- Up goes a month earlier, to the one with the habit's first day, and Down a month later, to
+  today's. A black triangle at that edge shows that there is one.
+- Select starts editing: a frame of 24 × 22 px surrounds one day, the month's name makes place for
+  that day ("Today, 18 Dec", "Yesterday, 17 Dec", "Wed 16 Dec", in another year
+  "Fri 19 Dec 2025") and the line below says "Edit days".
+  It starts on today, in an earlier month on that month's last day.
+- Any stored day can be edited, also one before the habit's first day, which then moves there.
+- At 04:00 the month and the edited day stay on screen; on the 1st the month becomes an earlier one.
+  A clock set back takes a later month or day along to today. When the habit is removed on the
+  phone, the list comes back.
+
+`month` works out what shows and `month_layout` where. A month is built when something changes, and
+its frames only read it.
+
 ### Motion
 
 - Moving the selection is one tween of 250 ms (ease in and out) from the old layout to the new: the
@@ -269,14 +305,32 @@ As settled on the real watch. Sizes are in screen pixels on the 260×260 round s
   No fades: with 64 colours they would step.
 - The streak shows only once today's marker, which moves down from the name's line, is clear of it.
   Until then the name keeps the width it has beside the streak.
-- A press during a tween jumps to its end and starts the next.
+- A press during a tween jumps to its end and starts the next. One with nowhere to go changes nothing.
+- Opening a month is one tween of 320 ms, over the list at rest. The row's colour grows to the whole
+  screen, the name moves to the top and the seven days move to their places in the month. A day of
+  the month before has no place there: it stays where it was and goes halfway. From 60 % on the
+  month's other days grow in. Each line of text shows once it is clear of the name and lies inside
+  the colour.
+- Closing is the same tween backwards, always from today's month: an earlier one doesn't have the
+  row's days.
+- From one month to another takes 250 ms. The days slide up or down between the day letters and the
+  line below; the texts switch halfway.
 
 ### Buttons
 
 - The app opens on the first habit.
 - Up and Down move the selection on the press. Held, they go on after 400 ms (the firmware's delay),
   a row every 150 ms, and stop at the ends of the list.
-- Select steps today's level on the press, once however long it is held.
+- Select steps today's level on the release. Held for 500 ms it opens the habit's month instead, and
+  its release then does nothing. Both do nothing when Up, Down, 04:00 or a settings message has put
+  another habit or day under Select since the press.
+- In the month view Up and Down change the month. Held, they go on every 300 ms.
+- Select in the month view starts editing. Then Up and Down move to the day before or after, also
+  into another month and every 150 ms when held, and Select steps that day's level. These all act on
+  the press.
+- Back undoes one thing: editing, then the month view, then the app. Every level is saved at once, so
+  there is nothing to cancel. The app handles Back in the list too: once a window has handled it, the
+  firmware's own Back doesn't return.
 - Select also buzzes, so the level can be felt: 60 ms for half, 180 ms for full. Clearing a habit, a
   level that isn't saved and Quiet Time give no buzz. The firmware ignores a buzz during another
   one, so each press stops the app's own running one first: after quick presses the last buzz felt
@@ -311,7 +365,9 @@ Known limits:
 | `main.c` | The window and its buttons; wires the other modules together | no |
 | `draw` | Draws a frame: shapes straight into the frame buffer, then the text | no |
 | `layout` | Positions: the layout at rest for a selection, and any frame between two | yes |
-| `overview` | The one shape the screen reads (see below) | yes |
+| `month` | One habit's month: how far back it goes and what shows of it | yes |
+| `month_layout` | Positions in the month view, and any frame of its opening | yes |
+| `overview` | The one shape the list reads (see below) | yes |
 | `progress` | The buzz for a level and the app menu's texts | yes |
 | `store` | Habits and a year of check-ins, in memory and as stored bytes | yes |
 | `persist_store` | Reads and writes the store's records in the watch's storage | no |
@@ -326,9 +382,9 @@ The standalone app computes streaks on the watch, where the days are
 are the backend's; `test/fixtures/streak_cases.json` is a copy, and `test/streak-cases.test.js`
 fails when the two differ.
 
-**The overview is the seam for the backend.** The screen reads only an `Overview`, shaped like
+**The overview is the seam for the backend.** The list reads only an `Overview`, shaped like
 `GET /overview`. The standalone app builds it from the store; a version with a backend can fill it
-from the response instead.
+from the response instead. The month view reads the store itself.
 
 ### Storage
 
@@ -359,13 +415,14 @@ the day it was added). Days after the anchor read 0.
   same goes for a habit added while the clock is over a year ahead: Select ignores it once the clock
   is right.
 
-**The start day is the day the habit was added.** Nothing uses it yet: a look back over old days
-needs it to tell "not done" from "didn't have this habit yet", and it can't be worked out later.
+**The start day is the day the habit was added.** The month view needs it to tell "not done" from
+"didn't have this habit yet", and it can't be worked out later.
 Changing the habit on the settings page keeps it. Removed and added again, it starts on the new day, if
 the page was saved in between: emptied and filled in one save, the watch sees only a new name. The
 sample habits start six days before the first launch, with their first sample day.
 
-A level above 0 on an earlier day (the clock was set back) moves the start to that day. Known and
+A level above 0 on an earlier day (edited in the month view, or the clock was set back) moves the
+start to that day, and clearing that day again leaves it there. Known and
 accepted: it stays there, also once that level is 0 again, and a habit added while the clock is behind
 keeps a start that is too early.
 

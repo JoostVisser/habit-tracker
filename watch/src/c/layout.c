@@ -32,11 +32,6 @@
 #define LETTERS_BASELINE 19
 #define BAR_TOP 21
 
-// The days' diameters, in a collapsed row and in the selected one. Even, so that a ring's inside
-// splits exactly in half.
-#define DOT_PAST 10
-#define DOT_TODAY 14
-
 typedef struct {
   int size;
   int gap;
@@ -55,7 +50,6 @@ static HeaderDots header_dots(int count);
 static void place_header_dots(Frame *frame, int top);
 static bool letter_fits(int center_x, int baseline);
 static int half_at(int y, int margin);
-static int32_t lerp(int32_t from, int32_t to, int32_t progress);
 static int min(int a, int b);
 static int max(int a, int b);
 
@@ -291,7 +285,7 @@ static int half_at(int y, int margin) {
   return min(half_width(y - margin, EDGE_RADIUS), half_width(y + margin - 1, EDGE_RADIUS));
 }
 
-static int32_t lerp(int32_t from, int32_t to, int32_t progress) {
+int32_t lerp(int32_t from, int32_t to, int32_t progress) {
   int32_t scaled = (to - from) * progress;
   int32_t half = PROGRESS_ONE / 2;
   return from + (scaled >= 0 ? scaled + half : scaled - half) / PROGRESS_ONE;

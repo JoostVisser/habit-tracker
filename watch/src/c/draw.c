@@ -15,6 +15,7 @@ typedef struct {
 
 typedef struct {
   uint8_t color;
+  int16_t name_width; // in the month view, where it is cut to fit
   int16_t streak_width;
   char streak[STREAK_TEXT_SIZE];
 } RowStyle;
@@ -59,10 +60,18 @@ static void clear_above_rows(GContext *ctx, const Frame *frame);
 static void draw_header_dots(GBitmap *fb, const Frame *frame);
 static void draw_header_line(GBitmap *fb, const HeaderLine *line);
 static void draw_triangles(GBitmap *fb, const Frame *frame);
+static void draw_triangle(GBitmap *fb, bool up, uint8_t color);
 static void draw_header(GContext *ctx, const Frame *frame);
 static void draw_spaced(GContext *ctx, const SpacedText *line, int baseline, uint8_t argb);
 static void draw_notice(GContext *ctx, const Frame *frame, const char *notice);
 static void cut_date_to_edge(GContext *ctx, int bottom);
+static void fill_round(GBitmap *fb, int top, int bottom, int radius, uint8_t color);
+static void draw_month_days(GBitmap *fb, const Month *month, const Marker days[MONTH_DAYS_MAX],
+                            int max_level);
+static void draw_edit_frame(GBitmap *fb, const Marker *frame);
+static void draw_month_name(GContext *ctx, int row, int x, int baseline);
+static void draw_month_letters(GContext *ctx);
+static void draw_month_line(GContext *ctx, const char *text, int baseline);
 static void draw_line(GContext *ctx, const char *text, GFont font, GRect box,
                       GTextAlignment alignment, uint8_t argb);
 static void fill_edge_span(GBitmap *fb, int y, int left, int right, uint8_t argb);
@@ -107,6 +116,8 @@ void draw_set_overview(const Overview *overview) {
   for (int i = 0; i < overview->count; i++) {
     RowStyle *style = &s_styles[i];
     style->color = hue_argb(overview->habits[i].color);
+    int name_width = text_width(overview->habits[i].name, s_text.font);
+    style->name_width = (int16_t)(name_width < MONTH_NAME_WIDTH ? name_width : MONTH_NAME_WIDTH);
     format_streak(overview->habits[i].streak, style->streak);
     style->streak_width = (int16_t)text_width(style->streak, s_text.font);
   }
@@ -239,16 +250,15 @@ static void draw_header_line(GBitmap *fb, const HeaderLine *line) {
 
 // They point at rows that are scrolled off, in the colour of the nearest one.
 static void draw_triangles(GBitmap *fb, const Frame *frame) {
+  if (frame->hidden_above != NO_ROW) draw_triangle(fb, true, s_styles[frame->hidden_above].color);
+  if (frame->hidden_below != NO_ROW) draw_triangle(fb, false, s_styles[frame->hidden_below].color);
+}
+
+static void draw_triangle(GBitmap *fb, bool up, uint8_t color) {
   for (int row = 0; row < TRIANGLE_HEIGHT; row++) {
+    int y = up ? TRIANGLE_UP_Y + row : TRIANGLE_DOWN_Y - row;
     int half = (row + 1) * TRIANGLE_WIDTH / 2 / TRIANGLE_HEIGHT;
-    if (frame->hidden_above != NO_ROW) {
-      fill_span(fb, TRIANGLE_UP_Y + row, CENTER - half, CENTER + half,
-                s_styles[frame->hidden_above].color);
-    }
-    if (frame->hidden_below != NO_ROW) {
-      fill_span(fb, TRIANGLE_DOWN_Y - row, CENTER - half, CENTER + half,
-                s_styles[frame->hidden_below].color);
-    }
+    fill_span(fb, y, CENTER - half, CENTER + half, color);
   }
 }
 
@@ -325,6 +335,115 @@ static void draw_notice(GContext *ctx, const Frame *frame, const char *notice) {
   graphics_fill_rect(ctx, GRect(0, top, SCREEN_SIZE, NOTICE_Y + 15 - top), 0, GCornerNone);
   draw_line(ctx, notice, s_text.font,
             GRect(0, NOTICE_Y + 4 - s_text.size, SCREEN_SIZE, s_text.size + 6), GTextAlignmentCenter, GColorWhiteARGB8);
+}
+
+void draw_month(GContext *ctx, int row, const Month *from, const Month *to, bool earlier,
+                int32_t progress, const char *notice) {
+  static Marker days[MONTH_DAYS_MAX];
+  int max_level = s_overview->habits[row].max_level;
+  uint8_t color = s_styles[row].color;
+  bool sliding = progress < PROGRESS_ONE;
+  GBitmap *fb = graphics_capture_frame_buffer(ctx);
+  if (!fb) return;
+  fill_round(fb, 0, SCREEN_SIZE, SCREEN_SIZE, color);
+  int offset = sliding ? month_offset(progress, earlier, true) : 0;
+  month_days(days, to, offset);
+  draw_month_days(fb, to, days, max_level);
+  Marker edited = month_edit_frame(to, offset);
+  if (edited.shown) draw_edit_frame(fb, &edited);
+  if (sliding) {
+    month_days(days, from, month_offset(progress, earlier, false));
+    draw_month_days(fb, from, days, max_level);
+    fill_round(fb, 0, MONTH_DAYS_TOP, SCREEN_SIZE, color);
+    fill_round(fb, MONTH_DAYS_BOTTOM, SCREEN_SIZE, SCREEN_SIZE, color);
+  }
+  if (to->earlier) draw_triangle(fb, true, GColorBlackARGB8);
+  if (to->later) draw_triangle(fb, false, GColorBlackARGB8);
+  graphics_release_frame_buffer(ctx, fb);
+
+  const Month *named = progress * 2 < PROGRESS_ONE ? from : to;
+  draw_month_name(ctx, row, CENTER - s_styles[row].name_width / 2, MONTH_NAME_BASELINE);
+  draw_month_line(ctx, named->title, MONTH_TITLE_BASELINE);
+  draw_month_letters(ctx);
+  draw_month_line(ctx, notice ? notice : named->summary, MONTH_SUMMARY_BASELINE);
+}
+
+void draw_opening(GContext *ctx, const Frame *list, int row, const Month *month, int32_t progress,
+                  const char *notice) {
+  static OpeningFrame frame;
+  const OverviewHabit *habit = &s_overview->habits[row];
+  draw_frame(ctx, list, NULL);
+  opening_frame(&frame, &list->rows[row], month, s_styles[row].name_width, progress);
+  GBitmap *fb = graphics_capture_frame_buffer(ctx);
+  if (!fb) return;
+  fill_round(fb, frame.top, frame.bottom, frame.radius, s_styles[row].color);
+  draw_month_days(fb, month, frame.days, habit->max_level);
+  for (int k = 0; k < WEEK_DAYS; k++) {
+    if (!frame.week[k].shown) continue;
+    draw_marker(fb, &frame.week[k], habit->levels[k], habit->max_level, GColorBlackARGB8);
+  }
+  graphics_release_frame_buffer(ctx, fb);
+
+  draw_month_name(ctx, row, frame.name_x, frame.name_baseline);
+  if (frame.title) draw_month_line(ctx, month->title, MONTH_TITLE_BASELINE);
+  if (frame.letters) draw_month_letters(ctx);
+  if (frame.summary) {
+    draw_month_line(ctx, notice ? notice : month->summary, MONTH_SUMMARY_BASELINE);
+  }
+}
+
+// The pixel rows from top to bottom, inside a circle; with SCREEN_SIZE as its radius, whole.
+static void fill_round(GBitmap *fb, int top, int bottom, int radius, uint8_t color) {
+  if (top < 0) top = 0;
+  if (bottom > SCREEN_SIZE) bottom = SCREEN_SIZE;
+  for (int y = top; y < bottom; y++) {
+    int half = half_width(y, radius);
+    fill_span(fb, y, CENTER - half, CENTER + half, color);
+  }
+}
+
+static void draw_month_days(GBitmap *fb, const Month *month, const Marker days[MONTH_DAYS_MAX],
+                            int max_level) {
+  for (int i = 0; i < month->count; i++) {
+    if (!days[i].shown) continue;
+    int level = month->levels[i] == DAY_BEFORE ? max_level : month->levels[i]; // a speck is solid
+    draw_marker(fb, &days[i], level, max_level, GColorBlackARGB8);
+  }
+}
+
+static void draw_edit_frame(GBitmap *fb, const Marker *frame) {
+  int right = frame->left + EDIT_FRAME_WIDTH;
+  for (int row = 0; row < EDIT_FRAME_HEIGHT; row++) {
+    int y = frame->top + row;
+    if (row < OUTLINE || row >= EDIT_FRAME_HEIGHT - OUTLINE) {
+      fill_edge_span(fb, y, frame->left, right, GColorBlackARGB8);
+    } else {
+      fill_edge_span(fb, y, frame->left, frame->left + OUTLINE, GColorBlackARGB8);
+      fill_edge_span(fb, y, right - OUTLINE, right, GColorBlackARGB8);
+    }
+  }
+}
+
+static void draw_month_name(GContext *ctx, int row, int x, int baseline) {
+  draw_line(ctx, s_overview->habits[row].name, s_text.font,
+            GRect(x, baseline - s_text.size, s_styles[row].name_width, s_text.size + 6),
+            GTextAlignmentCenter, GColorBlackARGB8);
+}
+
+static void draw_month_letters(GContext *ctx) {
+  static const char LETTERS[WEEK_DAYS][2] = {"M", "T", "W", "T", "F", "S", "S"};
+  for (int k = 0; k < WEEK_DAYS; k++) {
+    draw_line(ctx, LETTERS[k], s_small.font,
+              GRect(strip_center_x2(k) / 2 - 10, MONTH_LETTERS_BASELINE - s_small.size, 20,
+                    s_small.size + 6),
+              GTextAlignmentCenter, GColorBlackARGB8);
+  }
+}
+
+static void draw_month_line(GContext *ctx, const char *text, int baseline) {
+  draw_line(ctx, text, s_text.font,
+            GRect(0, baseline - s_text.size, SCREEN_SIZE, s_text.size + 6), GTextAlignmentCenter,
+            GColorBlackARGB8);
 }
 
 static void draw_line(GContext *ctx, const char *text, GFont font, GRect box,
