@@ -20,6 +20,12 @@ static void check_months(int32_t day, int32_t today, const char *name, int32_t s
   CHECK_INT(next_month_start(day), next);
 }
 
+static void check_day(int32_t day, int32_t today, const char *expected) {
+  char text[DAY_TEXT_SIZE];
+  format_day(day, today, text);
+  CHECK_STR(text, expected);
+}
+
 int main(void) {
   CHECK_INT(day_number(1970, 1, 1), 0);
   CHECK_INT(day_number(2026, 12, 18), 20805);
@@ -35,6 +41,12 @@ int main(void) {
   check_dates(day_number(2027, 1, 3), "2027-01-03", "SUN 3 JAN");
 
   CHECK_INT(weekday_letter(20805), 'F');
+
+  check_day(20805, 20805, "Today, 18 Dec");
+  check_day(20804, 20805, "Yesterday, 17 Dec");
+  check_day(20803, 20805, "Wed 16 Dec");
+  check_day(day_number(2026, 12, 6), 20805, "Sun 6 Dec");
+  check_day(day_number(2026, 12, 31), day_number(2027, 1, 1), "Yesterday, 31 Dec");
 
   // A month in another year than today's has its year.
   int32_t new_year = day_number(2027, 1, 1);

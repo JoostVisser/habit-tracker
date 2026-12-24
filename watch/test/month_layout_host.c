@@ -50,6 +50,19 @@ static void check_places(void) {
   check_marker(&moved[17], 148, 102, 14);
 }
 
+static void check_edit_frame(void) {
+  Month month = month_on(day_number(2026, 11, 30), day_number(2026, 11, 1));
+  CHECK(!month_edit_frame(&month, 0).shown);
+  month.edited = 29;
+  Marker frame = month_edit_frame(&month, 0);
+  CHECK(frame.shown);
+  CHECK_INT(frame.left, 42);
+  CHECK_INT(frame.left + EDIT_FRAME_WIDTH, 66);
+  CHECK_INT(frame.top, 191);
+  CHECK_INT(frame.top + EDIT_FRAME_HEIGHT, 213);
+  CHECK_INT(month_edit_frame(&month, -30).top, 161);
+}
+
 // 4, 5 and 6 weeks, with today, the largest, on every one of their days.
 static void check_inside_circle(void) {
   const int32_t firsts[] = {day_number(2027, 2, 1), day_number(2026, 12, 1),
@@ -64,6 +77,10 @@ static void check_inside_circle(void) {
         CHECK(day->shown);
         CHECK(in_circle(day->left, day->left + day->size, day->top, day->top + day->size,
                         EDGE_RADIUS));
+        month.edited = (int8_t)i;
+        Marker frame = month_edit_frame(&month, 0);
+        CHECK(in_circle(frame.left, frame.left + EDIT_FRAME_WIDTH, frame.top,
+                        frame.top + EDIT_FRAME_HEIGHT, EDGE_RADIUS));
         CHECK(day->top >= MONTH_DAYS_TOP && day->top + day->size <= MONTH_DAYS_BOTTOM);
       }
     }
@@ -203,6 +220,7 @@ static void check_months_slide(void) {
 
 int main(void) {
   check_places();
+  check_edit_frame();
   check_inside_circle();
   check_opening_ends();
   check_opening_in_new_month();

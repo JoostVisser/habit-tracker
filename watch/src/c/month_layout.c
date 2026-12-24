@@ -31,6 +31,13 @@ void month_days(Marker days[MONTH_DAYS_MAX], const Month *month, int offset) {
   }
 }
 
+Marker month_edit_frame(const Month *month, int offset) {
+  if (month->edited == NO_DAY) return (Marker){.shown = false};
+  Marker frame = day_marker(month, month->edited, offset, EDIT_FRAME_WIDTH);
+  frame.top += (EDIT_FRAME_WIDTH - EDIT_FRAME_HEIGHT) / 2;
+  return frame;
+}
+
 int month_offset(int32_t progress, bool earlier, bool arriving) {
   int moved = lerp(0, MONTHS_APART, progress);
   int offset = arriving ? moved - MONTHS_APART : moved;

@@ -282,8 +282,13 @@ opens it.
   takes the line's place for 3 s.
 - Up goes a month earlier, to the one with the habit's first day, and Down a month later, to
   today's. A black triangle at that edge shows that there is one.
-- At 04:00 the month stays on screen; on the 1st it becomes an earlier month. When the habit is
-  removed on the phone, the list comes back.
+- Select starts editing: a frame of 24 × 22 px surrounds one day, the month's name makes place for
+  that day ("Today, 18 Dec", "Yesterday, 17 Dec", "Wed 16 Dec") and the line below says "Edit days".
+  It starts on today, in an earlier month on that month's last day.
+- Any stored day can be edited, also one before the habit's first day, which then moves there.
+- At 04:00 the month and the edited day stay on screen; on the 1st the month becomes an earlier one.
+  A clock set back takes a later month or day along to today. When the habit is removed on the
+  phone, the list comes back.
 
 `month` works out what shows and `month_layout` where. A month is built when something changes, and
 its frames only read it.
@@ -315,9 +320,12 @@ its frames only read it.
   a row every 150 ms, and stop at the ends of the list.
 - Select steps today's level on the release. Held for 500 ms it opens the habit's month instead, and
   its release then does nothing.
-- In the month view Up and Down change the month. Held, they go on every 300 ms. Select does nothing
-  there.
-- Back undoes one thing: the month view, then the app. The app handles Back in the list too: once
+- In the month view Up and Down change the month. Held, they go on every 300 ms.
+- Select in the month view starts editing. Then Up and Down move to the day before or after, also
+  into another month and every 150 ms when held, and Select steps that day's level. These all act on
+  the press.
+- Back undoes one thing: editing, then the month view, then the app. Every level is saved at once, so
+  there is nothing to cancel. The app handles Back in the list too: once
   a window has handled it, the firmware's own Back doesn't return.
 - Select also buzzes, so the level can be felt: 60 ms for half, 180 ms for full. Clearing a habit, a
   level that isn't saved and Quiet Time give no buzz. The firmware ignores a buzz during another
@@ -371,8 +379,8 @@ are the backend's; `test/fixtures/streak_cases.json` is a copy, and `test/streak
 fails when the two differ.
 
 **The overview is the seam for the backend.** The list reads only an `Overview`, shaped like
-`GET /overview`; the month view is still built from the store. The standalone app builds it from the store; a version with a backend can fill it
-from the response instead.
+`GET /overview`. The standalone app builds it from the store; a version with a backend can fill it
+from the response instead. The month view reads the store itself.
 
 ### Storage
 
@@ -409,7 +417,8 @@ Changing the habit on the settings page keeps it. Removed and added again, it st
 the page was saved in between: emptied and filled in one save, the watch sees only a new name. The
 sample habits start six days before the first launch, with their first sample day.
 
-A level above 0 on an earlier day (the clock was set back) moves the start to that day. Known and
+A level above 0 on an earlier day (edited in the month view, or the clock was set back) moves the
+start to that day, and clearing that day again leaves it there. Known and
 accepted: it stays there, also once that level is 0 again, and a habit added while the clock is behind
 keeps a start that is too early.
 

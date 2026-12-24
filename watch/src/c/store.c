@@ -66,9 +66,9 @@ bool store_has(const Store *store, int slot) {
   return (store->mask >> slot) & 1;
 }
 
-bool habit_cycle_level(Habit *habit, int32_t today) {
-  int level = capped_level(habit_level(habit, today), habit->max_level);
-  return habit_set_level(habit, today, (level + 1) % (habit->max_level + 1));
+bool habit_cycle_level(Habit *habit, int32_t day) {
+  int level = capped_level(habit_level(habit, day), habit->max_level);
+  return habit_set_level(habit, day, (level + 1) % (habit->max_level + 1));
 }
 
 int capped_level(int level, int max_level) {

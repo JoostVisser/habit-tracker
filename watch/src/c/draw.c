@@ -68,6 +68,7 @@ static void cut_date_to_edge(GContext *ctx, int bottom);
 static void fill_round(GBitmap *fb, int top, int bottom, int radius, uint8_t color);
 static void draw_month_days(GBitmap *fb, const Month *month, const Marker days[MONTH_DAYS_MAX],
                             int max_level);
+static void draw_edit_frame(GBitmap *fb, const Marker *frame);
 static void draw_month_name(GContext *ctx, int row, int x, int baseline);
 static void draw_month_letters(GContext *ctx);
 static void draw_month_line(GContext *ctx, const char *text, int baseline);
@@ -345,8 +346,11 @@ void draw_month(GContext *ctx, int row, const Month *from, const Month *to, bool
   GBitmap *fb = graphics_capture_frame_buffer(ctx);
   if (!fb) return;
   fill_round(fb, 0, SCREEN_SIZE, SCREEN_SIZE, color);
-  month_days(days, to, sliding ? month_offset(progress, earlier, true) : 0);
+  int offset = sliding ? month_offset(progress, earlier, true) : 0;
+  month_days(days, to, offset);
   draw_month_days(fb, to, days, max_level);
+  Marker edited = month_edit_frame(to, offset);
+  if (edited.shown) draw_edit_frame(fb, &edited);
   if (sliding) {
     month_days(days, from, month_offset(progress, earlier, false));
     draw_month_days(fb, from, days, max_level);
@@ -404,6 +408,19 @@ static void draw_month_days(GBitmap *fb, const Month *month, const Marker days[M
     if (!days[i].shown) continue;
     int level = month->levels[i] == DAY_BEFORE ? max_level : month->levels[i]; // a speck is solid
     draw_marker(fb, &days[i], level, max_level, GColorBlackARGB8);
+  }
+}
+
+static void draw_edit_frame(GBitmap *fb, const Marker *frame) {
+  int right = frame->left + EDIT_FRAME_WIDTH;
+  for (int row = 0; row < EDIT_FRAME_HEIGHT; row++) {
+    int y = frame->top + row;
+    if (row < OUTLINE || row >= EDIT_FRAME_HEIGHT - OUTLINE) {
+      fill_edge_span(fb, y, frame->left, right, GColorBlackARGB8);
+    } else {
+      fill_edge_span(fb, y, frame->left, frame->left + OUTLINE, GColorBlackARGB8);
+      fill_edge_span(fb, y, right - OUTLINE, right, GColorBlackARGB8);
+    }
   }
 }
 

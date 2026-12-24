@@ -67,13 +67,16 @@ static void on_select(ClickRecognizerRef recognizer, void *context);
 static void on_select_held(ClickRecognizerRef recognizer, void *context);
 static void on_up_or_down(ClickRecognizerRef recognizer, void *context);
 static void on_back(ClickRecognizerRef recognizer, void *context);
+static bool is_editing(void);
 static void open_month(Stopwatch pressed);
 static void close_month(Stopwatch pressed);
+static void edit_month(void);
+static void stop_editing(void);
 static void move_month(int step, Stopwatch pressed);
 static void show_month(void);
 static const Habit *selected_habit(void);
 static void move_selection(int step, Stopwatch pressed);
-static void step_level(Stopwatch pressed);
+static void step_level(int32_t day, Stopwatch pressed);
 static void play_buzz(Buzz buzz);
 
 static void begin_tween(Motion motion, TweenKind kind, Stopwatch pressed);
@@ -191,11 +194,12 @@ static int32_t local_habit_day(void) {
   return habit_day(local->tm_year + 1900, local->tm_mon + 1, local->tm_mday, local->tm_hour);
 }
 
-// Set again when the month opens or closes, which also makes the firmware forget a button that is
-// still down. The buttons act on the press itself, and a held Up or Down goes on to the end. Only
-// Select in the list waits for its release: until then it can still become a hold.
+// Set again when the month opens or closes and when editing starts or stops, which also makes the
+// firmware forget a button that is still down. The buttons act on the press itself, and a held Up
+// or Down goes on to the end. Only Select in the list waits for its release: until then it can
+// still become a hold.
 static void configure_buttons(void *context) {
-  uint16_t repeat_ms = s_in_month ? HOLD_MONTH_MS : HOLD_STEP_MS;
+  uint16_t repeat_ms = s_in_month && !is_editing() ? HOLD_MONTH_MS : HOLD_STEP_MS;
   window_single_repeating_click_subscribe(BUTTON_ID_UP, repeat_ms, on_up_or_down);
   window_single_repeating_click_subscribe(BUTTON_ID_DOWN, repeat_ms, on_up_or_down);
   window_single_click_subscribe(BUTTON_ID_SELECT, on_select);
@@ -207,7 +211,11 @@ static void configure_buttons(void *context) {
 }
 
 static void on_select(ClickRecognizerRef recognizer, void *context) {
-  if (!s_in_month) step_level(start_now());
+  if (s_in_month && !is_editing()) {
+    edit_month();
+  } else {
+    step_level(is_editing() ? s_view.edited : s_today, start_now());
+  }
 }
 
 static void on_select_held(ClickRecognizerRef recognizer, void *context) {
@@ -224,13 +232,19 @@ static void on_up_or_down(ClickRecognizerRef recognizer, void *context) {
   }
 }
 
-// Undoes one thing: the month, then the app.
+// Undoes one thing: editing, then the month, then the app.
 static void on_back(ClickRecognizerRef recognizer, void *context) {
-  if (s_in_month) {
+  if (is_editing()) {
+    stop_editing();
+  } else if (s_in_month) {
     close_month(start_now());
   } else {
     window_stack_pop(true);
   }
+}
+
+static bool is_editing(void) {
+  return s_in_month && s_view.edited != NO_DAY;
 }
 
 static void open_month(Stopwatch pressed) {
@@ -252,12 +266,29 @@ static void close_month(Stopwatch pressed) {
   begin_tween(CLOSING, TWEEN_CLOSE, pressed);
 }
 
+static void edit_month(void) {
+  end_tween(true);
+  month_edit(&s_view, s_today);
+  show_month();
+  window_set_click_config_provider(s_window, configure_buttons);
+}
+
+static void stop_editing(void) {
+  end_tween(true);
+  s_view.edited = NO_DAY;
+  show_month();
+  window_set_click_config_provider(s_window, configure_buttons);
+}
+
+// While editing it moves a day, which only sometimes leads to another month.
 static void move_month(int step, Stopwatch pressed) {
+  int32_t first = s_view.first;
   if (!month_move(&s_view, selected_habit(), s_today, step)) return;
   end_tween(true);
   s_month_from = s_month;
   s_earlier = step < 0;
   show_month();
+  if (s_view.first == first) return;
   begin_tween(MONTH_CHANGE, TWEEN_MONTH, pressed);
 }
 
@@ -279,16 +310,16 @@ static void move_selection(int step, Stopwatch pressed) {
   begin_tween(MOVING, step > 0 ? TWEEN_DOWN : TWEEN_UP, pressed);
 }
 
-static void step_level(Stopwatch pressed) {
+static void step_level(int32_t day, Stopwatch pressed) {
   if (s_overview.count == 0) return;
   int slot = s_overview.habits[s_selected].id;
-  if (!habit_cycle_level(&s_store.habits[slot], s_today)) return;
+  Habit *habit = &s_store.habits[slot];
+  if (!habit_cycle_level(habit, day)) return;
   end_tween(true);
   check_saved(persist_save(&s_store, (uint16_t)(1u << slot)));
   rebuild();
   begin_tween(LEVEL_CHANGE, TWEEN_SELECT, pressed);
-  const OverviewHabit *habit = &s_overview.habits[s_selected];
-  play_buzz(buzz_for_level(habit->level, habit->max_level, s_stored));
+  play_buzz(buzz_for_level(habit_level(habit, day), habit->max_level, s_stored));
 }
 
 // Tells the new level without looking. The firmware ignores a buzz during another one, so the

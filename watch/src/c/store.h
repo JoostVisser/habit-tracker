@@ -70,8 +70,8 @@ int habit_level(const Habit *habit, int32_t day);
 // A day after the anchor moves the window there; a level above 0 before the start moves the start
 // there. False, changing nothing, when the day is before the window.
 bool habit_set_level(Habit *habit, int32_t day, int level);
-// Steps today's level: 0, 1 ... max level, 0. False when today is before the window.
-bool habit_cycle_level(Habit *habit, int32_t today);
+// Steps a day's level: 0, 1 ... max level, 0. False when the day is before the window.
+bool habit_cycle_level(Habit *habit, int32_t day);
 
 void encode_meta(uint8_t header, uint8_t out[META_BYTES]);
 // HEADER_DOTS for what can't be read.
