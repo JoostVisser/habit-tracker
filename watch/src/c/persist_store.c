@@ -31,6 +31,7 @@ static bool save_slot(const Store *store, int slot);
 static bool free_to_write(int slot);
 static bool remove_slot(int slot);
 static bool archive_leaving_days(const Habit *next, int slot);
+static bool no_block(int slot, uint32_t key);
 static uint32_t archive_key(int slot, int32_t block);
 static bool delete_key(uint32_t key);
 static bool write_meta(const Store *store);
@@ -197,9 +198,17 @@ ArchiveRead persist_read_archive(int slot, int32_t block, uint8_t days[DAYS_BYTE
   int size = persist_read_data(key, bytes, sizeof(bytes));
   if (decode_archive(days, bytes, size)) return ARCHIVE_FOUND;
   memset(days, 0, DAYS_BYTES);
-  if (size == E_DOES_NOT_EXIST && !persist_exists(key)) return ARCHIVE_NONE;
+  if (size == E_DOES_NOT_EXIST && no_block(slot, key)) return ARCHIVE_NONE;
   APP_LOG(APP_LOG_LEVEL_ERROR, "HZ1 error store key=%d code=%d", (int)key, size);
   return ARCHIVE_FAILED;
+}
+
+// A lookup that fails says "not found" too. So the habit's own record, which is there, has to be found
+// as well, and between the two looks for the block: lookups that fail in a row can't hide the block
+// both times without hiding that record. A habit without a record (not saved yet, or just removed)
+// never gets here: its window can't move before it is stored, so no days have left it.
+static bool no_block(int slot, uint32_t key) {
+  return persist_exists(KEY_HABIT + (uint32_t)slot) && !persist_exists(key);
 }
 
 static uint32_t archive_key(int slot, int32_t block) {

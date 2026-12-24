@@ -441,13 +441,15 @@ the firmware's source allows an app.
   saves are one write and read nothing. A block in which nothing was done has no record.
 - A window moves only from a record that is stored: while a habit's last change isn't saved, a level
   for a later day first tries that again, and otherwise changes nothing and says "Not saved".
-- A block with another version or size, or one that can't be read, is never written over. Known: a
-  habit whose leaving days belong in such a block can't be saved for a later day any more, however
-  long it takes, until the block can be read again or the habit is removed. "Not saved" shows, new
-  levels are gone at the next start, and its stored days stay. Other habits are still saved.
+- A block with another version or size, or one that can't be read, is not written over; a block that
+  isn't found is looked for again first (see "Not found" below). Known: a habit whose leaving days
+  belong in an unreadable block can't be saved for a later day any more, however long it takes, until
+  the block can be read again or the habit is removed. "Not saved" shows, new levels are gone at the
+  next start, and its stored days stay. Other habits are still saved.
 - Within the window the habit's record counts, never the archive; before the start day nothing does.
-  So a block that an older build left behind, which didn't know the archive, doesn't show, unless it
-  has days after the new habit's start (set while the clock was ahead) that this habit skipped.
+  So a block that was left behind, by an older build that didn't know the archive or by a removal
+  that didn't find it, doesn't show, unless it has days after the new habit's start (set while the
+  clock was ahead) that this habit skipped.
 - Archived levels can't change. The streaks don't need them (`carry` and `longest_before`).
 - Removing a habit deletes its blocks first and then its record, which is what tells the blocks: cut
   off halfway, the habit is there without its oldest days until the phone sends the removal again.
@@ -477,6 +479,11 @@ clamped, and a start day after the anchor reads as the anchor.
 
 - Until a first write to a slot where the start found no record goes well, the app looks again. If one turns
   up, it stays, the save counts as failed, and the next start finds the habit.
+- An archive block counts as not there only when two looks don't find it and a look in between does
+  find the habit's own record. Otherwise the save fails and is tried again, and the month view says
+  "Days can't be read". A habit without a record, new or just removed, has no days that left its
+  window, so no block is looked up for it. Known: when only the block's own two looks fail and the
+  one for the habit doesn't, a new block replaces up to 367 archived days.
 - When meta isn't found, the app also reads it. Unless that says "does not exist" too, the notice
   says "Storage can't be read". That run saves nothing and shows no sample habits; the next start
   tries again.

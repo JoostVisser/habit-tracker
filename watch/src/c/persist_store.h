@@ -28,7 +28,8 @@ bool persist_save_meta(const Store *store);
 // Tries again what this slot's last save couldn't write. While it is false the habit's window may
 // not move: levels that would leave it aren't stored yet, and the archive takes only stored ones.
 bool persist_settle(const Store *store, int slot);
-// Reads storage every time. ARCHIVE_NONE only when both the lookup and the read say so.
+// Reads storage every time. ARCHIVE_NONE only when two looks find no block and the habit's record is
+// found: without that record it is ARCHIVE_FAILED.
 ArchiveRead persist_read_archive(int slot, int32_t block, uint8_t days[DAYS_BYTES]);
 // What meta and the habits take; the archive doesn't count.
 int persist_bytes(const Store *store);

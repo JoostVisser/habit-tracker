@@ -12,6 +12,7 @@
 #define BLOCKS (LAST_BLOCK + 1)
 #define KEYS (64 + SLOTS * BLOCKS) // the keys below 64, then the archive's
 #define NO_LIMIT -1
+#define EVERY_KEY -2
 
 // The storage: a key holds a value when its size isn't 0.
 static struct {
@@ -20,7 +21,7 @@ static struct {
 } s_keys[KEYS];
 static int s_failing_write = -1; // a key, or -1
 static int s_failing_read = -1;
-static int s_missed = -1;     // a key whose lookup fails: it looks as if nothing is there
+static int s_missed = -1; // a key whose lookup fails, or EVERY_KEY: it looks as if nothing is there
 static int s_misses = NO_LIMIT; // that many times
 static bool s_unopened; // no lookup or read works, as when the storage file can't be opened
 static int s_writes;                // writes and deletes that were done
@@ -113,7 +114,7 @@ static int place(uint32_t key) {
 }
 
 static bool missed(uint32_t key) {
-  if ((int)key != s_missed || s_misses == 0) return false;
+  if (((int)key != s_missed && s_missed != EVERY_KEY) || s_misses == 0) return false;
   if (s_misses > 0) s_misses--;
   return true;
 }
@@ -972,19 +973,24 @@ static void check_archive_unreadable(void) {
   }
 }
 
-// A lookup that fails once doesn't make a new block over the one that is there.
+// Lookups that fail don't make a new block over the one that is there: one that fails for this block
+// only, or any number in a row, for all keys.
 static void check_archive_missed(void) {
-  static Store store;
-  add_read_with_archive(&store);
-  static uint8_t before[sizeof(s_keys)];
-  memcpy(before, s_keys, sizeof(s_keys));
-  s_missed = 20056;
-  s_misses = 1;
-  CHECK(!press(&store, 0, TODAY + 366));
-  CHECK_INT(s_misses, 0);
-  CHECK(same_keys(before, 0, KEYS - 1));
-  CHECK(persist_save(&store, 0));
-  check_levels(&store, TODAY, TODAY + 366, 1);
+  for (int misses = 0; misses <= 4; misses++) {
+    static Store store;
+    add_read_with_archive(&store);
+    static uint8_t before[sizeof(s_keys)];
+    memcpy(before, s_keys, sizeof(s_keys));
+    s_missed = misses == 0 ? 20056 : EVERY_KEY;
+    s_misses = misses == 0 ? 1 : misses;
+    CHECK(!press(&store, 0, TODAY + 366));
+    CHECK(same_keys(before, 0, KEYS - 1));
+    uint8_t days[DAYS_BYTES];
+    if (misses == 4) CHECK_INT(persist_read_archive(0, 56, days), ARCHIVE_FAILED); // the month view
+    s_missed = -1;
+    CHECK(persist_save(&store, 0));
+    check_levels(&store, TODAY, TODAY + 366, 1);
+  }
 }
 
 static int archive_records(int slot) {
@@ -1025,6 +1031,13 @@ static void check_remove_with_archive(void) {
   CHECK(!persist_exists(40));
   CHECK_INT(persist_load(&store, TODAY + 599), LOADED);
   CHECK_INT(store.mask, 0);
+
+  // With only one day over a year old, in the block that the habit's last day is in too.
+  add_read(&store, 56 * 368);
+  press_daily(&store, 56 * 368, 56 * 368 + 365);
+  CHECK(persist_exists(20056));
+  CHECK(rename_slot(&store, 0, "", 56 * 368 + 365));
+  CHECK_INT(archive_records(0), 0);
 }
 
 // The archive stays, and so does the habit's record, whatever is added in its place meanwhile.
