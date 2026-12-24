@@ -319,9 +319,13 @@ the day it was added). Days after the anchor read 0.
 
 **The start day is the day the habit was added.** Nothing uses it yet: a look back over old days
 needs it to tell "not done" from "didn't have this habit yet", and it can't be worked out later.
-Changing the habit on the settings page keeps it; removed and added again, it starts on the new day.
-A level above 0 on an earlier day (the clock was set back) moves the start to that day. The sample
-habits start six days before the first launch, with their first sample day.
+Changing the habit on the settings page keeps it. Removed and added again, it starts on the new day, if
+the page was saved in between: emptied and filled in one save, the watch sees only a new name. The
+sample habits start six days before the first launch, with their first sample day.
+
+A level above 0 on an earlier day (the clock was set back) moves the start to that day. Known and
+accepted: it stays there, also once that level is 0 again, and a habit added while the clock is behind
+keeps a start that is too early.
 
 **What can't be read is never overwritten.** A habit's record with another version, an impossible
 size or a failed read is left out, and at the start a notice says "1 habit can't be read". The record
