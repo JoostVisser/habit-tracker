@@ -1,0 +1,40 @@
+// Where the month view's parts go, and how a row of the list grows into it. Pure: positions only,
+// in screen pixels; draw.c draws them.
+#pragma once
+#include "layout.h"
+#include "month.h"
+
+#define MONTH_NAME_BASELINE 41
+#define MONTH_NAME_WIDTH 146 // what the circle leaves at its height
+#define MONTH_TITLE_BASELINE 61
+#define MONTH_LETTERS_BASELINE 81
+#define MONTH_SUMMARY_BASELINE 232
+// While months slide, their days show only between these lines.
+#define MONTH_DAYS_TOP 85
+#define MONTH_DAYS_BOTTOM 217
+
+// A row on its way to the whole screen, over the list at rest.
+typedef struct {
+  // The habit's colour fills the pixel rows from top to bottom, inside a circle of `radius`.
+  int16_t top;
+  int16_t bottom;
+  int16_t radius;
+  int16_t name_x;
+  int16_t name_baseline;
+  Marker week[WEEK_DAYS];      // the row's days, today last
+  Marker days[MONTH_DAYS_MAX]; // the month's other days
+  // The texts, each from when it is clear of the name and inside the colour.
+  bool title;
+  bool letters;
+  bool summary;
+} OpeningFrame;
+
+// The month's days, each `offset` px below its place. A day after today isn't shown.
+void month_days(Marker days[MONTH_DAYS_MAX], const Month *month, int offset);
+// How far below their place the days of a month are while it slides away for another one, or
+// arrives. To an earlier month they move down.
+int month_offset(int32_t progress, bool earlier, bool arriving);
+// The frame at `progress` from the selected `row` at rest to today's month. `name_width` is the
+// name's, at most MONTH_NAME_WIDTH.
+void opening_frame(OpeningFrame *frame, const RowFrame *row, const Month *month, int name_width,
+                   int32_t progress);

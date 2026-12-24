@@ -29,7 +29,7 @@ typedef struct {
   uint32_t heap_low;
 } Tween;
 
-static const char *const KINDS[] = {"down", "up", "select"};
+static const char *const KINDS[] = {"down", "up", "select", "open", "close", "month"};
 
 // Two queues, printed from their heads: a tween's frames are the next `frames - lost` ones.
 static FrameTime s_frames[FRAMES_MAX];

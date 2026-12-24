@@ -25,6 +25,9 @@
 #define TRIANGLE_DOWN_Y 251 // its point
 #define PROGRESS_ONE 1024
 #define NO_ROW (-1)
+// The days' diameters. Even, so that a ring's inside splits exactly in half.
+#define DOT_PAST 10
+#define DOT_TODAY 14
 
 // A selection's layout at rest. Rows and a date that are scrolled off sit wholly outside
 // the circle, or above `rows_from`, so a tween slides them behind that edge instead of dropping
@@ -107,3 +110,4 @@ int half_width(int y, int radius);
 bool clip_to_edge(int y, int *left, int *right);
 // Centre x of day k's slot in the week strip, times two.
 int strip_center_x2(int k);
+int32_t lerp(int32_t from, int32_t to, int32_t progress);

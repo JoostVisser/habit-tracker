@@ -1,0 +1,213 @@
+#include "check.h"
+#include "month_layout.h"
+
+#define TODAY 20805 // Friday 2026-12-18
+#define SCREEN_RADIUS (SCREEN_SIZE / 2)
+// How far a text's letters reach from its baseline.
+#define ABOVE 11
+#define BELOW 4
+
+static bool in_circle(int left, int right, int top, int bottom, int radius) {
+  int x = CENTER - left > right - CENTER ? CENTER - left : right - CENTER;
+  int y = CENTER - top > bottom - CENTER ? CENTER - top : bottom - CENTER;
+  return x * x + y * y <= radius * radius;
+}
+
+static bool text_in_circle(int width, int baseline, int radius) {
+  return in_circle(CENTER - width / 2, CENTER + (width + 1) / 2, baseline - ABOVE,
+                   baseline + BELOW, radius);
+}
+
+static void check_marker(const Marker *marker, int left, int top, int size) {
+  CHECK(marker->shown);
+  CHECK_INT(marker->left, left);
+  CHECK_INT(marker->top, top);
+  CHECK_INT(marker->size, size);
+}
+
+// Today's month of a habit with a level on every day since `start`.
+static Month month_on(int32_t today, int32_t start) {
+  Habit habit = {.max_level = 1, .anchor = start, .start = start};
+  for (int32_t day = start; day <= today; day++) habit_set_level(&habit, day, 1);
+  MonthView view = month_view(today);
+  Month month;
+  month_build(&month, &habit, &view, today);
+  return month;
+}
+
+static void check_places(void) {
+  Marker days[MONTH_DAYS_MAX];
+  Month month = month_on(TODAY, TODAY - 6);
+  month_days(days, &month, 0);
+  check_marker(&days[17], 148, 132, 14);
+  check_marker(&days[11], 175, 113, 10);
+  check_marker(&days[10], 153, 116, 4); // the 11th, before the start
+  CHECK(!days[18].shown);
+  CHECK(!days[30].shown);
+
+  Marker moved[MONTH_DAYS_MAX];
+  month_days(moved, &month, -30);
+  check_marker(&moved[17], 148, 102, 14);
+}
+
+// 4, 5 and 6 weeks, with today, the largest, on every one of their days.
+static void check_inside_circle(void) {
+  const int32_t firsts[] = {day_number(2027, 2, 1), day_number(2026, 12, 1),
+                            day_number(2026, 11, 1), day_number(2026, 8, 1)};
+  for (int m = 0; m < 4; m++) {
+    for (int32_t today = firsts[m]; today < next_month_start(firsts[m]); today++) {
+      Marker days[MONTH_DAYS_MAX];
+      Month month = month_on(today, firsts[m]);
+      month_days(days, &month, 0);
+      for (int i = 0; i <= month.today; i++) {
+        const Marker *day = &days[i];
+        CHECK(day->shown);
+        CHECK(in_circle(day->left, day->left + day->size, day->top, day->top + day->size,
+                        EDGE_RADIUS));
+        CHECK(day->top >= MONTH_DAYS_TOP && day->top + day->size <= MONTH_DAYS_BOTTOM);
+      }
+    }
+  }
+  CHECK(text_in_circle(MONTH_NAME_WIDTH, MONTH_NAME_BASELINE, SCREEN_RADIUS));
+  CHECK(text_in_circle(145, MONTH_TITLE_BASELINE, SCREEN_RADIUS));
+  CHECK(text_in_circle(166, MONTH_LETTERS_BASELINE, SCREEN_RADIUS));
+  CHECK(text_in_circle(145, MONTH_SUMMARY_BASELINE, SCREEN_RADIUS)); // "Streak 365, best 1365"
+}
+
+// The list at rest with `selected` of `count` habits.
+static RowFrame selected_row(int count, int selected, Header header) {
+  static Frame list;
+  Layout layout = layout_at_rest(count, selected, header);
+  layout_frame(&list, &layout, &layout, PROGRESS_ONE, header);
+  return list.rows[selected];
+}
+
+static void check_opening_ends(void) {
+  RowFrame row = selected_row(6, 0, HEADER_DOTS);
+  Month month = month_on(TODAY, TODAY - 40);
+  Marker days[MONTH_DAYS_MAX];
+  month_days(days, &month, 0);
+
+  OpeningFrame f;
+  opening_frame(&f, &row, &month, 40, 0);
+  CHECK_INT(f.top, row.top);
+  CHECK_INT(f.bottom, row.bottom);
+  CHECK_INT(f.name_x, row.name_x);
+  CHECK_INT(f.name_baseline, row.name_baseline);
+  for (int k = 0; k < WEEK_DAYS; k++) {
+    const Marker *from = &row.markers[k];
+    check_marker(&f.week[k], from->left, from->top, from->size);
+  }
+  for (int i = 0; i < MONTH_DAYS_MAX; i++) CHECK(!f.days[i].shown);
+  CHECK(!f.title && !f.letters && !f.summary);
+
+  opening_frame(&f, &row, &month, 40, PROGRESS_ONE);
+  CHECK(f.top <= 0 && f.bottom >= SCREEN_SIZE && f.radius >= SCREEN_RADIUS);
+  CHECK_INT(f.name_x, 110);
+  CHECK_INT(f.name_baseline, MONTH_NAME_BASELINE);
+  for (int i = 0; i <= month.today; i++) {
+    int k = i - (month.today - 6);
+    check_marker(k >= 0 ? &f.week[k] : &f.days[i], days[i].left, days[i].top, days[i].size);
+  }
+  CHECK(f.title && f.letters && f.summary);
+}
+
+// Friday and Saturday have a place in January; the five days before them don't.
+static void check_opening_in_new_month(void) {
+  RowFrame row = selected_row(6, 0, HEADER_DOTS);
+  int32_t today = day_number(2027, 1, 2);
+  Month month = month_on(today, today - 40);
+  OpeningFrame f;
+  opening_frame(&f, &row, &month, 40, 511);
+  for (int k = 0; k < 5; k++) check_marker(&f.week[k], row.markers[k].left, row.markers[k].top, 10);
+  opening_frame(&f, &row, &month, 40, 512);
+  for (int k = 0; k < 5; k++) CHECK(!f.week[k].shown);
+  CHECK(f.week[5].shown);
+  opening_frame(&f, &row, &month, 40, PROGRESS_ONE);
+  check_marker(&f.week[6], 173, 90, 14);
+}
+
+// A day before the start is a ring in the row and a speck in the month.
+static void check_opening_of_new_habit(void) {
+  RowFrame row = selected_row(6, 0, HEADER_DOTS);
+  Month month = month_on(TODAY, TODAY);
+  OpeningFrame f;
+  opening_frame(&f, &row, &month, 40, 0);
+  CHECK_INT(f.week[5].size, 10);
+  opening_frame(&f, &row, &month, 40, PROGRESS_ONE);
+  CHECK_INT(f.week[5].size, 4);
+  CHECK_INT(f.week[6].size, 14);
+}
+
+static bool in_color(const OpeningFrame *f, int left, int right, int top, int bottom) {
+  return top >= f->top && bottom <= f->bottom && in_circle(left, right, top, bottom, f->radius);
+}
+
+static bool text_in_color(const OpeningFrame *f, int width, int baseline) {
+  return in_color(f, CENTER - width / 2, CENTER + (width + 1) / 2, baseline - ABOVE,
+                  baseline + BELOW);
+}
+
+static void check_opening_marker(const OpeningFrame *f, const Marker *marker) {
+  if (!marker->shown) return;
+  CHECK_INT(marker->size % 2, 0);
+  CHECK(marker->size >= 4 && marker->size <= 14);
+  CHECK(in_color(f, marker->left, marker->left + marker->size, marker->top,
+                 marker->top + marker->size));
+}
+
+static void check_opening_frame(const OpeningFrame *f) {
+  for (int k = 0; k < WEEK_DAYS; k++) check_opening_marker(f, &f->week[k]);
+  for (int i = 0; i < MONTH_DAYS_MAX; i++) check_opening_marker(f, &f->days[i]);
+  CHECK(in_color(f, f->name_x, f->name_x + MONTH_NAME_WIDTH, f->name_baseline - ABOVE,
+                 f->name_baseline + BELOW));
+  int name_bottom = f->name_baseline + BELOW;
+  if (f->title) CHECK(name_bottom <= MONTH_TITLE_BASELINE - ABOVE);
+  if (f->letters) CHECK(name_bottom <= MONTH_LETTERS_BASELINE - ABOVE);
+  if (f->title) CHECK(text_in_color(f, 145, MONTH_TITLE_BASELINE));
+  if (f->letters) CHECK(text_in_color(f, 166, MONTH_LETTERS_BASELINE));
+  if (f->summary) CHECK(text_in_color(f, 145, MONTH_SUMMARY_BASELINE));
+}
+
+static void check_every_opening(void) {
+  const int32_t todays[] = {TODAY, day_number(2027, 1, 2), day_number(2026, 11, 30),
+                            day_number(2026, 8, 31), day_number(2027, 2, 28)};
+  for (int t = 0; t < 5; t++) {
+    Month month = month_on(todays[t], todays[t] - 20);
+    for (int count = 1; count <= SLOTS; count++) {
+      for (int selected = 0; selected < count; selected++) {
+        for (int header = 0; header < HEADER_VALUES; header++) {
+          RowFrame row = selected_row(count, selected, (Header)header);
+          for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
+            OpeningFrame f;
+            opening_frame(&f, &row, &month, MONTH_NAME_WIDTH, progress);
+            check_opening_frame(&f);
+          }
+        }
+      }
+    }
+  }
+}
+
+static void check_months_slide(void) {
+  // Halfway from November to October, and back.
+  CHECK_INT(month_offset(512, true, false), 73);
+  CHECK_INT(month_offset(512, true, true), -72);
+  CHECK_INT(month_offset(512, false, false), -73);
+  CHECK_INT(month_offset(512, false, true), 72);
+  CHECK_INT(month_offset(0, true, false), 0);
+  CHECK_INT(month_offset(PROGRESS_ONE, true, true), 0);
+  // Whoever leaves is out of sight in the end.
+  CHECK(month_offset(PROGRESS_ONE, true, false) >= MONTH_DAYS_BOTTOM - MONTH_DAYS_TOP);
+}
+
+int main(void) {
+  check_places();
+  check_inside_circle();
+  check_opening_ends();
+  check_opening_in_new_month();
+  check_opening_of_new_habit();
+  check_every_opening();
+  check_months_slide();
+  return checks_done("month_layout");
+}

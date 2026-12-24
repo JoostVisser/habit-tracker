@@ -1,5 +1,5 @@
-// The app: one window with the list, its buttons, and the wiring between the store, the
-// screen, the settings message and the clock.
+// The app: one window with the list and a habit's month, its buttons, and the wiring between the
+// store, the screen, the settings message and the clock.
 #include <pebble.h>
 
 #include "draw.h"
@@ -14,8 +14,12 @@
 #ifndef TWEEN_MS // a build can slow the tween down to look at its frames
 #define TWEEN_MS 250
 #endif
+#define OPEN_MS (TWEEN_MS * 32 / 25) // from a row to its month, and back
 #define FRAME_MS 33
-#define HOLD_STEP_MS 150 // a held button; the firmware waits 400 ms before the first repeat
+#define HOLD_OPEN_MS 500 // Select held, before the month opens
+// Between the steps of a held Up or Down; the firmware waits 400 ms before the first one.
+#define HOLD_STEP_MS 150
+#define HOLD_MONTH_MS 300
 #define NOTICE_MS 3000
 // The buzz after Select. Both lengths were felt on a real Round 2.
 #define BUZZ_HALF_MS 60
@@ -24,7 +28,7 @@
 #define OUTBOX_BYTES 64  // nothing is sent
 
 static Window *s_window;
-static Layer *s_list;
+static Layer *s_screen;
 
 static Store s_store;
 static Overview s_overview;
@@ -35,7 +39,13 @@ static int s_selected;
 static Layout s_from; // equal to s_to unless a tween runs
 static Layout s_to;
 
-typedef enum { STILL, MOVING, LEVEL_CHANGE } Motion;
+static bool s_in_month; // the selected habit's month covers the list
+static MonthView s_view;
+static Month s_month;
+static Month s_month_from; // the one that slides away for it
+static bool s_earlier;     // it slides to an earlier month
+
+typedef enum { STILL, MOVING, LEVEL_CHANGE, OPENING, CLOSING, MONTH_CHANGE } Motion;
 static Motion s_motion;
 static Stopwatch s_since_press; // of the running tween's button
 static AppTimer *s_frame_timer;
@@ -53,14 +63,23 @@ static void show_unreadable(void);
 static int32_t local_habit_day(void);
 
 static void configure_buttons(void *context);
-static void on_button(ClickRecognizerRef recognizer, void *context);
+static void on_select(ClickRecognizerRef recognizer, void *context);
+static void on_select_held(ClickRecognizerRef recognizer, void *context);
+static void on_up_or_down(ClickRecognizerRef recognizer, void *context);
+static void on_back(ClickRecognizerRef recognizer, void *context);
+static void open_month(Stopwatch pressed);
+static void close_month(Stopwatch pressed);
+static void move_month(int step, Stopwatch pressed);
+static void show_month(void);
+static const Habit *selected_habit(void);
 static void move_selection(int step, Stopwatch pressed);
 static void step_level(Stopwatch pressed);
 static void play_buzz(Buzz buzz);
 
 static void begin_tween(Motion motion, TweenKind kind, Stopwatch pressed);
 static void end_tween(bool cut);
-static void draw_list(Layer *layer, GContext *ctx);
+static void draw_screen(Layer *layer, GContext *ctx);
+static void draw_view(GContext *ctx, int32_t progress);
 static void next_frame(void *data);
 static Stopwatch start_now(void);
 static uint32_t since_press(void);
@@ -92,9 +111,9 @@ static void init(void) {
   window_set_background_color(s_window, GColorBlack);
   window_set_click_config_provider(s_window, configure_buttons);
   Layer *root = window_get_root_layer(s_window);
-  s_list = layer_create(layer_get_bounds(root));
-  layer_set_update_proc(s_list, draw_list);
-  layer_add_child(root, s_list);
+  s_screen = layer_create(layer_get_bounds(root));
+  layer_set_update_proc(s_screen, draw_screen);
+  layer_add_child(root, s_screen);
   rebuild();
   window_stack_push(s_window, true);
 
@@ -110,7 +129,7 @@ static void init(void) {
 static void deinit(void) {
   update_glance();
   tick_timer_service_unsubscribe();
-  layer_destroy(s_list);
+  layer_destroy(s_screen);
   window_destroy(s_window);
   draw_deinit();
 }
@@ -172,22 +191,83 @@ static int32_t local_habit_day(void) {
   return habit_day(local->tm_year + 1900, local->tm_mon + 1, local->tm_mday, local->tm_hour);
 }
 
-// The buttons act on the press itself: a long click on one would delay it to the release. Holding
-// Up or Down keeps scrolling, until the end of the list.
+// Set again when the month opens or closes, which also makes the firmware forget a button that is
+// still down. The buttons act on the press itself, and a held Up or Down goes on to the end. Only
+// Select in the list waits for its release: until then it can still become a hold.
 static void configure_buttons(void *context) {
-  window_single_repeating_click_subscribe(BUTTON_ID_UP, HOLD_STEP_MS, on_button);
-  window_single_repeating_click_subscribe(BUTTON_ID_DOWN, HOLD_STEP_MS, on_button);
-  window_single_click_subscribe(BUTTON_ID_SELECT, on_button);
+  uint16_t repeat_ms = s_in_month ? HOLD_MONTH_MS : HOLD_STEP_MS;
+  window_single_repeating_click_subscribe(BUTTON_ID_UP, repeat_ms, on_up_or_down);
+  window_single_repeating_click_subscribe(BUTTON_ID_DOWN, repeat_ms, on_up_or_down);
+  window_single_click_subscribe(BUTTON_ID_SELECT, on_select);
+  if (!s_in_month) {
+    window_long_click_subscribe(BUTTON_ID_SELECT, HOLD_OPEN_MS, on_select_held, NULL);
+  }
+  // In the list too: a window that has handled Back once never gets the firmware's own back.
+  window_single_click_subscribe(BUTTON_ID_BACK, on_back);
 }
 
-static void on_button(ClickRecognizerRef recognizer, void *context) {
+static void on_select(ClickRecognizerRef recognizer, void *context) {
+  if (!s_in_month) step_level(start_now());
+}
+
+static void on_select_held(ClickRecognizerRef recognizer, void *context) {
+  if (s_overview.count > 0) open_month(start_now());
+}
+
+static void on_up_or_down(ClickRecognizerRef recognizer, void *context) {
   Stopwatch pressed = start_now();
-  ButtonId button = click_recognizer_get_button_id(recognizer);
-  if (button == BUTTON_ID_SELECT) {
-    step_level(pressed);
+  int step = click_recognizer_get_button_id(recognizer) == BUTTON_ID_DOWN ? 1 : -1;
+  if (s_in_month) {
+    move_month(step, pressed);
   } else {
-    move_selection(button == BUTTON_ID_DOWN ? 1 : -1, pressed);
+    move_selection(step, pressed);
   }
+}
+
+// Undoes one thing: the month, then the app.
+static void on_back(ClickRecognizerRef recognizer, void *context) {
+  if (s_in_month) {
+    close_month(start_now());
+  } else {
+    window_stack_pop(true);
+  }
+}
+
+static void open_month(Stopwatch pressed) {
+  end_tween(true);
+  s_in_month = true;
+  s_view = month_view(s_today);
+  show_month();
+  window_set_click_config_provider(s_window, configure_buttons);
+  begin_tween(OPENING, TWEEN_OPEN, pressed);
+}
+
+// Always from today's month, the one that has the row's days.
+static void close_month(Stopwatch pressed) {
+  end_tween(true);
+  s_view = month_view(s_today);
+  show_month();
+  s_in_month = false;
+  window_set_click_config_provider(s_window, configure_buttons);
+  begin_tween(CLOSING, TWEEN_CLOSE, pressed);
+}
+
+static void move_month(int step, Stopwatch pressed) {
+  if (!month_move(&s_view, selected_habit(), s_today, step)) return;
+  end_tween(true);
+  s_month_from = s_month;
+  s_earlier = step < 0;
+  show_month();
+  begin_tween(MONTH_CHANGE, TWEEN_MONTH, pressed);
+}
+
+static void show_month(void) {
+  month_build(&s_month, selected_habit(), &s_view, s_today);
+  layer_mark_dirty(s_screen);
+}
+
+static const Habit *selected_habit(void) {
+  return &s_store.habits[s_overview.habits[s_selected].id];
 }
 
 static void move_selection(int step, Stopwatch pressed) {
@@ -227,7 +307,7 @@ static void begin_tween(Motion motion, TweenKind kind, Stopwatch pressed) {
   s_motion = motion;
   s_since_press = pressed;
   hz_tween_begin(kind);
-  layer_mark_dirty(s_list);
+  layer_mark_dirty(s_screen);
 }
 
 // The next tween starts from where this one would have ended.
@@ -240,22 +320,35 @@ static void end_tween(bool cut) {
   hz_tween_end(cut);
 }
 
-static void draw_list(Layer *layer, GContext *ctx) {
-  static Frame frame;
+static void draw_screen(Layer *layer, GContext *ctx) {
   uint32_t start = since_press();
-  int32_t elapsed = s_motion == MOVING ? (int32_t)start : TWEEN_MS;
-  int32_t progress = ease_in_out(elapsed, TWEEN_MS);
-  layout_frame(&frame, &s_from, &s_to, progress, s_store.header);
-  draw_frame(ctx, &frame, s_notice);
+  bool moves = s_motion != STILL && s_motion != LEVEL_CHANGE;
+  int32_t duration = s_motion == OPENING || s_motion == CLOSING ? OPEN_MS : TWEEN_MS;
+  int32_t elapsed = moves ? (int32_t)start : duration;
+  draw_view(ctx, ease_in_out(elapsed, duration));
   uint32_t drawn = since_press() - start;
 
   if (s_motion == STILL) return;
   hz_frame(start, drawn);
-  if (elapsed >= TWEEN_MS) {
+  if (elapsed >= duration) {
     end_tween(false);
   } else if (!s_frame_timer) {
     // Counted from this frame's start; a slow frame is followed at once.
     s_frame_timer = app_timer_register(drawn + 1 < FRAME_MS ? FRAME_MS - drawn : 1, next_frame, NULL);
+  }
+}
+
+static void draw_view(GContext *ctx, int32_t progress) {
+  static Frame frame;
+  if (progress < PROGRESS_ONE && (s_motion == OPENING || s_motion == CLOSING)) {
+    layout_frame(&frame, &s_to, &s_to, PROGRESS_ONE, s_store.header);
+    int32_t opened = s_motion == OPENING ? progress : PROGRESS_ONE - progress;
+    draw_opening(ctx, &frame, s_selected, &s_month, opened, s_notice);
+  } else if (s_in_month) {
+    draw_month(ctx, s_selected, &s_month_from, &s_month, s_earlier, progress, s_notice);
+  } else {
+    layout_frame(&frame, &s_from, &s_to, progress, s_store.header);
+    draw_frame(ctx, &frame, s_notice);
   }
 }
 
@@ -275,17 +368,17 @@ static uint32_t since_press(void) {
 
 static void next_frame(void *data) {
   s_frame_timer = NULL;
-  layer_mark_dirty(s_list);
+  layer_mark_dirty(s_screen);
 }
 
 static void show_at_rest(void) {
   s_to = layout_at_rest(s_overview.count, s_selected, s_store.header);
   s_from = s_to;
-  layer_mark_dirty(s_list);
+  layer_mark_dirty(s_screen);
 }
 
-// After every change to the store or the day. The selection stays on its habit, or moves to the
-// one after it when that habit is gone.
+// After every change to the store or the day, with no tween running. The selection stays on its
+// habit, or moves to the one after it when that habit is gone, which also closes its month.
 static void rebuild(void) {
   int slot = s_overview.count > 0 ? s_overview.habits[s_selected].id : 0;
   overview_build(&s_overview, &s_store, s_today);
@@ -293,6 +386,14 @@ static void rebuild(void) {
   while (s_selected < s_overview.count - 1 && s_overview.habits[s_selected].id < slot) s_selected++;
   draw_set_overview(&s_overview);
   show_at_rest();
+  if (!s_in_month) return;
+  if (s_overview.count > 0 && s_overview.habits[s_selected].id == slot) {
+    month_limit(&s_view, s_today);
+    show_month();
+  } else {
+    s_in_month = false;
+    window_set_click_config_provider(s_window, configure_buttons);
+  }
 }
 
 // Nothing is saved when the day changes: a habit's record moves to today with its next level.
@@ -381,11 +482,11 @@ static void show_notice(const char *text) {
   s_notice = text;
   if (s_notice_timer) app_timer_cancel(s_notice_timer);
   s_notice_timer = app_timer_register(NOTICE_MS, clear_notice, NULL);
-  if (s_list) layer_mark_dirty(s_list);
+  if (s_screen) layer_mark_dirty(s_screen);
 }
 
 static void clear_notice(void *data) {
   s_notice_timer = NULL;
   s_notice = NULL;
-  layer_mark_dirty(s_list);
+  layer_mark_dirty(s_screen);
 }

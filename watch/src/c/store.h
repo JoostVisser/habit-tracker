@@ -11,8 +11,8 @@
 // that ends just before the window) and `longest_before` (the longest run that ended there), so
 // streaks stay exact without keeping the days.
 //
-// A habit's start is the day it was added. Nothing uses it yet: it is there to tell "not done" from
-// "didn't have this habit yet" when looking back, and can't be worked out later.
+// A habit's start is the day it was added. It tells "not done" from "didn't have this habit yet"
+// when looking back at a month, and can't be worked out later.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
@@ -63,6 +63,8 @@ void store_default_habit(Habit *habit, int slot, int32_t today);
 bool store_has(const Store *store, int slot);
 
 int capped_level(int level, int max_level);
+// The window's first day: the oldest one that is stored and can be changed.
+int32_t habit_first_day(const Habit *habit);
 // The stored level, 0 outside the window.
 int habit_level(const Habit *habit, int32_t day);
 // A day after the anchor moves the window there; a level above 0 before the start moves the start

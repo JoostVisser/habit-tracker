@@ -6,7 +6,14 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-typedef enum { TWEEN_DOWN, TWEEN_UP, TWEEN_SELECT } TweenKind;
+typedef enum {
+  TWEEN_DOWN,
+  TWEEN_UP,
+  TWEEN_SELECT,
+  TWEEN_OPEN,
+  TWEEN_CLOSE,
+  TWEEN_MONTH
+} TweenKind;
 
 #if HABITZ_TIMING
 void hz_start(void);

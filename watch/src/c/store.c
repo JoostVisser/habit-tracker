@@ -75,6 +75,10 @@ int capped_level(int level, int max_level) {
   return level < max_level ? level : max_level;
 }
 
+int32_t habit_first_day(const Habit *habit) {
+  return habit->anchor - WINDOW_DAYS + 1;
+}
+
 int habit_level(const Habit *habit, int32_t day) {
   return day > habit->anchor || before_window(habit, day) ? 0 : read_slot(habit, day);
 }
@@ -88,7 +92,7 @@ bool habit_set_level(Habit *habit, int32_t day, int level) {
 }
 
 static bool before_window(const Habit *habit, int32_t day) {
-  return day <= habit->anchor - WINDOW_DAYS;
+  return day < habit_first_day(habit);
 }
 
 static void move_window(Habit *habit, int32_t to) {

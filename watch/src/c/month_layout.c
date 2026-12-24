@@ -1,0 +1,106 @@
+#include "month_layout.h"
+
+#include <string.h>
+
+#define FIRST_WEEK_Y 97 // its centre line
+#define WEEK_PITCH 21
+#define SPECK 4
+#define MONTHS_APART 145 // more than the height their days show in, so they never meet
+
+#define FULL_RADIUS 133 // covers the whole screen
+#define GROW_FROM (PROGRESS_ONE * 3 / 5) // from here the month's other days grow in
+
+// How far the texts reach from their baseline, and from the centre: the widest is
+// "Streak 365, best 1365".
+#define TEXT_ABOVE 11
+#define TEXT_BELOW 4
+#define TEXT_HALF_WIDTH 73
+#define LETTERS_HALF_WIDTH 83 // a whole week's
+
+static Marker day_marker(const Month *month, int i, int offset, int size);
+static int day_size(const Month *month, int i);
+static Marker moving_day(const Marker *from, const Month *month, int i, int32_t progress);
+static void grow_days(OpeningFrame *frame, const Month *month, int32_t growth);
+static bool text_shows(const OpeningFrame *frame, int baseline, int reach);
+
+void month_days(Marker days[MONTH_DAYS_MAX], const Month *month, int offset) {
+  memset(days, 0, MONTH_DAYS_MAX * sizeof(*days));
+  for (int i = 0; i < month->count; i++) {
+    if (month->levels[i] == DAY_AHEAD) continue;
+    days[i] = day_marker(month, i, offset, day_size(month, i));
+  }
+}
+
+int month_offset(int32_t progress, bool earlier, bool arriving) {
+  int moved = lerp(0, MONTHS_APART, progress);
+  int offset = arriving ? moved - MONTHS_APART : moved;
+  return earlier ? offset : -offset;
+}
+
+void opening_frame(OpeningFrame *frame, const RowFrame *row, const Month *month, int name_width,
+                   int32_t progress) {
+  memset(frame, 0, sizeof(*frame));
+  frame->top = (int16_t)lerp(row->top, CENTER - FULL_RADIUS, progress);
+  frame->bottom = (int16_t)lerp(row->bottom, CENTER + FULL_RADIUS, progress);
+  frame->radius = (int16_t)lerp(EDGE_RADIUS, FULL_RADIUS, progress);
+  frame->name_x = (int16_t)lerp(row->name_x, CENTER - name_width / 2, progress);
+  frame->name_baseline = (int16_t)lerp(row->name_baseline, MONTH_NAME_BASELINE, progress);
+  for (int k = 0; k < WEEK_DAYS; k++) {
+    int i = month->today - (WEEK_DAYS - 1) + k;
+    frame->week[k] = moving_day(&row->markers[k], month, i, progress);
+  }
+  if (progress <= GROW_FROM) return;
+  grow_days(frame, month, (progress - GROW_FROM) * PROGRESS_ONE / (PROGRESS_ONE - GROW_FROM));
+  frame->title = text_shows(frame, MONTH_TITLE_BASELINE, TEXT_HALF_WIDTH);
+  frame->letters = text_shows(frame, MONTH_LETTERS_BASELINE, LETTERS_HALF_WIDTH);
+  frame->summary = text_shows(frame, MONTH_SUMMARY_BASELINE, TEXT_HALF_WIDTH);
+}
+
+// From the row to its place in the month. A day of the month before has none: it stays where it is
+// and goes halfway.
+static Marker moving_day(const Marker *from, const Month *month, int i, int32_t progress) {
+  Marker day = *from;
+  day.letter = false;
+  if (i < 0) {
+    day.shown = progress * 2 < PROGRESS_ONE;
+    return day;
+  }
+  // A day before the habit's first one shrinks from a ring to a speck.
+  Marker to = day_marker(month, i, 0, day_size(month, i));
+  day.size = (int16_t)(2 * lerp(from->size / 2, to.size / 2, progress));
+  day.left = (int16_t)lerp(from->left, to.left, progress);
+  day.top = (int16_t)lerp(from->top, to.top, progress);
+  return day;
+}
+
+// The days that weren't in the row, from a speck's size to their own. By then the colour reaches
+// past every place they can have.
+static void grow_days(OpeningFrame *frame, const Month *month, int32_t growth) {
+  for (int i = 0; i <= month->today - WEEK_DAYS; i++) {
+    int size = 2 * lerp(SPECK / 2, day_size(month, i) / 2, growth);
+    frame->days[i] = day_marker(month, i, 0, size);
+  }
+}
+
+static Marker day_marker(const Month *month, int i, int offset, int size) {
+  int place = month->lead + i;
+  int center_y = FIRST_WEEK_Y + place / WEEK_DAYS * WEEK_PITCH + offset;
+  return (Marker){.shown = true,
+                  .left = (int16_t)((strip_center_x2(place % WEEK_DAYS) - size) / 2),
+                  .top = (int16_t)(center_y - size / 2),
+                  .size = (int16_t)size};
+}
+
+static int day_size(const Month *month, int i) {
+  if (month->levels[i] == DAY_BEFORE) return SPECK;
+  return i == month->today ? DOT_TODAY : DOT_PAST;
+}
+
+// Clear of the name above it, and wholly inside the colour.
+static bool text_shows(const OpeningFrame *frame, int baseline, int reach) {
+  int top = baseline - TEXT_ABOVE;
+  int bottom = baseline + TEXT_BELOW;
+  if (frame->name_baseline + TEXT_BELOW > top) return false;
+  if (top < frame->top || bottom > frame->bottom) return false;
+  return reach <= half_width(top, frame->radius) && reach <= half_width(bottom - 1, frame->radius);
+}

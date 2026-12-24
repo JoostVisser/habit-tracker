@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out=build/host
-pure=(src/c/{days,store,streaks,settings,overview,progress,layout,stopwatch}.c)
+pure=(src/c/{days,store,streaks,settings,overview,progress,layout,month,month_layout,stopwatch}.c)
 flags=(-std=c11 -Wall -Wextra -Werror -Isrc/c -Itest -Itest/fakes -I.)
 
 node tools/gen-cases.mjs "$out/streak_cases.h"

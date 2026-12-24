@@ -1,9 +1,13 @@
 #include "days.h"
 
+#include <stdio.h>
 #include <string.h>
 
 static const char WEEKDAYS[] = "MONTUEWEDTHUFRISATSUN";
 static const char MONTHS[] = "JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC";
+static const char *const MONTH_NAMES[] = {"January",   "February", "March",    "April",
+                                          "May",       "June",     "July",     "August",
+                                          "September", "October",  "November", "December"};
 
 static void put_digits(char *out, int value, int width);
 static int read_digits(const char *in, int width);
@@ -74,6 +78,25 @@ void format_header_date(int32_t day, char out[HEADER_DATE_SIZE]) {
   *p++ = ' ';
   memcpy(p, MONTHS + 3 * (date.month - 1), 3);
   p[3] = '\0';
+}
+
+int32_t month_start(int32_t day) {
+  return day - date_from_day(day).day + 1;
+}
+
+int32_t next_month_start(int32_t day) {
+  // Day 32 of any month is in the next one.
+  return month_start(month_start(day) + 31);
+}
+
+void format_month(int32_t day, int32_t today, char out[MONTH_TEXT_SIZE]) {
+  Date date = date_from_day(day);
+  const char *name = MONTH_NAMES[date.month - 1];
+  if (date.year == date_from_day(today).year) {
+    strcpy(out, name);
+  } else {
+    snprintf(out, MONTH_TEXT_SIZE, "%s %d", name, date.year);
+  }
 }
 
 static void put_digits(char *out, int value, int width) {
