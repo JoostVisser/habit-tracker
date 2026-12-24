@@ -378,7 +378,7 @@ static void check_wave(void) {
       {1020, {8, 8, 8, 8, 8, 8, 8}},
       {1140, {0}},
       {5000, {0}},
-      {INT32_MAX, {0}}};
+      {3767635, {0}}}; // times 1140 it wraps around to a dot's top
   for (size_t m = 0; m < sizeof(moments) / sizeof(moments[0]); m++) {
     for (int i = 0; i < 7; i++) CHECK_INT(lift(7, i, moments[m].ms), moments[m].up[i]);
   }
@@ -425,11 +425,16 @@ static void check_celebration_frames(void) {
   }
 }
 
-// draw.c cuts the header's dots to the screen's own circle: no part of the disc may be past it.
+// draw.c cuts the header's dots to the screen's own circle: none of the disc's pixels may go.
 static void check_disc_on_screen(const Marker *m) {
-  int dx = 2 * m->left + m->size - 2 * CENTER, dy = 2 * m->top + m->size - 2 * CENTER;
-  int reach = 2 * CENTER - m->size;
-  CHECK(dx * dx + dy * dy <= reach * reach);
+  for (int row = 0; row < m->size; row++) {
+    int dy = 2 * row + 1 - m->size;
+    int inset = 0; // as in draw.c: the first pixel whose centre lies inside the disc
+    while ((2 * inset + 1 - m->size) * (2 * inset + 1 - m->size) + dy * dy > m->size * m->size) inset++;
+    int left = m->left + inset, right = m->left + m->size - inset;
+    int width = right - left;
+    CHECK(clip_to_circle(m->top + row, CENTER, &left, &right) && right - left == width);
+  }
 }
 
 static int lift(int count, int i, int32_t ms) {
