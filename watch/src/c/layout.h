@@ -9,7 +9,7 @@
 
 #define SCREEN_SIZE 260
 #define CENTER 130
-#define EDGE_RADIUS 124 // everything but the triangles stays inside this circle
+#define EDGE_RADIUS 124 // the list stays inside this circle, except the triangles
 #define SAFE_TOP 46
 #define SAFE_BOTTOM 214
 #define STRIP_WIDTH 176
@@ -106,8 +106,9 @@ int32_t ease_in_out(int32_t elapsed, int32_t duration);
 // pixels CENTER - half to CENTER + half - 1 lie wholly inside it.
 int half_width(int y, int radius);
 // Cuts the pixels [*left, *right) of row `y` to the edge circle; false when none are left.
-// Every shape but the triangles is drawn through it.
+// Every shape but the triangles and the month view's colour is drawn through it.
 bool clip_to_edge(int y, int *left, int *right);
 // Centre x of day k's slot in the week strip, times two.
 int strip_center_x2(int k);
+// The value `progress` (of PROGRESS_ONE) of the way between two others.
 int32_t lerp(int32_t from, int32_t to, int32_t progress);

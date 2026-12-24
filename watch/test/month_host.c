@@ -128,8 +128,7 @@ static void check_window_ahead(void) {
   Habit habit = {.max_level = 1, .anchor = TODAY + 800, .start = TODAY - 40};
   MonthView view = month_view(TODAY);
   Month m = built(&habit, &view, TODAY);
-  CHECK_INT(m.levels[0], DAY_BEFORE);
-  CHECK_INT(m.levels[17], DAY_BEFORE);
+  for (int i = 0; i < 18; i++) CHECK_INT(m.levels[i], DAY_BEFORE);
   CHECK_INT(m.levels[18], DAY_AHEAD);
   CHECK(!m.earlier && !m.later);
   CHECK(!month_move(&view, &habit, TODAY, -1));

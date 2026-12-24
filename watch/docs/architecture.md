@@ -302,7 +302,7 @@ its frames only read it.
   No fades: with 64 colours they would step.
 - The streak shows only once today's marker, which moves down from the name's line, is clear of it.
   Until then the name keeps the width it has beside the streak.
-- A press during a tween jumps to its end and starts the next.
+- A press during a tween jumps to its end and starts the next. One with nowhere to go changes nothing.
 - Opening a month is one tween of 320 ms, over the list at rest. The row's colour grows to the whole
   screen, the name moves to the top and the seven days move to their places in the month. A day of
   the month before has no place there: it stays where it was and goes halfway. From 60 % on the
@@ -325,8 +325,8 @@ its frames only read it.
   into another month and every 150 ms when held, and Select steps that day's level. These all act on
   the press.
 - Back undoes one thing: editing, then the month view, then the app. Every level is saved at once, so
-  there is nothing to cancel. The app handles Back in the list too: once
-  a window has handled it, the firmware's own Back doesn't return.
+  there is nothing to cancel. The app handles Back in the list too: once a window has handled it, the
+  firmware's own Back doesn't return.
 - Select also buzzes, so the level can be felt: 60 ms for half, 180 ms for full. Clearing a habit, a
   level that isn't saved and Quiet Time give no buzz. The firmware ignores a buzz during another
   one, so each press stops the app's own running one first: after quick presses the last buzz felt
@@ -363,7 +363,7 @@ Known limits:
 | `layout` | Positions: the layout at rest for a selection, and any frame between two | yes |
 | `month` | One habit's month: how far back it goes and what shows of it | yes |
 | `month_layout` | Positions in the month view, and any frame of its opening | yes |
-| `overview` | The one shape the screen reads (see below) | yes |
+| `overview` | The one shape the list reads (see below) | yes |
 | `progress` | The buzz for a level and the app menu's texts | yes |
 | `store` | Habits and a year of check-ins, in memory and as stored bytes | yes |
 | `persist_store` | Reads and writes the store's records in the watch's storage | no |

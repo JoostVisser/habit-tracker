@@ -67,7 +67,6 @@ void opening_frame(OpeningFrame *frame, const RowFrame *row, const Month *month,
 // and goes halfway.
 static Marker moving_day(const Marker *from, const Month *month, int i, int32_t progress) {
   Marker day = *from;
-  day.letter = false;
   if (i < 0) {
     day.shown = progress * 2 < PROGRESS_ONE;
     return day;
