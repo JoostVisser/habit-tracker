@@ -1,0 +1,89 @@
+#include "settings.h"
+
+#include <string.h>
+
+typedef enum { SLOT_SAME, SLOT_ADDED, SLOT_REMOVED, SLOT_CHANGED } SlotChange;
+
+static SlotChange apply_slot(Store *store, int slot, const SlotSettings *settings);
+static void clean_name(const char *in, char out[NAME_BYTES + 1]);
+static bool is_space(char c);
+static uint8_t clamp_max_level(int32_t level);
+
+SettingsResult settings_apply(Store *store, const SettingsMessage *message) {
+  SettingsResult result = {0};
+  if (!message->has_format || message->format != SETTINGS_FORMAT) {
+    result.ignored = true;
+    return result;
+  }
+  for (int i = 0; i < SLOTS; i++) {
+    SlotChange change = apply_slot(store, i, &message->slots[i]);
+    if (change == SLOT_SAME) continue;
+    result.touched |= (uint8_t)(1u << i);
+    result.added += change == SLOT_ADDED;
+    result.removed += change == SLOT_REMOVED;
+    result.changed += change == SLOT_CHANGED;
+  }
+  return result;
+}
+
+static SlotChange apply_slot(Store *store, int slot, const SlotSettings *settings) {
+  if (!settings->name) return SLOT_SAME;
+  Habit *habit = &store->habits[slot];
+  uint8_t bit = (uint8_t)(1u << slot);
+  bool had = store_has(store, slot);
+  char name[NAME_BYTES + 1];
+  clean_name(settings->name, name);
+
+  if (name[0] == '\0') {
+    memset(habit, 0, sizeof(*habit));
+    store->mask &= (uint8_t)~bit;
+    return had ? SLOT_REMOVED : SLOT_SAME;
+  }
+  if (!had) {
+    store_default_habit(habit, slot);
+    store->mask |= bit;
+  }
+  uint8_t color = settings->color ? color_index(settings->color) : habit->color;
+  uint8_t max_level =
+      settings->has_max_level ? clamp_max_level(settings->max_level) : habit->max_level;
+  bool same = strcmp(habit->name, name) == 0 && habit->color == color &&
+              habit->max_level == max_level;
+  strcpy(habit->name, name);
+  habit->color = color;
+  habit->max_level = max_level;
+  if (!had) return SLOT_ADDED;
+  return same ? SLOT_SAME : SLOT_CHANGED;
+}
+
+// Trims, then cuts to NAME_BYTES without splitting a UTF-8 character.
+static void clean_name(const char *in, char out[NAME_BYTES + 1]) {
+  while (is_space(*in)) in++;
+  size_t length = strlen(in);
+  while (length > 0 && is_space(in[length - 1])) length--;
+  if (length > NAME_BYTES) {
+    length = NAME_BYTES;
+    while (length > 0 && ((uint8_t)in[length] & 0xC0) == 0x80) length--;
+    while (length > 0 && is_space(in[length - 1])) length--;
+  }
+  memcpy(out, in, length);
+  out[length] = '\0';
+}
+
+static bool is_space(char c) {
+  return c == ' ' || (c >= '\t' && c <= '\r');
+}
+
+static uint8_t clamp_max_level(int32_t level) {
+  if (level < 1) return 1;
+  return level > 2 ? 2 : (uint8_t)level;
+}
+
+int32_t parse_max_level(const char *text) {
+  if (text[0] < '0' || text[0] > '9') return 1;
+  int32_t value = 0;
+  for (; *text; text++) {
+    if (*text < '0' || *text > '9') return 1;
+    if (value < 100) value = value * 10 + (*text - '0');
+  }
+  return value;
+}

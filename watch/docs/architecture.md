@@ -2,10 +2,6 @@
 
 The Pebble Round 2 app, in C. Why C: [0012](decisions/0012-c-for-the-watch.md).
 
-**The C app is not on `main` yet.** `main` holds an Alloy scaffold, the phone's settings page and
-the measuring tools. What this page says about the watch side describes the C spike,
-[PR #15](https://github.com/JoostVisser/habit-tracker/pull/15), which the real app is built from.
-
 ## Network path
 
 The watch has no internet of its own. Its requests go through the Pebble app on the phone,
@@ -17,7 +13,7 @@ The habits are set on the phone, on a settings page (Clay, `@rebble/clay`) opene
 Pebble app. The page and its message are phone-side JavaScript in `src/pkjs/`; the watch
 stores and applies them.
 
-This page is for the standalone app, and for the spike. Once the app has a backend, a setting
+This page is for the standalone app. Once the app has a backend, a setting
 chooses where the habits come from: local or remote, never both. With the backend chosen, its
 habits are the ones shown, and the page's are not used.
 
@@ -46,8 +42,8 @@ Underneath are eight fixed slots, in the watch's order; the page hides the empty
   once the watch acknowledges a save without it. When only
   removed slots are left, the page says to save first. Two cases the phone can't see, until
   the next acknowledged save:
-  - The watch is reset and reseeds itself: a slot the phone knows as empty holds a sample
-    habit again.
+  - The watch's storage is gone and it starts over: a slot the phone knows as empty holds a
+    sample habit again.
   - The phone's localStorage is lost (the Pebble app reinstalled): the page starts from the
     sample habits, so slots 7 and 8 count as empty. A habit added there inherits the history
     of one the watch still holds.
@@ -61,15 +57,16 @@ UTF-8 bytes, at a character boundary, so the page and the watch show the same na
 
 | Key | Number | Type | Value |
 |---|---|---|---|
-| `Name[0..7]` | 10000–10007 | string | the slot's name, trimmed, ≤ 24 characters; "" = empty slot |
-| `Color[0..7]` | 10008–10015 | string | hue name (`red` … `pink`) |
-| `MaxLevel[0..7]` | 10016–10023 | int | 1 or 2 |
-| `Format` | 10024 | int | 1; a message without it is ignored |
-| `Reset` | 10025 | int | test hook: 1 = wipe storage and reseed |
-| `Probe` | 10026 | int | test hook: 1 = measure storage, 2 = measure and keep it full |
+| `Name[0..7]` | 10100–10107 | string | the slot's name, trimmed, ≤ 24 characters; "" = empty slot |
+| `Color[0..7]` | 10116–10123 | string | hue name (`red` … `pink`) |
+| `MaxLevel[0..7]` | 10132–10139 | int | 1 or 2 |
+| `Format` | 10148 | int | 1; a message without it is ignored |
 
-The page never sends `Reset` or `Probe`; tests send them with `pebble send-app-message`, each
-with `Format` = 1 (`--int 10024=1 10025=1`).
+A field with a value per slot has 16 numbers set aside, so the slots can grow without moving a
+key. From here on the numbers are append-only: one never moves and is never used again. Everything
+below 10100 is retired: earlier builds used numbers there. A save such a build left waiting on the
+phone changes nothing: the watch acknowledges it but finds no `Format` in it, and the phone then
+drops it.
 
 The largest message is 660 B, within the watch's 1024-byte inbox: a 1-byte count, then per
 key a 7-byte header and its value. Eight names of 48 bytes plus the terminating zero
@@ -88,11 +85,6 @@ key a 7-byte header and its value. Eight names of 48 bytes plus the terminating 
 - Names are trimmed and cut to 48 bytes at a UTF-8 boundary.
 - An unknown colour is stored as index 255 and drawn grey.
 - `MaxLevel` is clamped to 1..2; a digit string is accepted.
-- Test hooks:
-  - `Reset` = 1: wipe storage and reseed the sample habits. It also removes the probe blocks.
-  - `Probe` = 1: write 256-byte blocks to spare keys until a write fails, log
-    `HZ1 store probe`, then delete them.
-  - `Probe` = 2: the same, but keep the blocks, so the next write fails.
 
 ### The phone's retry
 
@@ -101,10 +93,11 @@ watch acknowledges it, and tries to send it up to 3 times, 1 s apart. A message 
 is resent on the next `ready` (the next time the app starts with the phone connected), also
 when the app stopped during the tries. A newer save replaces it.
 
-## Spike measurement
+## Measuring frames
 
-The C spike logs the time of every frame. `tools/hz-summary.mjs` reads these lines from a log;
-`tools/emu-s1` plays a fixed press sequence on the emulator.
+A developer tool, compiled in only on request: `HABITZ_TIMING=1 pebble build` logs the time of
+every frame. `tools/hz-summary.mjs` reads these lines from a log; `tools/emu-s1` makes such a
+build, plays a fixed press sequence on the emulator and leaves a normal build behind.
 
 ### Log lines
 
@@ -116,12 +109,16 @@ inside a measured frame. Times are in ms (`time_ms`).
 HZ1 start arm=c heap=<free B> total=<B> xs=na
 HZ1 day today=<YYYY-MM-DD> local=<YYYY-MM-DDTHH:MM>
 HZ1 f n=<tween> i=<frame> t=<ms since press> gap=<ms> draw=<ms>
-HZ1 tw n=<tween> kind=<down|up|select> src=<btn|demo> cut=<0|1> frames=<k> dur=<ms> gap=<med>/<max> draw=<med>/<max> drop=<k> lat=<ms>
+HZ1 tw n=<tween> kind=<down|up|select> src=btn cut=<0|1> frames=<k> dur=<ms> gap=<med>/<max> draw=<med>/<max> drop=<k> lat=<ms>
 HZ1 heap low=<free B> n=<tween>
 HZ1 lost frames=<k>
-HZ1 demo start | HZ1 demo end tweens=<k> | HZ1 demo cancel
+HZ1 store bytes=<used>
+```
+
+A normal build logs only these:
+
+```
 HZ1 settings applied added=<k> removed=<k> changed=<k> | HZ1 settings ignored format=<v|none>
-HZ1 store bytes=<used> | HZ1 store probe bytes=<k> keys=<k> max=<persist_get_max_size> err=<code>
 HZ1 error store key=<k> code=<n>
 ```
 
@@ -133,7 +130,7 @@ HZ1 error store key=<k> code=<n>
 - `med` = sorted[floor((k − 1) / 2)].
 - `drop` = Σ max(0, floor((gap + 16) / 33) − 1) over frames i ≥ 1 (a frame is due every 33 ms).
 - Heap: `heap_bytes_free()`, sampled after every frame; total = free + `heap_bytes_used()`.
-- `arm` and `xs` are left from the comparison with an Alloy version, and always the same.
+- `arm`, `xs` and `src` are left from the spike, and always the same.
 
 ### Warnings
 
@@ -142,7 +139,7 @@ HZ1 error store key=<k> code=<n>
 - the median frame gap over 40 ms (below 25 fps);
 - the worst frame gap over 70 ms;
 - the lowest free heap under 25 % of the total. (The firmware's exit line "Heap Usage for
-  App … Total Size" gives the total: 122,496 B for the scaffold on the Round 2.)
+  App … Total Size" gives the total: 112,872 B.)
 
 ### Sequence S1
 
@@ -162,10 +159,8 @@ level back to where it started, for max level 1 or 2.
 
 - Emulator: `just watch emu-s1 <outdir>` plays it with `pebble emu-button` and summarises
   `<outdir>/logs/emulator-s1.log`.
-- Real watch (`pebble emu-button` is emulator-only): holding Select 2 s or more starts a demo
-  that jumps to the opening screen, waits 1500 ms and plays S1 through the same handlers
-  (`src=demo`); any real press cancels it. Run `pebble logs --phone <ip>` into a file, then
-  `node tools/hz-summary.mjs <file>`.
+- Real watch (`pebble emu-button` is emulator-only): install a timing build, press by hand with
+  `pebble logs --phone <ip>` running into a file, then `node tools/hz-summary.mjs <file>`.
 
 ## Spike: answers
 
@@ -181,7 +176,7 @@ What the spike ([report](spike-alloy-or-c.md)) showed for each question asked be
 - **Local time when I travel:** not tested. The habit date
   ([0005](../../docs/decisions/0005-day-boundary-on-the-client.md)) comes from the watch's
   `localtime`; with the emulator's clock moved past 04:00 the day changed as it should. The
-  `HZ1 day` log line shows both.
+  `HZ1 day` log line, in a timing build (see Measuring frames), shows both.
 - **Smooth drawing:** yes, in C. On the real watch a frame takes 16 ms to draw and comes every
   34 ms (medians).
 - **Font for the names:** Gothic 18 Bold, a system font: the most readable on the real screen.
@@ -190,8 +185,8 @@ What the spike ([report](spike-alloy-or-c.md)) showed for each question asked be
 
 ## Screen design
 
-The target for the first version, as settled on the real watch. The C spike draws all of it except
-the large title above the dots. Sizes are in screen pixels on the 260×260 round screen.
+As settled on the real watch. One part is not built yet: the large title above the dots. Sizes are
+in screen pixels on the 260×260 round screen.
 
 ### Fonts
 
@@ -200,7 +195,7 @@ the large title above the dots. Sizes are in screen pixels on the 260×260 round
 | Names and streak | Gothic 18 Bold |
 | Date and day letters | Gothic 14 Bold, not dimmed |
 | Title | Silkscreen 32 |
-| Messages (an empty list's hint, "Not saved") | Silkscreen 12 |
+| Messages (an empty list's hint, "Not saved") | Gothic 18 Bold |
 
 ### List
 
@@ -234,8 +229,10 @@ the large title above the dots. Sizes are in screen pixels on the 260×260 round
   while the list scrolls below them.
 - A 2 px line, as wide as a dot and 3 px below it, marks the selected habit's dot in that habit's
   colour.
-- With three habits or fewer the large title "Habitz" stands above the dots, and nothing scrolls.
-  With four or more there are only the dots.
+- Not built yet: with three habits or fewer the large title "Habitz" stands above the dots, and
+  nothing scrolls. With four or more there are only the dots, as there are now for any number.
+- `layout` can also show the date in place of the dots, scrolling away with the list. Nothing
+  offers that choice yet.
 - Without habits, the title and the date ("FRI 18 DEC") show above "Add habits in Settings".
 - The selected row stays between 46 and 214 px from the top, where the screen is wide
   enough for its week strip. When the next selection would leave that band, the list
@@ -251,12 +248,19 @@ the large title above the dots. Sizes are in screen pixels on the 260×260 round
   dot at the same time. Colours and fills switch halfway.
   Rows are matched by habit and days by date, so the three dots slide into the week strip.
   No fades: with 64 colours they would step.
+- The streak shows only once today's marker, which moves down from the name's line, is clear of it.
+  Until then the name keeps the width it has beside the streak.
 - A press during a tween jumps to its end and starts the next.
+
+### Buttons
+
+- The app opens on the first habit.
+- Up and Down move the selection on the press. Held, they go on after 400 ms (the firmware's delay),
+  a row every 150 ms, and stop at the ends of the list.
+- Select steps today's level on the press, once however long it is held.
 
 ## Layout
 
-These modules arrive with the C app; until then they are on
-[PR #15's branch](https://github.com/JoostVisser/habit-tracker/tree/feature/WATCH-1-c-spike/watch/src/c).
 "Pure" modules don't use the Pebble SDK, so their tests run on the computer.
 
 | Module in `src/c/` | What | Pure |
@@ -267,16 +271,16 @@ These modules arrive with the C app; until then they are on
 | `overview` | The one shape the screen reads (see below) | yes |
 | `store` | Habits and a year of check-ins, in memory and as stored bytes | yes |
 | `persist_store` | Reads and writes the store's records in the watch's storage | no |
-| `streaks` | The streak rule, pinned by `backend/tests/streak_cases.json` | yes |
+| `streaks` | The streak rule, pinned by the shared streak cases | yes |
 | `days` | Day numbers and the habit date (04:00 rollover) | yes |
 | `settings` | Applies a settings message to the store | yes |
+| `stopwatch` | Milliseconds since a press, for the tween | yes |
+| `hzlog` | The frame timer; empty in a normal build (see Measuring frames) | no |
 
-The branch also has modules for the spike itself: `look` (the look options tried on the watch),
-`hzlog`, `stopwatch`, `demo` and `probe` (measuring).
-
-`streaks` runs on the watch, while
-[0010](../../docs/decisions/0010-streaks-on-the-server-and-in-a-standalone-watch.md) still puts the
-standalone app's streaks in its phone-side JavaScript. A new decision record comes with the app.
+The standalone app computes streaks on the watch, where the days are
+([0013](../../docs/decisions/0013-streaks-on-the-watch-itself.md)). The cases that define the rule
+are the backend's; `test/fixtures/streak_cases.json` is a copy, and `test/streak-cases.test.js`
+fails when the two differ.
 
 **The overview is the seam for the backend.** The screen reads only an `Overview`, shaped like
 `GET /overview`. The standalone app builds it from the store; a version with a backend can fill it
@@ -284,18 +288,19 @@ from the response instead.
 
 ### Storage
 
-This is the spike's format, not the app's: the app replaces it with its own, so that a crash at the
+For now this is still the spike's format; the app will replace it with its own, so that a crash at the
 04:00 rollover can't count a day twice (see the [report](spike-alloy-or-c.md#left-for-the-real-build)).
 Keeping a year of days, with a running count for longer streaks, stays.
 
-The spike's records, in `persist_*` keys, little-endian; 648 B for six habits:
+The records, in `persist_*` keys, little-endian; 648 B for six habits:
 
 | Key | Record | Bytes | Holds |
 |---|---|---|---|
-| 1 | meta | 8 | version, look version, anchor day (2 B), slot mask, look options (3 B) |
+| 1 | meta | 8 | version, 0, anchor day (2 B), slot mask, 0 (3 B) |
 | 10 + i | habit i | 7 + name | colour, max level, `carry` (2 B), `longest_before` (2 B), name length, name (UTF-8, ≤ 48 B) |
 | 20 + i | days i | 92 | 368 levels of 2 bits; day d is in place d % 368 |
 
+- The bytes of meta that are 0 held the look in the spike's build; they are ignored when read.
 - The stored window is the 365 days up to the anchor day.
 - A day that leaves the window is folded into `carry` (the run that ends just before the window)
   and `longest_before` (the longest run up to there), so streaks over a year stay exact.

@@ -11,7 +11,7 @@ check-ins, freshness, authentication) and the open questions are in the
   Standalone helper scripts declare their own dependencies inline (PEP 723).
 - FastAPI for the API, pydantic for request and response schemas. The schemas use an
   `alias_generator` so the JSON is camelCase while the Python stays snake_case
-  ([0010](../../docs/decisions/0010-streaks-on-the-server-and-in-a-standalone-watch.md)).
+  ([0013](../../docs/decisions/0013-streaks-on-the-watch-itself.md)).
 - SQLAlchemy (2.0 style) for the database layer.
 - SQLite as the database.
 
@@ -147,8 +147,9 @@ Every API route needs a device's bearer token
   check-ins and maxLevel, this `today`, this streak and longest streak"), with check-ins in
   the API's camelCase `{date, level}` shape. `test_streaks.py` runs them against
   `streaks.py`, `overview/test_overview.py` through `/overview` and `detail/test_detail.py`
-  through `/habits/{habit_id}/detail`; a standalone watch app's JS copy of the rule runs the same file
-  ([0010](../../docs/decisions/0010-streaks-on-the-server-and-in-a-standalone-watch.md)).
+  through `/habits/{habit_id}/detail`; the watch app's own version of the rule, in C, runs a
+  copy of the file that a watch test keeps equal
+  ([0013](../../docs/decisions/0013-streaks-on-the-watch-itself.md)).
 - **Server clock:** the check-in `PUT` and the views get the server's date from the
   `clock.server_today` dependency (for the bound on a client's day); tests override it,
   never the real clock, with the `conftest.fixed_server_date` fixture (2026-12-18,

@@ -1,4 +1,4 @@
-"""The streak cases of streak_cases.json, which a JS port of the rule can read too."""
+"""The streak cases of streak_cases.json, which the watch app's tests run a copy of."""
 
 import datetime as dt
 import json

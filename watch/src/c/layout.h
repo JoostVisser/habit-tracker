@@ -1,0 +1,108 @@
+// Where everything goes: the layout at rest for a selection, and the frame between two of
+// them. Pure: positions only, in screen pixels; draw.c draws them. The geometry is the design
+// canvas's (docs/architecture.md, Screen design).
+#pragma once
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "overview.h"
+
+#define SCREEN_SIZE 260
+#define CENTER 130
+#define EDGE_RADIUS 124 // everything but the triangles stays inside this circle
+#define SAFE_TOP 46
+#define SAFE_BOTTOM 214
+#define STRIP_WIDTH 176
+#define ROW_HEIGHT 28
+#define SELECTED_HEIGHT 66
+#define ROW_GAP 4
+#define HEADER_DOT 12
+#define HEADER_LINE_HEIGHT 2
+#define BAR_WIDTH 18
+#define BAR_HEIGHT 3
+#define TRIANGLE_WIDTH 12
+#define TRIANGLE_HEIGHT 7
+#define TRIANGLE_UP_Y 3     // its point, near the screen's edge
+#define TRIANGLE_DOWN_Y 251 // its point
+#define PROGRESS_ONE 1024
+#define NO_ROW (-1)
+
+// A selection's layout at rest. Rows and a date that are scrolled off sit wholly outside
+// the circle, or above `rows_from`, so a tween slides them behind that edge instead of dropping
+// them.
+typedef struct {
+  int count;
+  int selected;
+  int16_t date_baseline;
+  int16_t dots_y;       // the header's dots
+  int16_t rows_from;    // see Frame
+  int16_t first_top;    // the first row's top, before `push`
+  int16_t push[SLOTS];  // extra distance that takes a hidden row out of sight
+  int8_t hidden_above;  // the hidden row nearest to the top edge, or NO_ROW
+  int8_t hidden_below;
+} Layout;
+
+typedef struct {
+  bool shown;
+  bool letter; // the day letter below it is shown too
+  int16_t left;
+  int16_t top;
+  int16_t size;
+} Marker;
+
+// The line under the selected habit's dot.
+typedef struct {
+  bool shown;
+  int8_t row; // the row whose colour it takes
+  int16_t left;
+  int16_t top;
+} HeaderLine;
+
+typedef struct {
+  bool shown;
+  bool filled; // the selected look: filled, with the week strip
+  bool streak; // today's marker is clear of it
+  bool bar;    // the bar under today's letter fits in the row
+  int16_t top;
+  int16_t bottom;
+  int16_t name_x;
+  int16_t name_right; // where the name must end; the streak, when there is one, ends here and
+                      // takes its width from the name, also while it is hidden
+  int16_t name_baseline; // the streak's too
+  int16_t letters_baseline;
+  int16_t bar_y;
+  Marker markers[WEEK_DAYS]; // by day, today last
+} RowFrame;
+
+typedef struct {
+  int count;
+  bool title; // above an empty list, with the date
+  bool date;
+  bool date_scrolling; // it is on its way out, behind the edge
+  Marker header_dots[SLOTS]; // by habit
+  HeaderLine header_line;
+  int16_t rows_from; // no row shows above this line; 0 when only the edge cuts them
+  int16_t title_baseline;
+  int16_t date_baseline;
+  int16_t hint_y; // the text box of an empty list's hint
+  RowFrame rows[SLOTS];
+  int8_t hidden_above; // the row whose colour the triangle takes, or NO_ROW
+  int8_t hidden_below;
+} Frame;
+
+Layout layout_at_rest(int count, int selected, Header header);
+// The frame at `progress` (0 to PROGRESS_ONE, eased) from one layout to another with the same
+// count and header. What can't be interpolated switches halfway.
+void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t progress,
+                  Header header);
+// Ease-in-out cubic of elapsed / duration, 0 to PROGRESS_ONE.
+int32_t ease_in_out(int32_t elapsed, int32_t duration);
+
+// Half the width of pixel row `y` inside a circle around the screen's centre, 0 when outside:
+// pixels CENTER - half to CENTER + half - 1 lie wholly inside it.
+int half_width(int y, int radius);
+// Cuts the pixels [*left, *right) of row `y` to the edge circle; false when none are left.
+// Every shape but the triangles is drawn through it.
+bool clip_to_edge(int y, int *left, int *right);
+// Centre x of day k's slot in the week strip, times two.
+int strip_center_x2(int k);

@@ -1,50 +1,55 @@
 # Watch app
 
-The habit tracker's Pebble app. It will be written in C
-([0012](docs/decisions/0012-c-for-the-watch.md)); until that app lands, this folder still holds the
-Alloy scaffold: JavaScript on the watch (Moddable XS), next to a little C. The commands and the
-layout below are the scaffold's. How the app works and what it should look like:
-[docs/architecture.md](docs/architecture.md).
+The habit tracker's app for the Pebble Round 2, Habitz: C on the watch
+([0012](docs/decisions/0012-c-for-the-watch.md)) and JavaScript on the phone for the settings page.
+How the app works and what it looks like: [docs/architecture.md](docs/architecture.md).
 
 ## Building and running
 
 Needs the Pebble SDK. From the repository root:
 
 ```sh
-just watch build                 # build for all target platforms
+just watch build                 # build
 just watch emulator              # build, then install on the gabbro emulator
-just watch emulator emery        # ... or on the emery emulator
 just watch phone 192.168.1.20    # build, then install on the watch paired with this phone
-just watch test                  # Node tests: settings page and log summary
-just watch emu-s1 spike/c        # press sequence S1 on the emulator, log in spike/c/logs
-                                 # (the scaffold logs nothing to summarise, so this fails on it)
+just watch test                  # Node tests and C host tests; needs no SDK
+just watch emu-s1 build/s1       # press sequence S1 on the emulator, log in build/s1/logs
+```
+
+`emu-s1` measures frame times. For a developer build by hand, from `watch/`:
+
+```sh
+HABITZ_TIMING=1 pebble build     # logs every frame (docs/architecture.md, Measuring frames)
+TWEEN_MS=12000 pebble build      # slow tweens, to take a screenshot halfway
+pebble build                     # the normal app again
 ```
 
 Every pebble command that touches the emulator runs under `tools/emu-lock`, since spokes
 share one gabbro emulator.
 
-## Target platforms
+## Target platform
 
-The app is for **gabbro** (Pebble Round 2). The Alloy scaffold also builds for **emery** (Pebble
-Time 2); the C app's design is for the round screen only.
+**gabbro**, the Pebble Round 2. The design is for its round screen only.
 
 ## Project layout
 
 ```
-src/c/mdbl.c                   C glue around the Moddable runtime
-src/embeddedjs/main.js         JavaScript that runs on the watch
-src/embeddedjs/manifest.json   Moddable manifest
+src/c/                         The watch app (its modules: docs/architecture.md, Layout)
 src/pkjs/index.js              PebbleKit JS (phone-side): wiring for the settings page
 src/pkjs/settings.js           Settings message and its sender (retries, pending resend)
 src/pkjs/clay-config.js        The Clay settings page
 src/pkjs/habits-page.js        Script inside that page: add and remove habits
-resources/fonts/               Font files, their licences and resource ids (README.md)
-test/                          Node tests (just watch test)
+resources/fonts/               The title font, its licence and source (README.md)
+test/*.test.*                  Node tests: phone side, tools and message keys
+test/*_host.c                  C tests of src/c, on this computer
+test/fixtures/                 Test data, with a copy of the backend's streak cases
 tools/emu-lock                 Runs a command under the shared emulator lock
 tools/emu-s1                   Plays press sequence S1 on the emulator and summarises it
+tools/host-tests               Builds and runs the C tests
+tools/gen-cases.mjs            Turns the streak cases into a C header for them
 tools/hz-summary.mjs           Summarises the HZ1 timing lines of a log
 package.json                   Project metadata (UUID, platforms, message keys, resources)
-wscript                        Build rules; usually no need to edit
+wscript                        Build rules, with the two developer options
 ```
 
 SDK docs and tutorials: <https://developer.repebble.com>

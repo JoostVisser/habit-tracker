@@ -1,0 +1,230 @@
+{
+  "description": "The current streak is the number of consecutive days, ending at `today`, with a check-in whose level, capped at maxLevel, is 1 or more; check-ins after `today` are ignored. While `today` has no such check-in, today is still open: the streak counts back from the day before. The longest streak is the longest such run of consecutive days ending at or before `today`, over all history; it is never less than the current streak.",
+  "cases": [
+    {
+      "name": "none",
+      "today": "2026-12-18",
+      "maxLevel": 1,
+      "checkIns": [],
+      "streak": 0,
+      "longestStreak": 0
+    },
+    {
+      "name": "only today",
+      "today": "2026-12-18",
+      "maxLevel": 1,
+      "checkIns": [{"date": "2026-12-18", "level": 1}],
+      "streak": 1,
+      "longestStreak": 1
+    },
+    {
+      "name": "three days ending today",
+      "today": "2026-12-18",
+      "maxLevel": 1,
+      "checkIns": [
+        {"date": "2026-12-16", "level": 1},
+        {"date": "2026-12-17", "level": 1},
+        {"date": "2026-12-18", "level": 1}
+      ],
+      "streak": 3,
+      "longestStreak": 3
+    },
+    {
+      "name": "today still open",
+      "today": "2026-12-18",
+      "maxLevel": 1,
+      "checkIns": [{"date": "2026-12-16", "level": 1}, {"date": "2026-12-17", "level": 1}],
+      "streak": 2,
+      "longestStreak": 2
+    },
+    {
+      "name": "yesterday missed",
+      "today": "2026-12-18",
+      "maxLevel": 1,
+      "checkIns": [{"date": "2026-12-16", "level": 1}],
+      "streak": 0,
+      "longestStreak": 1
+    },
+    {
+      "name": "gap before yesterday",
+      "today": "2026-12-18",
+      "maxLevel": 1,
+      "checkIns": [
+        {"date": "2026-12-15", "level": 1},
+        {"date": "2026-12-17", "level": 1},
+        {"date": "2026-12-18", "level": 1}
+      ],
+      "streak": 2,
+      "longestStreak": 2
+    },
+    {
+      "name": "halves count",
+      "today": "2026-12-18",
+      "maxLevel": 2,
+      "checkIns": [
+        {"date": "2026-12-16", "level": 1},
+        {"date": "2026-12-17", "level": 2},
+        {"date": "2026-12-18", "level": 1}
+      ],
+      "streak": 3,
+      "longestStreak": 3
+    },
+    {
+      "name": "level 0 today is still open",
+      "today": "2026-12-18",
+      "maxLevel": 1,
+      "checkIns": [{"date": "2026-12-17", "level": 1}, {"date": "2026-12-18", "level": 0}],
+      "streak": 1,
+      "longestStreak": 1
+    },
+    {
+      "name": "level 0 breaks the streak",
+      "today": "2026-12-18",
+      "maxLevel": 1,
+      "checkIns": [
+        {"date": "2026-12-16", "level": 1},
+        {"date": "2026-12-17", "level": 0},
+        {"date": "2026-12-18", "level": 1}
+      ],
+      "streak": 1,
+      "longestStreak": 1
+    },
+    {
+      "name": "levels above maxLevel are capped",
+      "today": "2026-12-18",
+      "maxLevel": 1,
+      "checkIns": [{"date": "2026-12-17", "level": 2}, {"date": "2026-12-18", "level": 3}],
+      "streak": 2,
+      "longestStreak": 2
+    },
+    {
+      "name": "check-ins after today are ignored",
+      "today": "2026-12-18",
+      "maxLevel": 1,
+      "checkIns": [
+        {"date": "2026-12-18", "level": 1},
+        {"date": "2026-12-19", "level": 1},
+        {"date": "2026-12-20", "level": 1}
+      ],
+      "streak": 1,
+      "longestStreak": 1
+    },
+    {
+      "name": "only a check-in after today",
+      "today": "2026-12-18",
+      "maxLevel": 1,
+      "checkIns": [{"date": "2026-12-19", "level": 1}],
+      "streak": 0,
+      "longestStreak": 0
+    },
+    {
+      "name": "year boundary",
+      "today": "2027-01-01",
+      "maxLevel": 1,
+      "checkIns": [
+        {"date": "2026-12-30", "level": 1},
+        {"date": "2026-12-31", "level": 1},
+        {"date": "2027-01-01", "level": 1}
+      ],
+      "streak": 3,
+      "longestStreak": 3
+    },
+    {
+      "name": "leap day",
+      "today": "2028-03-01",
+      "maxLevel": 1,
+      "checkIns": [
+        {"date": "2028-02-28", "level": 1},
+        {"date": "2028-02-29", "level": 1},
+        {"date": "2028-03-01", "level": 1}
+      ],
+      "streak": 3,
+      "longestStreak": 3
+    },
+    {
+      "name": "out of order",
+      "today": "2026-12-18",
+      "maxLevel": 1,
+      "checkIns": [
+        {"date": "2026-12-18", "level": 1},
+        {"date": "2026-12-16", "level": 1},
+        {"date": "2026-12-17", "level": 1}
+      ],
+      "streak": 3,
+      "longestStreak": 3
+    },
+    {
+      "name": "ten days",
+      "today": "2026-12-18",
+      "maxLevel": 1,
+      "checkIns": [
+        {"date": "2026-12-09", "level": 1},
+        {"date": "2026-12-10", "level": 1},
+        {"date": "2026-12-11", "level": 1},
+        {"date": "2026-12-12", "level": 1},
+        {"date": "2026-12-13", "level": 1},
+        {"date": "2026-12-14", "level": 1},
+        {"date": "2026-12-15", "level": 1},
+        {"date": "2026-12-16", "level": 1},
+        {"date": "2026-12-17", "level": 1},
+        {"date": "2026-12-18", "level": 1}
+      ],
+      "streak": 10,
+      "longestStreak": 10
+    },
+    {
+      "name": "longest before a gap",
+      "today": "2026-12-18",
+      "maxLevel": 1,
+      "checkIns": [
+        {"date": "2026-12-01", "level": 1},
+        {"date": "2026-12-02", "level": 1},
+        {"date": "2026-12-03", "level": 1},
+        {"date": "2026-12-04", "level": 1},
+        {"date": "2026-12-17", "level": 1}
+      ],
+      "streak": 1,
+      "longestStreak": 4
+    },
+    {
+      "name": "longest counts halves and capped levels",
+      "today": "2026-12-18",
+      "maxLevel": 2,
+      "checkIns": [
+        {"date": "2026-12-10", "level": 1},
+        {"date": "2026-12-11", "level": 3},
+        {"date": "2026-12-12", "level": 1}
+      ],
+      "streak": 0,
+      "longestStreak": 3
+    },
+    {
+      "name": "longest ignores days after today",
+      "today": "2026-12-10",
+      "maxLevel": 1,
+      "checkIns": [
+        {"date": "2026-12-09", "level": 1},
+        {"date": "2026-12-11", "level": 1},
+        {"date": "2026-12-12", "level": 1},
+        {"date": "2026-12-13", "level": 1},
+        {"date": "2026-12-14", "level": 1},
+        {"date": "2026-12-15", "level": 1}
+      ],
+      "streak": 1,
+      "longestStreak": 1
+    },
+    {
+      "name": "level 0 splits the longest",
+      "today": "2026-12-18",
+      "maxLevel": 1,
+      "checkIns": [
+        {"date": "2026-12-01", "level": 1},
+        {"date": "2026-12-02", "level": 1},
+        {"date": "2026-12-03", "level": 0},
+        {"date": "2026-12-04", "level": 1}
+      ],
+      "streak": 0,
+      "longestStreak": 2
+    }
+  ]
+}

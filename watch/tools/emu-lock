@@ -5,7 +5,6 @@
 #   tools/emu-lock bash -c 'pebble install --emulator gabbro && …'
 # The pebble tool keeps its emulator registry (pb-emulator.json) under $TMPDIR: with another
 # TMPDIR it would not find the running emulator and start a second one on the same flash image.
-# The emery emulator takes this same lock too: one lock for all, kept simple.
 export TMPDIR=/tmp
 # -o: the lock fd is closed in the command, so a child it leaves behind cannot keep the lock.
 exec flock -o -w 1800 /tmp/habitz-gabbro.lock "$@"

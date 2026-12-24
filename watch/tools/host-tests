@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Builds and runs the C host tests: the app's pure modules (src/c, no Pebble SDK) with
+# test/*_host.c, one program per test file. persist_store.c runs on a fake of the SDK's storage
+# calls (test/fakes).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+out=build/host
+pure=(src/c/{days,store,streaks,settings,overview,layout,stopwatch}.c)
+flags=(-std=c11 -Wall -Wextra -Werror -Isrc/c -Itest -Itest/fakes -I.)
+
+node tools/gen-cases.mjs "$out/streak_cases.h"
+failed=0
+for test in test/*_host.c; do
+  program="$out/$(basename "$test" .c)"
+  sources=("$test" "${pure[@]}")
+  if [ "$test" = test/persist_store_host.c ]; then sources+=(src/c/persist_store.c); fi
+  cc "${flags[@]}" "${sources[@]}" -o "$program"
+  "$program" || failed=1
+done
+exit "$failed"

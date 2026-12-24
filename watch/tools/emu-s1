@@ -4,7 +4,9 @@
 # S1 starts on the opening screen and needs at least six habits. Groups 1.5 s apart:
 # Down ×5, Select ×6 and Up ×5 at 600 ms (each tween runs out), then Down ×5 and Up ×5 at
 # 150 ms (each press cuts the running tween short). 26 tweens, 8 of them cut.
-# The sequence and the log lines: docs/architecture.md, "Spike measurement".
+# The build has the frame timer in (HABITZ_TIMING); afterwards build/ holds the normal app again,
+# but the emulator keeps the timing build.
+# The sequence and the log lines: docs/architecture.md, "Measuring frames".
 set -euo pipefail
 self=$(realpath "$0")
 cd "$(dirname "$self")/.."
@@ -14,8 +16,11 @@ log="$out/logs/emulator-s1.log"
 # Build outside the lock, then re-run this script under it for the emulator session.
 if [ -z "${HABITZ_EMU_LOCKED:-}" ]; then
   mkdir -p "$out/logs"
-  pebble build
+  trap 'pebble build' EXIT # also when the session fails or is interrupted
+  HABITZ_TIMING=1 pebble build
   HABITZ_EMU_LOCKED=1 tools/emu-lock "$self" "$@"
+  trap - EXIT
+  pebble build
   exec node tools/hz-summary.mjs "$log"
 fi
 
