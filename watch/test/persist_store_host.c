@@ -4,6 +4,7 @@
 #include <stdlib.h>
 
 #include "check.h"
+#include "month.h"
 #include "settings.h"
 #include "streaks.h"
 
@@ -1076,4 +1077,14 @@ static void check_leftover_archive(void) {
   CHECK_INT(store.habits[0].start, 20900);
   check_levels(&store, 20900, 21300, 1);
   check_streaks(&store, 21300, 401, 401);
+  MonthView view = month_view(21300);
+  Month month;
+  do {
+    month_build(&month, &store.habits[0], &view, 21300, 0, persist_read_archive);
+    for (int i = 0; i < month.count; i++) {
+      int32_t day = view.first + i;
+      CHECK_INT(month.levels[i], day < 20900 ? DAY_BEFORE : day > 21300 ? DAY_AHEAD : 1);
+    }
+  } while (month_move(&view, &store.habits[0], 21300, -1));
+  CHECK_INT(view.first, day_number(2027, 3, 1));
 }
