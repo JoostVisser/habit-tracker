@@ -192,6 +192,46 @@ level back to where it started, for max level 1 or 2.
 - Real watch (`pebble emu-button` is emulator-only): install a timing build, press by hand with
   `pebble logs --phone <ip>` running into a file, then `node tools/hz-summary.mjs <file>`.
 
+## Demo data
+
+`just watch emulator-demo [days]` and `just watch phone-demo <ip> [days]` install the app with six
+demo habits and 60 to 1500 days of history, 120 by default. **They delete every habit and day on
+the watch**, archives included, without asking. Over 365 days fills the archive too.
+
+The code is in `demo/`, outside `src/`, and only a build with `HABITZ_DEMO_DAYS` compiles it. Both
+commands build it into `build/demo.pbw` and leave the normal app in `build/watch.pbw`.
+
+The names, colours and steps are those of the sample habits:
+
+| Habit | Days |
+|---|---|
+| Read | Half and full, with gaps; today half |
+| Meditate | Never missed |
+| Stretch | Since the 15th of a month, 3 to 7 weeks ago; four days in five |
+| Journal | Monday to Friday, and today |
+| No social media | A streak of 12 days, 39 before that; one miss in 40 days |
+| Water | Today, and one day in 45 |
+
+Only Read isn't full today, so one Select on the opening screen finishes the day. The header is set
+to dots, which the celebration needs.
+
+- **It fills the storage once per build**, at the first start, and logs `HZ1 demo days=<n> saved=<0|1>`.
+  A restart, or the same file installed again, keeps what was changed since. Running the command
+  again makes a new build, so it starts over with fresh data.
+- **Cut off, or after a failed write,** the next start does it again: key 60, which holds the build's
+  number, is deleted first and written last. After a failed write the watch says "Demo not saved": it
+  may show only some of the habits, and what is changed then is gone at the next start.
+- **A normal build over it** (`just watch phone <ip>`) keeps the demo habits as ordinary habits.
+- The days don't move along: after 04:00 every habit is open again.
+- The app itself stores the days, a year at a time, so the archive is what real use would leave.
+  Known: when a block left behind by an older build can't be read, every start fails with `saved=0` and that notice.
+
+The phone's settings page doesn't know about the demo. Saving a page that was never saved before
+changes nothing. One saved with other habits gives the demo habits in the same slots its names,
+colours and steps, and they keep their demo days; its habits in slots 7 to 10 are added without days.
+A demo habit in a slot that the page has as empty stays, and the page doesn't show it. Save also sets
+the header the page has.
+
 ## Spike: answers
 
 What the spike ([report](spike-alloy-or-c.md)) showed for each question asked before it:
@@ -427,7 +467,9 @@ line, which doesn't count the archive):
 
 Keys 40–49 are for the ten slots, and 20000–29178 for their archives. Keys 1, 2, 10–17, 20–27, 30–39
 and 1000–9200 are never used again: earlier builds kept their records there, which the app doesn't
-read, count as data or delete. The days are 368 levels of 2 bits; day d is in place d % 368, and in
+read, count as data or delete. Key 60 is never used for anything else either: a demo build keeps its
+number there (see [Demo data](#demo-data)), and a normal build never reads, writes or deletes it. The
+days are 368 levels of 2 bits; day d is in place d % 368, and in
 block d / 368 of the archive.
 
 **A habit is one record**, and a level, a name or a removed habit without old days is one write, so a

@@ -3,8 +3,11 @@
 #include <pebble.h>
 #include <stdlib.h>
 
+#include "../demo/demo.h"
 #include "check.h"
 #include "month.h"
+#include "overview.h"
+#include "progress.h"
 #include "settings.h"
 #include "streaks.h"
 
@@ -64,6 +67,10 @@ static void check_remove_with_archive(void);
 static void check_remove_fails(void);
 static void check_remove_unreadable_with_archive(void);
 static void check_leftover_archive(void);
+static void check_demo(int days, int archives);
+static void check_demo_once(void);
+static void check_demo_cut_off(void);
+static void check_seeds_again(int32_t today, int days, int32_t build, const void *expected);
 
 int main(void) {
   check_format();
@@ -95,6 +102,10 @@ int main(void) {
   check_remove_fails();
   check_remove_unreadable_with_archive();
   check_leftover_archive();
+  check_demo(120, 0);
+  check_demo(1100, 15);
+  check_demo_once();
+  check_demo_cut_off();
   return checks_done("persist_store");
 }
 
@@ -1117,4 +1128,117 @@ static void check_leftover_archive(void) {
     }
   } while (month_move(&view, &store.habits[0], 21300, -1));
   CHECK_INT(view.first, day_number(2027, 3, 1));
+}
+
+// Over ten habits with archives, one of them unreadable, and the date as header. One Select on the
+// first habit then finishes the day.
+static void check_demo(int days, int archives) {
+  static Store store, samples;
+  empty_storage();
+  persist_load(&store, TODAY - 1000);
+  for (int i = 6; i < SLOTS; i++) CHECK(rename_slot(&store, i, "Mine", TODAY - 1000));
+  for (int i = 0; i < SLOTS; i++) {
+    CHECK(press(&store, i, TODAY - 1000));
+    CHECK(press(&store, i, TODAY - 600));
+  }
+  store.header = HEADER_DATE;
+  CHECK(persist_save_meta(&store));
+  s_keys[45].size = 1;
+
+  CHECK(demo_seed(TODAY, days, 1));
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  CHECK_INT(store.mask, 0x3f);
+  CHECK_INT(store.unreadable, 0);
+  CHECK_INT(store.header, HEADER_DOTS);
+  store_seed(&samples, TODAY);
+  for (int i = 0; i < 6; i++) {
+    CHECK_STR(store.habits[i].name, samples.habits[i].name);
+    CHECK_INT(store.habits[i].color, samples.habits[i].color);
+    CHECK_INT(store.habits[i].max_level, samples.habits[i].max_level);
+    CHECK_INT(store.habits[i].start, i == 2 ? day_number(2026, 11, 15) : TODAY - days + 1);
+  }
+  int records = 0;
+  for (int key = 64; key < KEYS; key++) records += s_keys[key].size > 0;
+  CHECK_INT(records, archives);
+
+  // The second habit has every day, also in the archive.
+  CHECK_INT(habit_streaks(&store.habits[1], TODAY).current, days);
+  MonthView view = month_view(TODAY);
+  static Month month;
+  do {
+    month_build(&month, &store.habits[1], &view, TODAY, 1, persist_read_archive);
+    for (int i = 0; i < month.count; i++) CHECK(month.levels[i] == 2 || month.levels[i] < 0);
+  } while (month_move(&view, &store.habits[1], TODAY, -1));
+
+  Overview overview;
+  overview_build(&overview, &store, TODAY);
+  CHECK(!all_full(&overview));
+  CHECK(press(&store, 0, TODAY));
+  overview_build(&overview, &store, TODAY);
+  CHECK(all_full(&overview));
+}
+
+// A restart keeps what was changed since; another build starts over.
+static void check_demo_once(void) {
+  static Store store;
+  empty_storage();
+  CHECK(demo_seed(TODAY, 120, 1));
+  persist_load(&store, TODAY);
+  CHECK(press(&store, 0, TODAY));
+  s_writes = 0;
+  CHECK(demo_seed(TODAY + 1, 120, 1));
+  CHECK_INT(s_writes, 0);
+  persist_load(&store, TODAY + 1);
+  CHECK_INT(habit_level(&store.habits[0], TODAY), 2);
+  CHECK(demo_seed(TODAY + 1, 120, 2));
+  persist_load(&store, TODAY + 1);
+  CHECK_INT(habit_level(&store.habits[0], TODAY + 1), 1);
+  // A Saturday: the weekdays' habit is full today too.
+  Overview overview;
+  CHECK(press(&store, 0, TODAY + 1));
+  overview_build(&overview, &store, TODAY + 1);
+  CHECK(all_full(&overview));
+}
+
+// Cut off after any write or delete, or with one failed write, over other demo data: the next start
+// gives the same bytes. The build that seeded before starts over too, once anything has changed.
+static void check_demo_cut_off(void) {
+  static uint8_t before[sizeof(s_keys)], whole[sizeof(s_keys)], cut_off[sizeof(s_keys)];
+  empty_storage();
+  CHECK(demo_seed(TODAY - 3, 900, 1));
+  memcpy(before, s_keys, sizeof(s_keys));
+  s_writes = 0;
+  CHECK(demo_seed(TODAY, 1100, 2));
+  int writes = s_writes;
+  memcpy(whole, s_keys, sizeof(s_keys));
+  for (int left = 0; left < writes; left++) {
+    memcpy(s_keys, before, sizeof(s_keys));
+    s_writes_left = left;
+    CHECK(!demo_seed(TODAY, 1100, 2));
+    s_writes_left = NO_LIMIT;
+    memcpy(cut_off, s_keys, sizeof(s_keys));
+    check_seeds_again(TODAY, 1100, 2, whole);
+    memcpy(s_keys, cut_off, sizeof(s_keys));
+    check_seeds_again(TODAY - 3, 900, 1, before);
+  }
+  const int failing[] = {3, 40, 45, 60}; // meta, the first and last habit, the marker
+  for (int i = 0; i < 4; i++) {
+    memcpy(s_keys, before, sizeof(s_keys));
+    s_failing_write = failing[i];
+    CHECK(!demo_seed(TODAY, 1100, 2));
+    s_failing_write = -1;
+    check_seeds_again(TODAY, 1100, 2, whole);
+  }
+}
+
+static void check_seeds_again(int32_t today, int days, int32_t build, const void *expected) {
+  CHECK(demo_seed(today, days, build));
+  static uint8_t seeded[sizeof(s_keys)];
+  memcpy(seeded, s_keys, sizeof(s_keys));
+  memcpy(s_keys, expected, sizeof(s_keys));
+  for (int key = 0; key < KEYS; key++) {
+    // Not the bytes past its size: those are left from an earlier value.
+    size_t used = offsetof(__typeof__(s_keys[0]), bytes) + (size_t)s_keys[key].size;
+    CHECK(memcmp(seeded + (size_t)key * sizeof(s_keys[0]), &s_keys[key], used) == 0);
+  }
 }

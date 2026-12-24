@@ -10,6 +10,10 @@
 #include "progress.h"
 #include "settings.h"
 #include "stopwatch.h"
+#ifdef HABITZ_DEMO_DAYS // a demo build (wscript)
+#include "../../demo/demo.h"
+_Static_assert(HABITZ_DEMO_DAYS >= 60 && HABITZ_DEMO_DAYS <= 1500, "60 to 1500 demo days");
+#endif
 
 #ifndef TWEEN_MS // a build can slow the tween down to look at its frames
 #define TWEEN_MS 250
@@ -184,6 +188,9 @@ static void add_slice(AppGlanceReloadSession *session, const char *text, time_t 
 }
 
 static void load_store(void) {
+#ifdef HABITZ_DEMO_DAYS
+  if (!demo_seed(s_today, HABITZ_DEMO_DAYS, HABITZ_DEMO_BUILD)) show_notice("Demo not saved");
+#endif
   LoadResult result = persist_load(&s_store, s_today);
   check_saved(result != LOAD_NOT_SAVED);
   s_stored = result == LOADED;
