@@ -6,6 +6,7 @@
 // How far a text's letters reach from its baseline.
 #define ABOVE 11
 #define BELOW 4
+#define WIDEST_TEXT 153 // "Streak 1365, best 1365"
 
 static bool in_circle(int left, int right, int top, int bottom, int radius) {
   int x = CENTER - left > right - CENTER ? CENTER - left : right - CENTER;
@@ -86,9 +87,11 @@ static void check_inside_circle(void) {
     }
   }
   CHECK(text_in_circle(MONTH_NAME_WIDTH, MONTH_NAME_BASELINE, SCREEN_RADIUS));
-  CHECK(text_in_circle(145, MONTH_TITLE_BASELINE, SCREEN_RADIUS));
+  CHECK(text_in_circle(WIDEST_TEXT, MONTH_TITLE_BASELINE, SCREEN_RADIUS));
   CHECK(text_in_circle(166, MONTH_LETTERS_BASELINE, SCREEN_RADIUS));
-  CHECK(text_in_circle(145, MONTH_SUMMARY_BASELINE, SCREEN_RADIUS)); // "Streak 365, best 1365"
+  // Only its comma, in the middle, reaches below the baseline.
+  CHECK(in_circle(CENTER - WIDEST_TEXT / 2, CENTER + (WIDEST_TEXT + 1) / 2,
+                  MONTH_SUMMARY_BASELINE - ABOVE, MONTH_SUMMARY_BASELINE, SCREEN_RADIUS));
 }
 
 // The list at rest with `selected` of `count` habits.
@@ -182,9 +185,9 @@ static void check_opening_frame(const OpeningFrame *f) {
   int name_bottom = f->name_baseline + BELOW;
   if (f->title) CHECK(name_bottom <= MONTH_TITLE_BASELINE - ABOVE);
   if (f->letters) CHECK(name_bottom <= MONTH_LETTERS_BASELINE - ABOVE);
-  if (f->title) CHECK(text_in_color(f, 145, MONTH_TITLE_BASELINE));
+  if (f->title) CHECK(text_in_color(f, WIDEST_TEXT, MONTH_TITLE_BASELINE));
   if (f->letters) CHECK(text_in_color(f, 166, MONTH_LETTERS_BASELINE));
-  if (f->summary) CHECK(text_in_color(f, 145, MONTH_SUMMARY_BASELINE));
+  if (f->summary) CHECK(text_in_color(f, WIDEST_TEXT, MONTH_SUMMARY_BASELINE));
 }
 
 static void check_every_opening(void) {

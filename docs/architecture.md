@@ -92,7 +92,8 @@ except `GET /health` (liveness, `{"status": "ok"}`), `/docs` and `/openapi.json`
   than one day after the server's UTC date, or a check-in on an archived habit is a `422`.
   A view's `to` may run past `today`. The day bound is loose on purpose: with the 04:00
   rollover, no client's date is further ahead, whatever its time zone. Past days are
-  allowed, so a missed day can be fixed; no client screen offers that yet.
+  allowed, so a missed day can be fixed. No client does that through the API yet: the watch
+  app offers it, on its own storage.
 - **Levels are capped when read.** Lowering `maxLevel` leaves stored check-ins alone;
   every response shows `min(level, maxLevel)`, so raising it again restores them.
 - **Order:** the active habits in `GET /habits` (any `status`) and the views are in display
