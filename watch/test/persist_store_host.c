@@ -21,7 +21,7 @@
 static struct {
   int size;
   uint8_t bytes[256];
-} s_keys[KEYS];
+} s_keys[KEYS], s_whole[KEYS]; // s_whole: what check_demo_again expects
 static int s_failing_write = -1; // a key, or -1
 static int s_failing_read = -1;
 static int s_missed = -1; // a key whose lookup fails, or EVERY_KEY: it looks as if nothing is there
@@ -70,6 +70,7 @@ static void check_leftover_archive(void);
 static void check_demo(int days, int archives);
 static void check_demo_once(void);
 static void check_demo_cut_off(void);
+static void check_demo_again(void);
 
 int main(void) {
   check_format();
@@ -1194,26 +1195,38 @@ static void check_demo_once(void) {
   CHECK_INT(habit_level(&store.habits[0], TODAY + 1), 1);
 }
 
-// Cut off after any write or delete, over other demo data: the next start gives the same bytes.
+// Cut off after any write or delete, or with one failed write, over other demo data: the next start
+// gives the same bytes.
 static void check_demo_cut_off(void) {
   static uint8_t before[sizeof(s_keys)];
-  static struct { int size; uint8_t bytes[256]; } whole[KEYS];
   empty_storage();
   CHECK(demo_seed(TODAY - 3, 900, 1));
   memcpy(before, s_keys, sizeof(s_keys));
   s_writes = 0;
   CHECK(demo_seed(TODAY, 1100, 2));
   int writes = s_writes;
-  memcpy(whole, s_keys, sizeof(s_keys));
+  memcpy(s_whole, s_keys, sizeof(s_keys));
   for (int left = 0; left < writes; left++) {
     memcpy(s_keys, before, sizeof(s_keys));
     s_writes_left = left;
     CHECK(!demo_seed(TODAY, 1100, 2));
     s_writes_left = NO_LIMIT;
-    CHECK(demo_seed(TODAY, 1100, 2));
-    for (int key = 0; key < KEYS; key++) {
-      CHECK_INT(s_keys[key].size, whole[key].size);
-      CHECK(memcmp(s_keys[key].bytes, whole[key].bytes, (size_t)whole[key].size) == 0);
-    }
+    check_demo_again();
+  }
+  const int failing[] = {3, 40, 45, 60}; // meta, the first and last habit, the marker
+  for (int i = 0; i < 4; i++) {
+    memcpy(s_keys, before, sizeof(s_keys));
+    s_failing_write = failing[i];
+    CHECK(!demo_seed(TODAY, 1100, 2));
+    s_failing_write = -1;
+    check_demo_again();
+  }
+}
+
+static void check_demo_again(void) {
+  CHECK(demo_seed(TODAY, 1100, 2));
+  for (int key = 0; key < KEYS; key++) {
+    CHECK_INT(s_keys[key].size, s_whole[key].size);
+    CHECK(memcmp(s_keys[key].bytes, s_whole[key].bytes, (size_t)s_whole[key].size) == 0);
   }
 }
