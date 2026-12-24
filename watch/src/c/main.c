@@ -17,7 +17,7 @@
 #define FRAME_MS 33
 #define HOLD_STEP_MS 150 // a held button; the firmware waits 400 ms before the first repeat
 #define NOTICE_MS 3000
-// The buzz after Select. To be tuned on the wrist.
+// The buzz after Select: easy to tell apart on a Round 2.
 #define BUZZ_HALF_MS 60
 #define BUZZ_FULL_MS 180
 #define INBOX_BYTES 1024 // the largest settings message is 833 B (docs/architecture.md)
