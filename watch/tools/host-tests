@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds and runs the C host tests: the app's pure modules (src/c, no Pebble SDK) with
-# test/*_host.c, one program per test file. persist_store.c and persist_v1.c run on a fake of the
-# SDK's storage calls (test/fakes).
+# test/*_host.c, one program per test file. persist_store.c runs on a fake of the SDK's storage
+# calls (test/fakes).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out=build/host
@@ -13,7 +13,7 @@ failed=0
 for test in test/*_host.c; do
   program="$out/$(basename "$test" .c)"
   sources=("$test" "${pure[@]}")
-  if [ "$test" = test/persist_store_host.c ]; then sources+=(src/c/persist_{store,v1}.c); fi
+  if [ "$test" = test/persist_store_host.c ]; then sources+=(src/c/persist_store.c); fi
   cc "${flags[@]}" "${sources[@]}" -o "$program"
   "$program" || failed=1
 done

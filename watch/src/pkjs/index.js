@@ -48,8 +48,8 @@ function pageUrl() {
 }
 
 Pebble.addEventListener('webviewclosed', function (e) {
-  // Before getSettings and setSettings write Clay's storage: with no record of the used slots,
-  // usedSlots takes that for an older build's save.
+  // Before getSettings and setSettings write Clay's storage: a habit removed on this page is still
+  // named there.
   settings.keepUsedSlots(localStorage);
   var used = settings.usedSlots(localStorage);
   var getSettings = clay.getSettings.bind(clay);

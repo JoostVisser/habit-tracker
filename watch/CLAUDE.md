@@ -7,6 +7,7 @@ settings page). How the app is built is in `docs/architecture.md`, and its decis
 - Nothing in `watch/` reaches outside it, except `test/streak-cases.test.js`: the app will move to
   its own repository.
 - Message key numbers (`package.json`) are append-only: a number never moves and is never reused.
+  A field with a value per slot has 16 numbers; everything below 10100 is retired.
 - The app's UUID never changes: a new one starts without the user's habits.
 
 ## Build and test
