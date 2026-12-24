@@ -2,8 +2,8 @@
 
 #include <pebble.h>
 
-#define KEY_META 2
-#define KEY_HABIT 30
+#define KEY_META 3
+#define KEY_HABIT 40
 #define ALL_SLOTS ((1u << SLOTS) - 1)
 
 // What a save still has to write or delete: a bit per slot, and meta.
