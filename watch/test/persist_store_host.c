@@ -251,21 +251,22 @@ static void check_missed_record(void) {
     CHECK(same_keys(before, 0, KEYS - 1));
   }
 
-  // Nor by a sample habit, when it is the only record and meta is gone too.
+  // Nor by a sample habit, when it is the only record and meta is gone too. (Slot 1: it
+  // isn't the sample's own bytes.)
   empty_storage();
   put_records();
   for (int key = 30; key < 36; key++) {
-    if (key != 32) s_keys[key].size = 0;
+    if (key != 31) s_keys[key].size = 0;
   }
   s_keys[2].size = 0;
   memcpy(before, s_keys, sizeof(s_keys));
-  s_missed = 32;
+  s_missed = 31;
   s_misses = 1;
   CHECK_INT(persist_load(&store, TODAY), LOAD_NOT_SAVED);
-  CHECK(same_keys(before, 32, 32));
+  CHECK(same_keys(before, 31, 31));
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   CHECK_INT(store.unreadable, 0);
-  CHECK(store_has(&store, 2));
+  CHECK(store_has(&store, 1));
 
   // A slot that is empty takes a new habit, and later changes to it.
   message.slots[2].name = NULL;

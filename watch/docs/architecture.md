@@ -44,16 +44,17 @@ Underneath are ten fixed slots, in the watch's order; the page hides the empty o
   (`habitz-used-slots`): a slot counts as used from the first send that names it, and as empty
   once the watch acknowledges a save without it. When only
   removed slots are left, the page says to save first. Three cases the phone can't see:
-  - The watch's storage is gone and it starts over (also at the first start after a trial build,
-    whose records it doesn't read): a slot the phone knows as empty holds a sample habit again.
-    Save doesn't remove it; adding a habit in its place and removing that does.
+  - The watch's storage is gone and it starts over with the sample habits, as it also does at the
+    first start after a trial build, whose records it doesn't read. Save gives the page's names
+    to the sample habits, which keep their made-up week. A slot the phone knows as empty holds a
+    sample habit again, and Save doesn't remove that one; adding a habit in its place and
+    removing it does.
   - The phone's localStorage is lost (the Pebble app reinstalled): the page starts from the
     sample habits and the dots, so slots 7 to 10 count as empty. Save renames habits 1 to 6 to
     the sample names, with their days kept, and sets the header to dots; it leaves 7 to 10
     alone. A habit added there inherits the history of one the watch still holds.
-  - An earlier build's page, with eight slots, was saved, or resent a waiting save, in between: the
-    ninth and tenth habit stay on the watch, but this page no longer shows them, and a habit added
-    there inherits their history.
+  - An earlier build's page, with eight slots, was saved in between: the ninth and tenth habit stay
+    on the watch, but this page no longer shows them, and a habit added there inherits their history.
 - **An emptied name removes nothing:** the habit keeps its old name, and a new habit without a
   name is not added.
 
