@@ -2,14 +2,17 @@
 //
 // Records, little-endian:
 //   meta      2 B: u8 version, u8 header
-//   habit   101 + n B: u8 version, u8 colour, u8 max level, u16 anchor day, u16 carry,
-//             u16 longest before, 92 B days, name (UTF-8, n bytes)
+//   habit   103 + n B: u8 version, u8 colour, u8 max level, u16 anchor day, u16 start day,
+//             u16 carry, u16 longest before, 92 B days, name (UTF-8, n bytes)
 //   days     368 two-bit levels; day d sits in place d % 368
 //
 // A habit's window is the 365 days up to its anchor: the last day a level was set, or the day the
 // habit was added. A day that falls out of the window is folded into `carry` (the run of done days
 // that ends just before the window) and `longest_before` (the longest run that ended there), so
 // streaks stay exact without keeping the days.
+//
+// A habit's start is the day it was added. Nothing uses it yet: it is there to tell "not done" from
+// "didn't have this habit yet" when looking back, and can't be worked out later.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
@@ -21,9 +24,9 @@
 #define COLOR_UNKNOWN 255
 
 #define DAYS_BYTES (RING_SLOTS / 4)
-#define STORE_VERSION 2
+#define STORE_VERSION 3
 #define META_BYTES 2
-#define HABIT_FIXED_BYTES (9 + DAYS_BYTES)
+#define HABIT_FIXED_BYTES (11 + DAYS_BYTES)
 #define HABIT_BYTES_MAX (HABIT_FIXED_BYTES + NAME_BYTES)
 
 // What stands above the list: a dot per habit with today's level, or the date.
@@ -34,6 +37,7 @@ typedef struct {
   uint8_t color; // index in PALETTE, or COLOR_UNKNOWN
   uint8_t max_level;
   int32_t anchor; // the window's last day
+  int32_t start;  // the day it was added, never after the anchor
   uint16_t carry;
   uint16_t longest_before;
   uint8_t days[DAYS_BYTES];
@@ -53,15 +57,16 @@ uint8_t color_index(const char *hue);
 
 // The sample habits with their last seven days, ending on `today`.
 void store_seed(Store *store, int32_t today);
-// Fills a slot's name, colour and max level with its first-launch defaults, with no history.
+// Fills a slot's name, colour and max level with its first-launch defaults, added on `today`, with
+// no history.
 void store_default_habit(Habit *habit, int slot, int32_t today);
 bool store_has(const Store *store, int slot);
 
 int capped_level(int level, int max_level);
 // The stored level, 0 outside the window.
 int habit_level(const Habit *habit, int32_t day);
-// A day after the anchor moves the window there. False, changing nothing, when the day is before
-// the window.
+// A day after the anchor moves the window there; a level above 0 before the start moves the start
+// there. False, changing nothing, when the day is before the window.
 bool habit_set_level(Habit *habit, int32_t day, int level);
 // Steps today's level: 0, 1 ... max level, 0. False when today is before the window.
 bool habit_cycle_level(Habit *habit, int32_t today);
@@ -72,5 +77,5 @@ Header decode_meta(const uint8_t *in, int size);
 // Returns the number of bytes written.
 int encode_habit(const Habit *habit, uint8_t out[HABIT_BYTES_MAX]);
 // False for another version, a size that can't be right, or no name. An unknown colour becomes
-// COLOR_UNKNOWN and the max level is clamped to 1..2.
+// COLOR_UNKNOWN, the max level is clamped to 1..2, and a start after the anchor becomes the anchor.
 bool decode_habit(Habit *habit, const uint8_t *in, int size);
