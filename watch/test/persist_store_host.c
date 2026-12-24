@@ -17,7 +17,6 @@ static struct {
 } s_keys[KEYS];
 static int s_failing_write = -1; // a key, or -1
 static int s_failing_read = -1;
-static int s_good_reads; // of that key, before they fail
 static int s_missed = -1;     // a key whose lookup fails: it looks as if nothing is there
 static int s_misses = NO_LIMIT; // that many times
 static bool s_unopened; // no lookup or read works, as when the storage file can't be opened
@@ -29,12 +28,6 @@ static const char *const NAMES[] = {"Read", "Meditate", "Stretch", "Journal", "N
 static bool missed(uint32_t key);
 static bool may_write(uint32_t key);
 static void check_format(void);
-static void check_upgrade(void);
-static void check_upgrade_cut_off(void);
-static void check_upgrade_with_failing_write(void);
-static void check_upgrade_later(void);
-static void check_damaged_spike_records(void);
-static void check_failed_spike_read(void);
 static void check_storage_not_opened(void);
 static void check_missed_record(void);
 static void check_days_away(void);
@@ -43,17 +36,14 @@ static void check_long_streak(void);
 static void check_unreadable(void);
 static void check_meta_lost(void);
 static void check_first_launch(void);
+static void check_first_launch_cut_off(void);
+static void check_first_launch_with_failing_write(void);
+static void check_old_records(void);
 static void check_failed_writes(void);
 static void check_ten_after_restart(void);
 
 int main(void) {
   check_format();
-  check_upgrade();
-  check_upgrade_cut_off();
-  check_upgrade_with_failing_write();
-  check_upgrade_later();
-  check_damaged_spike_records();
-  check_failed_spike_read();
   check_storage_not_opened();
   check_missed_record();
   check_days_away();
@@ -62,6 +52,9 @@ int main(void) {
   check_unreadable();
   check_meta_lost();
   check_first_launch();
+  check_first_launch_cut_off();
+  check_first_launch_with_failing_write();
+  check_old_records();
   check_failed_writes();
   check_ten_after_restart();
   return checks_done("persist_store");
@@ -80,7 +73,7 @@ static bool missed(uint32_t key) {
 int persist_read_data(uint32_t key, void *buffer, size_t size) {
   if (s_unopened) return -4;
   if (!persist_exists(key)) return E_DOES_NOT_EXIST;
-  if ((int)key == s_failing_read && s_good_reads-- <= 0) return -4;
+  if ((int)key == s_failing_read) return -4;
   size_t count = (size_t)s_keys[key].size < size ? (size_t)s_keys[key].size : size;
   memcpy(buffer, s_keys[key].bytes, count);
   return (int)count;
@@ -116,7 +109,6 @@ static void put(uint32_t key, const void *bytes, int size) {
 static void empty_storage(void) {
   memset(s_keys, 0, sizeof(s_keys));
   s_failing_write = s_failing_read = s_missed = -1;
-  s_good_reads = 0;
   s_misses = NO_LIMIT;
   s_unopened = false;
   s_writes = 0;
@@ -130,36 +122,30 @@ static bool same_keys(const void *before, int first, int last) {
                 (size_t)(last - first + 1) * key) == 0;
 }
 
-// The six sample habits as the spike's build wrote them on TODAY, with a carry on the second.
-static void put_spike_records(void) {
-  static const uint8_t HEADS[6][7] = {
-      {6, 2, 0, 0, 0, 0, 4},  {4, 2, 7, 0, 0x2c, 1, 8},  {1, 2, 0, 0, 0, 0, 7},
-      {5, 2, 0, 0, 0, 0, 7}, {7, 1, 0, 0, 0, 0, 15}, {2, 1, 0, 0, 0, 0, 5}};
-  static const uint8_t WEEKS[6][7] = {{2, 1, 2, 2, 0, 2, 1}, {2, 2, 0, 1, 2, 2, 0},
-                                      {0, 1, 1, 2, 2, 1, 0}, {2, 2, 2, 0, 1, 2, 0},
-                                      {1, 0, 1, 1, 1, 1, 1}, {1, 1, 1, 0, 1, 1, 1}};
-  const uint8_t meta[8] = {1, 8, 0x45, 0x51, 0x3f, 0x10, 2, 0};
-  put(1, meta, sizeof(meta));
-  for (int i = 0; i < 6; i++) {
-    uint8_t habit[55];
-    memcpy(habit, HEADS[i], 7);
-    memcpy(habit + 7, NAMES[i], strlen(NAMES[i]));
-    put(10 + (uint32_t)i, habit, 7 + (int)strlen(NAMES[i]));
-    uint8_t days[92] = {0};
-    for (int k = 0; k < 7; k++) {
-      int place = (TODAY - 6 + k) % 368;
-      days[place / 4] |= (uint8_t)(WEEKS[i][k] << (2 * (place % 4)));
-    }
-    put(20 + (uint32_t)i, days, sizeof(days));
-  }
+// The six sample habits, with a carry on the second: a first launch would write other bytes.
+static Store stored_habits(void) {
+  Store store;
+  store_seed(&store, TODAY);
+  store.habits[1].carry = 7;
+  store.habits[1].longest_before = 300;
+  return store;
 }
 
-// The slots in `slots` hold what put_spike_records wrote, and no other slot holds a habit.
-static void check_spike_habits(const Store *store, uint16_t slots) {
-  Store expected;
-  store_seed(&expected, TODAY); // the same habits and week
-  expected.habits[1].carry = 7;
-  expected.habits[1].longest_before = 300;
+static void put_records(void) {
+  static Store store;
+  store = stored_habits();
+  for (int i = 0; i < 6; i++) {
+    uint8_t bytes[HABIT_BYTES_MAX];
+    int size = encode_habit(&store.habits[i], bytes);
+    put(30 + (uint32_t)i, bytes, size);
+  }
+  put(2, (const uint8_t[]){2, 0}, 2);
+}
+
+// The slots in `slots` hold what put_records wrote, and no other slot holds a habit.
+static void check_habits(const Store *store, uint16_t slots) {
+  static Store expected;
+  expected = stored_habits();
   CHECK_INT(store->mask, slots);
   for (int i = 0; i < 6; i++) {
     if (!((slots >> i) & 1)) continue;
@@ -195,259 +181,34 @@ static void check_format(void) {
   CHECK_INT(read.mask, 1);
 }
 
-static void check_upgrade(void) {
-  empty_storage();
-  put_spike_records();
-  static uint8_t before[sizeof(s_keys)];
-  memcpy(before, s_keys, sizeof(s_keys));
-  static Store store;
-  CHECK_INT(persist_load(&store, TODAY), LOADED);
-  check_spike_habits(&store, 0x3f);
-  CHECK_INT(store.unreadable, 0);
-  CHECK_INT(store.header, HEADER_DOTS);
-  CHECK_INT(habit_streaks(&store.habits[2], TODAY).current, 5);
-  CHECK_INT(s_writes, 7);
-  CHECK(persist_exists(2));
-  for (uint32_t key = 30; key < 36; key++) CHECK(persist_exists(key));
-  CHECK(same_keys(before, 0, 1));
-  CHECK(same_keys(before, 3, 29)); // the spike's build still finds its own data
-  CHECK(same_keys(before, 36, KEYS - 1));
-
-  // The next start reads the new records only, even with the old ones changed by the old build.
-  put(10, "x", 1);
-  CHECK_INT(persist_load(&store, TODAY), LOADED);
-  check_spike_habits(&store, 0x3f);
-  CHECK_INT(store.unreadable, 0);
-  CHECK_INT(s_writes, 7);
-
-  int bytes = s_keys[2].size;
-  for (int key = 30; key < 40; key++) bytes += s_keys[key].size;
-  CHECK_INT(persist_bytes(&store), bytes);
-}
-
-static void check_upgrade_cut_off(void) {
-  for (int writes = 0; writes <= 7; writes++) {
-    empty_storage();
-    put_spike_records();
-    static Store store;
-    s_writes_left = writes;
-    CHECK_INT(persist_load(&store, TODAY), writes == 7 ? LOADED : LOAD_NOT_SAVED);
-    CHECK_INT(s_writes, writes);
-    s_writes_left = NO_LIMIT;
-    CHECK_INT(persist_load(&store, TODAY), LOADED);
-    check_spike_habits(&store, 0x3f);
-    CHECK_INT(s_writes, 7); // each habit is written once
-  }
-}
-
-// One habit can't be written: meta has to wait for it, or the next start would miss it.
-static void check_upgrade_with_failing_write(void) {
-  static Store store;
-  empty_storage();
-  put_spike_records();
-  s_failing_write = 32;
-  CHECK_INT(persist_load(&store, TODAY), LOAD_NOT_SAVED);
-  CHECK(!persist_exists(2));
-  CHECK(!persist_save(&store, 1)); // still failing
-  CHECK(!persist_exists(2));
-  s_failing_write = -1;
-  static Store restarted;
-  CHECK_INT(persist_load(&restarted, TODAY), LOADED);
-  check_spike_habits(&restarted, 0x3f);
-
-  // Or the next save completes the upgrade.
-  empty_storage();
-  put_spike_records();
-  s_failing_write = 32;
-  CHECK_INT(persist_load(&store, TODAY), LOAD_NOT_SAVED);
-  s_failing_write = -1;
-  CHECK(persist_save(&store, 1));
-  CHECK(persist_exists(32));
-  CHECK(persist_exists(2));
-}
-
-// The records keep the spike's anchor day; nothing is counted twice or lost.
-static void check_upgrade_later(void) {
-  empty_storage();
-  put_spike_records();
-  static Store store;
-  CHECK_INT(persist_load(&store, TODAY + 3), LOADED);
-  check_spike_habits(&store, 0x3f);
-}
-
-static void check_damaged_spike_records(void) {
-  static Store store;
-  // Its meta damaged or gone: today is the anchor, and the levels are the same.
-  for (int damage = 0; damage < 2; damage++) {
-    empty_storage();
-    put_spike_records();
-    if (damage == 0) put(1, "\x09\x09", 2);
-    if (damage == 1) s_keys[1].size = 0;
-    CHECK_INT(persist_load(&store, TODAY), LOADED);
-    check_spike_habits(&store, 0x3f);
-    CHECK_INT(store.unreadable, 0);
-  }
-
-  // One of its habits damaged, in the head or the days: the others load, and it stays left out,
-  // with the notice at every start, until it is removed. The spike's bytes stay for good.
-  for (int damage = 0; damage < 7; damage++) {
-    empty_storage();
-    put_spike_records();
-    if (damage == 0) put(12, "\x01\x02", 2);
-    if (damage == 1) put(22, "\x01\x02", 2);
-    if (damage == 2) s_keys[12].bytes[1] = 0; // max level
-    if (damage == 3) s_keys[12].bytes[1] = 3;
-    if (damage == 4) s_keys[12].bytes[6] = 6; // name length
-    if (damage == 5) {
-      uint8_t head[56] = {1, 2, 0, 0, 0, 0, 49};
-      memset(head + 7, 'x', 49);
-      put(12, head, sizeof(head));
-    }
-    if (damage == 6) s_keys[22].size = 93;
-    static uint8_t before[sizeof(s_keys)];
-    memcpy(before, s_keys, sizeof(s_keys));
-    SettingsMessage message = {.has_format = true, .format = 1};
-    message.slots[2].name = "Stretch more";
-    for (int start = 0; start < 3; start++) {
-      CHECK_INT(persist_load(&store, TODAY), LOADED);
-      check_spike_habits(&store, 0x3b);
-      CHECK_INT(store.unreadable, 4);
-      CHECK(persist_save(&store, settings_apply(&store, &message, TODAY).touched));
-    }
-    CHECK(persist_exists(2)); // nothing waits for it
-    message.slots[2].name = "";
-    CHECK(persist_save(&store, settings_apply(&store, &message, TODAY).touched));
-    CHECK_INT(persist_load(&store, TODAY), LOADED);
-    check_spike_habits(&store, 0x3b);
-    CHECK_INT(store.unreadable, 0);
-    CHECK(same_keys(before, 3, 29));
-  }
-
-  // Cut off at any write, and then started again: still left out.
-  for (int writes = 0; writes <= 7; writes++) {
-    empty_storage();
-    put_spike_records();
-    put(12, "\x01\x02", 2);
-    s_writes_left = writes;
-    persist_load(&store, TODAY);
-    s_writes_left = NO_LIMIT;
-    CHECK_INT(persist_load(&store, TODAY), LOADED);
-    check_spike_habits(&store, 0x3b);
-    CHECK_INT(store.unreadable, 4);
-  }
-
-  // A habit removed in the spike's build stays removed, also when its records are still there.
-  empty_storage();
-  put_spike_records();
-  s_keys[1].bytes[4] = 0x3b;
-  CHECK_INT(persist_load(&store, TODAY), LOADED);
-  check_spike_habits(&store, 0x3b);
-  CHECK_INT(store.unreadable, 0);
-
-  // Every habit removed there: no sample habits.
-  empty_storage();
-  put(1, (const uint8_t[]){1, 0, 0x45, 0x51, 0, 0, 0, 0}, 8);
-  CHECK_INT(persist_load(&store, TODAY), LOADED);
-  CHECK_INT(store.mask, 0);
-}
-
-// A read that fails once doesn't cost the habit: the next start tries again.
-static void check_failed_spike_read(void) {
-  static Store store;
-  for (int key = 12; key <= 22; key += 10) {
-    empty_storage();
-    put_spike_records();
-    s_failing_read = key;
-    CHECK_INT(persist_load(&store, TODAY), LOADED);
-    CHECK_INT(store.unreadable, 4);
-    CHECK(persist_save(&store, 1)); // a Select in between
-    s_failing_read = -1;
-    CHECK_INT(persist_load(&store, TODAY), LOADED);
-    check_spike_habits(&store, 0x3f);
-    CHECK_INT(store.unreadable, 0);
-    CHECK(persist_exists(2));
-  }
-
-  // Nor does a lookup that finds nothing, for a habit its meta names.
-  for (int key = 12; key <= 22; key += 10) {
-    empty_storage();
-    put_spike_records();
-    s_missed = key;
-    CHECK_INT(persist_load(&store, TODAY), LOADED);
-    CHECK_INT(store.unreadable, 4);
-    s_missed = -1;
-    CHECK_INT(persist_load(&store, TODAY), LOADED);
-    check_spike_habits(&store, 0x3f);
-  }
-
-  // Its meta's read fails, with the clock a day behind: the next start still finds the last day.
-  empty_storage();
-  put_spike_records();
-  s_failing_read = 1;
-  CHECK_INT(persist_load(&store, TODAY - 1), LOAD_FAILED);
-  CHECK_INT(store.mask, 0x3f); // shown, but not saved
-  CHECK(!persist_save(&store, 1));
-  CHECK_INT(s_writes, 0);
-  s_failing_read = -1;
-  CHECK_INT(persist_load(&store, TODAY), LOADED);
-  check_spike_habits(&store, 0x3f);
-
-  // Also when a first read of it goes well: whatever that start does, the last day is still there.
-  empty_storage();
-  put_spike_records();
-  s_failing_read = 1;
-  s_good_reads = 1;
-  persist_load(&store, TODAY - 1);
-  s_failing_read = -1;
-  CHECK_INT(persist_load(&store, TODAY), LOADED);
-  check_spike_habits(&store, 0x3f);
-
-  // It keeps failing: removing the habit on the page completes the upgrade.
-  empty_storage();
-  put_spike_records();
-  s_failing_read = 12;
-  persist_load(&store, TODAY);
-  persist_load(&store, TODAY);
-  CHECK_INT(store.unreadable, 4);
-  store.header = HEADER_DATE;
-  CHECK(!persist_save_meta(&store)); // the header has to wait too
-  SettingsMessage message = {.has_format = true, .format = 1};
-  message.slots[2].name = "";
-  CHECK(persist_save(&store, settings_apply(&store, &message, TODAY).touched));
-  CHECK_INT(persist_load(&store, TODAY), LOADED);
-  check_spike_habits(&store, 0x3b);
-  CHECK_INT(store.unreadable, 0);
-  CHECK_INT(store.header, HEADER_DATE);
-}
-
 // "Not there" and "can't look" differ: nothing is written, and there are no sample habits.
 static void check_storage_not_opened(void) {
   static Store store;
-  for (int upgraded = 0; upgraded < 2; upgraded++) {
-    empty_storage();
-    put_spike_records();
-    if (upgraded) persist_load(&store, TODAY);
-    static uint8_t before[sizeof(s_keys)];
-    memcpy(before, s_keys, sizeof(s_keys));
-    s_unopened = true;
-    CHECK_INT(persist_load(&store, TODAY), LOAD_FAILED);
-    CHECK_INT(store.mask, 0);
-    s_unopened = false; // the storage works again, but this run doesn't know what is in it
-    SettingsMessage message = {.has_format = true, .format = 1};
-    for (int i = 0; i < SLOTS; i++) message.slots[i].name = i < 6 ? NAMES[i] : "";
-    CHECK(!persist_save(&store, settings_apply(&store, &message, TODAY).touched));
-    CHECK(!persist_save_meta(&store));
-    CHECK(same_keys(before, 0, KEYS - 1));
-    CHECK_INT(persist_load(&store, TODAY), LOADED);
-    check_spike_habits(&store, 0x3f);
-  }
+  empty_storage();
+  put_records();
+  static uint8_t before[sizeof(s_keys)];
+  memcpy(before, s_keys, sizeof(s_keys));
+  s_unopened = true;
+  CHECK_INT(persist_load(&store, TODAY), LOAD_FAILED);
+  CHECK_INT(store.mask, 0);
+  s_unopened = false; // the storage works again, but this run doesn't know what is in it
+  SettingsMessage message = {.has_format = true, .format = 1};
+  for (int i = 0; i < SLOTS; i++) message.slots[i].name = i < 6 ? NAMES[i] : "";
+  CHECK(!persist_save(&store, settings_apply(&store, &message, TODAY).touched));
+  CHECK(!persist_save_meta(&store));
+  message.slots[6].name = "Floss"; // not even in a slot that is empty
+  CHECK(!persist_save(&store, settings_apply(&store, &message, TODAY).touched));
+  CHECK_INT(s_writes, 0);
+  CHECK(same_keys(before, 0, KEYS - 1));
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  check_habits(&store, 0x3f);
 }
 
 // A record missed at the start is not written over, or deleted, by what the page sends.
 static void check_missed_record(void) {
   static Store store;
   empty_storage();
-  put_spike_records();
+  put_records();
   persist_load(&store, TODAY);
   static uint8_t before[sizeof(s_keys)];
   memcpy(before, s_keys, sizeof(s_keys));
@@ -463,30 +224,48 @@ static void check_missed_record(void) {
   CHECK(!persist_save(&store, settings_apply(&store, &message, TODAY).touched));
   CHECK(same_keys(before, 0, KEYS - 1));
   CHECK_INT(persist_load(&store, TODAY), LOADED);
-  check_spike_habits(&store, 0x3f);
+  check_habits(&store, 0x3f);
 
-  // Nor by a later try, after a save while the storage couldn't be opened.
+  // Nor while the storage can't be opened, or by a later try.
+  message.slots[2].name = "Stretch";
   s_missed = 32;
   persist_load(&store, TODAY);
   s_missed = -1;
   s_unopened = true;
-  s_failing_write = 32;
-  message.slots[2].name = "Stretch";
   CHECK(!persist_save(&store, settings_apply(&store, &message, TODAY).touched));
   s_unopened = false;
-  s_failing_write = -1;
   CHECK(!persist_save(&store, 1)); // a Select on another habit
   CHECK(same_keys(before, 0, KEYS - 1));
 
-  // Nor by the one byte for a damaged habit of the spike's, when meta is gone too.
-  put(12, "\x01\x02", 2);
+  // Nor when the second look misses it once more (it asks twice), or misses it and the write fails.
+  for (int misses = 2; misses <= 3; misses++) {
+    s_missed = 32;
+    s_misses = misses;
+    s_failing_write = 32;
+    persist_load(&store, TODAY);
+    if (misses == 2) s_failing_write = -1;
+    CHECK(!persist_save(&store, settings_apply(&store, &message, TODAY).touched));
+    s_failing_write = -1;
+    CHECK_INT(s_misses, 0);
+    CHECK(!persist_save(&store, 1));
+    CHECK(same_keys(before, 0, KEYS - 1));
+  }
+
+  // Nor by a sample habit, when it is the only record and meta is gone too.
+  empty_storage();
+  put_records();
+  for (int key = 30; key < 36; key++) {
+    if (key != 32) s_keys[key].size = 0;
+  }
   s_keys[2].size = 0;
+  memcpy(before, s_keys, sizeof(s_keys));
   s_missed = 32;
   s_misses = 1;
   CHECK_INT(persist_load(&store, TODAY), LOAD_NOT_SAVED);
   CHECK(same_keys(before, 32, 32));
   CHECK_INT(persist_load(&store, TODAY), LOADED);
-  check_spike_habits(&store, 0x3f);
+  CHECK_INT(store.unreadable, 0);
+  CHECK(store_has(&store, 2));
 
   // A slot that is empty takes a new habit, and later changes to it.
   message.slots[2].name = NULL;
@@ -606,7 +385,7 @@ static void check_meta_lost(void) {
 
   // One lookup misses it: that is no first start, so the header stays and the removed habit too.
   empty_storage();
-  put_spike_records();
+  put_records();
   persist_load(&store, TODAY);
   store.mask &= (uint16_t)~1;
   store.header = HEADER_DATE;
@@ -618,20 +397,23 @@ static void check_meta_lost(void) {
   CHECK_INT(persist_load(&store, TODAY), LOAD_FAILED);
   CHECK_INT(s_writes, 0);
   CHECK_INT(persist_load(&store, TODAY), LOADED);
-  check_spike_habits(&store, 0x3e);
+  check_habits(&store, 0x3e);
   CHECK_INT(store.header, HEADER_DATE);
 
-  // Not readable: left as it is.
-  put(2, (const uint8_t[]){9, 9}, 2);
-  s_writes = 0;
-  CHECK_INT(persist_load(&store, TODAY), LOADED);
-  CHECK_INT(store.mask, 0x3e);
-  CHECK_INT(store.header, HEADER_DOTS);
-  CHECK_INT(s_writes, 0);
+  // Not readable, or its read fails: left as it is.
+  for (int damaged = 0; damaged < 2; damaged++) {
+    s_failing_read = damaged ? -1 : 2;
+    if (damaged) put(2, (const uint8_t[]){9, 9}, 2);
+    s_writes = 0;
+    CHECK_INT(persist_load(&store, TODAY), LOADED);
+    CHECK_INT(store.mask, 0x3e);
+    CHECK_INT(store.header, HEADER_DOTS);
+    CHECK_INT(s_writes, 0);
+  }
 
-  // Gone after an upgrade: a slot with a new record keeps it, also one that can't be read.
+  // Gone with a habit that can't be read: that record stays too.
   empty_storage();
-  put_spike_records();
+  put_records();
   persist_load(&store, TODAY);
   habit_set_level(&store.habits[0], TODAY + 1, 2);
   persist_save(&store, 1);
@@ -659,6 +441,12 @@ static void check_first_launch(void) {
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   CHECK(memcmp(&store, &seed, sizeof(store)) == 0);
   CHECK_INT(s_writes, 7);
+  int bytes = s_keys[2].size;
+  for (int key = 30; key < 40; key++) bytes += s_keys[key].size;
+  CHECK_INT(persist_bytes(&store), bytes);
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  CHECK(memcmp(&store, &seed, sizeof(store)) == 0);
+  CHECK_INT(s_writes, 7);
 
   SettingsMessage message = {.has_format = true, .format = 1};
   for (int i = 0; i < SLOTS; i++) message.slots[i].name = "";
@@ -668,6 +456,65 @@ static void check_first_launch(void) {
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   CHECK_INT(store.mask, 0);
   CHECK_INT(store.unreadable, 0);
+}
+
+// Cut off after any write: the next start keeps the habits that were written, or starts over when
+// there are none.
+static void check_first_launch_cut_off(void) {
+  for (int writes = 0; writes <= 7; writes++) {
+    empty_storage();
+    static Store store, seed;
+    store_seed(&seed, TODAY);
+    s_writes_left = writes;
+    CHECK_INT(persist_load(&store, TODAY), writes == 7 ? LOADED : LOAD_NOT_SAVED);
+    CHECK_INT(s_writes, writes);
+    s_writes_left = NO_LIMIT;
+    CHECK_INT(persist_load(&store, TODAY), LOADED);
+    int habits = writes == 0 || writes > 6 ? 6 : writes;
+    CHECK_INT(store.mask, (1 << habits) - 1);
+    for (int i = 0; i < habits; i++) {
+      CHECK(memcmp(&store.habits[i], &seed.habits[i], sizeof(Habit)) == 0);
+    }
+    CHECK(persist_exists(2));
+  }
+}
+
+// One habit can't be written: meta waits for it, and the next save completes the first launch.
+static void check_first_launch_with_failing_write(void) {
+  empty_storage();
+  static Store store;
+  s_failing_write = 32;
+  CHECK_INT(persist_load(&store, TODAY), LOAD_NOT_SAVED);
+  CHECK(!persist_exists(2));
+  CHECK(!persist_save(&store, 1)); // still failing
+  CHECK(!persist_exists(2));
+  s_failing_write = -1;
+  CHECK(persist_save(&store, 1));
+  CHECK(persist_exists(32));
+  CHECK(persist_exists(2));
+}
+
+// The trial build's records (keys 1, 10-17 and 20-27) don't count as data, and stay.
+static void check_old_records(void) {
+  empty_storage();
+  const uint8_t meta[8] = {1, 8, 0x45, 0x51, 0x81, 0x10, 2, 0};
+  const uint8_t days[DAYS_BYTES] = {0xff};
+  put(1, meta, sizeof(meta));
+  for (uint32_t slot = 0; slot < 8; slot += 7) {
+    put(10 + slot, "\x06\x02\x00\x00\x00\x00\x03Run", 10);
+    put(20 + slot, days, sizeof(days));
+  }
+  static uint8_t before[sizeof(s_keys)];
+  memcpy(before, s_keys, sizeof(s_keys));
+  static Store store, seed;
+  store_seed(&seed, TODAY);
+  for (int start = 0; start < 2; start++) {
+    CHECK_INT(persist_load(&store, TODAY), LOADED);
+    CHECK(memcmp(&store, &seed, sizeof(store)) == 0);
+    CHECK_INT(s_writes, 7);
+    CHECK(same_keys(before, 0, 1));
+    CHECK(same_keys(before, 3, 29));
+  }
 }
 
 static void check_failed_writes(void) {

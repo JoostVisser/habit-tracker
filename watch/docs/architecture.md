@@ -43,23 +43,17 @@ Underneath are ten fixed slots, in the watch's order; the page hides the empty o
   empty on the watch too. The phone tracks the second in its localStorage
   (`habitz-used-slots`): a slot counts as used from the first send that names it, and as empty
   once the watch acknowledges a save without it. When only
-  removed slots are left, the page says to save first. Five cases the phone can't see:
-  - The watch's storage is gone and it starts over: a slot the phone knows as empty holds a
-    sample habit again. Save doesn't remove it; adding a habit in its place and removing that
-    does.
+  removed slots are left, the page says to save first. Three cases the phone can't see:
+  - The watch's storage is gone and it starts over (also at the first start after a trial build,
+    whose records it doesn't read): a slot the phone knows as empty holds a sample habit again.
+    Save doesn't remove it; adding a habit in its place and removing that does.
   - The phone's localStorage is lost (the Pebble app reinstalled): the page starts from the
     sample habits and the dots, so slots 7 to 10 count as empty. Save renames habits 1 to 6 to
     the sample names, with their days kept, and sets the header to dots; it leaves 7 to 10
     alone. A habit added there inherits the history of one the watch still holds.
-  - An older version's page, with eight slots, was saved, or resent a waiting save, in between: the
+  - An earlier build's page, with eight slots, was saved, or resent a waiting save, in between: the
     ninth and tenth habit stay on the watch, but this page no longer shows them, and a habit added
     there inherits their history.
-  - A habit was removed on the page while the watch ran the spike's build, which has its own records:
-    it is still there in this build, unseen by the page, and a habit added in its slot inherits its
-    days. So don't edit habits on the page after going back to that build.
-  - The upgrade from the spike's build is still waiting for a habit it couldn't read (see
-    [Storage](#storage)): a habit removed meanwhile comes back at the next start, unseen by the page.
-    As in the first case, only adding a habit in its place and removing that takes it away.
 - **An emptied name removes nothing:** the habit keeps its old name, and a new habit without a
   name is not added.
 
@@ -75,19 +69,17 @@ escaped (`escapeName` in `settings.js`), and `habits-page.js` undoes that when t
 
 | Key | Number | Type | Value |
 |---|---|---|---|
-| `Name[0..7]` | 10000–10007 | string | the slot's name, trimmed, ≤ 24 characters; "" = empty slot |
-| `Color[0..7]` | 10008–10015 | string | hue name (`red` … `pink`) |
-| `MaxLevel[0..7]` | 10016–10023 | int | 1 or 2 |
-| `Format` | 10024 | int | 1; a message without it is ignored |
-| `NameMore[0..1]` | 10027–10028 | string | as `Name`, for slots 8 and 9 (the ninth and tenth habit) |
-| `ColorMore[0..1]` | 10029–10030 | string | as `Color`, for slots 8 and 9 |
-| `MaxLevelMore[0..1]` | 10031–10032 | int | as `MaxLevel`, for slots 8 and 9 |
-| `Header` | 10033 | int | 0 dots, 1 date |
+| `Name[0..9]` | 10100–10109 | string | the slot's name, trimmed, ≤ 24 characters; "" = empty slot |
+| `Color[0..9]` | 10116–10125 | string | hue name (`red` … `pink`) |
+| `MaxLevel[0..9]` | 10132–10141 | int | 1 or 2 |
+| `Format` | 10148 | int | 1; a message without it is ignored |
+| `Header` | 10149 | int | 0 dots, 1 date |
 
-The page's own ids are `Name[0..9]`, `Color[0..9]` and `MaxLevel[0..9]`.
-
-The numbers are append-only: one never moves and is never used again. 10025 and 10026 were test
-hooks of the spike's build and stay retired; the watch ignores them.
+A field with a value per slot has 16 numbers set aside, and slot i has the field's first number
+plus i, so the slots can grow without moving a key. From here on the numbers are append-only: one
+never moves and is never used again. Everything below 10100 is retired: earlier builds used numbers
+there. A save such a build left waiting on the phone changes nothing: the watch acknowledges it but
+finds no `Format` in it, and the phone then drops it.
 
 The largest message is 833 B, within the watch's 1024-byte inbox: a 1-byte count, then per
 key a 7-byte header and its value. Ten names of 48 bytes plus the terminating zero
@@ -104,8 +96,8 @@ key a 7-byte header and its value. Ten names of 48 bytes plus the terminating ze
   - A slot whose record can't be read (see [Storage](#storage)) takes no settings. Only name ""
     does something: it deletes the record and frees the slot.
   - A slot without `Name[i]` is unchanged: its `Color[i]` and `MaxLevel[i]` are ignored.
-    (The phone sends a slot whole or not at all.) So a message from the older page with eight
-    slots leaves the ninth and tenth habit alone.
+    (The phone sends a slot whole or not at all.) So a message from an earlier page, with eight
+    slots, leaves the ninth and tenth habit alone.
 - `Header` 0 or 1 is stored; without it, or with another value, the header stays as it is.
 - Names are trimmed and cut to 48 bytes at a UTF-8 boundary.
 - An unknown colour is stored as index 255 and drawn grey.
@@ -296,7 +288,6 @@ As settled on the real watch. Sizes are in screen pixels on the 260×260 round s
 | `overview` | The one shape the screen reads (see below) | yes |
 | `store` | Habits and a year of check-ins, in memory and as stored bytes | yes |
 | `persist_store` | Reads and writes the store's records in the watch's storage | no |
-| `persist_v1` | Reads the records of the spike's build at the first start over them; goes before the store release | no |
 | `streaks` | The streak rule, pinned by the shared streak cases | yes |
 | `days` | Day numbers and the habit date (04:00 rollover) | yes |
 | `settings` | Applies a settings message to the store | yes |
@@ -321,7 +312,9 @@ The records, in `persist_*` keys, little-endian; 654 B for the six sample habits
 | 2 | meta | 2 | version (2), header (0 dots, 1 date) |
 | 30 + i | habit i | 101 + name | version (2), colour, max level, anchor day (2 B), `carry` (2 B), `longest_before` (2 B), days (92 B), name (UTF-8, 1–48 B) |
 
-Keys 30–39 are for the ten slots. The days are 368 levels of 2 bits; day d is in place d % 368.
+Keys 30–39 are for the ten slots. Keys 1, 10–17 and 20–27 are never used again: a trial build
+kept its records there, which the app doesn't read, count as data or delete. The days are 368 levels
+of 2 bits; day d is in place d % 368.
 
 **A habit is one record and one write**, and no record depends on another, so a crash can't leave
 half a change. The keys themselves say which slots hold a habit.
@@ -349,26 +342,14 @@ clamped.
 
 - Until a first write to a slot where the start found no record goes well, the app looks again. If one turns
   up, it stays, the save counts as failed, and the next start finds the habit.
-- When the start doesn't find meta, it reads it too, and the meta of the spike's build. Any error but
-  "does not exist" gives the notice "Storage can't be read". That run saves nothing and shows no
-  sample habits; the next start tries again. A meta that is found but can't be read gives the dots,
-  as above.
+- When meta isn't found, the app also reads it. Unless that says "does not exist" too, the notice
+  says "Storage can't be read". That run saves nothing and shows no sample habits; the next start
+  tries again.
 
-**The first start** is one without meta. It writes the habits first and meta last, so an
-upgrade that was cut off runs again and finds the same habits:
-
-1. A slot with a record keeps it.
-2. The other slots come from the records of the spike's build (keys 1, 10–17 and 20–27), which are
-   only read: that build still finds its own data. For a habit damaged there, a one-byte record is
-   written at its new key. That can't be read either, so the habit is left out with the notice, until
-   it is removed. When the read itself failed, meta is not written, so every start
-   tries again until it goes well or the habit is removed.
-3. The sample habits come only when neither build stored anything. A first launch cut off
-   halfway leaves only some of them.
-
-While meta is missing (its write or such a read failed, or it got lost later), this runs at every
-start. No habit is lost, but one of the spike's that was removed on the page comes back at the next
-start, and a habit then added in that slot gets its days.
+**The first start** is one without meta. When no slot has a record it starts with the sample habits;
+otherwise the slots keep what they have. It writes the habits first and meta last, so a first launch
+cut off before its first write starts over, and one cut off later keeps only the sample habits it
+wrote. When meta got lost later, the habits stay and the header is the dots again.
 
 **A failed write** shows "Not saved". The change stays in memory, and the next save of anything
 tries it again.
