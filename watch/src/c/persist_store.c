@@ -4,6 +4,8 @@
 
 #define KEY_META 3
 #define KEY_HABIT 40
+#define KEY_ARCHIVE 20000 // + 1000 * slot + block
+#define ARCHIVE_KEYS_PER_SLOT 1000
 #define ALL_SLOTS ((1u << SLOTS) - 1)
 
 // What a save still has to write or delete: a bit per slot, and meta.
@@ -14,13 +16,23 @@ static bool s_load_failed;
 // The slots where the load found no record, and nothing is written yet. A lookup that failed looks
 // the same.
 static uint16_t s_not_seen;
+// The habits as storage holds them: the days that leave a window are in here and not in the habit
+// to write.
+static Store s_saved;
+// The slots whose habit was removed while storage still has some of it.
+static uint16_t s_removed;
 
 static uint16_t read_habits(Store *store);
 static Header read_meta(void);
 static bool meta_unknown(void);
 static bool save_unsaved(const Store *store);
+static bool save_unsaved_slot(const Store *store, int slot);
 static bool save_slot(const Store *store, int slot);
 static bool free_to_write(int slot);
+static bool remove_slot(int slot);
+static bool archive_leaving_days(const Habit *next, int slot);
+static uint32_t archive_key(int slot, int32_t block);
+static bool delete_key(uint32_t key);
 static bool write_meta(const Store *store);
 static bool write_key(uint32_t key, const void *data, int size);
 
@@ -31,6 +43,8 @@ LoadResult persist_load(Store *store, int32_t today) {
   s_load_failed = false;
   uint16_t stored = read_habits(store);
   s_not_seen = (uint16_t)~stored;
+  s_saved = *store;
+  s_removed = 0;
   if (persist_exists(KEY_META)) {
     store->header = read_meta();
     return LOADED;
@@ -79,6 +93,7 @@ static bool meta_unknown(void) {
 
 bool persist_save(const Store *store, uint16_t slots) {
   s_unsaved |= slots & ALL_SLOTS;
+  s_removed |= slots & ALL_SLOTS & (uint16_t)~(store->mask | store->unreadable);
   return save_unsaved(store);
 }
 
@@ -87,33 +102,46 @@ bool persist_save_meta(const Store *store) {
   return save_unsaved(store);
 }
 
+bool persist_settle(const Store *store, int slot) {
+  return !s_load_failed && save_unsaved_slot(store, slot);
+}
+
 // Meta comes last: a first launch that wrote nothing starts over at the next start.
 static bool save_unsaved(const Store *store) {
   if (s_load_failed) return false;
-  for (int i = 0; i < SLOTS; i++) {
-    uint16_t bit = (uint16_t)(1u << i);
-    if ((s_unsaved & bit) && save_slot(store, i)) s_unsaved &= (uint16_t)~bit;
-  }
-  if (s_unsaved) return false;
+  bool saved = true;
+  for (int i = 0; i < SLOTS; i++) saved &= save_unsaved_slot(store, i);
+  if (!saved) return false;
   if (s_meta_unsaved) s_meta_unsaved = !write_meta(store);
   return !s_meta_unsaved;
 }
 
+static bool save_unsaved_slot(const Store *store, int slot) {
+  uint16_t bit = (uint16_t)(1u << slot);
+  if ((s_unsaved & bit) && save_slot(store, slot)) s_unsaved &= (uint16_t)~bit;
+  return !(s_unsaved & bit);
+}
+
+// The order keeps every day in storage at all times: a day leaves the habit's record only once the
+// archive has it, and a removed habit's archive goes before the record that tells where it is.
 static bool save_slot(const Store *store, int slot) {
   if ((store->unreadable >> slot) & 1) return true;
   if (!free_to_write(slot)) return false;
-  uint32_t key = KEY_HABIT + (uint32_t)slot;
-  if (store_has(store, slot)) {
-    uint8_t bytes[HABIT_BYTES_MAX];
-    int size = encode_habit(&store->habits[slot], bytes);
-    if (!write_key(key, bytes, size)) return false;
-    s_not_seen &= (uint16_t)~(1u << slot);
-    return true;
+  uint16_t bit = (uint16_t)(1u << slot);
+  if (s_removed & bit) {
+    if (!remove_slot(slot)) return false;
+    s_removed &= (uint16_t)~bit;
   }
-  int32_t status = persist_delete(key);
-  if (status >= 0 || status == E_DOES_NOT_EXIST) return true;
-  APP_LOG(APP_LOG_LEVEL_ERROR, "HZ1 error store key=%d code=%d", (int)key, (int)status);
-  return false;
+  if (!store_has(store, slot)) return true;
+  const Habit *habit = &store->habits[slot];
+  if (!archive_leaving_days(habit, slot)) return false;
+  uint8_t bytes[HABIT_BYTES_MAX];
+  int size = encode_habit(habit, bytes);
+  if (!write_key(KEY_HABIT + (uint32_t)slot, bytes, size)) return false;
+  s_not_seen &= (uint16_t)~bit;
+  s_saved.habits[slot] = *habit;
+  s_saved.mask |= bit;
+  return true;
 }
 
 // Looks again, until a first write went well, in a slot where the load saw nothing. A record that
@@ -127,6 +155,57 @@ static bool free_to_write(int slot) {
   return false;
 }
 
+// The archive's blocks, then the habit's record. A record that can't be read doesn't tell its days.
+static bool remove_slot(int slot) {
+  uint16_t bit = (uint16_t)(1u << slot);
+  int32_t first = 0, last = -1;
+  if (s_saved.unreadable & bit) last = LAST_BLOCK;
+  if (store_has(&s_saved, slot)) {
+    first = s_saved.habits[slot].start / BLOCK_DAYS;
+    last = s_saved.habits[slot].anchor / BLOCK_DAYS;
+  }
+  for (int32_t block = first; block <= last; block++) {
+    if (!delete_key(archive_key(slot, block))) return false;
+  }
+  if (!delete_key(KEY_HABIT + (uint32_t)slot)) return false;
+  s_saved.mask &= (uint16_t)~bit;
+  s_saved.unreadable &= (uint16_t)~bit;
+  return true;
+}
+
+// The days that the next record no longer has, a block at a time. Writing the same ones again, after
+// a cut-off, changes nothing.
+static bool archive_leaving_days(const Habit *next, int slot) {
+  if (!store_has(&s_saved, slot)) return true;
+  const Habit *stored = &s_saved.habits[slot];
+  DaySpan span = leaving_days(stored, next);
+  if (span.last < span.first) return true; // most saves: nothing is read
+  for (int32_t block = span.first / BLOCK_DAYS; block <= span.last / BLOCK_DAYS; block++) {
+    uint8_t days[DAYS_BYTES];
+    if (persist_read_archive(slot, block, days) == ARCHIVE_FAILED) return false;
+    if (!archive_days(days, block, stored, span)) continue;
+    uint8_t bytes[ARCHIVE_BYTES];
+    encode_archive(days, bytes);
+    if (!write_key(archive_key(slot, block), bytes, ARCHIVE_BYTES)) return false;
+  }
+  return true;
+}
+
+ArchiveRead persist_read_archive(int slot, int32_t block, uint8_t days[DAYS_BYTES]) {
+  uint32_t key = archive_key(slot, block);
+  uint8_t bytes[ARCHIVE_BYTES + 1]; // a longer record fills it, and doesn't decode
+  int size = persist_read_data(key, bytes, sizeof(bytes));
+  if (decode_archive(days, bytes, size)) return ARCHIVE_FOUND;
+  memset(days, 0, DAYS_BYTES);
+  if (size == E_DOES_NOT_EXIST && !persist_exists(key)) return ARCHIVE_NONE;
+  APP_LOG(APP_LOG_LEVEL_ERROR, "HZ1 error store key=%d code=%d", (int)key, size);
+  return ARCHIVE_FAILED;
+}
+
+static uint32_t archive_key(int slot, int32_t block) {
+  return KEY_ARCHIVE + ARCHIVE_KEYS_PER_SLOT * (uint32_t)slot + (uint32_t)block;
+}
+
 static bool write_meta(const Store *store) {
   uint8_t bytes[META_BYTES];
   encode_meta(store->header, bytes);
@@ -137,6 +216,13 @@ static bool write_key(uint32_t key, const void *data, int size) {
   int written = persist_write_data(key, data, (size_t)size);
   if (written == size) return true;
   APP_LOG(APP_LOG_LEVEL_ERROR, "HZ1 error store key=%d code=%d", (int)key, written);
+  return false;
+}
+
+static bool delete_key(uint32_t key) {
+  int32_t status = persist_delete(key);
+  if (status >= 0 || status == E_DOES_NOT_EXIST) return true;
+  APP_LOG(APP_LOG_LEVEL_ERROR, "HZ1 error store key=%d code=%d", (int)key, (int)status);
   return false;
 }
 

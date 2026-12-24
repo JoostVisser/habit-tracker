@@ -1,10 +1,13 @@
 // The store in the watch's persistent storage: keys 3 = meta, 40 + i = habit i (40-49, for
-// ten habits). Each habit is one record and one write, and no record depends on another. Keys 1, 2,
-// 10-17, 20-27 and 30-39 are never used: they can still hold an earlier build's records.
+// ten habits), 20000 + 1000 * i + b = its archive's block b (days 368 * b to 368 * b + 367). Each
+// habit is one record and one write; before that write, days that leave its window go to the archive.
+// Keys 1, 2, 10-17, 20-27, 30-39 and 1000-9200 are never used: they can still hold an earlier
+// build's records.
 // A failed write logs `HZ1 error store`; the next save of anything tries it again.
 #pragma once
 #include <stdbool.h>
 
+#include "archive.h"
 #include "store.h"
 
 typedef enum {
@@ -17,9 +20,15 @@ typedef enum {
 // Without meta it's a first start: it starts with the sample habits when there is no record at all,
 // and saves that.
 LoadResult persist_load(Store *store, int32_t today);
-// The slots whose bit is set in `slots`: written, or deleted when empty. An unreadable slot is
-// left alone. False when anything, also from an earlier save, isn't saved.
+// The slots whose bit is set in `slots`: written, or deleted with their archive when empty. An
+// unreadable slot is left alone. False when anything, also from an earlier save, isn't saved.
 bool persist_save(const Store *store, uint16_t slots);
 // The header. Also over a meta that can't be read: it holds nothing else.
 bool persist_save_meta(const Store *store);
+// Tries again what this slot's last save couldn't write. While it is false the habit's window may
+// not move: levels that would leave it aren't stored yet, and the archive takes only stored ones.
+bool persist_settle(const Store *store, int slot);
+// Reads storage every time. ARCHIVE_NONE only when both the lookup and the read say so.
+ArchiveRead persist_read_archive(int slot, int32_t block, uint8_t days[DAYS_BYTES]);
+// What meta and the habits take; the archive doesn't count.
 int persist_bytes(const Store *store);

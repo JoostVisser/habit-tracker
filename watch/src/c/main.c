@@ -338,6 +338,10 @@ static void move_selection(int step, Stopwatch pressed) {
 static void step_level(int32_t day, Stopwatch pressed) {
   int slot = selected_slot();
   Habit *habit = &s_store.habits[slot];
+  if (day > habit->anchor && !persist_settle(&s_store, slot)) {
+    check_saved(false);
+    return;
+  }
   if (!habit_cycle_level(habit, day)) return;
   end_tween(true);
   check_saved(persist_save(&s_store, (uint16_t)(1u << slot)));

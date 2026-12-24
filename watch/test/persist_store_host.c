@@ -1,13 +1,15 @@
 #include "persist_store.h"
 
 #include <pebble.h>
+#include <stdlib.h>
 
 #include "check.h"
 #include "settings.h"
 #include "streaks.h"
 
 #define TODAY 20805
-#define KEYS 64
+#define BLOCKS (LAST_BLOCK + 1)
+#define KEYS (64 + SLOTS * BLOCKS) // the keys below 64, then the archive's
 #define NO_LIMIT -1
 
 // The storage: a key holds a value when its size isn't 0.
@@ -21,10 +23,12 @@ static int s_missed = -1;     // a key whose lookup fails: it looks as if nothin
 static int s_misses = NO_LIMIT; // that many times
 static bool s_unopened; // no lookup or read works, as when the storage file can't be opened
 static int s_writes;                // writes and deletes that were done
+static uint32_t s_written[16];      // their keys, the last 16
 static int s_writes_left = NO_LIMIT; // then storage is cut off, as when the app is killed
 
 static const char *const NAMES[] = {"Read", "Meditate", "Stretch", "Journal", "No social media", "Water"};
 
+static int place(uint32_t key);
 static bool missed(uint32_t key);
 static bool may_write(uint32_t key);
 static void check_format(void);
@@ -44,6 +48,20 @@ static void put_trial_records(void);
 static void put_version_2_records(void);
 static void check_failed_writes(void);
 static void check_ten_after_restart(void);
+static void check_first_archived_day(void);
+static void check_undone_day_leaves(void);
+static void check_long_history(void);
+static void check_pauses(void);
+static void check_edit_moves_window(void);
+static void check_archive_after_earlier_start(void);
+static void check_edit_after_cut_off(void);
+static void check_archive_write_fails(void);
+static void check_archive_unreadable(void);
+static void check_archive_missed(void);
+static void check_remove_with_archive(void);
+static void check_remove_fails(void);
+static void check_remove_unreadable_with_archive(void);
+static void check_leftover_archive(void);
 
 int main(void) {
   check_format();
@@ -61,11 +79,36 @@ int main(void) {
   check_old_records();
   check_failed_writes();
   check_ten_after_restart();
+  check_first_archived_day();
+  check_undone_day_leaves();
+  check_long_history();
+  check_pauses();
+  check_edit_moves_window();
+  check_archive_after_earlier_start();
+  check_edit_after_cut_off();
+  check_archive_write_fails();
+  check_archive_unreadable();
+  check_archive_missed();
+  check_remove_with_archive();
+  check_remove_fails();
+  check_remove_unreadable_with_archive();
+  check_leftover_archive();
   return checks_done("persist_store");
 }
 
 bool persist_exists(uint32_t key) {
-  return s_keys[key].size > 0 && !s_unopened && !missed(key);
+  return s_keys[place(key)].size > 0 && !s_unopened && !missed(key);
+}
+
+// Where a key's value is in s_keys. A key the app has no use for ends the test.
+static int place(uint32_t key) {
+  if (key < 64) return (int)key;
+  uint32_t slot = (key - 20000) / 1000, block = (key - 20000) % 1000;
+  if (key < 20000 || slot >= SLOTS || block >= BLOCKS) {
+    printf("no such key: %u\n", (unsigned)key);
+    exit(1);
+  }
+  return 64 + (int)(slot * BLOCKS + block);
 }
 
 static bool missed(uint32_t key) {
@@ -78,36 +121,36 @@ int persist_read_data(uint32_t key, void *buffer, size_t size) {
   if (s_unopened) return -4;
   if (!persist_exists(key)) return E_DOES_NOT_EXIST;
   if ((int)key == s_failing_read) return -4;
-  size_t count = (size_t)s_keys[key].size < size ? (size_t)s_keys[key].size : size;
-  memcpy(buffer, s_keys[key].bytes, count);
+  size_t count = (size_t)s_keys[place(key)].size < size ? (size_t)s_keys[place(key)].size : size;
+  memcpy(buffer, s_keys[place(key)].bytes, count);
   return (int)count;
 }
 
 int persist_write_data(uint32_t key, const void *data, size_t size) {
   if (!may_write(key)) return -6;
-  memcpy(s_keys[key].bytes, data, size);
-  s_keys[key].size = (int)size;
+  memcpy(s_keys[place(key)].bytes, data, size);
+  s_keys[place(key)].size = (int)size;
   return (int)size;
 }
 
 int32_t persist_delete(uint32_t key) {
-  if (s_keys[key].size == 0) return E_DOES_NOT_EXIST;
+  if (s_keys[place(key)].size == 0) return E_DOES_NOT_EXIST;
   if (!may_write(key)) return -6;
-  s_keys[key].size = 0;
+  s_keys[place(key)].size = 0;
   return 1;
 }
 
 static bool may_write(uint32_t key) {
   if ((int)key == s_failing_write || s_writes_left == 0) return false;
   if (s_writes_left > 0) s_writes_left--;
-  s_writes++;
+  s_written[s_writes++ % 16] = key;
   return true;
 }
 
 static void put(uint32_t key, const void *bytes, int size) {
-  memset(&s_keys[key], 0, sizeof(s_keys[key]));
-  memcpy(s_keys[key].bytes, bytes, (size_t)size);
-  s_keys[key].size = size;
+  memset(&s_keys[place(key)], 0, sizeof(s_keys[place(key)]));
+  memcpy(s_keys[place(key)].bytes, bytes, (size_t)size);
+  s_keys[place(key)].size = size;
 }
 
 static void empty_storage(void) {
@@ -624,4 +667,413 @@ static void check_ten_after_restart(void) {
   CHECK_INT(s_writes, 0);
   CHECK_INT(persist_load(&read, TODAY), LOADED);
   CHECK_INT(read.header, HEADER_DOTS);
+}
+
+// "Read" added on `day` in slot 0, the only habit; one Select a day is level 1.
+static void add_read(Store *store, int32_t day) {
+  empty_storage();
+  put(3, (const uint8_t[]){3, 0}, 2);
+  CHECK_INT(persist_load(store, day), LOADED);
+  SettingsMessage message = {.has_format = true, .format = 1};
+  message.slots[0].name = "Read";
+  CHECK(persist_save(store, settings_apply(store, &message, day).touched));
+}
+
+// One Select, as main.c does it: false when it isn't saved.
+static bool press(Store *store, int slot, int32_t day) {
+  Habit *habit = &store->habits[slot];
+  if (day > habit->anchor && !persist_settle(store, slot)) return false;
+  return habit_cycle_level(habit, day) && persist_save(store, (uint16_t)(1u << slot));
+}
+
+static void press_daily(Store *store, int32_t first, int32_t last) {
+  for (int32_t day = first; day <= last; day++) CHECK(press(store, 0, day));
+}
+
+static bool rename_slot(Store *store, int slot, const char *name, int32_t today) {
+  SettingsMessage message = {.has_format = true, .format = 1};
+  message.slots[slot].name = name;
+  return persist_save(store, settings_apply(store, &message, today).touched);
+}
+
+// The level of any day of slot 0, from the habit or from its archive.
+static int level_on(const Store *store, int32_t day) {
+  const Habit *habit = &store->habits[0];
+  if (day >= habit_first_day(habit)) return habit_level(habit, day);
+  uint8_t days[DAYS_BYTES];
+  CHECK(persist_read_archive(0, day / BLOCK_DAYS, days) != ARCHIVE_FAILED);
+  return ring_level(days, day);
+}
+
+static void check_levels(const Store *store, int32_t first, int32_t last, int level) {
+  int wrong = 0;
+  for (int32_t day = first; day <= last; day++) wrong += level_on(store, day) != level;
+  CHECK_INT(wrong, 0);
+}
+
+static void check_streaks(const Store *store, int32_t today, uint32_t current, uint32_t longest) {
+  Streaks streaks = habit_streaks(&store->habits[0], today);
+  CHECK_INT(streaks.current, current);
+  CHECK_INT(streaks.longest, longest);
+}
+
+// The writes since s_writes was 0: these keys, in this order; 0 for none.
+static void check_writes(uint32_t first, uint32_t second, uint32_t third) {
+  const uint32_t keys[] = {first, second, third};
+  int count = 0;
+  for (int i = 0; i < 3 && keys[i]; i++, count++) CHECK_INT(s_written[i], keys[i]);
+  CHECK_INT(s_writes, count);
+}
+
+#define HISTORY_DAYS 1200
+
+static void read_history(const Store *store, uint8_t levels[HISTORY_DAYS]) {
+  memset(levels, 0, HISTORY_DAYS);
+  const Habit *habit = &store->habits[0];
+  for (int32_t day = habit->start; day <= habit->anchor; day++) {
+    levels[day - habit->start] = (uint8_t)level_on(store, day);
+  }
+}
+
+// A Select on slot 0, but first with storage cut off after 0, 1, 2 ... writes and a restart: each
+// time no day is lost, and the same press again gives what an uncut one gives.
+static void press_with_cuts(Store *store, int32_t day) {
+  static uint8_t before[sizeof(s_keys)], after[sizeof(s_keys)];
+  static uint8_t levels[HISTORY_DAYS], levels_after_cut[HISTORY_DAYS];
+  static Store cut;
+  memcpy(before, s_keys, sizeof(s_keys));
+  read_history(store, levels);
+  s_writes = 0;
+  CHECK(press(store, 0, day));
+  int writes = s_writes;
+  memcpy(after, s_keys, sizeof(s_keys));
+  for (int left = 0; left < writes; left++) {
+    memcpy(s_keys, before, sizeof(s_keys));
+    persist_load(&cut, day);
+    s_writes_left = left;
+    CHECK(!press(&cut, 0, day));
+    s_writes_left = NO_LIMIT;
+    CHECK_INT(persist_load(&cut, day), LOADED);
+    read_history(&cut, levels_after_cut);
+    CHECK(memcmp(levels, levels_after_cut, sizeof(levels)) == 0);
+    CHECK(press(&cut, 0, day));
+    CHECK(same_keys(after, 0, KEYS - 1));
+  }
+  // Once more without a cut: the caller can look at s_written.
+  memcpy(s_keys, before, sizeof(s_keys));
+  persist_load(store, day);
+  s_writes = 0;
+  CHECK(press(store, 0, day));
+  CHECK(same_keys(after, 0, KEYS - 1));
+  CHECK_INT(persist_load(store, day), LOADED);
+}
+
+// Day 20805 leaves the window a year later: it goes to the archive, before the habit's own write.
+static void check_first_archived_day(void) {
+  static Store store;
+  add_read(&store, TODAY);
+  press_daily(&store, TODAY, TODAY + 364);
+  s_writes = 0;
+  CHECK(press(&store, 0, TODAY + 365));
+  check_writes(20056, 40, 0);
+  const uint8_t *record = s_keys[place(20056)].bytes;
+  CHECK_INT(s_keys[place(20056)].size, 93);
+  CHECK_INT(record[0], 1);
+  for (int i = 1; i < 93; i++) CHECK_INT(record[i], i == 50 ? 0x04 : 0);
+
+  // The day's other writes are the habit's only.
+  s_writes = 0;
+  CHECK(press(&store, 0, TODAY + 365));
+  check_writes(40, 0, 0);
+  s_writes = 0;
+  CHECK(rename_slot(&store, 0, "Read more", TODAY + 365));
+  check_writes(40, 0, 0);
+}
+
+static void check_undone_day_leaves(void) {
+  static Store store;
+  add_read(&store, TODAY);
+  press_daily(&store, TODAY + 1, TODAY + 364);
+  s_writes = 0;
+  CHECK(press(&store, 0, TODAY + 365));
+  check_writes(40, 0, 0);
+  CHECK(!persist_exists(20056));
+}
+
+// 560 days in a row, with a restart and every possible cut-off at each of them.
+static void check_long_history(void) {
+  static Store store;
+  add_read(&store, TODAY);
+  for (int32_t day = TODAY; day < TODAY + 560; day++) press_with_cuts(&store, day);
+  check_levels(&store, TODAY, TODAY + 559, 1);
+  check_streaks(&store, TODAY + 559, 560, 560);
+  int records = 0;
+  for (int key = 64; key < KEYS; key++) records += s_keys[key].size > 0;
+  CHECK_INT(records, 2);
+  CHECK(persist_exists(20056) && persist_exists(20057));
+}
+
+// The first Select after a long pause moves many days at once.
+static void check_pauses(void) {
+  static Store store;
+  add_read(&store, TODAY);
+  press_daily(&store, TODAY, TODAY + 10);
+  press_with_cuts(&store, 21300);
+  check_writes(20056, 40, 0);
+  check_levels(&store, TODAY, TODAY + 10, 1);
+  check_levels(&store, TODAY + 11, 21299, 0);
+  check_streaks(&store, 21300, 1, 11);
+
+  add_read(&store, TODAY);
+  press_daily(&store, TODAY, 21000);
+  press_with_cuts(&store, 21500);
+  check_writes(20056, 20057, 40);
+  check_levels(&store, TODAY, 21000, 1);
+  check_levels(&store, 21001, 21499, 0);
+  check_streaks(&store, 21500, 1, 196);
+}
+
+// An edit of an earlier day moves the window as well, when the habit was left alone for a while.
+static void check_edit_moves_window(void) {
+  static Store store;
+  add_read(&store, 20100);
+  press_daily(&store, 20100, 20500);
+  static uint8_t before[sizeof(s_keys)];
+  memcpy(before, s_keys, sizeof(s_keys));
+  s_writes = 0;
+  CHECK(press(&store, 0, 20800)); // today is 20805
+  check_writes(20054, 20055, 40);
+  check_levels(&store, 20100, 20500, 1);
+  check_streaks(&store, TODAY, 0, 401);
+  s_writes = 0;
+  CHECK(press(&store, 0, TODAY));
+  check_writes(20055, 40, 0);
+  check_levels(&store, 20100, 20500, 1);
+
+  memcpy(s_keys, before, sizeof(s_keys));
+  persist_load(&store, TODAY);
+  press_with_cuts(&store, 20800);
+  press_with_cuts(&store, TODAY);
+  check_levels(&store, 20100, 20500, 1);
+  check_streaks(&store, TODAY, 1, 401);
+}
+
+// An edit that moves the start keeps to the window; that day is archived like any other.
+static void check_archive_after_earlier_start(void) {
+  static Store store;
+  add_read(&store, 20750);
+  s_writes = 0;
+  CHECK(press(&store, 0, 20500));
+  check_writes(40, 0, 0);
+  CHECK_INT(store.habits[0].start, 20500);
+  CHECK(press(&store, 0, 20865));
+  CHECK_INT(s_keys[place(20055)].size, 93);
+  CHECK_INT(s_keys[place(20055)].bytes[66], 0x01);
+}
+
+// The archive got the day but the habit didn't move. The day is still in the window, so it can
+// change: the archive then takes it as it is, also when it is 0.
+static void check_edit_after_cut_off(void) {
+  static Store store;
+  add_read(&store, TODAY);
+  press_daily(&store, TODAY, TODAY + 364);
+  s_writes_left = 1;
+  CHECK(!press(&store, 0, TODAY + 365));
+  s_writes_left = NO_LIMIT;
+  CHECK(persist_exists(20056));
+  CHECK_INT(persist_load(&store, TODAY + 365), LOADED);
+  CHECK(press(&store, 0, TODAY)); // 1 to 2
+  CHECK(press(&store, 0, TODAY)); // 2 to 0
+  CHECK(press(&store, 0, TODAY + 365));
+  check_levels(&store, TODAY, TODAY, 0);
+  CHECK_INT(s_keys[place(20056)].bytes[50], 0);
+  check_streaks(&store, TODAY + 365, 365, 365);
+}
+
+static void check_archive_write_fails(void) {
+  static Store store;
+  static uint8_t before[sizeof(s_keys)];
+  add_read(&store, TODAY);
+  CHECK(rename_slot(&store, 1, "Meditate", TODAY));
+  press_daily(&store, TODAY, TODAY + 364);
+  memcpy(before, s_keys, sizeof(s_keys));
+  s_failing_write = 20056;
+  CHECK(!press(&store, 0, TODAY + 365));
+  CHECK(same_keys(before, 0, KEYS - 1));
+
+  // On the next day the window may not move again: that day's levels aren't stored.
+  s_writes = 0;
+  CHECK(!persist_settle(&store, 0));
+  CHECK(!press(&store, 0, TODAY + 366));
+  CHECK_INT(s_writes, 0);
+  CHECK_INT(store.habits[0].anchor, TODAY + 365);
+  s_failing_write = -1;
+  CHECK(persist_settle(&store, 0));
+  check_writes(20056, 40, 0);
+  check_levels(&store, TODAY, TODAY + 365, 1);
+  CHECK(press(&store, 0, TODAY + 366));
+  check_levels(&store, TODAY, TODAY + 366, 1);
+  CHECK_INT(s_keys[place(20056)].bytes[50], 0x14); // days 20805 and 20806
+
+  // A Select on another habit writes it too.
+  memcpy(s_keys, before, sizeof(s_keys));
+  persist_load(&store, TODAY + 365);
+  s_failing_write = 20056;
+  CHECK(!press(&store, 0, TODAY + 365));
+  s_failing_write = -1;
+  s_writes = 0;
+  CHECK(press(&store, 1, TODAY + 365));
+  check_writes(20056, 40, 41);
+  check_levels(&store, TODAY, TODAY + 365, 1);
+}
+
+// "Read" with a day in the archive, and the next one to leave.
+static void add_read_with_archive(Store *store) {
+  add_read(store, TODAY);
+  press_daily(store, TODAY, TODAY + 365);
+  CHECK(persist_exists(20056));
+}
+
+// What a block holds isn't known: it stays, and so do the habit's days.
+static void check_archive_unreadable(void) {
+  for (int damage = 0; damage < 4; damage++) {
+    static Store store;
+    add_read_with_archive(&store);
+    if (damage == 0) s_keys[place(20056)].bytes[0] = 2;
+    if (damage == 1) s_keys[place(20056)].size = 50;
+    if (damage == 2) s_keys[place(20056)].size = 200;
+    if (damage == 3) s_failing_read = 20056;
+    static uint8_t before[sizeof(s_keys)];
+    memcpy(before, s_keys, sizeof(s_keys));
+    CHECK(!press(&store, 0, TODAY + 366));
+    CHECK(same_keys(before, 0, KEYS - 1));
+    uint8_t days[DAYS_BYTES];
+    memset(days, 0xff, sizeof(days));
+    CHECK_INT(persist_read_archive(0, 56, days), ARCHIVE_FAILED);
+    CHECK_INT(days[49], 0);
+  }
+}
+
+// A lookup that fails once doesn't make a new block over the one that is there.
+static void check_archive_missed(void) {
+  static Store store;
+  add_read_with_archive(&store);
+  static uint8_t before[sizeof(s_keys)];
+  memcpy(before, s_keys, sizeof(s_keys));
+  s_missed = 20056;
+  s_misses = 1;
+  CHECK(!press(&store, 0, TODAY + 366));
+  CHECK_INT(s_misses, 0);
+  CHECK(same_keys(before, 0, KEYS - 1));
+  CHECK(persist_save(&store, 0));
+  check_levels(&store, TODAY, TODAY + 366, 1);
+}
+
+static int archive_records(int slot) {
+  int records = 0;
+  for (int block = 0; block < BLOCKS; block++) {
+    records += s_keys[place(20000 + 1000 * (uint32_t)slot + (uint32_t)block)].size > 0;
+  }
+  return records;
+}
+
+static void check_remove_with_archive(void) {
+  static Store store;
+  add_read(&store, TODAY);
+  press_daily(&store, TODAY, TODAY + 599);
+  put(23056, "\x01other", 6);
+  static uint8_t before[sizeof(s_keys)];
+  memcpy(before, s_keys, sizeof(s_keys));
+  CHECK_INT(archive_records(0), 2);
+  s_writes = 0;
+  CHECK(rename_slot(&store, 0, "", TODAY + 599));
+  check_writes(20056, 20057, 40);
+  CHECK_INT(archive_records(0), 0);
+  CHECK(!persist_exists(40));
+  CHECK(same_keys(before, place(23056), place(23056)));
+
+  // Cut off after the first delete: the habit is still there, with its last year.
+  memcpy(s_keys, before, sizeof(s_keys));
+  persist_load(&store, TODAY + 599);
+  s_writes_left = 1;
+  CHECK(!rename_slot(&store, 0, "", TODAY + 599));
+  s_writes_left = NO_LIMIT;
+  CHECK_INT(persist_load(&store, TODAY + 599), LOADED);
+  CHECK_INT(store.mask, 1);
+  check_levels(&store, TODAY + 235, TODAY + 599, 1);
+  CHECK(!persist_exists(20056));
+  CHECK(rename_slot(&store, 0, "", TODAY + 599)); // the phone sends it again
+  CHECK_INT(archive_records(0), 0);
+  CHECK(!persist_exists(40));
+  CHECK_INT(persist_load(&store, TODAY + 599), LOADED);
+  CHECK_INT(store.mask, 0);
+}
+
+// The archive stays, and so does the habit's record, whatever is added in its place meanwhile.
+static void check_remove_fails(void) {
+  static Store store;
+  add_read_with_archive(&store);
+  static uint8_t before[sizeof(s_keys)];
+  memcpy(before, s_keys, sizeof(s_keys));
+  s_failing_write = 20056;
+  CHECK(!rename_slot(&store, 0, "", TODAY + 365));
+  CHECK(!rename_slot(&store, 0, "Run", TODAY + 365));
+  CHECK(!press(&store, 0, TODAY + 366));
+  CHECK(same_keys(before, 0, KEYS - 1));
+  s_failing_write = -1;
+  CHECK(persist_save(&store, 0));
+  CHECK_INT(archive_records(0), 0);
+  CHECK_INT(persist_load(&store, TODAY + 365), LOADED);
+  CHECK_STR(store.habits[0].name, "Run");
+  CHECK_INT(store.habits[0].start, TODAY + 365);
+  check_streaks(&store, TODAY + 365, 0, 0);
+
+  // Removed and added again in one run: the new habit keeps its days like any other.
+  CHECK(rename_slot(&store, 0, "", TODAY + 365));
+  CHECK(rename_slot(&store, 0, "Run", TODAY + 365));
+  press_daily(&store, TODAY + 365, TODAY + 729);
+  s_writes = 0;
+  CHECK(press(&store, 0, TODAY + 730));
+  check_writes(20057, 40, 0);
+  CHECK(press(&store, 0, TODAY + 731));
+  check_levels(&store, TODAY + 365, TODAY + 731, 1);
+
+  // Also when it comes long after the old one's last day, which then doesn't leave its window.
+  CHECK(rename_slot(&store, 0, "", TODAY + 1500));
+  CHECK(rename_slot(&store, 0, "Run", TODAY + 1500));
+  CHECK_INT(archive_records(0), 0);
+}
+
+// Its record doesn't tell which days it had, so every block goes.
+static void check_remove_unreadable_with_archive(void) {
+  static Store store;
+  add_read(&store, TODAY);
+  put(42, "\x04what", 5);
+  put(22000, "\x01", 1);
+  put(22056, "\x01", 1);
+  put(22178, "\x01", 1);
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  CHECK_INT(store.unreadable, 4);
+  s_failing_write = 22056;
+  CHECK(!rename_slot(&store, 2, "", TODAY));
+  CHECK(persist_exists(42));
+  s_failing_write = -1;
+  CHECK(persist_save(&store, 0));
+  CHECK_INT(archive_records(2), 0);
+  CHECK(!persist_exists(42));
+  CHECK(persist_exists(40));
+}
+
+// Days that an older build left behind, which knows no archive, never show for a new habit.
+static void check_leftover_archive(void) {
+  static Store store;
+  add_read(&store, 20900);
+  uint8_t bytes[ARCHIVE_BYTES];
+  memset(bytes, 0xaa, sizeof(bytes));
+  bytes[0] = 1;
+  put(20056, bytes, sizeof(bytes));
+  press_daily(&store, 20900, 21300);
+  CHECK_INT(store.habits[0].start, 20900);
+  check_levels(&store, 20900, 21300, 1);
+  check_streaks(&store, 21300, 401, 401);
 }
