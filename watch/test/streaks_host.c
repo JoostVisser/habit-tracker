@@ -5,13 +5,14 @@
 #define TODAY 20805
 
 static void check_shared_case(const StreakCase *c) {
-  Habit habit = {.max_level = (uint8_t)c->max_level};
+  Habit habit = {.max_level = (uint8_t)c->max_level, .anchor = c->today};
   for (int i = 0; i < c->check_in_count; i++) {
-    // Check-ins after today fall outside the window and are dropped, like on the watch.
+    // The watch never sets a day after today; setting one here would move the window.
+    if (c->check_ins[i].day > c->today) continue;
     int level = c->check_ins[i].level;
-    habit_set_level(&habit, c->today, c->check_ins[i].day, capped_level(level, c->max_level));
+    habit_set_level(&habit, c->check_ins[i].day, capped_level(level, c->max_level));
   }
-  Streaks streaks = habit_streaks(&habit, c->today, c->today);
+  Streaks streaks = habit_streaks(&habit, c->today);
   if (streaks.current != c->streak || streaks.longest != c->longest) {
     printf("case \"%s\": %u/%u, not %u/%u\n", c->name, (unsigned)streaks.current,
            (unsigned)streaks.longest, (unsigned)c->streak, (unsigned)c->longest);
@@ -19,19 +20,15 @@ static void check_shared_case(const StreakCase *c) {
   }
 }
 
-// A store with one habit, done every day from `first` to `last`, written a day at a time.
-static Store store_done(int32_t first, int32_t last) {
-  Store store = {.anchor = first, .mask = 1};
-  store.habits[0].max_level = 1;
-  for (int32_t day = first; day <= last; day++) {
-    store_advance(&store, day);
-    habit_set_level(&store.habits[0], store.anchor, day, 1);
-  }
-  return store;
+// A habit done every day from `first` to `last`, set a day at a time.
+static Habit habit_done(int32_t first, int32_t last) {
+  Habit habit = {.max_level = 1, .anchor = first};
+  for (int32_t day = first; day <= last; day++) habit_set_level(&habit, day, 1);
+  return habit;
 }
 
-static void check_streaks(const Store *store, int32_t today, unsigned current, unsigned longest) {
-  Streaks streaks = habit_streaks(&store->habits[0], store->anchor, today);
+static void check_streaks(const Habit *habit, int32_t today, unsigned current, unsigned longest) {
+  Streaks streaks = habit_streaks(habit, today);
   CHECK_INT(streaks.current, current);
   CHECK_INT(streaks.longest, longest);
 }
@@ -41,24 +38,33 @@ int main(void) {
   for (int i = 0; i < STREAK_CASE_COUNT; i++) check_shared_case(&STREAK_CASES[i]);
 
   // Longer than the window: the carry counts on.
-  Store store = store_done(TODAY - 399, TODAY);
-  CHECK_INT(store.habits[0].carry, 35);
-  check_streaks(&store, TODAY, 400, 400);
+  Habit habit = habit_done(TODAY - 399, TODAY);
+  CHECK_INT(habit.carry, 35);
+  check_streaks(&habit, TODAY, 400, 400);
 
-  // Today still open: 400 days up to yesterday.
-  store = store_done(TODAY - 400, TODAY - 1);
-  store_advance(&store, TODAY);
-  check_streaks(&store, TODAY, 400, 400);
+  // Days after the last one set: still open for a day, then broken. The longest stays.
+  check_streaks(&habit, TODAY + 1, 400, 400);
+  check_streaks(&habit, TODAY + 2, 0, 400);
+  check_streaks(&habit, TODAY + 5000, 0, 400);
+  habit = habit_done(TODAY - 1, TODAY);
+  check_streaks(&habit, TODAY, 2, 2);
+  check_streaks(&habit, TODAY + 1, 2, 2);
+  check_streaks(&habit, TODAY + 2, 0, 2);
+
+  // The last day set was set back to 0: the day after it has no run to go on from.
+  habit_set_level(&habit, TODAY, 0);
+  check_streaks(&habit, TODAY, 1, 1);
+  check_streaks(&habit, TODAY + 1, 0, 1);
 
   // The day before the window not done: only the window counts.
-  store = store_done(TODAY - 364, TODAY);
-  store.habits[0].longest_before = 10;
-  check_streaks(&store, TODAY, 365, 365);
-  store.habits[0].longest_before = 500;
-  check_streaks(&store, TODAY, 365, 500);
+  habit = habit_done(TODAY - 364, TODAY);
+  habit.longest_before = 10;
+  check_streaks(&habit, TODAY, 365, 365);
+  habit.longest_before = 500;
+  check_streaks(&habit, TODAY, 365, 500);
 
   // The clock went back: later days are ignored.
-  store = store_done(TODAY - 9, TODAY);
-  check_streaks(&store, TODAY - 4, 6, 6);
+  habit = habit_done(TODAY - 9, TODAY);
+  check_streaks(&habit, TODAY - 4, 6, 6);
   return checks_done("streaks");
 }

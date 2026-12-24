@@ -41,6 +41,7 @@ static AppTimer *s_notice_timer;
 static void init(void);
 static void deinit(void);
 static void load_store(void);
+static void show_unreadable(void);
 static int32_t local_habit_day(void);
 
 static void configure_buttons(void *context);
@@ -64,6 +65,7 @@ static const char *read_text(DictionaryIterator *message, uint32_t key);
 static bool read_max_level(DictionaryIterator *message, uint32_t key, int32_t *value);
 static bool read_int(DictionaryIterator *message, uint32_t key, int32_t *value);
 static void check_saved(bool saved);
+static void show_notice(const char *text);
 static void clear_notice(void *data);
 
 int main(void) {
@@ -103,14 +105,19 @@ static void deinit(void) {
   draw_deinit();
 }
 
-// The first launch starts with the sample habits.
 static void load_store(void) {
-  if (!persist_load(&s_store)) {
-    store_seed(&s_store, s_today);
-    check_saved(persist_save_all(&s_store));
-  } else if (store_advance(&s_store, s_today)) {
-    check_saved(persist_save_all(&s_store));
-  }
+  LoadResult result = persist_load(&s_store, s_today);
+  check_saved(result != LOAD_NOT_SAVED);
+  if (s_store.unreadable) show_unreadable();
+  if (result == LOAD_FAILED) show_notice("Storage can't be read");
+}
+
+static void show_unreadable(void) {
+  static char text[32];
+  int count = 0;
+  for (int i = 0; i < SLOTS; i++) count += (s_store.unreadable >> i) & 1;
+  snprintf(text, sizeof(text), "%d habit%s can't be read", count, count == 1 ? "" : "s");
+  show_notice(text);
 }
 
 static int32_t local_habit_day(void) {
@@ -142,16 +149,16 @@ static void move_selection(int step, Stopwatch pressed) {
   if (selected < 0 || selected >= s_overview.count) return;
   end_tween(true);
   s_selected = selected;
-  s_to = layout_at_rest(s_overview.count, selected, HEADER_DOTS);
+  s_to = layout_at_rest(s_overview.count, selected, s_store.header);
   begin_tween(MOVING, step > 0 ? TWEEN_DOWN : TWEEN_UP, pressed);
 }
 
 static void step_level(Stopwatch pressed) {
   if (s_overview.count == 0) return;
   int slot = s_overview.habits[s_selected].id;
-  if (!habit_cycle_level(&s_store.habits[slot], s_store.anchor, s_today)) return;
+  if (!habit_cycle_level(&s_store.habits[slot], s_today)) return;
   end_tween(true);
-  check_saved(persist_save_days(&s_store, slot));
+  check_saved(persist_save(&s_store, (uint16_t)(1u << slot)));
   rebuild();
   begin_tween(LEVEL_CHANGE, TWEEN_SELECT, pressed);
 }
@@ -178,7 +185,7 @@ static void draw_list(Layer *layer, GContext *ctx) {
   uint32_t start = since_press();
   int32_t elapsed = s_motion == MOVING ? (int32_t)start : TWEEN_MS;
   int32_t progress = ease_in_out(elapsed, TWEEN_MS);
-  layout_frame(&frame, &s_from, &s_to, progress, HEADER_DOTS);
+  layout_frame(&frame, &s_from, &s_to, progress, s_store.header);
   draw_frame(ctx, &frame, s_notice);
   uint32_t drawn = since_press() - start;
 
@@ -212,7 +219,7 @@ static void next_frame(void *data) {
 }
 
 static void show_at_rest(void) {
-  s_to = layout_at_rest(s_overview.count, s_selected, HEADER_DOTS);
+  s_to = layout_at_rest(s_overview.count, s_selected, s_store.header);
   s_from = s_to;
   layer_mark_dirty(s_list);
 }
@@ -228,19 +235,19 @@ static void rebuild(void) {
   show_at_rest();
 }
 
+// Nothing is saved when the day changes: a habit's record moves to today with its next level.
 static void on_minute(struct tm *local, TimeUnits changed) {
   int32_t today = local_habit_day();
   if (today == s_today) return;
   end_tween(true);
   s_today = today;
-  if (store_advance(&s_store, today)) check_saved(persist_save_all(&s_store));
   rebuild();
   hz_day();
 }
 
 static void on_message(DictionaryIterator *message, void *context) {
   SettingsMessage settings = read_message(message);
-  SettingsResult result = settings_apply(&s_store, &settings);
+  SettingsResult result = settings_apply(&s_store, &settings, s_today);
   if (result.ignored) {
     if (settings.has_format) {
       APP_LOG(APP_LOG_LEVEL_WARNING, "HZ1 settings ignored format=%d", (int)settings.format);
@@ -250,7 +257,7 @@ static void on_message(DictionaryIterator *message, void *context) {
     return;
   }
   end_tween(true);
-  if (result.touched) check_saved(persist_save_slots(&s_store, result.touched));
+  if (result.touched) check_saved(persist_save(&s_store, result.touched));
   rebuild();
   APP_LOG(APP_LOG_LEVEL_INFO, "HZ1 settings applied added=%d removed=%d changed=%d", result.added,
           result.removed, result.changed);
@@ -302,8 +309,11 @@ static bool read_int(DictionaryIterator *message, uint32_t key, int32_t *value) 
 
 // The change stays in memory either way.
 static void check_saved(bool saved) {
-  if (saved) return;
-  s_notice = "Not saved";
+  if (!saved) show_notice("Not saved");
+}
+
+static void show_notice(const char *text) {
+  s_notice = text;
   if (s_notice_timer) app_timer_cancel(s_notice_timer);
   s_notice_timer = app_timer_register(NOTICE_MS, clear_notice, NULL);
   if (s_list) layer_mark_dirty(s_list);

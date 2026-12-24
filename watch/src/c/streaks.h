@@ -8,6 +8,7 @@ typedef struct {
   uint32_t longest;
 } Streaks;
 
-// The runs of done days ending on or before `today`, which is `anchor`, or a day before it when
-// the clock went back. While today isn't done, the current streak counts back from yesterday.
-Streaks habit_streaks(const Habit *habit, int32_t anchor, int32_t today);
+// The runs of done days ending on or before `today`, which can be on either side of the anchor: the
+// days after it are not done. While today isn't done, the current streak counts back from
+// yesterday.
+Streaks habit_streaks(const Habit *habit, int32_t today);

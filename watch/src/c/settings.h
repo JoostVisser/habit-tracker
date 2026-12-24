@@ -23,9 +23,9 @@ typedef struct {
   int added;
   int removed;
   int changed;
-  uint8_t touched; // bit i: slot i was added, removed or changed
+  uint16_t touched; // bit i: slot i was added, removed or changed
 } SettingsResult;
 
-SettingsResult settings_apply(Store *store, const SettingsMessage *message);
+SettingsResult settings_apply(Store *store, const SettingsMessage *message, int32_t today);
 // A max level sent as a digit string; anything else counts as 1, as the settings page does.
 int32_t parse_max_level(const char *text);

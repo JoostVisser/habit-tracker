@@ -24,6 +24,8 @@ static const SeedHabit SEED[SLOTS] = {
     {"", "green", 1, {0}},
 };
 
+static bool before_window(const Habit *habit, int32_t day);
+static void move_window(Habit *habit, int32_t to);
 static void fold_into_carry(Habit *habit, bool done);
 static void write_slot(Habit *habit, int32_t day, int level);
 static int read_slot(const Habit *habit, int32_t day);
@@ -32,22 +34,23 @@ static uint16_t get_u16(const uint8_t *in);
 
 void store_seed(Store *store, int32_t today) {
   memset(store, 0, sizeof(*store));
-  store->anchor = today;
   for (int i = 0; i < SLOTS; i++) {
-    store_default_habit(&store->habits[i], i);
     if (SEED[i].name[0] == '\0') continue;
-    store->mask |= (uint8_t)(1u << i);
+    store_default_habit(&store->habits[i], i, today - 6);
+    store->mask |= (uint16_t)(1u << i);
     for (int k = 0; k < 7; k++) {
-      habit_set_level(&store->habits[i], today, today - 6 + k, SEED[i].week[k]);
+      habit_set_level(&store->habits[i], today - 6 + k, SEED[i].week[k]);
     }
   }
 }
 
-void store_default_habit(Habit *habit, int slot) {
+void store_default_habit(Habit *habit, int slot, int32_t today) {
   memset(habit, 0, sizeof(*habit));
   strcpy(habit->name, SEED[slot].name);
   habit->color = color_index(SEED[slot].color);
   habit->max_level = SEED[slot].max_level;
+  habit->anchor = today;
+  habit->start = today;
 }
 
 uint8_t color_index(const char *hue) {
@@ -61,25 +64,44 @@ bool store_has(const Store *store, int slot) {
   return (store->mask >> slot) & 1;
 }
 
-bool store_advance(Store *store, int32_t today) {
-  if (today <= store->anchor) return false;
-  int32_t from = store->anchor;
-  bool all_new = today - from > WINDOW_DAYS;
-  int32_t last_fold = all_new ? from + WINDOW_DAYS : today;
-  for (int i = 0; i < SLOTS; i++) {
-    if (!store_has(store, i)) continue;
-    Habit *habit = &store->habits[i];
-    for (int32_t day = from + 1; day <= last_fold; day++) {
-      fold_into_carry(habit, read_slot(habit, day - WINDOW_DAYS) > 0);
-      write_slot(habit, day, 0);
-    }
-    if (all_new) {
-      memset(habit->days, 0, sizeof(habit->days));
-      habit->carry = 0;
-    }
-  }
-  store->anchor = today;
+bool habit_cycle_level(Habit *habit, int32_t today) {
+  int level = capped_level(habit_level(habit, today), habit->max_level);
+  return habit_set_level(habit, today, (level + 1) % (habit->max_level + 1));
+}
+
+int capped_level(int level, int max_level) {
+  return level < max_level ? level : max_level;
+}
+
+int habit_level(const Habit *habit, int32_t day) {
+  return day > habit->anchor || before_window(habit, day) ? 0 : read_slot(habit, day);
+}
+
+bool habit_set_level(Habit *habit, int32_t day, int level) {
+  if (before_window(habit, day)) return false;
+  if (day > habit->anchor) move_window(habit, day);
+  if (level > 0 && day < habit->start) habit->start = day;
+  write_slot(habit, day, level);
   return true;
+}
+
+static bool before_window(const Habit *habit, int32_t day) {
+  return day <= habit->anchor - WINDOW_DAYS;
+}
+
+static void move_window(Habit *habit, int32_t to) {
+  int32_t from = habit->anchor;
+  bool all_new = to - from > WINDOW_DAYS;
+  int32_t last_fold = all_new ? from + WINDOW_DAYS : to;
+  for (int32_t day = from + 1; day <= last_fold; day++) {
+    fold_into_carry(habit, read_slot(habit, day - WINDOW_DAYS) > 0);
+    write_slot(habit, day, 0);
+  }
+  if (all_new) {
+    memset(habit->days, 0, sizeof(habit->days));
+    habit->carry = 0;
+  }
+  habit->anchor = to;
 }
 
 // The day leaving the window extends the run that ends just before it, or breaks it.
@@ -92,30 +114,7 @@ static void fold_into_carry(Habit *habit, bool done) {
   if (habit->carry > habit->longest_before) habit->longest_before = habit->carry;
 }
 
-bool habit_cycle_level(Habit *habit, int32_t anchor, int32_t day) {
-  int level = capped_level(habit_level(habit, anchor, day), habit->max_level);
-  return habit_set_level(habit, anchor, day, (level + 1) % (habit->max_level + 1));
-}
-
-int capped_level(int level, int max_level) {
-  return level < max_level ? level : max_level;
-}
-
-static bool in_window(int32_t anchor, int32_t day) {
-  return day <= anchor && day > anchor - WINDOW_DAYS;
-}
-
-int habit_level(const Habit *habit, int32_t anchor, int32_t day) {
-  return in_window(anchor, day) ? read_slot(habit, day) : 0;
-}
-
-bool habit_set_level(Habit *habit, int32_t anchor, int32_t day, int level) {
-  if (!in_window(anchor, day)) return false;
-  write_slot(habit, day, level);
-  return true;
-}
-
-// Day numbers are never negative here: the anchor is stored unsigned, and the watch's clock
+// Day numbers are never negative here: anchors are stored unsigned, and the watch's clock
 // starts after 1971.
 static int read_slot(const Habit *habit, int32_t day) {
   uint32_t slot = (uint32_t)day % RING_SLOTS;
@@ -129,42 +128,43 @@ static void write_slot(Habit *habit, int32_t day, int level) {
   *byte = (uint8_t)((*byte & ~(3 << shift)) | ((level & 3) << shift));
 }
 
-void encode_meta(const Store *store, uint8_t out[META_BYTES]) {
-  memset(out, 0, META_BYTES);
+void encode_meta(uint8_t header, uint8_t out[META_BYTES]) {
   out[0] = STORE_VERSION;
-  put_u16(out + 2, (uint16_t)store->anchor);
-  out[4] = store->mask;
+  out[1] = header;
 }
 
-bool decode_meta(Store *store, const uint8_t *in, int size) {
-  if (size != META_BYTES || in[0] != STORE_VERSION) return false;
-  store->anchor = get_u16(in + 2);
-  store->mask = in[4];
-  return true;
+Header decode_meta(const uint8_t *in, int size) {
+  if (size != META_BYTES || in[0] != STORE_VERSION || in[1] >= HEADER_VALUES) return HEADER_DOTS;
+  return (Header)in[1];
 }
 
 int encode_habit(const Habit *habit, uint8_t out[HABIT_BYTES_MAX]) {
   size_t name_bytes = strlen(habit->name);
-  out[0] = habit->color;
-  out[1] = habit->max_level;
-  put_u16(out + 2, habit->carry);
-  put_u16(out + 4, habit->longest_before);
-  out[6] = (uint8_t)name_bytes;
-  memcpy(out + HABIT_HEAD_BYTES, habit->name, name_bytes);
-  return HABIT_HEAD_BYTES + (int)name_bytes;
+  out[0] = STORE_VERSION;
+  out[1] = habit->color;
+  out[2] = habit->max_level;
+  put_u16(out + 3, (uint16_t)habit->anchor);
+  put_u16(out + 5, (uint16_t)habit->start);
+  put_u16(out + 7, habit->carry);
+  put_u16(out + 9, habit->longest_before);
+  memcpy(out + 11, habit->days, DAYS_BYTES);
+  memcpy(out + HABIT_FIXED_BYTES, habit->name, name_bytes);
+  return HABIT_FIXED_BYTES + (int)name_bytes;
 }
 
 bool decode_habit(Habit *habit, const uint8_t *in, int size) {
-  if (size < HABIT_HEAD_BYTES) return false;
-  int name_bytes = in[6];
-  if (name_bytes == 0 || name_bytes > NAME_BYTES) return false;
-  if (size != HABIT_HEAD_BYTES + name_bytes) return false;
-  if (in[1] < 1 || in[1] > 2) return false;
-  habit->color = in[0] < PALETTE_COUNT ? in[0] : COLOR_UNKNOWN;
-  habit->max_level = in[1];
-  habit->carry = get_u16(in + 2);
-  habit->longest_before = get_u16(in + 4);
-  memcpy(habit->name, in + HABIT_HEAD_BYTES, (size_t)name_bytes);
+  int name_bytes = size - HABIT_FIXED_BYTES;
+  if (name_bytes < 1 || name_bytes > NAME_BYTES || in[0] != STORE_VERSION) return false;
+  if (memchr(in + HABIT_FIXED_BYTES, 0, (size_t)name_bytes)) return false;
+  habit->color = in[1] < PALETTE_COUNT ? in[1] : COLOR_UNKNOWN;
+  habit->max_level = in[2] < 1 ? 1 : in[2] > 2 ? 2 : in[2];
+  habit->anchor = get_u16(in + 3);
+  habit->start = get_u16(in + 5);
+  if (habit->start > habit->anchor) habit->start = habit->anchor;
+  habit->carry = get_u16(in + 7);
+  habit->longest_before = get_u16(in + 9);
+  memcpy(habit->days, in + 11, DAYS_BYTES);
+  memcpy(habit->name, in + HABIT_FIXED_BYTES, (size_t)name_bytes);
   habit->name[name_bytes] = '\0';
   return true;
 }
