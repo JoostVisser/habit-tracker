@@ -16,7 +16,7 @@
 #define FRAME_MS 33
 #define HOLD_STEP_MS 150 // a held button; the firmware waits 400 ms before the first repeat
 #define NOTICE_MS 3000
-#define INBOX_BYTES 1024 // a full settings message is about 660 B
+#define INBOX_BYTES 1024 // the largest settings message is 833 B (docs/architecture.md)
 #define OUTBOX_BYTES 64  // nothing is sent
 
 static Window *s_window;
@@ -257,7 +257,10 @@ static void on_message(DictionaryIterator *message, void *context) {
     return;
   }
   end_tween(true);
-  if (result.touched) check_saved(persist_save(&s_store, result.touched));
+  // Each also tries again what an earlier save couldn't write, so the last one tells.
+  bool saved = persist_save(&s_store, result.touched);
+  if (result.header_changed) saved = persist_save_meta(&s_store);
+  check_saved(saved);
   rebuild();
   APP_LOG(APP_LOG_LEVEL_INFO, "HZ1 settings applied added=%d removed=%d changed=%d", result.added,
           result.removed, result.changed);
@@ -268,6 +271,7 @@ static void on_message(DictionaryIterator *message, void *context) {
 static SettingsMessage read_message(DictionaryIterator *message) {
   SettingsMessage settings = {0};
   settings.has_format = read_int(message, MESSAGE_KEY_Format, &settings.format);
+  settings.has_header = read_int(message, MESSAGE_KEY_Header, &settings.header);
   for (int i = 0; i < SLOTS; i++) {
     SlotSettings *slot = &settings.slots[i];
     slot->name = read_text(message, MESSAGE_KEY_Name + i);

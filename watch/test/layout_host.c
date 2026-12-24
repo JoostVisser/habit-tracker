@@ -13,7 +13,10 @@ static const Glyphs TEXT = {11, 4}; // names and streak
 
 static void check_staying_frame(const Frame *f, const Frame *open);
 static void check_line_place(const Frame *f, int row);
+static void check_title_in_circle(const Frame *f);
 static void check_date(const Frame *f);
+static int dot_size(int count);
+static int dots_top(int count);
 
 static bool in_circle(int x, int y) {
   int dx = x - CENTER, dy = y - CENTER;
@@ -192,8 +195,8 @@ static void check_scrolling(void) {
 // The first row's top on the opening screen, per header and number of habits.
 static void check_opening_rows(void) {
   static const int TOPS[HEADER_VALUES][SLOTS] = {
-      [HEADER_DOTS] = {110, 94, 78, 52, 46, 46, 46, 46},
-      [HEADER_DATE] = {110, 94, 78, 62, 46, 46, 46, 46},
+      [HEADER_DOTS] = {110, 94, 78, 52, 46, 46, 46, 46, 46, 46},
+      [HEADER_DATE] = {110, 94, 78, 62, 46, 46, 46, 46, 46, 46},
   };
   for (int header = 0; header < HEADER_VALUES; header++) {
     for (int count = 1; count <= SLOTS; count++) {
@@ -208,18 +211,67 @@ static void check_opening_rows(void) {
   }
 }
 
+// Up to three habits: the large title above the dots. Nothing moves but the rows' heights and the
+// line, and the list never scrolls.
+static void check_title(void) {
+  static const int FIRST_ROW[] = {110, 94, 78};
+  for (int count = 1; count <= 3; count++) {
+    for (int selected = 0; selected < count; selected++) {
+      for (int next = selected == 0 ? 0 : selected - 1; next <= selected + 1 && next < count; next++) {
+        Layout from = layout_at_rest(count, selected, HEADER_DOTS);
+        Layout to = layout_at_rest(count, next, HEADER_DOTS);
+        for (int32_t progress = 0; progress <= PROGRESS_ONE; progress += PROGRESS_ONE / 32) {
+          Frame f;
+          layout_frame(&f, &from, &to, progress, HEADER_DOTS);
+          int top = FIRST_ROW[count - 1];
+          CHECK(f.title && !f.date);
+          CHECK_INT(f.rows[0].top, top);
+          CHECK_INT(f.header_dots[0].top, top - 22);
+          CHECK_INT(f.title_baseline, top - 33);
+          CHECK_INT(f.rows[count - 1].bottom, top + SELECTED_HEIGHT + (count - 1) * (ROW_HEIGHT + ROW_GAP));
+          check_title_in_circle(&f);
+        }
+      }
+    }
+  }
+  CHECK_INT(rest_frame(3, 2, HEADER_DOTS).rows[2].bottom, 208);
+  for (int count = 4; count <= SLOTS; count++) CHECK(!rest_frame(count, 0, HEADER_DOTS).title);
+  for (int count = 1; count <= SLOTS; count++) CHECK(!rest_frame(count, 0, HEADER_DATE).title);
+}
+
+static void check_title_in_circle(const Frame *f) { // "Habitz": 130 px wide, 20 px high
+  CHECK(pixels_in_circle(CENTER - 65, CENTER + 65, f->title_baseline - 20));
+}
+
+// Ten dots just fit between the edge and the first row.
+static void check_ten(void) {
+  for (int selected = 0; selected < 10; selected++) {
+    Frame f = rest_frame(10, selected, HEADER_DOTS);
+    CHECK_INT(f.header_dots[0].left, 62);
+    CHECK_INT(f.header_dots[9].left + 10, 198);
+    CHECK_INT(f.header_dots[0].top, 27);
+    CHECK_INT(f.header_line.top, 40);
+    CHECK_INT(f.header_line.width, 10);
+  }
+  Layout from = layout_at_rest(10, 8, HEADER_DOTS), to = layout_at_rest(10, 9, HEADER_DOTS);
+  Frame f;
+  layout_frame(&f, &from, &to, PROGRESS_ONE / 2, HEADER_DOTS);
+  CHECK_INT(f.header_line.left, (f.header_dots[8].left + f.header_dots[9].left) / 2);
+  CHECK_INT(f.header_line.row, 9);
+}
+
 // The dots that stay: one place for every selection and in every frame, and no row reaches them.
 static void check_staying_dots(void) {
   for (int count = 1; count <= SLOTS; count++) {
     const Frame open = rest_frame(count, 0, HEADER_DOTS);
-    CHECK(count < 5 || open.header_dots[0].top == 24);
+    CHECK(count < 5 || open.header_dots[0].top == dots_top(count));
     for (int selected = 0; selected < count; selected++) {
       Frame f = rest_frame(count, selected, HEADER_DOTS);
       check_staying_frame(&f, &open);
       int first = 0;
       while (!f.rows[first].shown) first++;
       CHECK(f.rows[first].top >= 46); // whole, not cut
-      CHECK(f.rows[first].top - (f.header_dots[0].top + 12) >= 10);
+      CHECK(f.rows[first].top - (f.header_dots[0].top + dot_size(count)) >= 9);
       CHECK_INT(f.hidden_above, first - 1); // NO_ROW is -1
       // A hidden row goes no further than just out of sight, so a tween slides it at the list's pace.
       if (count == 5 && selected == 4) CHECK_INT(f.rows[0].bottom, 46);
@@ -281,8 +333,9 @@ static void check_line_place(const Frame *f, int row) {
   const HeaderLine *l = &f->header_line;
   CHECK(l->shown);
   CHECK_INT(l->row, row);
-  CHECK_INT(l->top, f->header_dots[0].top + 12 + 3);
-  CHECK(pixels_in_circle(l->left, l->left + 12, l->top));
+  CHECK_INT(l->top, f->header_dots[0].top + dot_size(f->count) + 3);
+  CHECK_INT(l->width, dot_size(f->count));
+  CHECK(pixels_in_circle(l->left, l->left + l->width, l->top));
   CHECK_INT(HEADER_LINE_HEIGHT, 2);
   int bottom = l->top + HEADER_LINE_HEIGHT;
   if (f->count >= 5) CHECK(f->rows_from - bottom >= 4);
@@ -293,32 +346,42 @@ static void check_line_place(const Frame *f, int row) {
 
 static void check_staying_frame(const Frame *f, const Frame *open) {
   CHECK(memcmp(f->header_dots, open->header_dots, sizeof(f->header_dots)) == 0);
-  CHECK(!f->title && !f->date);
+  CHECK(f->title == (f->count <= 3) && !f->date);
   CHECK_INT(f->rows_from, 46); // draw.c clears everything above it
   for (int i = 0; i < f->count; i++) {
     CHECK_INT(f->rows[i].shown, f->rows[i].bottom > 46 && f->rows[i].top < CENTER + EDGE_RADIUS);
     // A short list's dots are lower, but its rows never come near them.
     if (f->rows[i].shown) CHECK(f->rows[i].top >= f->header_dots[0].top + 12 || f->count >= 5);
   }
-  if (f->count >= 5) CHECK(f->header_dots[0].top + 12 <= f->rows_from - 10);
+  if (f->count >= 5) CHECK(f->header_dots[0].top + dot_size(f->count) <= f->rows_from - 9);
+}
+
+static int dot_size(int count) {
+  return count > 8 ? 10 : 12;
+}
+
+// With the first row at 46.
+static int dots_top(int count) {
+  return count > 8 ? 27 : 24;
 }
 
 static void check_header_dots(const Frame *f) {
-  int gap = f->count == 8 ? 4 : 8;
+  int gap = f->count >= 8 ? 4 : 8;
+  int size = dot_size(f->count);
   for (int i = 0; i < SLOTS; i++) {
     const Marker *m = &f->header_dots[i];
     CHECK_INT(m->shown, i < f->count);
     if (!m->shown) continue;
-    CHECK_INT(m->size, 12);
+    CHECK_INT(m->size, size);
     CHECK_INT(m->top, f->header_dots[0].top);
-    if (i > 0) CHECK_INT(m->left - (f->header_dots[i - 1].left + 12), gap);
-    if (f->rows[0].shown) CHECK(f->rows[0].top - (m->top + m->size) >= 10);
+    if (i > 0) CHECK_INT(m->left - (f->header_dots[i - 1].left + size), gap);
+    if (f->rows[0].shown) CHECK(f->rows[0].top - (m->top + m->size) >= 9);
     // The whole disc, not its box: the corners are empty.
-    int dx = 2 * m->left + 12 - 2 * CENTER, dy = 2 * m->top + 12 - 2 * CENTER;
-    int reach = 2 * EDGE_RADIUS - 12;
+    int dx = 2 * m->left + size - 2 * CENTER, dy = 2 * m->top + size - 2 * CENTER;
+    int reach = 2 * EDGE_RADIUS - size;
     CHECK(dx * dx + dy * dy <= reach * reach);
   }
-  CHECK_INT(f->header_dots[0].left + f->header_dots[f->count - 1].left + 12, 2 * CENTER);
+  CHECK_INT(f->header_dots[0].left + f->header_dots[f->count - 1].left + size, 2 * CENTER);
 }
 
 // The date and the dots fit the circle at rest, clear of the first row.
@@ -326,13 +389,13 @@ static void check_headers(Header header) {
   for (int count = 1; count <= SLOTS; count++) {
     for (int selected = 0; selected < count; selected++) {
       Frame f = rest_frame(count, selected, header);
-      CHECK(!f.title);
+      CHECK_INT(f.title, header == HEADER_DOTS && count <= 3);
       CHECK_INT(f.date, header == HEADER_DATE);
       CHECK_INT(f.header_dots[0].shown, header == HEADER_DOTS);
       CHECK_INT(f.rows_from, header == HEADER_DOTS ? 46 : 0);
       if (header == HEADER_DOTS) {
         check_header_dots(&f);
-        if (count >= 5) CHECK_INT(f.header_dots[0].top, 24);
+        if (count >= 5) CHECK_INT(f.header_dots[0].top, dots_top(count));
       } else if (f.date_scrolling) {
         CHECK(f.date_baseline <= CENTER - EDGE_RADIUS); // gone
       } else {
@@ -352,7 +415,7 @@ static void check_empty_list(void) {
     CHECK_INT(f.hidden_above, NO_ROW);
     CHECK_INT(f.hidden_below, NO_ROW);
     check_date(&f);
-    CHECK(pixels_in_circle(CENTER - 65, CENTER + 65, f.title_baseline - 20)); // "Habitz"
+    check_title_in_circle(&f);
     CHECK(f.date_baseline - LETTER_ABOVE - f.title_baseline >= 10);
     CHECK(f.hint_y - f.date_baseline >= 9);
   }
@@ -433,6 +496,8 @@ int main(void) {
   }
   check_scrolling();
   check_opening_rows();
+  check_title();
+  check_ten();
   check_staying_dots();
   check_header_line();
   check_empty_list();

@@ -43,6 +43,7 @@ static void check_old_records(void);
 static void put_trial_records(void);
 static void put_version_2_records(void);
 static void check_failed_writes(void);
+static void check_ten_after_restart(void);
 
 int main(void) {
   check_format();
@@ -59,6 +60,7 @@ int main(void) {
   check_first_launch_with_failing_write();
   check_old_records();
   check_failed_writes();
+  check_ten_after_restart();
   return checks_done("persist_store");
 }
 
@@ -255,21 +257,22 @@ static void check_missed_record(void) {
     CHECK(same_keys(before, 0, KEYS - 1));
   }
 
-  // Nor by a sample habit, when it is the only record and meta is gone too.
+  // Nor by a sample habit, when it is the only record and meta is gone too. (Slot 1: it
+  // isn't the sample's own bytes.)
   empty_storage();
   put_records();
   for (int key = 40; key < 46; key++) {
-    if (key != 42) s_keys[key].size = 0;
+    if (key != 41) s_keys[key].size = 0;
   }
   s_keys[3].size = 0;
   memcpy(before, s_keys, sizeof(s_keys));
-  s_missed = 42;
+  s_missed = 41;
   s_misses = 1;
   CHECK_INT(persist_load(&store, TODAY), LOAD_NOT_SAVED);
-  CHECK(same_keys(before, 42, 42));
+  CHECK(same_keys(before, 41, 41));
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   CHECK_INT(store.unreadable, 0);
-  CHECK(store_has(&store, 2));
+  CHECK(store_has(&store, 1));
 
   // A slot that is empty takes a new habit, and later changes to it.
   message.slots[2].name = NULL;
@@ -591,4 +594,34 @@ static void check_failed_writes(void) {
   CHECK(persist_save(&store, 1));
   CHECK_INT(persist_load(&read, TODAY), LOADED);
   CHECK_INT(read.header, HEADER_DATE);
+}
+
+// A settings message with a ninth and a tenth habit and the date header, then a restart.
+static void check_ten_after_restart(void) {
+  memset(s_keys, 0, sizeof(s_keys));
+  static Store store, read;
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  SettingsMessage message = {.has_format = true, .format = 1, .has_header = true, .header = HEADER_DATE};
+  for (int i = 6; i < SLOTS; i++) message.slots[i].name = "Floss";
+  SettingsResult result = settings_apply(&store, &message, TODAY);
+  CHECK(persist_save(&store, result.touched));
+  CHECK(result.header_changed && persist_save_meta(&store));
+  CHECK(persist_exists(48) && persist_exists(49) && !persist_exists(50));
+  CHECK_INT(persist_load(&read, TODAY), LOADED);
+  CHECK_INT(read.mask, 0x3ff);
+  CHECK_INT(read.header, HEADER_DATE);
+  CHECK(memcmp(&read, &store, sizeof(store)) == 0);
+
+  // Saving the same settings again changes nothing, but writes what failed the first time.
+  s_failing_write = 3;
+  store.header = HEADER_DOTS;
+  CHECK(!persist_save_meta(&store));
+  CHECK(!persist_save(&store, 0));
+  s_failing_write = -1;
+  CHECK(persist_save(&store, 0));
+  s_writes = 0;
+  CHECK(persist_save(&store, 0));
+  CHECK_INT(s_writes, 0);
+  CHECK_INT(persist_load(&read, TODAY), LOADED);
+  CHECK_INT(read.header, HEADER_DOTS);
 }

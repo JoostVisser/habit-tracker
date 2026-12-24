@@ -25,13 +25,16 @@ One section per habit, headed by its name, with:
 - Colour: one of the eight hue names of [0008](../../docs/decisions/0008-colors-are-hue-names.md).
 - Steps: "Done or not" (max level 1) or "Half, then full" (max level 2).
 
+Below them, **Header** chooses what stands above the list on the watch: "Dots, one per habit"
+(the default) or "Date" (see [Header and scrolling](#header-and-scrolling)).
+
 Its defaults are the six sample habits (Read, Meditate, Stretch, Journal, No social media,
 Water). After a save the page shows the names as sent to the watch.
 
-Underneath are eight fixed slots, in the watch's order; the page hides the empty ones
+Underneath are ten fixed slots, in the watch's order; the page hides the empty ones
 (`src/pkjs/habits-page.js`, which runs inside the page):
 
-- **Add habit** shows an empty slot, below the last habit if there is one there. With eight
+- **Add habit** shows an empty slot, below the last habit if there is one there. With ten
   habits it gives way to a line saying so.
 - **Remove habit** asks for a second tap, then hides the section. The habit and its history
   go only on Save; closing the page keeps them.
@@ -40,38 +43,49 @@ Underneath are eight fixed slots, in the watch's order; the page hides the empty
   empty on the watch too. The phone tracks the second in its localStorage
   (`habitz-used-slots`): a slot counts as used from the first send that names it, and as empty
   once the watch acknowledges a save without it. When only
-  removed slots are left, the page says to save first. Two cases the phone can't see, until
-  the next acknowledged save:
-  - The watch's storage is gone and it starts over: a slot the phone knows as empty holds a
-    sample habit again.
+  removed slots are left, the page says to save first. Three cases the phone can't see:
+  - The watch's storage is gone and it starts over with the sample habits, as it also does at the
+    first start after a build with an older record format, which it doesn't read. Save gives the
+    page's names to the sample habits, which keep their made-up week. A slot the phone knows as empty holds a
+    sample habit again, and Save doesn't remove that one; adding a habit in its place and
+    removing it does.
   - The phone's localStorage is lost (the Pebble app reinstalled): the page starts from the
-    sample habits, so slots 7 and 8 count as empty. A habit added there inherits the history
-    of one the watch still holds.
+    sample habits and the dots, so slots 7 to 10 count as empty. Save renames habits 1 to 6 to
+    the sample names, with their days kept, and sets the header to dots; it leaves 7 to 10
+    alone. A habit added there inherits the history of one the watch still holds.
+  - An earlier build's page, with eight slots, was saved in between: the ninth and tenth habit stay
+    on the watch, but this page no longer shows them, and a habit added there inherits their history.
 - **An emptied name removes nothing:** the habit keeps its old name, and a new habit without a
   name is not added.
 
-Save sends every slot in one AppMessage. A name is cut on the phone to 24 characters and 48
+Save sends the slots in one AppMessage, without the empty ones the phone counts as unused: an
+empty name deletes the watch's habit, and the page didn't show one there. A name is cut on the phone to 24 characters and 48
 UTF-8 bytes, at a character boundary, so the page and the watch show the same name.
+
+Clay pastes its stored values into the page's script with `String.replace`, where `$'` or
+`</script>` in a name would break the page. So while Clay makes the page, such a name is stored
+escaped (`escapeName` in `settings.js`), and `habits-page.js` undoes that when the page opens.
 
 ### Message keys
 
 | Key | Number | Type | Value |
 |---|---|---|---|
-| `Name[0..7]` | 10100–10107 | string | the slot's name, trimmed, ≤ 24 characters; "" = empty slot |
-| `Color[0..7]` | 10116–10123 | string | hue name (`red` … `pink`) |
-| `MaxLevel[0..7]` | 10132–10139 | int | 1 or 2 |
+| `Name[0..9]` | 10100–10109 | string | the slot's name, trimmed, ≤ 24 characters; "" = empty slot |
+| `Color[0..9]` | 10116–10125 | string | hue name (`red` … `pink`) |
+| `MaxLevel[0..9]` | 10132–10141 | int | 1 or 2 |
 | `Format` | 10148 | int | 1; a message without it is ignored |
+| `Header` | 10149 | int | 0 dots, 1 date |
 
-A field with a value per slot has 16 numbers set aside, so the slots can grow without moving a
-key. From here on the numbers are append-only: one never moves and is never used again. Everything
-below 10100 is retired: earlier builds used numbers there. A save such a build left waiting on the
-phone changes nothing: the watch acknowledges it but finds no `Format` in it, and the phone then
-drops it.
+A field with a value per slot has 16 numbers set aside, and slot i has the field's first number
+plus i, so the slots can grow without moving a key. From here on the numbers are append-only: one
+never moves and is never used again. Everything below 10100 is retired: earlier builds used numbers
+there. A save such a build left waiting on the phone changes nothing: the watch acknowledges it but
+finds no `Format` in it, and the phone then drops it.
 
-The largest message is 660 B, within the watch's 1024-byte inbox: a 1-byte count, then per
-key a 7-byte header and its value. Eight names of 48 bytes plus the terminating zero
-(8 × 56 = 448), eight colours of up to 6 letters plus zero (8 × 14 = 112), eight int32 steps
-(8 × 11 = 88) and `Format` (11).
+The largest message is 833 B, within the watch's 1024-byte inbox: a 1-byte count, then per
+key a 7-byte header and its value. Ten names of 48 bytes plus the terminating zero
+(10 × 56 = 560), ten colours of up to 6 letters plus zero (10 × 14 = 140), ten int32 steps
+(10 × 11 = 110), `Format` (11) and `Header` (11).
 
 ### On the watch
 
@@ -83,7 +97,9 @@ key a 7-byte header and its value. Eight names of 48 bytes plus the terminating 
   - A slot whose record can't be read (see [Storage](#storage)) takes no settings. Only name ""
     does something: it deletes the record and frees the slot.
   - A slot without `Name[i]` is unchanged: its `Color[i]` and `MaxLevel[i]` are ignored.
-    (The phone sends a slot whole or not at all.)
+    (The phone sends a slot whole or not at all.) So a message from an earlier page, with eight
+    slots, leaves the ninth and tenth habit alone.
+- `Header` 0 or 1 is stored; without it, or with another value, the header stays as it is.
 - Names are trimmed and cut to 48 bytes at a UTF-8 boundary.
 - An unknown colour is stored as index 255 and drawn grey.
 - `MaxLevel` is clamped to 1..2; a digit string is accepted.
@@ -187,8 +203,7 @@ What the spike ([report](spike-alloy-or-c.md)) showed for each question asked be
 
 ## Screen design
 
-As settled on the real watch. One part is not built yet: the large title above the dots. Sizes are
-in screen pixels on the 260×260 round screen.
+As settled on the real watch. Sizes are in screen pixels on the 260×260 round screen.
 
 ### Fonts
 
@@ -226,16 +241,17 @@ in screen pixels on the 260×260 round screen.
 
 ### Header and scrolling
 
-- The header is one 12 px dot per habit, in its colour and with today's level, so a full row of
-  dots means a finished day. The dots are 8 px apart (4 px with eight habits) and stay in place
-  while the list scrolls below them.
+- The header is one dot per habit, in its colour and with today's level, so a full row of
+  dots means a finished day. The dots stay in place while the list scrolls below them.
+- Up to seven habits have 12 px dots, 8 px apart. Eight are 4 px apart. Nine and ten are 10 px,
+  4 px apart and 3 px lower: ten are 136 px wide, and the circle leaves 138 px there.
 - A 2 px line, as wide as a dot and 3 px below it, marks the selected habit's dot in that habit's
   colour.
-- Not built yet: with three habits or fewer the large title "Habitz" stands above the dots, and
-  nothing scrolls. With four or more there are only the dots, as there are now for any number.
-- `layout` can also show the date in place of the dots, scrolling away with the list. Nothing
-  offers that choice yet.
-- Without habits, the title and the date ("FRI 18 DEC") show above "Add habits in Settings".
+- With three habits or fewer the large title "Habitz" stands above the dots, and nothing scrolls.
+  With four or more there are only the dots.
+- With "Date" chosen on the settings page, the date ("FRI 18 DEC") stands there alone, without
+  title, dots or line, and scrolls away with the list.
+- Without habits, the title and the date show above "Add habits in Settings", whatever the choice.
 - The selected row stays between 46 and 214 px from the top, where the screen is wide
   enough for its week strip. When the next selection would leave that band, the list
   scrolls just far enough to keep it inside and to show the row after it whole.
@@ -297,7 +313,7 @@ The records, in `persist_*` keys, little-endian; 666 B for the six sample habits
 | 3 | meta | 2 | version (3), header (0 dots, 1 date) |
 | 40 + i | habit i | 103 + name | version (3), colour, max level, anchor day (2 B), start day (2 B), `carry` (2 B), `longest_before` (2 B), days (92 B), name (UTF-8, 1–48 B) |
 
-Keys 40–49 are kept for ten habits. Keys 1, 2, 10–17, 20–27 and 30–39 are never used again: earlier
+Keys 40–49 are for the ten slots. Keys 1, 2, 10–17, 20–27 and 30–39 are never used again: earlier
 builds kept their records there, which the app doesn't read, count as data or delete. The days are
 368 levels of 2 bits; day d is in place d % 368.
 

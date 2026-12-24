@@ -15,6 +15,8 @@ typedef struct {
 typedef struct {
   bool has_format;
   int32_t format;
+  bool has_header;
+  int32_t header; // a Header; anything else leaves the stored one
   SlotSettings slots[SLOTS];
 } SettingsMessage;
 
@@ -24,6 +26,7 @@ typedef struct {
   int removed;
   int changed;
   uint16_t touched; // bit i: slot i was added, removed or changed
+  bool header_changed;
 } SettingsResult;
 
 SettingsResult settings_apply(Store *store, const SettingsMessage *message, int32_t today);

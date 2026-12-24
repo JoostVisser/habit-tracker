@@ -12,7 +12,7 @@ const PER_FIELD = 16; // numbers set aside for a field with one value per slot
 const PER_SLOT = ['Name', 'Color', 'MaxLevel'];
 
 test('the numbers stay where they are', () => {
-  assert.deepEqual(messageKeys, { Name: 10100, Color: 10116, MaxLevel: 10132, Format: 10148 });
+  assert.deepEqual(messageKeys, { Name: 10100, Color: 10116, MaxLevel: 10132, Format: 10148, Header: 10149 });
 });
 
 test('the watch and the settings page have the same slots, and they fit a field\'s numbers', () => {
@@ -20,9 +20,9 @@ test('the watch and the settings page have the same slots, and they fit a field\
   assert.ok(watchSlots() <= PER_FIELD);
 });
 
-test('no key shares a number or takes a retired one', () => {
+test('no key takes a retired number or one set aside for another field', () => {
   const taken = Object.entries(messageKeys).flatMap(([name, first]) =>
-    Array.from({ length: PER_SLOT.includes(name) ? watchSlots() : 1 }, (_, i) => first + i));
+    Array.from({ length: PER_SLOT.includes(name) ? PER_FIELD : 1 }, (_, i) => first + i));
   assert.equal(new Set(taken).size, taken.length);
   assert.ok(Math.min(...taken) >= FIRST);
 });
