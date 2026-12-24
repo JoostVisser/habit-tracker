@@ -23,7 +23,7 @@ tween, build with `TWEEN_MS=12000`; end with a plain `pebble build`. The project
 
 CI (`.github/workflows/ci.yml`) runs `just watch test` in the job `watch`, and `just watch build` in
 `watch-build`, which installs the SDK and keeps the built `watch.pbw` with the run for 7 days. It
-also makes a demo build and checks that the normal app holds none of its code. A
+also makes a demo build and checks that its log text (`HZ1 demo`) isn't in the normal app. A
 compile error or warning turns it red, except the kinds of warning the SDK lets through (such as an
 unused variable or function): those only show in the build's output. On an SDK update, the versions,
 checksums and package date at the top of `watch-build` move together, and so do the versions that

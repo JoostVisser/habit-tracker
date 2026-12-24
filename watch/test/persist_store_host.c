@@ -1193,6 +1193,11 @@ static void check_demo_once(void) {
   CHECK(demo_seed(TODAY + 1, 120, 2));
   persist_load(&store, TODAY + 1);
   CHECK_INT(habit_level(&store.habits[0], TODAY + 1), 1);
+  // A Saturday: the weekdays' habit is full today too.
+  Overview overview;
+  CHECK(press(&store, 0, TODAY + 1));
+  overview_build(&overview, &store, TODAY + 1);
+  CHECK(all_full(&overview));
 }
 
 // Cut off after any write or delete, or with one failed write, over other demo data: the next start
