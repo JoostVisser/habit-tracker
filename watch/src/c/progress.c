@@ -16,6 +16,10 @@ bool glance_texts(const Overview *overview, bool stored, GlanceTexts *texts) {
   return true;
 }
 
+bool all_full(const Overview *overview) {
+  return overview->count > 0 && full_habits(overview) == overview->count;
+}
+
 static int full_habits(const Overview *overview) {
   int full = 0;
   for (int i = 0; i < overview->count; i++) {
