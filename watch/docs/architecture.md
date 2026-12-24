@@ -45,8 +45,8 @@ Underneath are ten fixed slots, in the watch's order; the page hides the empty o
   once the watch acknowledges a save without it. When only
   removed slots are left, the page says to save first. Three cases the phone can't see:
   - The watch's storage is gone and it starts over with the sample habits, as it also does at the
-    first start after a trial build, whose records it doesn't read. Save gives the page's names
-    to the sample habits, which keep their made-up week. A slot the phone knows as empty holds a
+    first start after a build with an older record format, which it doesn't read. Save gives the
+    page's names to the sample habits, which keep their made-up week. A slot the phone knows as empty holds a
     sample habit again, and Save doesn't remove that one; adding a habit in its place and
     removing it does.
   - The phone's localStorage is lost (the Pebble app reinstalled): the page starts from the
