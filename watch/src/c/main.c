@@ -189,7 +189,7 @@ static void add_slice(AppGlanceReloadSession *session, const char *text, time_t 
 
 static void load_store(void) {
 #ifdef HABITZ_DEMO_DAYS
-  demo_seed(s_today, HABITZ_DEMO_DAYS, HABITZ_DEMO_BUILD);
+  if (!demo_seed(s_today, HABITZ_DEMO_DAYS, HABITZ_DEMO_BUILD)) show_notice("Demo not saved");
 #endif
   LoadResult result = persist_load(&s_store, s_today);
   check_saved(result != LOAD_NOT_SAVED);

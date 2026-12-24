@@ -19,6 +19,7 @@ typedef struct {
 } DemoHabit;
 
 static bool is_seeded(int32_t build);
+static bool clear_seeded(void);
 static bool replace_all(Store *store, int32_t today, int days);
 static bool add_habit(Store *store, int slot, int32_t today, int days);
 static int32_t start_day(int slot, int32_t today, int days);
@@ -34,7 +35,8 @@ static const DemoHabit HABITS[DEMO_HABITS] = {
 bool demo_seed(int32_t today, int days, int32_t build) {
   if (is_seeded(build)) return true;
   static Store store;
-  bool saved = persist_load(&store, today) != LOAD_FAILED && replace_all(&store, today, days) &&
+  bool saved = persist_load(&store, today) != LOAD_FAILED && clear_seeded() &&
+               replace_all(&store, today, days) &&
                persist_write_data(KEY_DEMO, &build, sizeof(build)) == sizeof(build);
   APP_LOG(APP_LOG_LEVEL_INFO, "HZ1 demo days=%d saved=%d", days, saved);
   return saved;
@@ -43,6 +45,12 @@ bool demo_seed(int32_t today, int days, int32_t build) {
 static bool is_seeded(int32_t build) {
   int32_t seeded;
   return persist_read_data(KEY_DEMO, &seeded, sizeof(seeded)) == sizeof(seeded) && seeded == build;
+}
+
+// Before anything goes: an older demo build may not take half-replaced data for its own.
+static bool clear_seeded(void) {
+  int32_t status = persist_delete(KEY_DEMO);
+  return status >= 0 || status == E_DOES_NOT_EXIST;
 }
 
 // Removed first, as the settings page does it: that takes the archives along.

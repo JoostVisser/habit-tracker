@@ -24,10 +24,10 @@ test:
 emu-s1 out:
     tools/emu-s1 {{out}}
 
-# Build with demo habits, 60 to 1500 days of them, into build/demo.pbw; build/watch.pbw is the normal app again
+# Build with demo habits, 60 to 1500 days of them, into build/demo.pbw; build/watch.pbw is the normal app again, or gone if that build fails
 build-demo days="120":
     HABITZ_DEMO_DAYS={{days}} pebble build
-    cp build/watch.pbw build/demo.pbw
+    mv build/watch.pbw build/demo.pbw
     pebble build
 
 # Replace the emulator's habits with demo habits: just watch emulator-demo [days]

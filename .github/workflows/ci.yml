@@ -115,7 +115,7 @@ jobs:
       - name: Install the Pebble SDK
         run: pebble sdk install "$RUNNER_TEMP/pebble-sdk/sdk-core.tar.gz"
       - run: just watch build
-      # Keeps the demo build compiling; it ends with the normal app, which the next step keeps
+      # Keeps the demo build compiling; it ends with the normal app, which is uploaded below
       - run: just watch build-demo 1100
       - name: The normal app has no demo data
         working-directory: watch/build

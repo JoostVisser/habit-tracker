@@ -219,11 +219,12 @@ to dots, which the celebration needs.
   A restart, or the same file installed again, keeps what was changed since. Running the command
   again makes a new build, so it starts over with fresh data.
 - **Cut off, or after a failed write,** the next start does it again: key 60, which holds the build's
-  number, is written last.
+  number, is deleted first and written last. After a failed write the watch says "Demo not saved": it
+  may show only some of the habits, and what is changed then is gone at the next start.
 - **A normal build over it** (`just watch phone <ip>`) keeps the demo habits as ordinary habits.
 - The days don't move along: after 04:00 every habit is open again.
 - The app itself stores the days, a year at a time, so the archive is what real use would leave.
-  Known: when a block left behind by an older build can't be read, every start fails with `saved=0`.
+  Known: when a block left behind by an older build can't be read, every start fails with `saved=0` and that notice.
 
 The phone's settings page doesn't know about the demo. Saving a page that was never saved before
 changes nothing. One saved with other habits gives the demo habits in the same slots its names,

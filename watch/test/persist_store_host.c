@@ -21,7 +21,7 @@
 static struct {
   int size;
   uint8_t bytes[256];
-} s_keys[KEYS], s_whole[KEYS]; // s_whole: what check_demo_again expects
+} s_keys[KEYS];
 static int s_failing_write = -1; // a key, or -1
 static int s_failing_read = -1;
 static int s_missed = -1; // a key whose lookup fails, or EVERY_KEY: it looks as if nothing is there
@@ -70,7 +70,7 @@ static void check_leftover_archive(void);
 static void check_demo(int days, int archives);
 static void check_demo_once(void);
 static void check_demo_cut_off(void);
-static void check_demo_again(void);
+static void check_seeds_again(int32_t today, int days, int32_t build, const void *expected);
 
 int main(void) {
   check_format();
@@ -1201,22 +1201,25 @@ static void check_demo_once(void) {
 }
 
 // Cut off after any write or delete, or with one failed write, over other demo data: the next start
-// gives the same bytes.
+// gives the same bytes. The build that seeded before starts over too, once anything has changed.
 static void check_demo_cut_off(void) {
-  static uint8_t before[sizeof(s_keys)];
+  static uint8_t before[sizeof(s_keys)], whole[sizeof(s_keys)], cut_off[sizeof(s_keys)];
   empty_storage();
   CHECK(demo_seed(TODAY - 3, 900, 1));
   memcpy(before, s_keys, sizeof(s_keys));
   s_writes = 0;
   CHECK(demo_seed(TODAY, 1100, 2));
   int writes = s_writes;
-  memcpy(s_whole, s_keys, sizeof(s_keys));
+  memcpy(whole, s_keys, sizeof(s_keys));
   for (int left = 0; left < writes; left++) {
     memcpy(s_keys, before, sizeof(s_keys));
     s_writes_left = left;
     CHECK(!demo_seed(TODAY, 1100, 2));
     s_writes_left = NO_LIMIT;
-    check_demo_again();
+    memcpy(cut_off, s_keys, sizeof(s_keys));
+    check_seeds_again(TODAY, 1100, 2, whole);
+    memcpy(s_keys, cut_off, sizeof(s_keys));
+    check_seeds_again(TODAY - 3, 900, 1, before);
   }
   const int failing[] = {3, 40, 45, 60}; // meta, the first and last habit, the marker
   for (int i = 0; i < 4; i++) {
@@ -1224,14 +1227,18 @@ static void check_demo_cut_off(void) {
     s_failing_write = failing[i];
     CHECK(!demo_seed(TODAY, 1100, 2));
     s_failing_write = -1;
-    check_demo_again();
+    check_seeds_again(TODAY, 1100, 2, whole);
   }
 }
 
-static void check_demo_again(void) {
-  CHECK(demo_seed(TODAY, 1100, 2));
+static void check_seeds_again(int32_t today, int days, int32_t build, const void *expected) {
+  CHECK(demo_seed(today, days, build));
+  static uint8_t seeded[sizeof(s_keys)];
+  memcpy(seeded, s_keys, sizeof(s_keys));
+  memcpy(s_keys, expected, sizeof(s_keys));
   for (int key = 0; key < KEYS; key++) {
-    CHECK_INT(s_keys[key].size, s_whole[key].size);
-    CHECK(memcmp(s_keys[key].bytes, s_whole[key].bytes, (size_t)s_whole[key].size) == 0);
+    // Not the bytes past its size: those are left from an earlier value.
+    size_t used = offsetof(__typeof__(s_keys[0]), bytes) + (size_t)s_keys[key].size;
+    CHECK(memcmp(seeded + (size_t)key * sizeof(s_keys[0]), &s_keys[key], used) == 0);
   }
 }
