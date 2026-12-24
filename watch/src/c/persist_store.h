@@ -2,7 +2,7 @@
 // ten habits), 20000 + 1000 * i + b = its archive's block b (days 368 * b to 368 * b + 367). Each
 // habit is one record and one write; before that write, days that leave its window go to the archive.
 // Keys 1, 2, 10-17, 20-27, 30-39 and 1000-9200 are never used: they can still hold an earlier
-// build's records.
+// build's records. Nor is key 60: only a demo build (demo/) uses it.
 // A failed write logs `HZ1 error store`; the next save of anything tries it again.
 #pragma once
 #include <stdbool.h>

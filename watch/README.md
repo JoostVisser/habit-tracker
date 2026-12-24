@@ -22,7 +22,12 @@ just watch emulator              # build, then install on the gabbro emulator
 just watch phone 192.168.1.20    # build, then install on the watch paired with this phone
 just watch test                  # Node tests and C host tests; needs no SDK
 just watch emu-s1 build/s1       # press sequence S1 on the emulator, log in build/s1/logs
+just watch emulator-demo         # replace the emulator's habits with demo habits
+just watch phone-demo 192.168.1.20 1100   # the same on the watch: deletes every habit and day there
 ```
+
+The demo commands take a number of days, 60 to 1500 and 120 by default (docs/architecture.md,
+Demo data).
 
 `emu-s1` measures frame times. For a developer build by hand, from `watch/`:
 
@@ -47,6 +52,7 @@ src/pkjs/index.js              PebbleKit JS (phone-side): wiring for the setting
 src/pkjs/settings.js           Settings message and its sender (retries, pending resend)
 src/pkjs/clay-config.js        The Clay settings page
 src/pkjs/habits-page.js        Script inside that page: add and remove habits
+demo/                          Demo habits, only in a demo build
 resources/fonts/               The title font, its licence and source (README.md)
 test/*.test.*                  Node tests: phone side, tools and message keys
 test/*_host.c                  C tests of src/c, on this computer
@@ -57,7 +63,7 @@ tools/host-tests               Builds and runs the C tests
 tools/gen-cases.mjs            Turns the streak cases into a C header for them
 tools/hz-summary.mjs           Summarises the HZ1 timing lines of a log
 package.json                   Project metadata (UUID, platforms, message keys, resources)
-wscript                        Build rules, with the two developer options
+wscript                        Build rules, with the two developer options and the demo build
 ```
 
 SDK docs and tutorials: <https://developer.repebble.com>

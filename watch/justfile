@@ -23,3 +23,17 @@ test:
 # Play press sequence S1 on the gabbro emulator, log to <out>/logs: just watch emu-s1 build/s1
 emu-s1 out:
     tools/emu-s1 {{out}}
+
+# Build with demo habits, 60 to 1500 days of them, into build/demo.pbw; build/watch.pbw is the normal app again
+build-demo days="120":
+    HABITZ_DEMO_DAYS={{days}} pebble build
+    cp build/watch.pbw build/demo.pbw
+    pebble build
+
+# Replace the emulator's habits with demo habits: just watch emulator-demo [days]
+emulator-demo days="120": (build-demo days)
+    tools/emu-lock pebble install --emulator gabbro build/demo.pbw
+
+# Replace the habits on the watch, all their days too, with demo habits: just watch phone-demo 192.168.1.20 [days]
+phone-demo ip days="120": (build-demo days)
+    pebble install --phone {{ip}} build/demo.pbw

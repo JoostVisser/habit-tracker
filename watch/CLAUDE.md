@@ -14,13 +14,16 @@ settings page). How the app is built is in `docs/architecture.md`, and its decis
 
 Commands (need the Pebble SDK): `just watch build|emulator|phone` (`phone` takes the phone's IP;
 both installs build first) and `just watch emu-s1 <outdir>` (press sequence S1 on the emulator in a
-timing build, then `tools/hz-summary.mjs` on its log). `just watch test` needs only Node, a C
+timing build, then `tools/hz-summary.mjs` on its log). `just watch emulator-demo [days]` replaces the
+emulator's habits with demo habits; agents never run `phone-demo`, which deletes every habit and day
+on the watch. `just watch test` needs only Node, a C
 compiler and `unzip`; its first run fetches the npm packages. For a screenshot halfway through a
 tween, build with `TWEEN_MS=12000`; end with a plain `pebble build`. The project layout is in
 `README.md`.
 
 CI (`.github/workflows/ci.yml`) runs `just watch test` in the job `watch`, and `just watch build` in
-`watch-build`, which installs the SDK and keeps the built `watch.pbw` with the run for 7 days. A
+`watch-build`, which installs the SDK and keeps the built `watch.pbw` with the run for 7 days. It
+also makes a demo build and checks that the normal app holds none of its code. A
 compile error or warning turns it red, except the kinds of warning the SDK lets through (such as an
 unused variable or function): those only show in the build's output. On an SDK update, the versions,
 checksums and package date at the top of `watch-build` move together, and so do the versions that
