@@ -7,6 +7,7 @@
 #include "layout.h"
 #include "overview.h"
 #include "persist_store.h"
+#include "progress.h"
 #include "settings.h"
 #include "stopwatch.h"
 
@@ -16,6 +17,9 @@
 #define FRAME_MS 33
 #define HOLD_STEP_MS 150 // a held button; the firmware waits 400 ms before the first repeat
 #define NOTICE_MS 3000
+// The buzz after Select. Both lengths were felt on a real Round 2.
+#define BUZZ_HALF_MS 60
+#define BUZZ_FULL_MS 180
 #define INBOX_BYTES 1024 // the largest settings message is 833 B (docs/architecture.md)
 #define OUTBOX_BYTES 64  // nothing is sent
 
@@ -25,6 +29,7 @@ static Layer *s_list;
 static Store s_store;
 static Overview s_overview;
 static int32_t s_today;
+static bool s_stored; // storage holds the habits the screen shows
 
 static int s_selected;
 static Layout s_from; // equal to s_to unless a tween runs
@@ -40,6 +45,9 @@ static AppTimer *s_notice_timer;
 
 static void init(void);
 static void deinit(void);
+static void update_glance(void);
+static void add_slices(AppGlanceReloadSession *session, size_t limit, void *context);
+static void add_slice(AppGlanceReloadSession *session, const char *text, time_t expires);
 static void load_store(void);
 static void show_unreadable(void);
 static int32_t local_habit_day(void);
@@ -48,6 +56,7 @@ static void configure_buttons(void *context);
 static void on_button(ClickRecognizerRef recognizer, void *context);
 static void move_selection(int step, Stopwatch pressed);
 static void step_level(Stopwatch pressed);
+static void play_buzz(Buzz buzz);
 
 static void begin_tween(Motion motion, TweenKind kind, Stopwatch pressed);
 static void end_tween(bool cut);
@@ -99,15 +108,52 @@ static void init(void) {
 }
 
 static void deinit(void) {
+  update_glance();
   tick_timer_service_unsubscribe();
   layer_destroy(s_list);
   window_destroy(s_window);
   draw_deinit();
 }
 
+typedef struct {
+  bool has_texts;
+  GlanceTexts texts;
+  time_t expires;
+} GlanceUpdate;
+
+// The text under the app's name in the app menu. Once per run: the firmware drops, without telling,
+// a second update in the same second. The order matters when 04:00 passes in between: with the
+// expiry taken first, yesterday's count has already expired.
+static void update_glance(void) {
+  GlanceUpdate update;
+  update.expires = clock_to_timestamp(TODAY, ROLLOVER_HOUR, 0);
+  overview_build(&s_overview, &s_store, local_habit_day());
+  update.has_texts = glance_texts(&s_overview, s_stored, &update.texts);
+  app_glance_reload(add_slices, &update);
+}
+
+// Without slices the menu shows no text, also not an earlier one.
+static void add_slices(AppGlanceReloadSession *session, size_t limit, void *context) {
+  const GlanceUpdate *update = context;
+  if (!update->has_texts) return;
+  add_slice(session, update->texts.now, update->expires);
+  add_slice(session, update->texts.reset, APP_GLANCE_SLICE_NO_EXPIRATION);
+}
+
+static void add_slice(AppGlanceReloadSession *session, const char *text, time_t expires) {
+  AppGlanceSlice slice = {
+      .layout = {.icon = APP_GLANCE_SLICE_DEFAULT_ICON, .subtitle_template_string = text},
+      .expiration_time = expires,
+  };
+  AppGlanceResult result = app_glance_add_slice(session, slice);
+  if (result == APP_GLANCE_RESULT_SUCCESS || result == APP_GLANCE_RESULT_EXPIRES_IN_THE_PAST) return;
+  APP_LOG(APP_LOG_LEVEL_ERROR, "HZ1 error glance code=%d", (int)result);
+}
+
 static void load_store(void) {
   LoadResult result = persist_load(&s_store, s_today);
   check_saved(result != LOAD_NOT_SAVED);
+  s_stored = result == LOADED;
   if (s_store.unreadable) show_unreadable();
   if (result == LOAD_FAILED) show_notice("Storage can't be read");
 }
@@ -161,6 +207,20 @@ static void step_level(Stopwatch pressed) {
   check_saved(persist_save(&s_store, (uint16_t)(1u << slot)));
   rebuild();
   begin_tween(LEVEL_CHANGE, TWEEN_SELECT, pressed);
+  const OverviewHabit *habit = &s_overview.habits[s_selected];
+  play_buzz(buzz_for_level(habit->level, habit->max_level, s_stored));
+}
+
+// Tells the new level without looking. The firmware ignores a buzz during another one, so the
+// app's own running one stops first, also when the new level has none. During a notification's or
+// an alarm's buzz, this one is lost.
+static void play_buzz(Buzz buzz) {
+  static const uint32_t HALF[] = {BUZZ_HALF_MS};
+  static const uint32_t FULL[] = {BUZZ_FULL_MS};
+  vibes_cancel();
+  if (buzz == BUZZ_NONE || quiet_time_is_active()) return;
+  vibes_enqueue_custom_pattern(
+      (VibePattern){.durations = buzz == BUZZ_FULL ? FULL : HALF, .num_segments = 1});
 }
 
 static void begin_tween(Motion motion, TweenKind kind, Stopwatch pressed) {
@@ -313,6 +373,7 @@ static bool read_int(DictionaryIterator *message, uint32_t key, int32_t *value) 
 
 // The change stays in memory either way.
 static void check_saved(bool saved) {
+  s_stored = saved;
   if (!saved) show_notice("Not saved");
 }
 
