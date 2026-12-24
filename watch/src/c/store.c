@@ -29,8 +29,6 @@ static const SeedHabit SEED[SLOTS] = {
 static bool before_window(const Habit *habit, int32_t day);
 static void move_window(Habit *habit, int32_t to);
 static void fold_into_carry(Habit *habit, bool done);
-static void write_slot(Habit *habit, int32_t day, int level);
-static int read_slot(const Habit *habit, int32_t day);
 static void put_u16(uint8_t *out, uint16_t value);
 static uint16_t get_u16(const uint8_t *in);
 
@@ -80,14 +78,14 @@ int32_t habit_first_day(const Habit *habit) {
 }
 
 int habit_level(const Habit *habit, int32_t day) {
-  return day > habit->anchor || before_window(habit, day) ? 0 : read_slot(habit, day);
+  return day > habit->anchor || before_window(habit, day) ? 0 : ring_level(habit->days, day);
 }
 
 bool habit_set_level(Habit *habit, int32_t day, int level) {
   if (before_window(habit, day)) return false;
   if (day > habit->anchor) move_window(habit, day);
   if (level > 0 && day < habit->start) habit->start = day;
-  write_slot(habit, day, level);
+  ring_set_level(habit->days, day, level);
   return true;
 }
 
@@ -100,8 +98,8 @@ static void move_window(Habit *habit, int32_t to) {
   bool all_new = to - from > WINDOW_DAYS;
   int32_t last_fold = all_new ? from + WINDOW_DAYS : to;
   for (int32_t day = from + 1; day <= last_fold; day++) {
-    fold_into_carry(habit, read_slot(habit, day - WINDOW_DAYS) > 0);
-    write_slot(habit, day, 0);
+    fold_into_carry(habit, ring_level(habit->days, day - WINDOW_DAYS) > 0);
+    ring_set_level(habit->days, day, 0);
   }
   if (all_new) {
     memset(habit->days, 0, sizeof(habit->days));
@@ -122,14 +120,14 @@ static void fold_into_carry(Habit *habit, bool done) {
 
 // Day numbers are never negative here: anchors are stored unsigned, and the watch's clock
 // starts after 1971.
-static int read_slot(const Habit *habit, int32_t day) {
+int ring_level(const uint8_t days[DAYS_BYTES], int32_t day) {
   uint32_t slot = (uint32_t)day % RING_SLOTS;
-  return (habit->days[slot >> 2] >> (2 * (slot & 3))) & 3;
+  return (days[slot >> 2] >> (2 * (slot & 3))) & 3;
 }
 
-static void write_slot(Habit *habit, int32_t day, int level) {
+void ring_set_level(uint8_t days[DAYS_BYTES], int32_t day, int level) {
   uint32_t slot = (uint32_t)day % RING_SLOTS;
-  uint8_t *byte = &habit->days[slot >> 2];
+  uint8_t *byte = &days[slot >> 2];
   int shift = 2 * (slot & 3);
   *byte = (uint8_t)((*byte & ~(3 << shift)) | ((level & 3) << shift));
 }

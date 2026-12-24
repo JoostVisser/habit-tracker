@@ -36,14 +36,16 @@ Underneath are ten fixed slots, in the watch's order; the page hides the empty o
 
 - **Add habit** shows an empty slot, below the last habit if there is one there. With ten
   habits it gives way to a line saying so.
-- **Remove habit** asks for a second tap, then hides the section. The habit and its history
-  go only on Save; closing the page keeps them.
+- **Remove habit** asks for a second tap, then hides the section. A line below the button says what
+  goes: "Remove "Read"? All its days go, also those of earlier years. After Save this can't be
+  undone." A new habit, which has no days yet, gets no line. The habit and its history go only on
+  Save; closing the page keeps them.
 - **A new habit never inherits a removed one's history.** The watch keeps a slot's history
   when its name changes, so Add only takes slots that were empty when the page opened and are
   empty on the watch too. The phone tracks the second in its localStorage
   (`habitz-used-slots`): a slot counts as used from the first send that names it, and as empty
   once the watch acknowledges a save without it. When only
-  removed slots are left, the page says to save first. Three cases the phone can't see:
+  removed slots are left, the page says to save first. Four cases the phone can't see:
   - The watch's storage is gone and it starts over with the sample habits, as it also does at the
     first start after a build with an older record format, which it doesn't read. Save gives the
     page's names to the sample habits, which keep their made-up week. A slot the phone knows as empty holds a
@@ -55,6 +57,9 @@ Underneath are ten fixed slots, in the watch's order; the page hides the empty o
     alone. A habit added there inherits the history of one the watch still holds.
   - An earlier build's page, with eight slots, was saved in between: the ninth and tenth habit stay
     on the watch, but this page no longer shows them, and a habit added there inherits their history.
+  - The watch couldn't delete a removed habit ("Not saved") and the app stopped before a later save
+    did. The habit is back at the next start, though the phone has its slot as empty, and a habit
+    added there takes over its days.
 - **An emptied name removes nothing:** the habit keeps its old name, and a new habit without a
   name is not added.
 
@@ -92,10 +97,10 @@ key a 7-byte header and its value. Ten names of 48 bytes plus the terminating ze
 - A message without `Format` = 1 is ignored.
 - A habit is its slot:
   - A changed name, colour or steps keeps that slot's history.
-  - Name "" clears the slot and its history.
+  - Name "" clears the slot and its history, also the days older than a year.
   - A name in an empty slot starts an empty history.
   - A slot whose record can't be read (see [Storage](#storage)) takes no settings. Only name ""
-    does something: it deletes the record and frees the slot.
+    does something: it deletes the record, with the archive the slot may have, and frees the slot.
   - A slot without `Name[i]` is unchanged: its `Color[i]` and `MaxLevel[i]` are ignored.
     (The phone sends a slot whole or not at all.) So a message from an earlier page, with eight
     slots, leaves the ninth and tenth habit alone.
@@ -218,7 +223,7 @@ in screen pixels on the 260×260 round screen.
 | Names and streak; the month view's texts | Gothic 18 Bold |
 | Date and day letters | Gothic 14 Bold, not dimmed |
 | Title | Silkscreen 32 |
-| Messages (an empty list's hint, "Not saved", "1 habit can't be read") | Gothic 18 Bold |
+| Messages (an empty list's hint, "Not saved", "1 habit can't be read", "Too old to change", "Wrong date? Not saved") | Gothic 18 Bold |
 
 ### List
 
@@ -275,20 +280,26 @@ opens it.
 - Weeks start on Monday, in the week strip's columns and 21 px apart. A month takes 4 to 6 of them.
 - A day is the same circle as in the list, 10 px and today 14 px. A day before the habit's first one
   is a 4 px speck; a day after today is left out.
-- Only the days on the watch can show: the habit's window (see [Storage](#storage)). It is the year up
-  to today for a habit in use, but up to its last level for one left alone: with a last level 300
-  days ago it goes 22 months back. Older days are specks too, and don't count.
+- Every day since the habit's first one shows, however long ago: those before the habit's window come
+  from its archive (see [Storage](#storage)). When a part of the archive can't be read, its days are
+  specks that don't count, and the line below says "Days can't be read".
 - An earlier year's months have the year: "December 2025".
 - The line below says "Streak 2, best 20" in today's month and "22 of 30 days" in an earlier one,
-  where half counts, as in a streak. Only days with a circle count. A notice ("Not saved")
-  takes the line's place for 3 s.
+  where half counts, as in a streak. Only days with a circle count. "Best" counts every day since the
+  habit's first one. A notice ("Not saved") takes the line's place for 3 s.
 - Up goes a month earlier, to the one with the habit's first day, and Down a month later, to
   today's. A black triangle at that edge shows that there is one.
 - Select starts editing: a frame of 24 × 22 px surrounds one day, the month's name makes place for
   that day ("Today, 18 Dec", "Yesterday, 17 Dec", "Wed 16 Dec", in another year
   "Fri 19 Dec 2025") and the line below says "Edit days".
   It starts on today, in an earlier month on that month's last day.
-- Any stored day can be edited, also one before the habit's first day, which then moves there.
+- Any day in the habit's window can be edited, also one before the habit's first day, which then moves
+  there. The window is the year up to today for a habit in use, but up to its last level for one left
+  alone: with a last level 300 days ago it goes 22 months back. Up stops at its oldest day, though
+  older circles can show before it.
+- Older days are only to look at. In a month whose last day is before the window, Select says "Too old
+  to change". When today itself is before it (see the wrong clock under [Storage](#storage)), Select
+  says "Wrong date? Not saved", here and in the list.
 - At 04:00 the month and the edited day stay on screen; on the 1st the month becomes an earlier one.
   A clock set back takes a later month or day along to today. When the habit is removed on the
   phone, the list comes back.
@@ -369,8 +380,9 @@ Known limits:
 | `month_layout` | Positions in the month view, and any frame of its opening | yes |
 | `overview` | The one shape the list reads (see below) | yes |
 | `progress` | The buzz for a level and the app menu's texts | yes |
-| `store` | Habits and a year of check-ins, in memory and as stored bytes | yes |
-| `persist_store` | Reads and writes the store's records in the watch's storage | no |
+| `store` | Habits and their last year of check-ins, in memory and as stored bytes | yes |
+| `archive` | The days older than that: which ones leave a habit's year, and their stored bytes | yes |
+| `persist_store` | Reads and writes the store's and the archive's records in the watch's storage | no |
 | `streaks` | The streak rule, pinned by the shared streak cases | yes |
 | `days` | Day numbers and the habit date (04:00 rollover) | yes |
 | `settings` | Applies a settings message to the store | yes |
@@ -388,19 +400,22 @@ from the response instead. The month view reads the store itself.
 
 ### Storage
 
-The records, in `persist_*` keys, little-endian; 666 B for the six sample habits:
+The records, in `persist_*` keys, little-endian; 666 B for the six sample habits (the `HZ1 store` log
+line, which doesn't count the archive):
 
 | Key | Record | Bytes | Holds |
 |---|---|---|---|
 | 3 | meta | 2 | version (3), header (0 dots, 1 date) |
 | 40 + i | habit i | 103 + name | version (3), colour, max level, anchor day (2 B), start day (2 B), `carry` (2 B), `longest_before` (2 B), days (92 B), name (UTF-8, 1–48 B) |
+| 20000 + 1000 × i + b | block b of habit i's archive | 93 | version (1, the archive's own), days (92 B) |
 
-Keys 40–49 are for the ten slots. Keys 1, 2, 10–17, 20–27 and 30–39 are never used again: earlier
-builds kept their records there, which the app doesn't read, count as data or delete. The days are
-368 levels of 2 bits; day d is in place d % 368.
+Keys 40–49 are for the ten slots, and 20000–29178 for their archives. Keys 1, 2, 10–17, 20–27, 30–39
+and 1000–9200 are never used again: earlier builds kept their records there, which the app doesn't
+read, count as data or delete. The days are 368 levels of 2 bits; day d is in place d % 368, and in
+block d / 368 of the archive.
 
-**A habit is one record and one write**, and no record depends on another, so a crash can't leave
-half a change. The keys themselves say which slots hold a habit.
+**A habit is one record**, and a level, a name or a removed habit without old days is one write, so a
+crash can't leave half a change. The keys themselves say which slots hold a habit.
 
 **Each habit has its own window:** the 365 days up to its anchor, the last day a level was set (or
 the day it was added). Days after the anchor read 0.
@@ -410,10 +425,38 @@ the day it was added). Days after the anchor read 0.
 - A day that leaves the window is folded into `carry` (the run that ends just before the window)
   and `longest_before` (the longest run up to there), so streaks over a year stay exact.
 - Opening the app while the clock is wrong changes nothing. Known and accepted: a level set while
-  the clock is far ahead moves that habit's window there. Days that fall out of it are gone (the
-  longest streak stays), and Select does nothing for that habit while today is before the window. The
-  same goes for a habit added while the clock is over a year ahead: Select ignores it once the clock
-  is right.
+  the clock is far ahead moves that habit's window there. While today is before the window, Select
+  changes nothing and says "Wrong date? Not saved". The days that left the window are in the archive:
+  the month view shows them, but the list, which reads only the window, shows them empty. The same
+  notice comes for a habit added while the clock was over a year ahead, once the clock is right.
+
+**Days older than a habit's year go to its archive**, a record per 368 days, and stay there until the
+habit is removed. For a year of days from every one of ten habits that is about 1 KB, of the 1 MiB
+the firmware's source allows an app.
+
+- The save that moves a window first adds the days that leave it to their blocks, then writes the
+  habit. Cut off in between, the habit still has those days, and the next save writes them again as
+  they are then, 0 included. So no day is lost, and none counts twice.
+- That is one more write for the first level of a day, three writes in all after a long pause. Other
+  saves are one write and read nothing. A block in which nothing was done has no record.
+- A window moves only from a record that is stored: while a habit's last change isn't saved, a level
+  for a later day first tries that again, and otherwise changes nothing and says "Not saved".
+- A block with another version or size, or one that can't be read, is not written over; a block that
+  isn't found is looked for again first (see "Not found" below). Known: a habit whose leaving days
+  belong in an unreadable block can't be saved for a later day any more, however long it takes, until
+  the block can be read again or the habit is removed. "Not saved" shows, new levels are gone at the
+  next start, and its stored days stay. Other habits are still saved.
+- Within the window the habit's record counts, never the archive; before the start day nothing does.
+  So a block that was left behind, by an older build that didn't know the archive or by a removal
+  that didn't find it, doesn't show, unless it has days after the new habit's start (set while the
+  clock was ahead) that this habit skipped.
+- Archived levels can't change. The streaks don't need them (`carry` and `longest_before`).
+- Removing a habit deletes its blocks first and then its record, which is what tells the blocks: cut
+  off halfway, the habit is there without its oldest days until the phone sends the removal again.
+  For a habit that can't be read, all 179 possible blocks are deleted.
+- Nothing is kept in memory: the month view reads a block or two for each month with days before the
+  window. Known: while a window's move isn't saved ("Not saved"), the days that just left it show as
+  not done there.
 
 **The start day is the day the habit was added.** The month view needs it to tell "not done" from
 "didn't have this habit yet", and it can't be worked out later.
@@ -436,6 +479,11 @@ clamped, and a start day after the anchor reads as the anchor.
 
 - Until a first write to a slot where the start found no record goes well, the app looks again. If one turns
   up, it stays, the save counts as failed, and the next start finds the habit.
+- An archive block counts as not there only when two looks don't find it and a look in between does
+  find the habit's own record. Otherwise the save fails and is tried again, and the month view says
+  "Days can't be read". A habit without a record, new or just removed, has no days that left its
+  window, so no block is looked up for it. Known: when only the block's own two looks fail and the
+  one for the habit doesn't, a new block replaces up to 367 archived days.
 - When meta isn't found, the app also reads it. Unless that says "does not exist" too, the notice
   says "Storage can't be read". That run saves nothing and shows no sample habits; the next start
   tries again.
@@ -446,4 +494,5 @@ cut off before its first write starts over, and one cut off later keeps only the
 wrote. When meta got lost later, the habits stay and the header is the dots again.
 
 **A failed write** shows "Not saved". The change stays in memory, and the next save of anything
-tries it again.
+tries it again. While one habit can't be saved, the notice comes with every change, also of habits that
+are.

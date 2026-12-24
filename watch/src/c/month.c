@@ -5,8 +5,17 @@
 
 #include "streaks.h"
 
+// A habit's archive, with the block that was read last.
+typedef struct {
+  ArchiveReader *read;
+  int slot;
+  int32_t block; // -1 before the first read
+  ArchiveRead result;
+  uint8_t days[DAYS_BYTES];
+} Archive;
+
+static int archived_level(Archive *archive, int32_t day);
 static bool can_move(const MonthView *view, const Habit *habit, int32_t today, int step);
-static int32_t first_shown_day(const Habit *habit);
 static int8_t index_of(const Month *month, int32_t first, int32_t day);
 static void write_summary(Month *month, const Habit *habit, int32_t today);
 
@@ -14,9 +23,12 @@ MonthView month_view(int32_t today) {
   return (MonthView){.first = month_start(today), .edited = NO_DAY};
 }
 
-void month_edit(MonthView *view, int32_t today) {
+bool month_edit(MonthView *view, const Habit *habit, int32_t today) {
   int32_t last = next_month_start(view->first) - 1;
-  view->edited = last < today ? last : today;
+  int32_t day = last < today ? last : today;
+  if (day < habit_first_day(habit)) return false;
+  view->edited = day;
+  return true;
 }
 
 bool month_move(MonthView *view, const Habit *habit, int32_t today, int step) {
@@ -35,22 +47,29 @@ void month_limit(MonthView *view, int32_t today) {
   if (view->first > today) view->first = month_start(today);
 }
 
-void month_build(Month *month, const Habit *habit, const MonthView *view, int32_t today) {
+void month_build(Month *month, const Habit *habit, const MonthView *view, int32_t today, int slot,
+                 ArchiveReader *read) {
   memset(month, 0, sizeof(*month));
   month->count = (int8_t)(next_month_start(view->first) - view->first);
   month->lead = (int8_t)weekday(view->first);
   month->today = index_of(month, view->first, today);
   month->edited = index_of(month, view->first, view->edited);
-  int32_t first_shown = first_shown_day(habit);
+  Archive archive = {.read = read, .slot = slot, .block = -1};
+  bool unknown = false;
   for (int i = 0; i < month->count; i++) {
     int32_t day = view->first + i;
+    int level;
     if (day > today) {
-      month->levels[i] = DAY_AHEAD;
-    } else if (day < first_shown) {
-      month->levels[i] = DAY_BEFORE;
+      level = DAY_AHEAD;
+    } else if (day < habit->start) {
+      level = DAY_BEFORE;
+    } else if (day < habit_first_day(habit)) {
+      level = archived_level(&archive, day);
+      if (level == DAY_BEFORE) unknown = true;
     } else {
-      month->levels[i] = (int8_t)capped_level(habit_level(habit, day), habit->max_level);
+      level = habit_level(habit, day);
     }
+    month->levels[i] = (int8_t)capped_level(level, habit->max_level);
   }
   month->earlier = can_move(view, habit, today, -1);
   month->later = can_move(view, habit, today, 1);
@@ -60,21 +79,27 @@ void month_build(Month *month, const Habit *habit, const MonthView *view, int32_
   } else {
     format_month(view->first, today, month->title);
     write_summary(month, habit, today);
+    if (unknown) strcpy(month->summary, "Days can't be read");
   }
 }
 
-// Any stored day can be edited, also one before the start day.
+// DAY_BEFORE when the day's block can't be read.
+static int archived_level(Archive *archive, int32_t day) {
+  int32_t block = day / BLOCK_DAYS;
+  if (block != archive->block) {
+    archive->block = block;
+    archive->result = archive->read(archive->slot, block, archive->days);
+  }
+  return archive->result == ARCHIVE_FAILED ? DAY_BEFORE : ring_level(archive->days, day);
+}
+
+// The months go back to the start day. Any day in the window can be edited, also one before the
+// start day.
 static bool can_move(const MonthView *view, const Habit *habit, int32_t today, int step) {
   if (view->edited != NO_DAY) {
     return step < 0 ? view->edited > habit_first_day(habit) : view->edited < today;
   }
-  return step < 0 ? view->first > first_shown_day(habit) : next_month_start(view->first) <= today;
-}
-
-// Days before the window aren't stored any more, so they show like days before the start.
-static int32_t first_shown_day(const Habit *habit) {
-  int32_t stored = habit_first_day(habit);
-  return habit->start > stored ? habit->start : stored;
+  return step < 0 ? view->first > habit->start : next_month_start(view->first) <= today;
 }
 
 static int8_t index_of(const Month *month, int32_t first, int32_t day) {

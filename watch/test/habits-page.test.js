@@ -114,6 +114,39 @@ test('page: Remove asks once more; a tap elsewhere takes the question back', () 
   assert.equal(env.isHidden(0), true);
 });
 
+test('page: the first tap on Remove says that all its days go', () => {
+  const env = fakePage(['Read', '<b>x', '']);
+  assert.deepEqual([env.removeNote(0), env.removeNote(1), env.removeNote(2)], ['', '', '']);
+  env.tap('Remove0');
+  assert.equal(env.removeNote(0),
+    'Remove "Read"? All its days go, also those of earlier years. After Save this can\'t be undone.');
+  assert.equal(env.removeNote(1), '');
+  assert.deepEqual(env.scrolled, ['RemoveNote0']);
+  env.tap('Heading1');
+  assert.equal(env.removeNote(0), '');
+
+  // As typed, not as HTML; and it follows the field.
+  env.tap('Remove1');
+  assert.match(env.removeNote(1), /^Remove "<b>x"\? /);
+  env.type(1, 'Run');
+  assert.match(env.removeNote(1), /^Remove "Run"\? /);
+  env.tap('Remove1');
+  assert.equal(env.isHidden(1), true);
+  assert.equal(env.removeNote(1), '');
+  assert.deepEqual(env.scrolled, ['RemoveNote0', 'RemoveNote1']);
+});
+
+test('page: a new habit, which has no days, gets no such line', () => {
+  const env = fakePage(['Read', '']);
+  env.tap('AddHabit');
+  env.scrolled.length = 0;
+  env.type(1, 'Run');
+  env.tap('Remove1');
+  assert.equal(env.items.Remove1.get(), 'Remove this new habit?');
+  assert.equal(env.removeNote(1), '');
+  assert.deepEqual(env.scrolled, []);
+});
+
 test('page: a section\'s heading follows the name as it is typed', () => {
   const env = fakePage(SEED_NAMES);
   assert.equal(env.heading(0), 'Read');
@@ -168,12 +201,15 @@ function open(names) {
 // document's capture handlers, then the item's own.
 function fakePage(names) {
   const items = {};
+  const scrolled = [];
   const documentHandlers = { click: [], submit: [] };
   const sections = names.map(() => fakeElement());
   names.forEach((name, i) => {
     items[`Heading${i}`] = fakeItem('', sections[i]);
     items[`Name[${i}]`] = fakeItem(name, sections[i]);
     items[`Remove${i}`] = fakeItem('', sections[i]);
+    items[`RemoveNote${i}`] = fakeItem('', sections[i]);
+    items[`RemoveNote${i}`].$element[0].scrollIntoView = () => scrolled.push(`RemoveNote${i}`);
   });
   items.AddHabit = fakeItem('Add habit');
   items.AddNote = fakeItem('');
@@ -193,6 +229,7 @@ function fakePage(names) {
   new Function('document', `return ${page.habitsPage.toString()}`)(document).call(clayConfig);
   return {
     items,
+    scrolled,
     tap(id) {
       documentHandlers.click.forEach((handler) => handler({ target: items[id].$element[0] }));
       items[id].handlers.forEach((handler) => handler());
@@ -203,6 +240,11 @@ function fakePage(names) {
       items[`Name[${i}]`].$manipulatorTarget[0].listeners.input();
     },
     heading: (i) => items[`Heading${i}`].$manipulatorTarget[0].textContent,
+    // What the line below Remove shows, '' when it is hidden.
+    removeNote: (i) => {
+      const note = items[`RemoveNote${i}`];
+      return note.hidden ? '' : note.$manipulatorTarget[0].textContent;
+    },
     isHidden: (i) => sections[i].classes.has('hide')
   };
 }

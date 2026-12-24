@@ -83,6 +83,7 @@ static const Habit *selected_habit(void);
 static int selected_slot(void);
 static void move_selection(int step, Stopwatch pressed);
 static void step_level(int32_t day, Stopwatch pressed);
+static void show_too_early(const Habit *habit);
 static void play_buzz(Buzz buzz);
 
 static void begin_tween(Motion motion, TweenKind kind, Stopwatch pressed);
@@ -287,8 +288,11 @@ static void close_month(Stopwatch pressed) {
 }
 
 static void edit_month(void) {
+  if (!month_edit(&s_view, selected_habit(), s_today)) {
+    show_too_early(selected_habit());
+    return;
+  }
   end_tween(true);
-  month_edit(&s_view, s_today);
   show_month();
   window_set_click_config_provider(s_window, configure_buttons);
 }
@@ -313,7 +317,7 @@ static void move_month(int step, Stopwatch pressed) {
 }
 
 static void show_month(void) {
-  month_build(&s_month, selected_habit(), &s_view, s_today);
+  month_build(&s_month, selected_habit(), &s_view, s_today, selected_slot(), persist_read_archive);
   layer_mark_dirty(s_screen);
 }
 
@@ -338,12 +342,25 @@ static void move_selection(int step, Stopwatch pressed) {
 static void step_level(int32_t day, Stopwatch pressed) {
   int slot = selected_slot();
   Habit *habit = &s_store.habits[slot];
-  if (!habit_cycle_level(habit, day)) return;
+  if (day > habit->anchor && !persist_settle(&s_store, slot)) {
+    check_saved(false);
+    return;
+  }
+  if (!habit_cycle_level(habit, day)) {
+    show_too_early(habit);
+    return;
+  }
   end_tween(true);
   check_saved(persist_save(&s_store, (uint16_t)(1u << slot)));
   rebuild();
   begin_tween(LEVEL_CHANGE, TWEEN_SELECT, pressed);
   play_buzz(buzz_for_level(habit_level(habit, day), habit->max_level, s_stored));
+}
+
+// For a day before the window. Today itself is one only when a level was set, or the habit added,
+// while the clock was far ahead.
+static void show_too_early(const Habit *habit) {
+  show_notice(s_today < habit_first_day(habit) ? "Wrong date? Not saved" : "Too old to change");
 }
 
 // Tells the new level without looking. The firmware ignores a buzz during another one, so the
