@@ -441,11 +441,13 @@ the firmware's source allows an app.
   saves are one write and read nothing. A block in which nothing was done has no record.
 - A window moves only from a record that is stored: while a habit's last change isn't saved, a level
   for a later day first tries that again, and otherwise changes nothing and says "Not saved".
-- A block with another version or size, or one that can't be read, is never written over. Until the
-  habit is removed or its leaving days are in the next block, a save that needs the block fails.
-  Then the first level of a day isn't stored, and a later day's changes nothing.
+- A block with another version or size, or one that can't be read, is never written over. Known: a
+  habit whose leaving days belong in such a block can't be saved for a later day any more, however
+  long it takes, until the block can be read again or the habit is removed. "Not saved" shows, new
+  levels are gone at the next start, and its stored days stay. Other habits are still saved.
 - Within the window the habit's record counts, never the archive; before the start day nothing does.
-  So a block that an older build left behind, which didn't know the archive, never shows.
+  So a block that an older build left behind, which didn't know the archive, doesn't show, unless it
+  has days after the new habit's start (set while the clock was ahead) that this habit skipped.
 - Archived levels can't change. The streaks don't need them (`carry` and `longest_before`).
 - Removing a habit deletes its blocks first and then its record, which is what tells the blocks: cut
   off halfway, the habit is there without its oldest days until the phone sends the removal again.

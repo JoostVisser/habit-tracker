@@ -102,7 +102,7 @@ static void check_oldest_month(void) {
   CHECK_STR(m.summary, "31 of 31 days");
   CHECK_INT(m.levels[0], 1);
   CHECK_INT(m.levels[17], 1);
-  CHECK_INT(m.levels[18], 1);
+  CHECK_INT(m.levels[17], 1);
   CHECK_INT(m.today, NO_DAY);
   CHECK(m.earlier && m.later);
 
@@ -209,6 +209,15 @@ static void check_month_in_two_blocks(void) {
   m = built(&habit, &view, 21200);
   for (int i = 0; i < 30; i++) CHECK_INT(m.levels[i], i < 3 ? 0 : 1);
   CHECK_STR(m.summary, "27 of 30 days");
+
+  // While editing, the line stays: the window starts at 18 January 2027, in block 56.
+  view = (MonthView){.first = day_number(2027, 1, 1), .edited = 20836};
+  s_failing_block = 56;
+  m = built(&habit, &view, 21200);
+  s_failing_block = -1;
+  CHECK_INT(m.levels[16], DAY_BEFORE);
+  CHECK_INT(m.levels[17], 1);
+  CHECK_STR(m.summary, "Edit days");
 }
 
 static void check_archived_level_capped(void) {

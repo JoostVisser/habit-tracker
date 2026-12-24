@@ -250,6 +250,10 @@ static void check_storage_not_opened(void) {
   CHECK(!persist_save(&store, settings_apply(&store, &message, TODAY).touched));
   CHECK_INT(s_writes, 0);
   CHECK(same_keys(before, 0, KEYS - 1));
+  // A day later that change is still waiting: it isn't written before the window moves either.
+  CHECK(!persist_settle(&store, 6));
+  CHECK_INT(s_writes, 0);
+  CHECK(same_keys(before, 0, KEYS - 1));
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   check_habits(&store, 0x3f);
 }
@@ -926,6 +930,16 @@ static void check_archive_write_fails(void) {
   CHECK(press(&store, 1, TODAY + 365));
   check_writes(20056, 40, 41);
   check_levels(&store, TODAY, TODAY + 365, 1);
+
+  // While it can't be written, the other habits still are.
+  memcpy(s_keys, before, sizeof(s_keys));
+  persist_load(&store, TODAY + 365);
+  s_failing_write = 20056;
+  CHECK(!press(&store, 0, TODAY + 365));
+  s_writes = 0;
+  CHECK(!press(&store, 1, TODAY + 365));
+  check_writes(41, 0, 0);
+  s_failing_write = -1;
 }
 
 // "Read" with a day in the archive, and the next one to leave.
@@ -935,7 +949,7 @@ static void add_read_with_archive(Store *store) {
   CHECK(persist_exists(20056));
 }
 
-// What a block holds isn't known: it stays, and so do the habit's days.
+// What a block holds isn't known: it stays, and so do the habit's days, however much later it is.
 static void check_archive_unreadable(void) {
   for (int damage = 0; damage < 4; damage++) {
     static Store store;
@@ -947,6 +961,9 @@ static void check_archive_unreadable(void) {
     static uint8_t before[sizeof(s_keys)];
     memcpy(before, s_keys, sizeof(s_keys));
     CHECK(!press(&store, 0, TODAY + 366));
+    CHECK(same_keys(before, 0, KEYS - 1));
+    persist_load(&store, TODAY + 1200);
+    CHECK(!press(&store, 0, TODAY + 1200));
     CHECK(same_keys(before, 0, KEYS - 1));
     uint8_t days[DAYS_BYTES];
     memset(days, 0xff, sizeof(days));
