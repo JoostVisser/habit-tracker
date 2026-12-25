@@ -319,7 +319,7 @@ in screen pixels on the 260×260 round screen.
 One habit's month, over the whole screen in its colour, all else black. Holding Select on a habit
 opens it.
 
-- From the top: the name (cut to 146 px with "…", which most 24-character names need), the month's
+- From the top: the name (cut to 134 px with "…", which most 24-character names need), the month's
   name, the day letters, the days and a line of text.
 - Weeks start on Monday, in the week strip's columns and 21 px apart. A month takes 4 to 6 of them.
 - A day is the same circle as in the list, 10 px and today 14 px. A day before the habit's first one

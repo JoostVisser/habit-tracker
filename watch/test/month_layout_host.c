@@ -103,9 +103,14 @@ static void check_inside_circle(void) {
       }
     }
   }
-  CHECK(text_in_circle(MONTH_NAME_WIDTH, MONTH_NAME_BASELINE, SCREEN_RADIUS));
+  CHECK(text_in_circle(MONTH_NAME_WIDTH, MONTH_NAME_BASELINE, EDGE_RADIUS));
   CHECK(text_in_circle(WIDEST_TEXT, MONTH_TITLE_BASELINE, SCREEN_RADIUS));
   CHECK(text_in_circle(166, MONTH_LETTERS_BASELINE, SCREEN_RADIUS));
+  // The month stands nearer to its days than to the name.
+  int above_month = MONTH_TITLE_BASELINE - MONTH_NAME_BASELINE;
+  int below_month = MONTH_LETTERS_BASELINE - MONTH_TITLE_BASELINE;
+  CHECK_INT(above_month, 26);
+  CHECK_INT(below_month, 18);
   // Only its comma, in the middle, reaches below the baseline.
   CHECK(in_circle(CENTER - WIDEST_TEXT / 2, CENTER + (WIDEST_TEXT + 1) / 2,
                   MONTH_SUMMARY_BASELINE - ABOVE, MONTH_SUMMARY_BASELINE, SCREEN_RADIUS));
@@ -141,7 +146,7 @@ static void check_opening_ends(void) {
   opening_frame(&f, &row, &month, 40, PROGRESS_ONE);
   CHECK(f.top <= 0 && f.bottom >= SCREEN_SIZE && f.radius >= SCREEN_RADIUS);
   CHECK_INT(f.name_x, 110);
-  CHECK_INT(f.name_baseline, MONTH_NAME_BASELINE);
+  CHECK_INT(f.name_baseline, 37);
   for (int i = 0; i < month.count; i++) {
     int k = i - (month.today - 6);
     bool in_row = k >= 0 && k < WEEK_DAYS;
