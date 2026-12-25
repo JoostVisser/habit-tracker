@@ -411,7 +411,7 @@ static void draw_month_days(GBitmap *fb, const Month *month, const Marker days[M
                             int max_level) {
   for (int i = 0; i < month->count; i++) {
     if (!days[i].shown) continue;
-    int level = month->levels[i] == DAY_BEFORE ? max_level : month->levels[i]; // a speck is solid
+    int level = month->levels[i] < 0 ? max_level : month->levels[i]; // a speck is solid
     draw_marker(fb, &days[i], level, max_level, GColorBlackARGB8, EDGE_RADIUS);
   }
 }

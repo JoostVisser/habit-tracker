@@ -23,7 +23,8 @@ _Static_assert(HABITZ_DEMO_DAYS >= 60 && HABITZ_DEMO_DAYS <= 1500, "60 to 1500 d
 #define FRAME_MS 33
 #define HOLD_OPEN_MS 500 // Select held, before the month opens
 // Between the steps of a held Up or Down; the firmware waits 400 ms before the first one.
-#define HOLD_STEP_MS 150
+#define HOLD_ROW_MS 150
+#define HOLD_DAY_MS 100 // while editing
 #define HOLD_MONTH_MS 300
 #define NOTICE_MS 3000
 // The buzz after Select. Both lengths were felt on a real Round 2.
@@ -217,7 +218,7 @@ static int32_t local_habit_day(void) {
 // or Down goes on to the end. Only Select in the list waits for its release: until then it can
 // still become a hold.
 static void configure_buttons(void *context) {
-  uint16_t repeat_ms = s_in_month && !is_editing() ? HOLD_MONTH_MS : HOLD_STEP_MS;
+  uint16_t repeat_ms = !s_in_month ? HOLD_ROW_MS : is_editing() ? HOLD_DAY_MS : HOLD_MONTH_MS;
   window_single_repeating_click_subscribe(BUTTON_ID_UP, repeat_ms, on_up_or_down);
   window_single_repeating_click_subscribe(BUTTON_ID_DOWN, repeat_ms, on_up_or_down);
   window_single_click_subscribe(BUTTON_ID_SELECT, on_select);

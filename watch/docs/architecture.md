@@ -323,7 +323,7 @@ opens it.
   name, the day letters, the days and a line of text.
 - Weeks start on Monday, in the week strip's columns and 21 px apart. A month takes 4 to 6 of them.
 - A day is the same circle as in the list, 10 px and today 14 px. A day before the habit's first one
-  is a 4 px speck; a day after today is left out.
+  or after today is a 4 px speck, which doesn't count. A day after today can't be selected.
 - Every day since the habit's first one shows, however long ago: those before the habit's window come
   from its archive (see [Storage](#storage)). When a part of the archive can't be read, its days are
   specks that don't count, and the line below says "Days can't be read".
@@ -348,6 +348,13 @@ opens it.
   A clock set back takes a later month or day along to today. When the habit is removed on the
   phone, the list comes back.
 
+Known limits:
+
+- Days before the habit's window can't be changed ("Too old to change"). Accepted: the streaks don't
+  read the archive. They start from two totals (`carry` and `longest_before`) for everything before the
+  window. Changing an older day would mean reading the habit's whole archive to work those out again,
+  and writing a second record in step with the habit's. That isn't worth it for a day over a year ago.
+
 `month` works out what shows and `month_layout` where. A month is built when something changes, and
 its frames only read it.
 
@@ -365,8 +372,8 @@ its frames only read it.
 - Opening a month is one tween of 320 ms, over the list at rest. The row's colour grows to the whole
   screen, the name moves to the top and the seven days move to their places in the month. A day of
   the month before has no place there: it stays where it was and goes halfway. From 60 % on the
-  month's other days grow in. Each line of text shows once it is clear of the name and lies inside
-  the colour.
+  month's other days grow in; those that end as specks are there at once. Each line of text shows
+  once it is clear of the name and lies inside the colour.
 - Closing is the same tween backwards, always from today's month: an earlier one doesn't have the
   row's days.
 - From one month to another takes 250 ms. The days slide up or down between the day letters and the
@@ -393,7 +400,7 @@ its frames only read it.
   Select ends it when it goes down, before its release or hold acts.
 - In the month view Up and Down change the month. Held, they go on every 300 ms.
 - Select in the month view starts editing. Then Up and Down move to the day before or after, also
-  into another month and every 150 ms when held, and Select steps that day's level. These all act on
+  into another month and every 100 ms when held, and Select steps that day's level. These all act on
   the press.
 - Back undoes one thing: editing, then the month view, then the app. Every level is saved at once, so
   there is nothing to cancel. The app handles Back in the list too: once a window has handled it, the

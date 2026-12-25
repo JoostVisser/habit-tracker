@@ -31,7 +31,7 @@ typedef struct {
   bool summary;
 } OpeningFrame;
 
-// The month's days, each `offset` px below its place. A day after today isn't shown.
+// The month's days, each `offset` px below its place. One without a level is a speck.
 void month_days(Marker days[MONTH_DAYS_MAX], const Month *month, int offset);
 // The top left corner of the frame around the edited day; not shown without one.
 Marker month_edit_frame(const Month *month, int offset);
