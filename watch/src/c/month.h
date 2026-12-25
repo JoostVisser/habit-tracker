@@ -12,9 +12,9 @@
 #define NO_DAY (-1)     // day numbers and places are never negative
 #define SUMMARY_SIZE 36 // "Streak 4294967295, best 4294967295" and its terminator
 
-// A day of the month without a level.
-#define DAY_AHEAD (-1)  // after today: stays empty
-#define DAY_BEFORE (-2) // before the habit's first day, or it can't be read: a speck
+// A day of the month without a level: a speck.
+#define DAY_AHEAD (-1)  // after today
+#define DAY_BEFORE (-2) // before the habit's first day, or it can't be read
 
 typedef struct {
   int32_t first;  // the first day of the month on screen

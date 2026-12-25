@@ -43,12 +43,28 @@ static void check_places(void) {
   check_marker(&days[17], 148, 132, 14);
   check_marker(&days[11], 175, 113, 10);
   check_marker(&days[10], 153, 116, 4); // the 11th, before the start
-  CHECK(!days[18].shown);
-  CHECK(!days[30].shown);
+  check_marker(&days[18], 178, 137, 4); // tomorrow
+  check_marker(&days[19], 203, 137, 4);
+  check_marker(&days[20], 52, 158, 4);
+  check_marker(&days[30], 128, 179, 4);
 
   Marker moved[MONTH_DAYS_MAX];
   month_days(moved, &month, -30);
   check_marker(&moved[17], 148, 102, 14);
+  check_marker(&moved[18], 178, 107, 4);
+}
+
+// Only the days after today are specks here, and nothing shows after the month's last day.
+static void check_days_after_today(void) {
+  for (int32_t today = day_number(2026, 1, 1); today < day_number(2028, 3, 1); today++) {
+    Marker days[MONTH_DAYS_MAX];
+    Month month = month_on(today, month_start(today));
+    month_days(days, &month, 0);
+    for (int i = 0; i < MONTH_DAYS_MAX; i++) {
+      CHECK_INT(days[i].shown, i < month.count);
+      if (i < month.count) CHECK_INT(days[i].size == 4, i > month.today);
+    }
+  }
 }
 
 static void check_edit_frame(void) {
@@ -73,22 +89,28 @@ static void check_inside_circle(void) {
       Marker days[MONTH_DAYS_MAX];
       Month month = month_on(today, firsts[m]);
       month_days(days, &month, 0);
-      for (int i = 0; i <= month.today; i++) {
+      for (int i = 0; i < month.count; i++) {
         const Marker *day = &days[i];
         CHECK(day->shown);
         CHECK(in_circle(day->left, day->left + day->size, day->top, day->top + day->size,
                         EDGE_RADIUS));
+        CHECK(day->top >= MONTH_DAYS_TOP && day->top + day->size <= MONTH_DAYS_BOTTOM);
+        if (i > month.today) continue; // can't be edited
         month.edited = (int8_t)i;
         Marker frame = month_edit_frame(&month, 0);
         CHECK(in_circle(frame.left, frame.left + EDIT_FRAME_WIDTH, frame.top,
                         frame.top + EDIT_FRAME_HEIGHT, EDGE_RADIUS));
-        CHECK(day->top >= MONTH_DAYS_TOP && day->top + day->size <= MONTH_DAYS_BOTTOM);
       }
     }
   }
-  CHECK(text_in_circle(MONTH_NAME_WIDTH, MONTH_NAME_BASELINE, SCREEN_RADIUS));
+  CHECK(text_in_circle(MONTH_NAME_WIDTH, MONTH_NAME_BASELINE, EDGE_RADIUS));
   CHECK(text_in_circle(WIDEST_TEXT, MONTH_TITLE_BASELINE, SCREEN_RADIUS));
   CHECK(text_in_circle(166, MONTH_LETTERS_BASELINE, SCREEN_RADIUS));
+  // The month stands nearer to its days than to the name.
+  int above_month = MONTH_TITLE_BASELINE - MONTH_NAME_BASELINE;
+  int below_month = MONTH_LETTERS_BASELINE - MONTH_TITLE_BASELINE;
+  CHECK_INT(above_month, 26);
+  CHECK_INT(below_month, 18);
   // Only its comma, in the middle, reaches below the baseline.
   CHECK(in_circle(CENTER - WIDEST_TEXT / 2, CENTER + (WIDEST_TEXT + 1) / 2,
                   MONTH_SUMMARY_BASELINE - ABOVE, MONTH_SUMMARY_BASELINE, SCREEN_RADIUS));
@@ -124,11 +146,12 @@ static void check_opening_ends(void) {
   opening_frame(&f, &row, &month, 40, PROGRESS_ONE);
   CHECK(f.top <= 0 && f.bottom >= SCREEN_SIZE && f.radius >= SCREEN_RADIUS);
   CHECK_INT(f.name_x, 110);
-  CHECK_INT(f.name_baseline, MONTH_NAME_BASELINE);
-  for (int i = 0; i <= month.today; i++) {
+  CHECK_INT(f.name_baseline, 37);
+  for (int i = 0; i < month.count; i++) {
     int k = i - (month.today - 6);
-    check_marker(k >= 0 ? &f.week[k] : &f.days[i], days[i].left, days[i].top, days[i].size);
-    if (k >= 0) CHECK(!f.days[i].shown); // each day once
+    bool in_row = k >= 0 && k < WEEK_DAYS;
+    check_marker(in_row ? &f.week[k] : &f.days[i], days[i].left, days[i].top, days[i].size);
+    if (in_row) CHECK(!f.days[i].shown); // each day once
   }
   CHECK(f.title && f.letters && f.summary);
 }
@@ -210,6 +233,55 @@ static void check_every_opening(void) {
   }
 }
 
+static void check_first_day(const OpeningFrame *f, const RowFrame *row, const Marker *days,
+                            int count, int32_t progress);
+
+// Only today has a place in the month. The six days before it stay and go halfway, and the days
+// after it are specks at their places from 60 % on.
+static void check_opening_on_the_first(void) {
+  int32_t today = day_number(2026, 1, 1);
+  for (; today < day_number(2028, 1, 1); today = next_month_start(today)) {
+    Month month = month_on(today, today - 20);
+    CHECK_INT(month.today, 0);
+    Marker days[MONTH_DAYS_MAX];
+    month_days(days, &month, 0);
+    for (int count = 1; count <= SLOTS; count++) {
+      for (int selected = 0; selected < count; selected++) {
+        for (int header = 0; header < HEADER_VALUES; header++) {
+          RowFrame row = selected_row(count, selected, (Header)header);
+          for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
+            OpeningFrame f;
+            opening_frame(&f, &row, &month, MONTH_NAME_WIDTH, progress);
+            check_opening_frame(&f);
+            check_first_day(&f, &row, days, month.count, progress);
+          }
+        }
+      }
+    }
+  }
+}
+
+static void check_first_day(const OpeningFrame *f, const RowFrame *row, const Marker *days,
+                            int count, int32_t progress) {
+  for (int k = 0; k < WEEK_DAYS - 1; k++) {
+    const Marker *from = &row->markers[k];
+    CHECK_INT(f->week[k].shown, progress < 512);
+    if (progress < 512) check_marker(&f->week[k], from->left, from->top, from->size);
+  }
+  CHECK(f->week[6].shown);
+  if (progress == PROGRESS_ONE) {
+    check_marker(&f->week[6], days[0].left, days[0].top, days[0].size);
+  }
+  CHECK(!f->days[0].shown); // it is in the row
+  for (int i = 1; i < MONTH_DAYS_MAX; i++) {
+    bool speck = i < count && progress > PROGRESS_ONE * 3 / 5;
+    // A sixth week can wait for the colour, for less than a frame.
+    if (speck && progress <= 620 && days[i].top + 4 > f->bottom) speck = false;
+    CHECK_INT(f->days[i].shown, speck);
+    if (speck) check_marker(&f->days[i], days[i].left, days[i].top, 4);
+  }
+}
+
 static void check_months_slide(void) {
   // Halfway from November to October, and back.
   CHECK_INT(month_offset(512, true, false), 73);
@@ -224,12 +296,14 @@ static void check_months_slide(void) {
 
 int main(void) {
   check_places();
+  check_days_after_today();
   check_edit_frame();
   check_inside_circle();
   check_opening_ends();
   check_opening_in_new_month();
   check_opening_of_new_habit();
   check_every_opening();
+  check_opening_on_the_first();
   check_months_slide();
   return checks_done("month_layout");
 }

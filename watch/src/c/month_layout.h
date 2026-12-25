@@ -4,9 +4,9 @@
 #include "layout.h"
 #include "month.h"
 
-#define MONTH_NAME_BASELINE 41
-#define MONTH_NAME_WIDTH 146 // what the circle leaves at its height
-#define MONTH_TITLE_BASELINE 61
+#define MONTH_NAME_BASELINE 37
+#define MONTH_NAME_WIDTH 134 // what the circle leaves at its height
+#define MONTH_TITLE_BASELINE 63
 #define MONTH_LETTERS_BASELINE 81
 #define MONTH_SUMMARY_BASELINE 232
 #define EDIT_FRAME_WIDTH 24 // its outside
@@ -31,7 +31,7 @@ typedef struct {
   bool summary;
 } OpeningFrame;
 
-// The month's days, each `offset` px below its place. A day after today isn't shown.
+// The month's days, each `offset` px below its place. One without a level is a speck.
 void month_days(Marker days[MONTH_DAYS_MAX], const Month *month, int offset);
 // The top left corner of the frame around the edited day; not shown without one.
 Marker month_edit_frame(const Month *month, int offset);
