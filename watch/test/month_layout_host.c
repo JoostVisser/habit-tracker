@@ -275,7 +275,7 @@ static void check_first_day(const OpeningFrame *f, const RowFrame *row, const Ma
   CHECK(!f->days[0].shown); // it is in the row
   for (int i = 1; i < MONTH_DAYS_MAX; i++) {
     bool speck = i < count && progress > PROGRESS_ONE * 3 / 5;
-    // A sixth week can wait for the colour, for 2 ms.
+    // A sixth week can wait for the colour, for less than a frame.
     if (speck && progress <= 620 && days[i].top + 4 > f->bottom) speck = false;
     CHECK_INT(f->days[i].shown, speck);
     if (speck) check_marker(&f->days[i], days[i].left, days[i].top, 4);
