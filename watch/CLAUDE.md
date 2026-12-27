@@ -26,6 +26,7 @@ unused variable or function): those only show in the build's output. On an SDK u
 checksums and package date at the top of `watch-build` move together, and so do the versions that
 `README.md` repeats under "Building and running". A new uv version there needs its new `checksum`.
 
-Wrap every pebble command that touches the emulator in `tools/emu-lock` (one session per lock, at
-most 10 minutes; never `--vnc`, `pebble kill` or `pebble wipe`): other spokes share the gabbro
-emulator.
+From `watch/`, run every command that touches the emulator through `tools/emu-own` (an emulator of
+your own, no window), one session at a time per checkout, and end with `tools/emu-own --stop` once
+no command still runs. Never the shared one, which the maintainer uses to look; never `--vnc`,
+`pebble kill` or `pebble wipe`.
