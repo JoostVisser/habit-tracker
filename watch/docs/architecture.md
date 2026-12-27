@@ -114,7 +114,8 @@ key a 7-byte header and its value. Ten names of 48 bytes plus the terminating ze
 The phone keeps the message in its localStorage (`habitz-pending`) from the save until the
 watch acknowledges it, and tries to send it up to 3 times, 1 s apart. A message still there
 is resent on the next `ready` (the next time the app starts with the phone connected), also
-when the app stopped during the tries. A newer save replaces it.
+when the app stopped during the tries. A newer save replaces it. A run that couldn't read the
+[storage](#storage) acknowledges nothing, so a save made then arrives at the next start that can.
 
 ## Measuring frames
 
@@ -265,7 +266,7 @@ in screen pixels on the 260×260 round screen.
 | Names and streak; the month view's texts | Gothic 18 Bold |
 | Date and day letters | Gothic 14 Bold, not dimmed |
 | Title | Silkscreen 32 |
-| Messages (an empty list's hint, "Not saved", "1 habit can't be read", "Too old to change", "Wrong date? Not saved") | Gothic 18 Bold |
+| Messages (an empty list's hint, "Not saved", "1 habit can't be read", "Too old to change", "Wrong date? Not saved", the fixed screen when the storage can't be read) | Gothic 18 Bold |
 
 ### List
 
@@ -455,6 +456,7 @@ Known limits:
 | `streaks` | The streak rule, pinned by the shared streak cases | yes |
 | `days` | Day numbers and the habit date (04:00 rollover) | yes |
 | `settings` | Applies a settings message to the store | yes |
+| `storage_error` | The fixed screen when the storage can't be read | no |
 | `stopwatch` | Milliseconds since a press, for the tween | yes |
 | `hzlog` | The frame timer; empty in a normal build (see Measuring frames) | no |
 
@@ -565,9 +567,14 @@ clamped, and a start day after the anchor reads as the anchor.
   again, and the month view says "Days can't be read". A habit without a record, new or just removed, has no days that left its
   window, so no block is looked up for it. Known: when only the block's own two looks fail and the
   one for the habit doesn't, a new block replaces up to 367 archived days.
-- When meta isn't found, the app also reads it. Unless that says "does not exist" too, the notice
-  says "Storage can't be read". That run saves nothing and shows no sample habits; the next start
-  tries again.
+- When meta isn't found, the app also reads it. Unless that says "does not exist" too, the storage
+  can't be read, and a fixed screen takes the place of the list.
+
+**When the storage can't be read,** the app shows only a message, also when some habits could be read:
+"Storage can't be read" and three things to try, with reinstalling the app last, as that deletes the
+data. It stays until Back closes the app; the other buttons and 04:00 do nothing. That run saves
+nothing and takes no settings: AppMessage stays closed, so the phone keeps a save (see
+[The phone's retry](#the-phones-retry)). The next start tries again.
 
 **The first start** is one without meta. When no slot has a record it starts with the sample habits;
 otherwise the slots keep what they have. It writes the habits first and meta last, so a first launch
