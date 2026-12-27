@@ -12,9 +12,7 @@ static const char MESSAGE[] =
     "Does it keep happening?\n"
     "Restart your watch\n"
     "Removing the app\n"
-    "deletes your days\n"
-    "Make sure to\n"
-    "export your data";
+    "deletes your days";
 
 static TextLayer *create_message(GRect screen);
 
