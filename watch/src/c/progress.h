@@ -7,14 +7,15 @@
 
 #define GLANCE_TEXT_SIZE 9 // "10 of 10" and its terminator
 
-typedef enum { BUZZ_NONE, BUZZ_HALF, BUZZ_FULL } Buzz;
+typedef enum { BUZZ_NONE, BUZZ_HALF, BUZZ_FULL, BUZZ_NOT_SAVED } Buzz;
 
 typedef struct {
   char now[GLANCE_TEXT_SIZE];   // "3 of 6": the full habits
   char reset[GLANCE_TEXT_SIZE]; // "0 of 6": from the next 04:00
 } GlanceTexts;
 
-// The buzz for a level just set. None when it was cleared or isn't saved.
+// The buzz for a level just set. One of its own when it isn't saved, also for clearing; else none
+// when it was cleared.
 Buzz buzz_for_level(int level, int max_level, bool saved);
 // Every habit is full today; false without habits.
 bool all_full(const Overview *overview);
