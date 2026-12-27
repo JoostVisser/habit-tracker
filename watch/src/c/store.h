@@ -62,6 +62,10 @@ void store_seed(Store *store, int32_t today);
 void store_default_habit(Habit *habit, int slot, int32_t today);
 bool store_has(const Store *store, int slot);
 
+// In place of a level, for a day that has none: a speck.
+#define DAY_AHEAD (-1)  // after today
+#define DAY_BEFORE (-2) // before the habit's first day, or it can't be read
+
 int capped_level(int level, int max_level);
 // A day's level in 368 two-bit places, whether the window has that day or not.
 int ring_level(const uint8_t days[DAYS_BYTES], int32_t day);

@@ -171,16 +171,59 @@ static void check_opening_in_new_month(void) {
   check_marker(&f.week[6], 173, 90, 14);
 }
 
-// A day before the start is a ring in the row and a speck in the month.
-static void check_opening_of_new_habit(void) {
-  RowFrame row = selected_row(6, 0, HEADER_DOTS);
-  Month month = month_on(TODAY, TODAY);
+// The selected first row of a habit with a level on every day since `start`, as the list shows it.
+static RowFrame new_habit_row(int32_t today, int32_t start) {
+  static Store store;
+  static Overview overview;
+  static Frame list;
+  store.mask = 1;
+  store.habits[0] = (Habit){.max_level = 1, .anchor = start, .start = start};
+  for (int32_t day = start; day <= today; day++) habit_set_level(&store.habits[0], day, 1);
+  overview_build(&overview, &store, today);
+  Layout layout = layout_at_rest(1, 0, HEADER_DOTS);
+  layout_frame(&list, &layout, &layout, PROGRESS_ONE, HEADER_DOTS);
+  layout_specks(&list, &overview);
+  return list.rows[0];
+}
+
+// The days before the start are specks all the way, the others circles.
+static void check_new_habit_opens(int32_t start) {
+  RowFrame row = new_habit_row(TODAY, start);
+  Month month = month_on(TODAY, start);
+  Marker days[MONTH_DAYS_MAX];
+  month_days(days, &month, 0);
   OpeningFrame f;
-  opening_frame(&f, &row, &month, 40, 0);
-  CHECK_INT(f.week[5].size, 10);
-  opening_frame(&f, &row, &month, 40, PROGRESS_ONE);
-  CHECK_INT(f.week[5].size, 4);
-  CHECK_INT(f.week[6].size, 14);
+  for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
+    opening_frame(&f, &row, &month, 40, progress);
+    for (int k = 0; k < WEEK_DAYS; k++) {
+      int32_t day = TODAY - 6 + k;
+      CHECK(f.week[k].shown);
+      CHECK_INT(f.week[k].size, day < start ? 4 : day == TODAY ? 14 : 10);
+    }
+  }
+  for (int k = 0; k < WEEK_DAYS; k++) {
+    const Marker *to = &days[month.today - 6 + k];
+    check_marker(&f.week[k], to->left, to->top, to->size);
+  }
+}
+
+static void check_opening_of_new_habit(void) {
+  check_new_habit_opens(TODAY);
+  check_new_habit_opens(TODAY - 3);
+}
+
+// Today is a circle in the list, where Select sets it, and a speck in the month.
+static void check_opening_today_before_start(void) {
+  RowFrame row = new_habit_row(TODAY, TODAY + 1);
+  Month month = month_on(TODAY, TODAY + 1);
+  const int32_t steps[] = {0, 512, PROGRESS_ONE};
+  const int sizes[] = {14, 8, 4};
+  for (int s = 0; s < 3; s++) {
+    OpeningFrame f;
+    opening_frame(&f, &row, &month, 40, steps[s]);
+    CHECK_INT(f.week[6].size, sizes[s]);
+    for (int k = 0; k < WEEK_DAYS - 1; k++) CHECK_INT(f.week[k].size, 4);
+  }
 }
 
 static bool in_color(const OpeningFrame *f, int left, int right, int top, int bottom) {
@@ -261,6 +304,22 @@ static void check_opening_on_the_first(void) {
   }
 }
 
+// A habit added on the 1st: the six days before it are specks that stay and go halfway.
+static void check_new_habit_on_the_first(void) {
+  int32_t today = day_number(2027, 1, 1);
+  RowFrame row = new_habit_row(today, today);
+  Month month = month_on(today, today);
+  Marker days[MONTH_DAYS_MAX];
+  month_days(days, &month, 0);
+  for (int k = 0; k < WEEK_DAYS - 1; k++) CHECK_INT(row.markers[k].size, 4);
+  for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
+    OpeningFrame f;
+    opening_frame(&f, &row, &month, MONTH_NAME_WIDTH, progress);
+    check_opening_frame(&f);
+    check_first_day(&f, &row, days, month.count, progress);
+  }
+}
+
 static void check_first_day(const OpeningFrame *f, const RowFrame *row, const Marker *days,
                             int count, int32_t progress) {
   for (int k = 0; k < WEEK_DAYS - 1; k++) {
@@ -302,8 +361,10 @@ int main(void) {
   check_opening_ends();
   check_opening_in_new_month();
   check_opening_of_new_habit();
+  check_opening_today_before_start();
   check_every_opening();
   check_opening_on_the_first();
+  check_new_habit_on_the_first();
   check_months_slide();
   return checks_done("month_layout");
 }

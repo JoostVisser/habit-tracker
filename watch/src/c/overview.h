@@ -11,9 +11,10 @@ typedef struct {
   uint8_t id; // the slot
   char name[NAME_BYTES + 1];
   uint8_t max_level;
-  const char *color;         // hue name; "" when unknown
-  uint8_t level;             // today's, capped
-  uint8_t levels[WEEK_DAYS]; // capped, oldest first, ending today
+  const char *color; // hue name; "" when unknown
+  uint8_t level;     // today's, capped
+  // Capped, oldest first, ending today; DAY_BEFORE before the habit's first day, but never for today.
+  int8_t levels[WEEK_DAYS];
   uint32_t streak;
 } OverviewHabit;
 

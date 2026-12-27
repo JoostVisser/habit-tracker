@@ -249,6 +249,19 @@ static void place_header_dots(Frame *frame, int top) {
   }
 }
 
+void layout_specks(Frame *frame, const Overview *overview) {
+  for (int i = 0; i < frame->count; i++) {
+    for (int k = 0; k < WEEK_DAYS; k++) {
+      Marker *marker = &frame->rows[i].markers[k];
+      if (!marker->shown || overview->habits[i].levels[k] >= 0) continue;
+      int inset = (marker->size - SPECK) / 2;
+      marker->left = (int16_t)(marker->left + inset);
+      marker->top = (int16_t)(marker->top + inset);
+      marker->size = SPECK;
+    }
+  }
+}
+
 void layout_celebrate(Frame *frame, int32_t elapsed, int32_t duration) {
   if (elapsed >= duration) return;
   int32_t ms = elapsed * CELEBRATION_MS / duration;

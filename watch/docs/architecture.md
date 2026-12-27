@@ -273,8 +273,8 @@ in screen pixels on the 260×260 round screen.
 - One row per habit, stacked with 4 px between them. A row's left and right edges follow a
   circle 6 px inside the screen's edge, so rows narrow towards the top and bottom.
 - A collapsed row (28 px) has a 2 px outline in the habit's colour, its name on the left, and on
-  the right three dots for the last three days: 10 px, with today 14 px. A name that doesn't fit
-  ends in "…"; the dots always stay.
+  the right three dots for the last three days: 10 px, with today 14 px, and a speck for a day before
+  the habit's first one (below). A name that doesn't fit ends in "…"; the dots always stay.
 - The selected row (66 px) is filled with the habit's colour, its text black. Line one: the
   name and, on the right, the streak ("5 days") on the same baseline, hidden when the streak is
   zero. Line two: the week strip. The name line uses the full width at its height; the week strip
@@ -290,6 +290,9 @@ in screen pixels on the 260×260 round screen.
 - Markers are the same circles as the dots, 10 px and today 14 px: an empty ring, half (left half
   filled) or full, following the habit's levels
   ([0006](../../docs/decisions/0006-check-ins-are-set-levels.md)).
+- A day before the habit's first one is a solid 4 px speck around the same centre, so that a new habit
+  doesn't look like one that was missed. Today is always a circle, also before the first day (flown
+  west, or the clock was set back): Select still sets it, and that moves the first day there.
 - The week start only matters in the month view, where it is Monday. If it becomes a choice, it is a
   watch setting, not a backend one.
 
@@ -324,8 +327,8 @@ opens it.
   name, the day letters, the days and a line of text.
 - Weeks start on Monday, in the week strip's columns and 21 px apart. A month takes 4 to 6 of them.
 - A day is the same circle as in the list, 10 px and today 14 px. A day before the habit's first one
-  or after today is a 4 px speck, which doesn't count. While editing, neither Up nor Down goes to a
-  speck.
+  or after today is a 4 px speck, as in the list, which doesn't count. That goes for a today before the
+  first day too, which the list shows as a circle. While editing, neither Up nor Down goes to a speck.
 - Every day since the habit's first one shows, however long ago: those before the habit's window come
   from its archive (see [Storage](#storage)). When a part of the archive can't be read, its days are
   specks that don't count, and the line below says "Days can't be read".
@@ -376,7 +379,8 @@ its frames only read it.
   except that it ends the celebration.
 - Opening a month is one tween of 320 ms, over the list at rest. The row's colour grows to the whole
   screen, the name moves to the top and the seven days move to their places in the month. A day of
-  the month before has no place there: it stays where it was and goes halfway. From 60 % on the
+  the month before has no place there: it stays where it was and goes halfway. Days before the habit's
+  first one are specks from the start; a today before the first day shrinks to one. From 60 % on the
   month's other days grow in, each once the colour is under it; those that end as specks have their
   size at once. Each line of text shows once it is clear of the name and lies inside the colour.
 - Closing is the same tween backwards, always from today's month: an earlier one doesn't have the
@@ -467,7 +471,9 @@ fails when the two differ.
 
 **The overview is the seam for the backend.** The list reads only an `Overview`, shaped like
 `GET /overview`. The standalone app builds it from the store; a version with a backend can fill it
-from the response instead. The month view reads the store itself.
+from the response instead. The month view reads the store itself. The watch's overview also says which
+days are before the habit's first one. `GET /overview` doesn't: it sends 0 for them and no first day, so
+a version with a backend needs that from elsewhere.
 
 ### Storage
 
@@ -504,8 +510,9 @@ the day it was added). Days after the anchor read 0.
 - Opening the app while the clock is wrong changes nothing. Known and accepted: a level set while
   the clock is far ahead moves that habit's window there. While today is before the window, Select
   changes nothing and says "Wrong date? Not saved". The days that left the window are in the archive:
-  the month view shows them, but the list, which reads only the window, shows them empty. The same
-  notice comes for a habit added while the clock was over a year ahead, once the clock is right.
+  the month view shows them, but the list, which reads only the window, shows them empty, from the
+  habit's first day on. The same notice comes for a habit added while the clock was over a year ahead,
+  once the clock is right.
 
 **Days older than a habit's year go to its archive**, a record per 368 days, and stay there until the
 habit is removed. For a year of days from every one of ten habits that is about 1 KB, of the 1 MiB
@@ -541,8 +548,8 @@ the firmware's source allows an app.
   window. Known: while a window's move isn't saved ("Not saved"), the days that just left it show as
   not done there.
 
-**The start day is the day the habit was added.** The month view needs it to tell "not done" from
-"didn't have this habit yet", and it can't be worked out later.
+**The start day is the day the habit was added.** The list and the month view need it to tell "not done"
+from "didn't have this habit yet", and it can't be worked out later.
 Changing the habit on the settings page keeps it. Removed and added again, it starts on the new day, if
 the page was saved in between: emptied and filled in one save, the watch sees only a new name. The
 sample habits start six days before the first launch, with their first sample day.

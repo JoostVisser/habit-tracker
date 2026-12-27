@@ -205,13 +205,14 @@ static void draw_row_shapes(GBitmap *fb, const RowFrame *row, int index) {
   }
 }
 
-// A ring; its inside is filled for a full day, and the left half of it for a half one.
+// A ring; its inside is filled for a full day, and the left half of it for a half one. A day without
+// a level is solid.
 static void draw_marker(GBitmap *fb, const Marker *marker, int level, int max_level, uint8_t ink,
                         int radius) {
   int size = marker->size;
   int left = marker->left;
   int hole_size = size - 2 * MARKER_RING;
-  bool full = level >= max_level;
+  bool full = level < 0 || level >= max_level;
   bool half = level > 0 && !full;
   for (int row = 0; row < size; row++) {
     int y = marker->top + row;
@@ -411,8 +412,7 @@ static void draw_month_days(GBitmap *fb, const Month *month, const Marker days[M
                             int max_level) {
   for (int i = 0; i < month->count; i++) {
     if (!days[i].shown) continue;
-    int level = month->levels[i] < 0 ? max_level : month->levels[i]; // a speck is solid
-    draw_marker(fb, &days[i], level, max_level, GColorBlackARGB8, EDGE_RADIUS);
+    draw_marker(fb, &days[i], month->levels[i], max_level, GColorBlackARGB8, EDGE_RADIUS);
   }
 }
 

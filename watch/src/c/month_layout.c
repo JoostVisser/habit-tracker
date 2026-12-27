@@ -4,7 +4,6 @@
 
 #define FIRST_WEEK_Y 97 // its centre line
 #define WEEK_PITCH 21
-#define SPECK 4
 #define MONTHS_APART 145 // more than the height their days show in, so they never meet
 
 #define FULL_RADIUS 133 // covers the whole screen
@@ -70,7 +69,8 @@ static Marker moving_day(const Marker *from, const Month *month, int i, int32_t 
     day.shown = progress * 2 < PROGRESS_ONE;
     return day;
   }
-  // A day before the habit's first one shrinks from a ring to a speck.
+  // Today before the habit's first day shrinks, and so does a day that can't be read: a circle in
+  // the row, a speck in the month.
   Marker to = day_marker(month, i, 0, day_size(month, i));
   day.size = (int16_t)(2 * lerp(from->size / 2, to.size / 2, progress));
   day.left = (int16_t)lerp(from->left, to.left, progress);
