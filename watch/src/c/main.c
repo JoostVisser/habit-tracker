@@ -10,6 +10,7 @@
 #include "progress.h"
 #include "settings.h"
 #include "stopwatch.h"
+#include "storage_error.h"
 #ifdef HABITZ_DEMO_DAYS // a demo build (wscript)
 #include "../../demo/demo.h"
 _Static_assert(HABITZ_DEMO_DAYS >= 60 && HABITZ_DEMO_DAYS <= 1500, "60 to 1500 demo days");
@@ -67,7 +68,7 @@ static void deinit(void);
 static void update_glance(void);
 static void add_slices(AppGlanceReloadSession *session, size_t limit, void *context);
 static void add_slice(AppGlanceReloadSession *session, const char *text, time_t expires);
-static void load_store(void);
+static bool load_store(void);
 static void show_unreadable(void);
 static int32_t local_habit_day(void);
 
@@ -116,14 +117,18 @@ static void show_notice(const char *text);
 static void clear_notice(void *data);
 
 int main(void) {
-  init();
-  app_event_loop();
-  deinit();
+  s_today = local_habit_day();
+  if (load_store()) {
+    init();
+    app_event_loop();
+    deinit();
+  } else {
+    storage_error_run();
+  }
+  update_glance();
 }
 
 static void init(void) {
-  s_today = local_habit_day();
-  load_store();
   draw_init();
 
   s_window = window_create();
@@ -146,7 +151,6 @@ static void init(void) {
 }
 
 static void deinit(void) {
-  update_glance();
   tick_timer_service_unsubscribe();
   layer_destroy(s_screen);
   window_destroy(s_window);
@@ -188,15 +192,19 @@ static void add_slice(AppGlanceReloadSession *session, const char *text, time_t 
   APP_LOG(APP_LOG_LEVEL_ERROR, "HZ1 error glance code=%d", (int)result);
 }
 
-static void load_store(void) {
+// False when the storage can't be read. No notice then: only the list shows them.
+static bool load_store(void) {
+  bool demo_saved = true;
 #ifdef HABITZ_DEMO_DAYS
-  if (!demo_seed(s_today, HABITZ_DEMO_DAYS, HABITZ_DEMO_BUILD)) show_notice("Demo not saved");
+  demo_saved = demo_seed(s_today, HABITZ_DEMO_DAYS, HABITZ_DEMO_BUILD);
 #endif
   LoadResult result = persist_load(&s_store, s_today);
-  check_saved(result != LOAD_NOT_SAVED);
   s_stored = result == LOADED;
+  if (result == LOAD_FAILED) return false;
+  if (!demo_saved) show_notice("Demo not saved");
+  check_saved(s_stored);
   if (s_store.unreadable) show_unreadable();
-  if (result == LOAD_FAILED) show_notice("Storage can't be read");
+  return true;
 }
 
 static void show_unreadable(void) {
