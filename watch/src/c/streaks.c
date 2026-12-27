@@ -2,7 +2,7 @@
 
 Streaks habit_streaks(const Habit *habit, int32_t today) {
   int32_t anchor = habit->anchor;
-  int32_t first = anchor - WINDOW_DAYS + 1;
+  int32_t first = habit_first_day(habit);
   int32_t last = today < anchor ? today : anchor;
   Streaks streaks = {.current = 0, .longest = habit->longest_before};
   // The run that ends on the day before `day`. A run still going at the window's first day

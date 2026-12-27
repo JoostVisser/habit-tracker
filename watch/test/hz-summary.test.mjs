@@ -40,6 +40,20 @@ test('warns on a gap median over 40 and heap under 25 %, and handles heap na', (
   assert.match(out2, /^WARN heap low 16.3% < 25%$/m);
 });
 
+test('shows the month view kinds that a run has', () => {
+  const log = [
+    'HZ1 start arm=c heap=100000 total=122496 xs=na',
+    'HZ1 f n=1 i=0 t=5 gap=5 draw=20',
+    'HZ1 tw n=1 kind=open src=btn cut=0 frames=1 dur=5 gap=5/5 draw=20/20 drop=0 lat=5',
+    'HZ1 f n=2 i=0 t=7 gap=7 draw=9',
+    'HZ1 tw n=2 kind=month src=btn cut=1 frames=1 dur=7 gap=7/7 draw=9/9 drop=0 lat=7'
+  ].join('\n');
+  const out = spawnSync('node', [tool], { input: log, encoding: 'utf8' }).stdout;
+  const kinds = out.split('\n').slice(1, 7).map((line) => line.split(' ')[0]);
+  assert.deepEqual(kinds, ['down', 'up', 'select', 'open', 'month', 'all']);
+  assert.match(out, /^all +2 +1 /m);
+});
+
 test('a log with no HZ1 lines exits 1 with "no HZ1 lines"', () => {
   const result = spawnSync('node', [tool], { input: 'hello\nworld\n', encoding: 'utf8' });
   assert.equal(result.status, 1);

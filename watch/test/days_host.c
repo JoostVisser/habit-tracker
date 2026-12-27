@@ -11,6 +11,21 @@ static void check_dates(int32_t day, const char *iso, const char *header) {
   CHECK_STR(label, header);
 }
 
+static void check_months(int32_t day, int32_t today, const char *name, int32_t start,
+                         int32_t next) {
+  char text[MONTH_TEXT_SIZE];
+  format_month(day, today, text);
+  CHECK_STR(text, name);
+  CHECK_INT(month_start(day), start);
+  CHECK_INT(next_month_start(day), next);
+}
+
+static void check_day(int32_t day, int32_t today, const char *expected) {
+  char text[DAY_TEXT_SIZE];
+  format_day(day, today, text);
+  CHECK_STR(text, expected);
+}
+
 int main(void) {
   CHECK_INT(day_number(1970, 1, 1), 0);
   CHECK_INT(day_number(2026, 12, 18), 20805);
@@ -26,6 +41,26 @@ int main(void) {
   check_dates(day_number(2027, 1, 3), "2027-01-03", "SUN 3 JAN");
 
   CHECK_INT(weekday_letter(20805), 'F');
+
+  check_day(20805, 20805, "Today, 18 Dec");
+  check_day(20804, 20805, "Yesterday, 17 Dec");
+  check_day(20803, 20805, "Wed 16 Dec");
+  check_day(day_number(2026, 12, 6), 20805, "Sun 6 Dec");
+  check_day(day_number(2026, 12, 31), day_number(2027, 1, 1), "Yesterday, 31 Dec");
+  check_day(day_number(2026, 12, 30), day_number(2027, 1, 1), "Wed 30 Dec 2026");
+  check_day(day_number(2025, 12, 19), 20805, "Fri 19 Dec 2025");
+
+  // A month in another year than today's has its year.
+  int32_t new_year = day_number(2027, 1, 1);
+  check_months(20805, 20805, "December", day_number(2026, 12, 1), new_year);
+  check_months(new_year - 1, 20805, "December", day_number(2026, 12, 1), new_year);
+  check_months(new_year - 1, new_year, "December 2026", day_number(2026, 12, 1), new_year);
+  check_months(new_year, new_year, "January", new_year, day_number(2027, 2, 1));
+  check_months(day_number(2026, 9, 30), new_year, "September 2026", day_number(2026, 9, 1),
+               day_number(2026, 10, 1));
+  check_months(day_number(2027, 1, 31), new_year, "January", new_year, day_number(2027, 2, 1));
+  check_months(day_number(2028, 2, 1), new_year, "February 2028", day_number(2028, 2, 1),
+               day_number(2028, 3, 1));
 
   for (int32_t day = 0; day < 65536; day++) {
     Date date = date_from_day(day);

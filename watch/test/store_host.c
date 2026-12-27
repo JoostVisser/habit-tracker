@@ -10,6 +10,7 @@ static void check_ring(void) {
   CHECK_INT(habit.days[197 >> 2], 2 << (2 * (197 & 3))); // slot 197
 
   CHECK(habit_set_level(&habit, DAY - 364, 1));
+  CHECK_INT(habit_first_day(&habit), DAY - 364);
   CHECK(!habit_set_level(&habit, DAY - 365, 1));
   CHECK_INT(habit_level(&habit, DAY - 365), 0);
   CHECK_INT(habit_level(&habit, DAY + 1), 0);

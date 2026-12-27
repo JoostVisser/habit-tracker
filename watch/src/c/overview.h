@@ -1,4 +1,4 @@
-// The one shape the screen reads, built from the store and shaped like the backend's
+// The one shape the list reads, built from the store and shaped like the backend's
 // GET /overview, so an API version can fill it instead. Pure.
 #pragma once
 #include "days.h"
