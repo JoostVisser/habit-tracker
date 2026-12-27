@@ -42,9 +42,13 @@ bool month_move(MonthView *view, const Habit *habit, int32_t today, int step) {
   return true;
 }
 
-void month_limit(MonthView *view, int32_t today) {
-  if (view->edited > today) view->edited = today;
-  if (view->first > today) view->first = month_start(today);
+void month_limit(MonthView *view, const Habit *habit, int32_t today) {
+  if (view->edited != NO_DAY) {
+    if (view->edited > today || view->edited < habit->start) view->edited = today;
+    view->first = month_start(view->edited);
+  } else if (view->first > today || next_month_start(view->first) <= habit->start) {
+    view->first = month_start(today);
+  }
 }
 
 void month_build(Month *month, const Habit *habit, const MonthView *view, int32_t today, int slot,

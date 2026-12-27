@@ -498,7 +498,7 @@ static void rebuild(void) {
   show_at_rest();
   if (!s_in_month) return;
   if (selected_slot() == slot) {
-    month_limit(&s_view, s_today);
+    month_limit(&s_view, selected_habit(), s_today);
     show_month();
   } else {
     s_in_month = false;
