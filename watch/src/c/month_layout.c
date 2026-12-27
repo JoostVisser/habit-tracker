@@ -69,7 +69,8 @@ static Marker moving_day(const Marker *from, const Month *month, int i, int32_t 
     day.shown = progress * 2 < PROGRESS_ONE;
     return day;
   }
-  // Today before the habit's first day shrinks: a circle in the row, a speck in the month.
+  // Today before the habit's first day shrinks, and so does a day that can't be read: a circle in
+  // the row, a speck in the month.
   Marker to = day_marker(month, i, 0, day_size(month, i));
   day.size = (int16_t)(2 * lerp(from->size / 2, to.size / 2, progress));
   day.left = (int16_t)lerp(from->left, to.left, progress);
