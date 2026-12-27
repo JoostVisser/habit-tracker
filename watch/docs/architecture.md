@@ -451,7 +451,8 @@ the firmware's source allows an app.
   whose read fails while a lookup finds it. The days that leave the window and belong in it are
   lost, and the habit is saved, with its streaks right and its other blocks written. The block
   itself is never written over. A new level is worth more than one of a year ago: otherwise that
-  habit could never be saved for a later day again.
+  habit could never be saved for a later day again. Known: when such a block can be read again later,
+  the month view shows the days that were let go as not done, while the streaks still count them.
 - When a write to the archive fails, or it isn't known whether a block is there, no day is let go:
   the save is refused ("Not saved") and tried again later. That goes for a block that isn't found
   (see "Not found" below) and for a read that fails while a lookup finds no block either. Such a read
@@ -491,8 +492,8 @@ clamped, and a start day after the anchor reads as the anchor.
 - Until a first write to a slot where the start found no record goes well, the app looks again. If one turns
   up, it stays, the save counts as failed, and the next start finds the habit.
 - An archive block counts as not there only when two looks don't find it and a look in between does
-  find the habit's own record. Otherwise the save fails and is tried again, and the month view says
-  "Days can't be read". A habit without a record, new or just removed, has no days that left its
+  find the habit's own record. When a block isn't found in any other way, the save fails and is tried
+  again, and the month view says "Days can't be read". A habit without a record, new or just removed, has no days that left its
   window, so no block is looked up for it. Known: when only the block's own two looks fail and the
   one for the habit doesn't, a new block replaces up to 367 archived days.
 - When meta isn't found, the app also reads it. Unless that says "does not exist" too, the notice
