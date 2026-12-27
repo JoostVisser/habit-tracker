@@ -12,24 +12,26 @@ const script = join(import.meta.dirname, "..", "tools", "emu-s1");
 test("the emulator is up before the logger and the install start", (t) => {
   // The install fails, to end the script there.
   const { calls } = runWithFailing(t, "install");
-  assert.deepEqual(calls, ["build timing demo", "screenshot demo", "logs demo", "install demo", "build"]);
+  const settings = " timing demo slow";
+  const session = ["build", "screenshot", "logs", "install"].map((name) => name + settings);
+  assert.deepEqual(calls, [...session, "build"]);
 });
 
 test("an emulator that can't start stops the script before the install", (t) => {
   const { calls, status, stderr } = runWithFailing(t, "screenshot");
   assert.notEqual(status, 0);
   assert.match(stderr, /screenshot failed/);
-  assert.deepEqual(calls, ["build timing demo", "screenshot demo", "build"]);
+  assert.deepEqual(calls, ["build timing demo slow", "screenshot timing demo slow", "build"]);
 });
 
-test("a demo run that finishes leaves the normal app in build/", (t) => {
+test("a run that finishes leaves the normal app in build/", (t) => {
   const { calls } = runWithFailing(t, "nothing");
-  assert.equal(calls.at(-2), "emu-button demo");
+  assert.equal(calls.at(-2), "emu-button timing demo slow");
   assert.equal(calls.at(-1), "build");
 });
 
-// Runs emu-s1 for a demo build with a `pebble` whose given command fails; returns the commands
-// it got, each with what it was built with.
+// Runs emu-s1, with everything the wscript reads set in the caller's environment, and a
+// `pebble` whose given command fails; returns the commands it got, each with the settings it saw.
 function runWithFailing(t, command) {
   const dir = mkdtempSync(join(tmpdir(), "habitz-emu-s1-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -37,7 +39,7 @@ function runWithFailing(t, command) {
   writeFileSync(
     join(dir, "pebble"),
     `#!/usr/bin/env bash
-echo "$1\${HABITZ_TIMING:+ timing}\${HABITZ_DEMO_DAYS:+ demo}" >>"${callLog}"
+echo "$1\${HABITZ_TIMING:+ timing}\${HABITZ_DEMO_DAYS:+ demo}\${TWEEN_MS:+ slow}" >>"${callLog}"
 if [ "$1" = ${command} ]; then
   echo "$1 failed" >&2
   exit 1
@@ -49,7 +51,14 @@ if [ "$1" = logs ]; then exec sleep 60; fi
   const run = spawnSync(script, [join(dir, "out")], {
     encoding: "utf8",
     // HABITZ_OWN_EMU: no lock, so a real emulator session doesn't hold the test up.
-    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, HABITZ_OWN_EMU: "1", HABITZ_DEMO_DAYS: "120" },
+    env: {
+      ...process.env,
+      PATH: `${dir}:${process.env.PATH}`,
+      HABITZ_OWN_EMU: "1",
+      HABITZ_DEMO_DAYS: "120",
+      HABITZ_TIMING: "1",
+      TWEEN_MS: "12000",
+    },
   });
   const calls = readFileSync(callLog, "utf8").trim().split("\n");
   return { calls, status: run.status, stderr: run.stderr };

@@ -6,8 +6,7 @@
 # Down ×5, Select ×6 and Up ×5 at 600 ms (each tween runs out), then Down ×5 and Up ×5 at
 # 150 ms (each press cuts the running tween short). 26 tweens, 8 of them cut.
 # The build has the frame timer in (HABITZ_TIMING); afterwards build/ holds the normal app again
-# (without demo habits, also after a run with HABITZ_DEMO_DAYS),
-# but the emulator keeps the timing build.
+# whatever build settings the caller has set, but the emulator keeps the timing build.
 # The sequence and the log lines: docs/architecture.md, "Measuring frames".
 set -euo pipefail
 self=$(realpath "$0")
@@ -15,14 +14,17 @@ cd "$(dirname "$self")/.."
 out=${1:?usage: tools/emu-s1 <outdir>}
 log="$out/logs/emulator-s1.log"
 
+# The normal app: without anything the wscript reads from the environment.
+normal_build=(env -u HABITZ_DEMO_DAYS -u HABITZ_TIMING -u TWEEN_MS pebble build)
+
 # Build outside the lock, then re-run this script under it for the emulator session.
 if [ -z "${HABITZ_EMU_LOCKED:-}" ]; then
   mkdir -p "$out/logs"
-  trap 'env -u HABITZ_DEMO_DAYS pebble build' EXIT # also when the session fails or is interrupted
+  trap '"${normal_build[@]}"' EXIT # also when the session fails or is interrupted
   HABITZ_TIMING=1 pebble build
   HABITZ_EMU_LOCKED=1 tools/emu-lock "$self" "$@"
   trap - EXIT
-  env -u HABITZ_DEMO_DAYS pebble build
+  "${normal_build[@]}"
   exec node tools/hz-summary.mjs "$log"
 fi
 
