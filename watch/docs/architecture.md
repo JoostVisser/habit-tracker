@@ -278,12 +278,12 @@ As settled on the real watch. Sizes are in screen pixels on the 260×260 round s
   a row every 150 ms, and stop at the ends of the list.
 - Select steps today's level on the press, once however long it is held.
 - Select also buzzes, so the level can be felt: 60 ms for half, 180 ms for full. A change that isn't
-  saved, clearing included, gives two 100 ms buzzes, 100 ms apart, instead. A saved clear is silent,
+  saved, clearing included, gives three 100 ms buzzes, 100 ms apart, instead. A saved clear is silent,
   and in Quiet Time everything is. The firmware ignores a buzz during another one, so each press stops
   the app's own running one first: after quick presses the last buzz felt is the last press's. The app
   can't stop a notification's or an alarm's buzz: during one, Select's is lost. Closing the app cuts
-  its buzz off, so Back within 180 ms of full can feel like half, and within 200 ms of a change that
-  isn't saved like a single buzz.
+  its buzz off, so Back within 180 ms of full can feel like half. Back within 200 ms of a change that
+  isn't saved feels like a single buzz, within 400 ms like two.
 
 ### App menu
 

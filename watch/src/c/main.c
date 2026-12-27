@@ -17,10 +17,10 @@
 #define FRAME_MS 33
 #define HOLD_STEP_MS 150 // a held button; the firmware waits 400 ms before the first repeat
 #define NOTICE_MS 3000
-// The buzz after Select. The half and full lengths were felt on a real Round 2.
+// The buzz after Select. All three were felt on a real Round 2.
 #define BUZZ_HALF_MS 60
 #define BUZZ_FULL_MS 180
-#define BUZZ_NOT_SAVED_MS 100 // each of two buzzes, and the pause between them
+#define BUZZ_NOT_SAVED_MS 100 // each of three buzzes, and the pauses between them
 #define INBOX_BYTES 1024 // the largest settings message is 833 B (docs/architecture.md)
 #define OUTBOX_BYTES 64  // nothing is sent
 
@@ -218,7 +218,8 @@ static void step_level(Stopwatch pressed) {
 static void play_buzz(Buzz buzz) {
   static const uint32_t HALF[] = {BUZZ_HALF_MS};
   static const uint32_t FULL[] = {BUZZ_FULL_MS};
-  static const uint32_t NOT_SAVED[] = {BUZZ_NOT_SAVED_MS, BUZZ_NOT_SAVED_MS, BUZZ_NOT_SAVED_MS};
+  static const uint32_t NOT_SAVED[] = {BUZZ_NOT_SAVED_MS, BUZZ_NOT_SAVED_MS, BUZZ_NOT_SAVED_MS,
+                                      BUZZ_NOT_SAVED_MS, BUZZ_NOT_SAVED_MS};
   static const VibePattern PATTERNS[] = {
       [BUZZ_HALF] = {.durations = HALF, .num_segments = ARRAY_LENGTH(HALF)},
       [BUZZ_FULL] = {.durations = FULL, .num_segments = ARRAY_LENGTH(FULL)},
