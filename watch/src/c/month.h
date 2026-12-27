@@ -39,7 +39,8 @@ MonthView month_view(int32_t today);
 // day is before the window, where nothing can be edited.
 bool month_edit(MonthView *view, const Habit *habit, int32_t today);
 // One month earlier (-1) or later (1); while editing one day, which can lead to another month.
-// False, changing nothing, when there is none.
+// False, changing nothing, when there is none: nothing is before the habit's first day, and no day
+// before the window can be edited.
 bool month_move(MonthView *view, const Habit *habit, int32_t today, int step);
 // After a new day: a month or an edited day after today, left by a clock set back, becomes today's.
 void month_limit(MonthView *view, int32_t today);

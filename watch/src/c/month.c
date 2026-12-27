@@ -93,11 +93,12 @@ static int archived_level(Archive *archive, int32_t day) {
   return archive->result == ARCHIVE_FAILED ? DAY_BEFORE : ring_level(archive->days, day);
 }
 
-// The months go back to the start day. Any day in the window can be edited, also one before the
-// start day.
+// The months go back to the start day, and so do the days, but not past the window. Today can be
+// before the start day (flown west, a clock set back): then there is nothing earlier.
 static bool can_move(const MonthView *view, const Habit *habit, int32_t today, int step) {
   if (view->edited != NO_DAY) {
-    return step < 0 ? view->edited > habit_first_day(habit) : view->edited < today;
+    if (step > 0) return view->edited < today;
+    return view->edited > habit->start && view->edited > habit_first_day(habit);
   }
   return step < 0 ? view->first > habit->start : next_month_start(view->first) <= today;
 }
