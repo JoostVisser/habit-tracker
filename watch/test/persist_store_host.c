@@ -21,8 +21,10 @@ static struct {
 } s_keys[KEYS];
 static int s_failing_write = -1; // a key, or -1
 static int s_failing_read = -1;
+static int s_read_failures = NO_LIMIT; // that many times
 static int s_missed = -1; // a key whose lookup fails, or EVERY_KEY: it looks as if nothing is there
 static int s_misses = NO_LIMIT; // that many times
+static int s_lookups_first;     // after this many that work
 static bool s_unopened; // no lookup or read works, as when the storage file can't be opened
 static int s_writes;                // writes and deletes that were done
 static uint32_t s_written[16];      // their keys, the last 16
@@ -59,7 +61,11 @@ static void check_archive_after_earlier_start(void);
 static void check_edit_after_cut_off(void);
 static void check_archive_write_fails(void);
 static void check_archive_unreadable(void);
+static void check_archive_unreadable_once(void);
+static void check_one_of_two_blocks_unreadable(void);
 static void check_archive_missed(void);
+static void check_archive_not_opened(void);
+static void check_archive_unreadable_then_missed(void);
 static void check_remove_with_archive(void);
 static void check_remove_fails(void);
 static void check_remove_unreadable_with_archive(void);
@@ -90,7 +96,11 @@ int main(void) {
   check_edit_after_cut_off();
   check_archive_write_fails();
   check_archive_unreadable();
+  check_archive_unreadable_once();
+  check_one_of_two_blocks_unreadable();
   check_archive_missed();
+  check_archive_not_opened();
+  check_archive_unreadable_then_missed();
   check_remove_with_archive();
   check_remove_fails();
   check_remove_unreadable_with_archive();
@@ -115,6 +125,10 @@ static int place(uint32_t key) {
 
 static bool missed(uint32_t key) {
   if (((int)key != s_missed && s_missed != EVERY_KEY) || s_misses == 0) return false;
+  if (s_lookups_first > 0) {
+    s_lookups_first--;
+    return false;
+  }
   if (s_misses > 0) s_misses--;
   return true;
 }
@@ -122,7 +136,10 @@ static bool missed(uint32_t key) {
 int persist_read_data(uint32_t key, void *buffer, size_t size) {
   if (s_unopened) return -4;
   if (!persist_exists(key)) return E_DOES_NOT_EXIST;
-  if ((int)key == s_failing_read) return -4;
+  if ((int)key == s_failing_read && s_read_failures != 0) {
+    if (s_read_failures > 0) s_read_failures--;
+    return -4;
+  }
   size_t count = (size_t)s_keys[place(key)].size < size ? (size_t)s_keys[place(key)].size : size;
   memcpy(buffer, s_keys[place(key)].bytes, count);
   return (int)count;
@@ -158,7 +175,8 @@ static void put(uint32_t key, const void *bytes, int size) {
 static void empty_storage(void) {
   memset(s_keys, 0, sizeof(s_keys));
   s_failing_write = s_failing_read = s_missed = -1;
-  s_misses = NO_LIMIT;
+  s_misses = s_read_failures = NO_LIMIT;
+  s_lookups_first = 0;
   s_unopened = false;
   s_writes = 0;
   s_writes_left = NO_LIMIT;
@@ -707,7 +725,8 @@ static int level_on(const Store *store, int32_t day) {
   const Habit *habit = &store->habits[0];
   if (day >= habit_first_day(habit)) return habit_level(habit, day);
   uint8_t days[DAYS_BYTES];
-  CHECK(persist_read_archive(0, day / BLOCK_DAYS, days) != ARCHIVE_FAILED);
+  ArchiveRead read = persist_read_archive(0, day / BLOCK_DAYS, days);
+  CHECK(read == ARCHIVE_FOUND || read == ARCHIVE_NONE);
   return ring_level(days, day);
 }
 
@@ -920,6 +939,7 @@ static void check_archive_write_fails(void) {
   CHECK(press(&store, 0, TODAY + 366));
   check_levels(&store, TODAY, TODAY + 366, 1);
   CHECK_INT(s_keys[place(20056)].bytes[50], 0x14); // days 20805 and 20806
+  check_streaks(&store, TODAY + 366, 367, 367);
 
   // A Select on another habit writes it too.
   memcpy(s_keys, before, sizeof(s_keys));
@@ -950,26 +970,77 @@ static void add_read_with_archive(Store *store) {
   CHECK(persist_exists(20056));
 }
 
-// What a block holds isn't known: it stays, and so do the habit's days, however much later it is.
+static void damage_block(uint32_t key, int damage) {
+  if (damage == 0) s_keys[place(key)].bytes[0] = 2;
+  if (damage == 1) s_keys[place(key)].size = 50;
+  if (damage == 2) s_keys[place(key)].size = 200;
+  if (damage == 3) s_failing_read = (int)key;
+}
+
+// A block that is there but can't be read stays as it is, and the days that belong in it are let go:
+// the habit is saved, on the next day and after a long pause.
 static void check_archive_unreadable(void) {
   for (int damage = 0; damage < 4; damage++) {
     static Store store;
     add_read_with_archive(&store);
-    if (damage == 0) s_keys[place(20056)].bytes[0] = 2;
-    if (damage == 1) s_keys[place(20056)].size = 50;
-    if (damage == 2) s_keys[place(20056)].size = 200;
-    if (damage == 3) s_failing_read = 20056;
+    damage_block(20056, damage);
     static uint8_t before[sizeof(s_keys)];
     memcpy(before, s_keys, sizeof(s_keys));
-    CHECK(!press(&store, 0, TODAY + 366));
-    CHECK(same_keys(before, 0, KEYS - 1));
-    persist_load(&store, TODAY + 1200);
-    CHECK(!press(&store, 0, TODAY + 1200));
-    CHECK(same_keys(before, 0, KEYS - 1));
+    s_writes = 0;
+    CHECK(press(&store, 0, TODAY + 366));
+    check_writes(40, 0, 0);
+    CHECK(same_keys(before, place(20056), place(20056)));
+    CHECK_INT(persist_load(&store, TODAY + 366), LOADED);
+    check_levels(&store, TODAY + 2, TODAY + 366, 1);
+    check_streaks(&store, TODAY + 366, 367, 367);
     uint8_t days[DAYS_BYTES];
     memset(days, 0xff, sizeof(days));
-    CHECK_INT(persist_read_archive(0, 56, days), ARCHIVE_FAILED);
+    CHECK_INT(persist_read_archive(0, 56, days), ARCHIVE_UNREADABLE);
     CHECK_INT(days[49], 0);
+
+    CHECK(press(&store, 0, TODAY + 1200));
+    CHECK(same_keys(before, place(20056), place(20056)));
+    CHECK_INT(persist_load(&store, TODAY + 1200), LOADED);
+    check_levels(&store, TODAY + 1200, TODAY + 1200, 1);
+    check_streaks(&store, TODAY + 1200, 1, 367);
+  }
+}
+
+// It is read a second time before its days are let go.
+static void check_archive_unreadable_once(void) {
+  static Store store;
+  add_read_with_archive(&store);
+  s_failing_read = 20056;
+  s_read_failures = 1;
+  s_writes = 0;
+  CHECK(press(&store, 0, TODAY + 366));
+  check_writes(20056, 40, 0);
+  CHECK_INT(s_read_failures, 0);
+  CHECK_INT(persist_load(&store, TODAY + 366), LOADED);
+  check_levels(&store, TODAY, TODAY + 366, 1);
+  check_streaks(&store, TODAY + 366, 367, 367);
+}
+
+// A long pause moves days to two blocks: the one that can be read gets its days, whichever it is.
+static void check_one_of_two_blocks_unreadable(void) {
+  for (uint32_t key = 20056; key <= 20057; key++) {
+    for (int damage = 0; damage < 4; damage++) {
+      static Store store;
+      add_read(&store, TODAY);
+      press_daily(&store, TODAY, 21000);
+      put(key, (const uint8_t[ARCHIVE_BYTES]){ARCHIVE_VERSION}, ARCHIVE_BYTES);
+      damage_block(key, damage);
+      static uint8_t before[sizeof(s_keys)];
+      memcpy(before, s_keys, sizeof(s_keys));
+      s_writes = 0;
+      CHECK(press(&store, 0, 21500));
+      check_writes(key == 20056 ? 20057 : 20056, 40, 0);
+      CHECK(same_keys(before, place(key), place(key)));
+      CHECK_INT(persist_load(&store, 21500), LOADED);
+      if (key == 20056) check_levels(&store, 57 * 368, 21000, 1);
+      if (key == 20057) check_levels(&store, TODAY, 57 * 368 - 1, 1);
+      check_streaks(&store, 21500, 1, 196);
+    }
   }
 }
 
@@ -986,11 +1057,50 @@ static void check_archive_missed(void) {
     CHECK(!press(&store, 0, TODAY + 366));
     CHECK(same_keys(before, 0, KEYS - 1));
     uint8_t days[DAYS_BYTES];
-    if (misses == 4) CHECK_INT(persist_read_archive(0, 56, days), ARCHIVE_FAILED); // the month view
+    if (misses == 4) CHECK_INT(persist_read_archive(0, 56, days), ARCHIVE_UNKNOWN); // the month view
     s_missed = -1;
     CHECK(persist_save(&store, 0));
     check_levels(&store, TODAY, TODAY + 366, 1);
+    check_streaks(&store, TODAY + 366, 367, 367);
   }
+}
+
+// A read also fails when the storage can't be opened, which says nothing about the block: no day is
+// let go, and the next save is whole.
+static void check_archive_not_opened(void) {
+  static Store store;
+  add_read_with_archive(&store);
+  static uint8_t before[sizeof(s_keys)];
+  memcpy(before, s_keys, sizeof(s_keys));
+  s_unopened = true;
+  CHECK(!press(&store, 0, TODAY + 366));
+  CHECK(same_keys(before, 0, KEYS - 1));
+  uint8_t days[DAYS_BYTES];
+  CHECK_INT(persist_read_archive(0, 56, days), ARCHIVE_UNKNOWN);
+  s_unopened = false;
+  CHECK(persist_save(&store, 0));
+  CHECK_INT(persist_load(&store, TODAY + 366), LOADED);
+  check_levels(&store, TODAY, TODAY + 366, 1);
+  check_streaks(&store, TODAY + 366, 367, 367);
+}
+
+// A block that was there at the first read isn't gone when the second doesn't find it: no new one is
+// made over it.
+static void check_archive_unreadable_then_missed(void) {
+  static Store store;
+  add_read_with_archive(&store);
+  static uint8_t before[sizeof(s_keys)];
+  memcpy(before, s_keys, sizeof(s_keys));
+  s_failing_read = 20056;
+  s_missed = 20056;
+  s_lookups_first = 2; // the read's own, and the look whether the block is there
+  CHECK(!press(&store, 0, TODAY + 366));
+  CHECK_INT(s_lookups_first, 0);
+  CHECK(same_keys(before, 0, KEYS - 1));
+  s_failing_read = s_missed = -1;
+  CHECK(persist_save(&store, 0));
+  check_levels(&store, TODAY, TODAY + 366, 1);
+  check_streaks(&store, TODAY + 366, 367, 367);
 }
 
 static int archive_records(int slot) {
