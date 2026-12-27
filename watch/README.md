@@ -6,7 +6,15 @@ How the app works and what it looks like: [docs/architecture.md](docs/architectu
 
 ## Building and running
 
-Needs the Pebble SDK. From the repository root:
+Needs the Pebble SDK. CI builds with pebble-tool 5.5.0 and SDK 4.44 (pinned in
+`.github/workflows/ci.yml`, job `watch-build`); to install the same versions here, with uv and Node:
+
+```sh
+uv tool install pebble-tool==5.5.0
+pebble sdk install 4.44
+```
+
+From the repository root:
 
 ```sh
 just watch build                 # build
