@@ -37,7 +37,8 @@ Run `just setup` once (installs the git hooks with prek). Run `just backend chec
 prek runs file checks (merge markers, YAML/TOML, large files, whitespace), ruff, the lock check,
 gitleaks and actionlint at commit, and `just backend check` at push. CI (`.github/workflows/ci.yml`)
 runs the same check, `just watch test` (Node and C tests, no Pebble SDK), the commit-stage hooks on
-all files, and gitleaks over the full git history (its hook only scans staged changes). The hooks
+all files, and gitleaks over the full git history (its hook only scans staged changes). It also
+builds the watch app (`watch-build`) when a PR can affect it, and on every push to `main`. The hooks
 need only uv, just and prek: prek fetches its own Go toolchain for gitleaks and actionlint. Each
 module's `CLAUDE.md` holds its commands.
 
