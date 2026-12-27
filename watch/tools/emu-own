@@ -88,6 +88,7 @@ emulator_pids() {
   for proc in /proc/[0-9]*; do
     grep -qzxF "TMPDIR=$dir/tmp" "$proc/environ" 2>/dev/null || continue
     mapfile -d '' -t args 2>/dev/null <"$proc/cmdline" || continue
+    [ ${#args[@]} -gt 0 ] || continue # it exited between the two reads
     case "${args[0]##*/} ${args[1]:-} ${args[2]:-}" in
     "qemu-pebble "* | *" -m pypkjs" | *" -m websockify") echo "${proc#/proc/}" ;;
     esac
