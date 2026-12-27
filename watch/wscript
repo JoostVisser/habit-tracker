@@ -4,6 +4,7 @@
 # Feel free to customize this to your needs.
 #
 import os
+import time
 
 top = '.'
 out = 'build'
@@ -37,9 +38,18 @@ def build(ctx):
         for name in ('HABITZ_TIMING', 'TWEEN_MS'):
             if os.environ.get(name):
                 ctx.env.append_value('DEFINES', '{}={}'.format(name, os.environ[name]))
+        sources = ctx.path.ant_glob('src/c/**/*.c')
+        # `HABITZ_DEMO_DAYS=120 pebble build` replaces the habits on the watch with demo habits, once
+        # per build: that is what the build time is for.
+        if os.environ.get('HABITZ_DEMO_DAYS'):
+            sources += ctx.path.ant_glob('demo/*.c')
+            ctx.env.append_value('DEFINES', [
+                'HABITZ_DEMO_DAYS={}'.format(os.environ['HABITZ_DEMO_DAYS']),
+                'HABITZ_DEMO_BUILD={}'.format(int(time.time())),
+            ])
         ctx.set_group(ctx.env.PLATFORM_NAME)
         app_elf = '{}/pebble-app.elf'.format(ctx.env.BUILD_DIR)
-        ctx.pbl_build(source=ctx.path.ant_glob('src/c/**/*.c'), target=app_elf, bin_type='app')
+        ctx.pbl_build(source=sources, target=app_elf, bin_type='app')
 
         if build_worker:
             worker_elf = '{}/pebble-worker.elf'.format(ctx.env.BUILD_DIR)

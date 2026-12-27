@@ -13,7 +13,7 @@ failed=0
 for test in test/*_host.c; do
   program="$out/$(basename "$test" .c)"
   sources=("$test" "${pure[@]}")
-  if [ "$test" = test/persist_store_host.c ]; then sources+=(src/c/persist_store.c); fi
+  if [ "$test" = test/persist_store_host.c ]; then sources+=({src/c/persist_store,demo/demo}.c); fi
   cc "${flags[@]}" "${sources[@]}" -o "$program"
   "$program" || failed=1
 done

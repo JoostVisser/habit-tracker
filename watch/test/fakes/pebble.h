@@ -8,6 +8,7 @@
 #include <string.h>
 
 #define APP_LOG_LEVEL_ERROR 1
+#define APP_LOG_LEVEL_INFO 100
 #define E_DOES_NOT_EXIST -9
 // Prints nothing, but the compiler checks the format.
 #define APP_LOG(level, ...) ((void)(level), (void)sizeof(printf(__VA_ARGS__)))
