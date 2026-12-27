@@ -441,6 +441,16 @@ static void check_editing_today_before_start(void) {
   CHECK(!month_move(&view, &habit, TODAY, -1));
 }
 
+// Today was before the start, and 04:00 made its month an earlier one: it has no days that count.
+static void check_month_before_start(void) {
+  Habit habit = habit_done_from(day_number(2026, 12, 1), TODAY);
+  MonthView view = month_view(day_number(2026, 11, 30));
+  Month m = built(&habit, &view, TODAY);
+  CHECK_STR(m.title, "November");
+  CHECK_STR(m.summary, "");
+  CHECK(!m.earlier && m.later);
+}
+
 static void check_day_changes_while_editing(void) {
   Habit habit = habit_done_daily(18);
   int32_t new_year = day_number(2027, 1, 1);
@@ -491,6 +501,7 @@ int main(void) {
   check_editing_stops_at_start();
   check_editing_stops_at_start_on_the_1st();
   check_editing_today_before_start();
+  check_month_before_start();
   check_day_changes_while_editing();
   check_editing_with_window_ahead();
   return checks_done("month");

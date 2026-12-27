@@ -323,7 +323,7 @@ opens it.
   name, the day letters, the days and a line of text.
 - Weeks start on Monday, in the week strip's columns and 21 px apart. A month takes 4 to 6 of them.
 - A day is the same circle as in the list, 10 px and today 14 px. A day before the habit's first one
-  or after today is a 4 px speck, which doesn't count. Up and Down never select a speck.
+  or after today is a 4 px speck, which doesn't count. Up never goes to a day before the first one, nor Down to one after today.
 - Every day since the habit's first one shows, however long ago: those before the habit's window come
   from its archive (see [Storage](#storage)). When a part of the archive can't be read, its days are
   specks that don't count, and the line below says "Days can't be read".
@@ -532,9 +532,10 @@ the page was saved in between: emptied and filled in one save, the watch sees on
 sample habits start six days before the first launch, with their first sample day.
 
 A level above 0 on an earlier day moves the start to that day. That happens only when today is before
-the start (flown west, or the clock was set back): the month view doesn't go to earlier days. Known and
-accepted: the start stays there, also once that level is 0 again, and a habit added while the clock is
-behind keeps a start that is too early.
+the start (flown west, or the clock was set back), or was when editing began: a day that is being edited
+stays so at 04:00. The month view doesn't go to earlier days. Known and accepted: the start stays there,
+also once that level is 0 again, and a habit added while the clock is behind keeps a start that is too
+early.
 
 **What can't be read is never overwritten.** A habit's record with another version, an impossible
 size or a failed read is left out, and at the start a notice says "1 habit can't be read". The record
