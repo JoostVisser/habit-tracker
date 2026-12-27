@@ -54,6 +54,19 @@ test('shows the month view kinds that a run has', () => {
   assert.match(out, /^all +2 +1 /m);
 });
 
+test('shows the celebration only when a run has one', () => {
+  const log = [
+    'HZ1 start arm=c heap=100000 total=122496 xs=na',
+    'HZ1 f n=1 i=0 t=5 gap=5 draw=12',
+    'HZ1 f n=1 i=1 t=39 gap=34 draw=14',
+    'HZ1 tw n=1 kind=hop src=btn cut=1 frames=2 dur=39 gap=34/34 draw=12/14 drop=0 lat=5'
+  ].join('\n');
+  const out = spawnSync('node', [tool], { input: log, encoding: 'utf8' }).stdout;
+  const kinds = out.split('\n').slice(1, 6).map((line) => line.split(' ')[0]);
+  assert.deepEqual(kinds, ['down', 'up', 'select', 'hop', 'all']);
+  assert.match(out, /^hop +1 +1 +34\/34 +12\/14 +0 +5$/m);
+});
+
 test('a log with no HZ1 lines exits 1 with "no HZ1 lines"', () => {
   const result = spawnSync('node', [tool], { input: 'hello\nworld\n', encoding: 'utf8' });
   assert.equal(result.status, 1);

@@ -55,7 +55,8 @@ static int text_width(const char *text, GFont font);
 
 static void draw_row_shapes(GBitmap *fb, const RowFrame *row, int index);
 static void draw_row_text(GContext *ctx, const RowFrame *row, int index);
-static void draw_marker(GBitmap *fb, const Marker *marker, int level, int max_level, uint8_t ink);
+static void draw_marker(GBitmap *fb, const Marker *marker, int level, int max_level, uint8_t ink,
+                        int radius);
 static void clear_above_rows(GContext *ctx, const Frame *frame);
 static void draw_header_dots(GBitmap *fb, const Frame *frame);
 static void draw_header_line(GBitmap *fb, const HeaderLine *line);
@@ -75,6 +76,7 @@ static void draw_month_line(GContext *ctx, const char *text, int baseline);
 static void draw_line(GContext *ctx, const char *text, GFont font, GRect box,
                       GTextAlignment alignment, uint8_t argb);
 static void fill_edge_span(GBitmap *fb, int y, int left, int right, uint8_t argb);
+static void fill_circle_span(GBitmap *fb, int y, int left, int right, int radius, uint8_t argb);
 static void fill_span(GBitmap *fb, int y, int left, int right, uint8_t argb);
 
 void draw_init(void) {
@@ -191,7 +193,7 @@ static void draw_row_shapes(GBitmap *fb, const RowFrame *row, int index) {
   uint8_t ink = row->filled ? GColorBlackARGB8 : color;
   for (int k = 0; k < WEEK_DAYS; k++) {
     if (row->markers[k].shown) {
-      draw_marker(fb, &row->markers[k], habit->levels[k], habit->max_level, ink);
+      draw_marker(fb, &row->markers[k], habit->levels[k], habit->max_level, ink, EDGE_RADIUS);
     }
   }
   if (row->bar) {
@@ -204,7 +206,8 @@ static void draw_row_shapes(GBitmap *fb, const RowFrame *row, int index) {
 }
 
 // A ring; its inside is filled for a full day, and the left half of it for a half one.
-static void draw_marker(GBitmap *fb, const Marker *marker, int level, int max_level, uint8_t ink) {
+static void draw_marker(GBitmap *fb, const Marker *marker, int level, int max_level, uint8_t ink,
+                        int radius) {
   int size = marker->size;
   int left = marker->left;
   int hole_size = size - 2 * MARKER_RING;
@@ -215,13 +218,13 @@ static void draw_marker(GBitmap *fb, const Marker *marker, int level, int max_le
     int inset = s_disc_inset[size][row];
     int hole_row = row - MARKER_RING;
     if (full || hole_row < 0 || hole_row >= hole_size) {
-      fill_edge_span(fb, y, left + inset, left + size - inset, ink);
+      fill_circle_span(fb, y, left + inset, left + size - inset, radius, ink);
       continue;
     }
     int hole_inset = MARKER_RING + s_disc_inset[hole_size][hole_row];
     int hole_left = half ? MARKER_RING + hole_size / 2 : hole_inset;
-    fill_edge_span(fb, y, left + inset, left + hole_left, ink);
-    fill_edge_span(fb, y, left + size - hole_inset, left + size - inset, ink);
+    fill_circle_span(fb, y, left + inset, left + hole_left, radius, ink);
+    fill_circle_span(fb, y, left + size - hole_inset, left + size - inset, radius, ink);
   }
 }
 
@@ -237,7 +240,8 @@ static void draw_header_dots(GBitmap *fb, const Frame *frame) {
   for (int i = 0; i < frame->count; i++) {
     const OverviewHabit *habit = &s_overview->habits[i];
     if (!frame->header_dots[i].shown) continue;
-    draw_marker(fb, &frame->header_dots[i], habit->level, habit->max_level, s_styles[i].color);
+    draw_marker(fb, &frame->header_dots[i], habit->level, habit->max_level, s_styles[i].color,
+                CENTER);
   }
 }
 
@@ -380,7 +384,8 @@ void draw_opening(GContext *ctx, const Frame *list, int row, const Month *month,
   draw_month_days(fb, month, frame.days, habit->max_level);
   for (int k = 0; k < WEEK_DAYS; k++) {
     if (!frame.week[k].shown) continue;
-    draw_marker(fb, &frame.week[k], habit->levels[k], habit->max_level, GColorBlackARGB8);
+    draw_marker(fb, &frame.week[k], habit->levels[k], habit->max_level, GColorBlackARGB8,
+                EDGE_RADIUS);
   }
   graphics_release_frame_buffer(ctx, fb);
 
@@ -407,7 +412,7 @@ static void draw_month_days(GBitmap *fb, const Month *month, const Marker days[M
   for (int i = 0; i < month->count; i++) {
     if (!days[i].shown) continue;
     int level = month->levels[i] == DAY_BEFORE ? max_level : month->levels[i]; // a speck is solid
-    draw_marker(fb, &days[i], level, max_level, GColorBlackARGB8);
+    draw_marker(fb, &days[i], level, max_level, GColorBlackARGB8, EDGE_RADIUS);
   }
 }
 
@@ -453,7 +458,11 @@ static void draw_line(GContext *ctx, const char *text, GFont font, GRect box,
 }
 
 static void fill_edge_span(GBitmap *fb, int y, int left, int right, uint8_t argb) {
-  if (clip_to_edge(y, &left, &right)) fill_span(fb, y, left, right, argb);
+  fill_circle_span(fb, y, left, right, EDGE_RADIUS, argb);
+}
+
+static void fill_circle_span(GBitmap *fb, int y, int left, int right, int radius, uint8_t argb) {
+  if (clip_to_circle(y, radius, &left, &right)) fill_span(fb, y, left, right, argb);
 }
 
 static void fill_span(GBitmap *fb, int y, int left, int right, uint8_t argb) {

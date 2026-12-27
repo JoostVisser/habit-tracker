@@ -9,7 +9,7 @@
 
 #define SCREEN_SIZE 260
 #define CENTER 130
-#define EDGE_RADIUS 124 // the list stays inside this circle, except the triangles
+#define EDGE_RADIUS 124 // the list stays inside this circle, except the triangles and a hopping dot
 #define SAFE_TOP 46
 #define SAFE_BOTTOM 214
 #define STRIP_WIDTH 176
@@ -99,6 +99,9 @@ Layout layout_at_rest(int count, int selected, Header header);
 // count and header. What can't be interpolated switches halfway.
 void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t progress,
                   Header header);
+// Lifts the header's dots for the celebration, at `elapsed` of `duration`: a wave from left to
+// right, then two hops together. The line below them stays.
+void layout_celebrate(Frame *frame, int32_t elapsed, int32_t duration);
 // Ease-in-out cubic of elapsed / duration, 0 to PROGRESS_ONE.
 int32_t ease_in_out(int32_t elapsed, int32_t duration);
 
@@ -106,8 +109,11 @@ int32_t ease_in_out(int32_t elapsed, int32_t duration);
 // pixels CENTER - half to CENTER + half - 1 lie wholly inside it.
 int half_width(int y, int radius);
 // Cuts the pixels [*left, *right) of row `y` to the edge circle; false when none are left.
-// Every shape but the triangles and the month view's colour is drawn through it.
+// Every shape but the header's dots, the triangles and the month view's colour is drawn through it.
 bool clip_to_edge(int y, int *left, int *right);
+// The same for any circle around the screen's centre. The header's dots are cut to the screen's own
+// (CENTER): with 6 to 10 habits a hop goes past the edge circle.
+bool clip_to_circle(int y, int radius, int *left, int *right);
 // Centre x of day k's slot in the week strip, times two.
 int strip_center_x2(int k);
 // The value `progress` (of PROGRESS_ONE) of the way between two others.

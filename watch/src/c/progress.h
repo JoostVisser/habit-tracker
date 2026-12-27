@@ -17,5 +17,7 @@ typedef struct {
 // The buzz for a level just set. One of its own when it isn't saved, also for clearing; else none
 // when it was cleared.
 Buzz buzz_for_level(int level, int max_level, bool saved);
+// Every habit is full today; false without habits.
+bool all_full(const Overview *overview);
 // False, leaving `texts` alone, without habits or when storage doesn't hold the overview.
 bool glance_texts(const Overview *overview, bool stored, GlanceTexts *texts);

@@ -11,7 +11,7 @@ const WARN_GAP_MEDIAN = 40;
 const WARN_GAP_WORST = 70;
 const WARN_HEAP_PERCENT = 25;
 const LIST_KINDS = ['down', 'up', 'select'];
-const MONTH_KINDS = ['open', 'close', 'month']; // left out when a run has none
+const OPTIONAL_KINDS = ['hop', 'open', 'close', 'month']; // left out when a run has none
 
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const file = process.argv[2];
@@ -29,8 +29,8 @@ export function summarise(text) {
   const run = parse(text);
   if (run.lines === 0) return null;
 
-  const month = MONTH_KINDS.filter((kind) => run.tweens.some((t) => t.kind === kind));
-  const rows = [...LIST_KINDS, ...month, 'all'].map((kind) => stats(kind, run));
+  const optional = OPTIONAL_KINDS.filter((kind) => run.tweens.some((t) => t.kind === kind));
+  const rows = [...LIST_KINDS, ...optional, 'all'].map((kind) => stats(kind, run));
   const out = [table(rows), heapLine(run)];
   if (run.lost > 0) out.push(`lost frames ${run.lost}`);
   out.push(...warnings(rows.at(-1), run));
