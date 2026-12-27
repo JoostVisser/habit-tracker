@@ -556,7 +556,8 @@ static void check_day_changes_before_start(void) {
   CHECK_INT(view.first, day_number(2026, 11, 1));
 }
 
-// The edited day stays, also before the first one, unless it is after today.
+// The edited day stays, also before the first one, unless it is after today or before the
+// window.
 static void check_day_changes_editing_before_start(void) {
   int32_t december = day_number(2026, 12, 1);
   Habit habit = habit_done_from(day_number(2026, 12, 12), TODAY);
@@ -588,6 +589,15 @@ static void check_day_changes_editing_before_start(void) {
   CHECK_INT(view.edited, ADDED - 1);
   month_limit(&view, &habit, ADDED - 5); // the clock set back
   CHECK_INT(view.edited, ADDED - 5);
+
+  // Far back, to before the window, and right again: that day can't be changed.
+  month_limit(&view, &habit, ADDED - 800);
+  CHECK_INT(view.edited, ADDED - 800);
+  month_limit(&view, &habit, ADDED);
+  CHECK_INT(view.edited, ADDED);
+  view.edited = ADDED - 364;
+  month_limit(&view, &habit, ADDED);
+  CHECK_INT(view.edited, ADDED - 364);
 }
 
 static void check_day_changes_while_editing(void) {

@@ -44,7 +44,8 @@ bool month_move(MonthView *view, const Habit *habit, int32_t today, int step) {
 
 void month_limit(MonthView *view, const Habit *habit, int32_t today) {
   if (view->edited != NO_DAY) {
-    if (view->edited > today) view->edited = today;
+    bool too_old = view->edited < habit_first_day(habit);
+    if (view->edited > today || too_old) view->edited = today;
     view->first = month_start(view->edited);
     return;
   }

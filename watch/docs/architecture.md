@@ -355,7 +355,8 @@ opens it.
   to change". When today itself is before it (see the wrong clock under [Storage](#storage)), Select
   says "Wrong date? Not saved", here and in the list.
 - At 04:00 the month and the edited day stay on screen, also a day before the first one; on the 1st the
-  month becomes an earlier one. After a clock set back, a later month or day becomes today's.
+  month becomes an earlier one. After a clock set back, a later month or day becomes today's; so
+  does an edited day before the window, once a clock that was over a year behind is right again.
 - While nothing is edited, a month wholly before the habit's first day becomes that day's month, or
   today's when that comes first. This happens after editing there, and after a clock that was behind is
   corrected.
