@@ -18,6 +18,7 @@ timing build, then `tools/hz-summary.mjs` on its log). `just watch test` needs o
 compiler. For a screenshot halfway through a tween, build with `TWEEN_MS=12000`; end with a plain
 `pebble build`. The project layout is in `README.md`.
 
-Run every command that touches the emulator through `tools/emu-own` (an emulator of your own, no
-window), and end with `tools/emu-own --stop`. Never the shared one, which the maintainer uses to
-look; never `--vnc`, `pebble kill` or `pebble wipe`.
+From `watch/`, run every command that touches the emulator through `tools/emu-own` (an emulator of
+your own, no window), one session at a time per checkout, and end with `tools/emu-own --stop` once
+no command still runs. Never the shared one, which the maintainer uses to look; never `--vnc`,
+`pebble kill` or `pebble wipe`.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs a command on a gabbro emulator of this checkout's own, without a window:
-#   tools/emu-own <command…>     e.g. tools/emu-own just watch emulator
+#   tools/emu-own <command…>     from watch/, e.g. tools/emu-own just emulator
 #   tools/emu-own --stop         stops that emulator and removes its data
 # The emulator stays up between calls, so a session can be several calls. Every pebble command
 # of the session goes through here: without it a command talks to the shared emulator.
@@ -44,7 +44,8 @@ make_folder() {
   mkdir -m 700 "$dir" 2>/dev/null || true
   check_folder
   mkdir -p "$dir/data/pebble-sdk" "$dir/tmp"
-  [ -L "$dir/data/pebble-sdk/SDKs" ] || ln -s "$real_data/pebble-sdk/SDKs" "$dir/data/pebble-sdk/SDKs"
+  # -n: a link that is already there is replaced, not followed into the real SDK.
+  ln -sfn "$real_data/pebble-sdk/SDKs" "$dir/data/pebble-sdk/SDKs"
   local settings=pebble-sdk/settings.json
   if [ -f "$real_data/$settings" ] && [ ! -f "$dir/data/$settings" ]; then
     cp "$real_data/$settings" "$dir/data/$settings"
@@ -69,7 +70,6 @@ stop() {
 
   [ -e "$dir" ] || return 0
   check_folder
-  restore_sdk_link
   rm -rf -- "$dir" # removes the SDKs link, not what it points to
 }
 
@@ -80,9 +80,9 @@ signal_emulator() {
   done
 }
 
-# The processes of this folder's emulator: qemu, pypkjs and websockify that were started with
-# its TMPDIR. Read from /proc rather than the tool's registry, which misses an emulator whose
-# start failed halfway and can name a pid that another process has by now.
+# The processes of this folder's emulator: qemu and pypkjs that were started with its TMPDIR.
+# Read from /proc rather than the tool's registry, which misses an emulator whose start failed
+# halfway and can name a pid that another process has by now.
 emulator_pids() {
   local proc args
   for proc in /proc/[0-9]*; do
@@ -90,17 +90,9 @@ emulator_pids() {
     mapfile -d '' -t args 2>/dev/null <"$proc/cmdline" || continue
     [ ${#args[@]} -gt 0 ] || continue # it exited between the two reads
     case "${args[0]##*/} ${args[1]:-} ${args[2]:-}" in
-    "qemu-pebble "* | *" -m pypkjs" | *" -m websockify") echo "${proc#/proc/}" ;;
+    "qemu-pebble "* | *" -m pypkjs") echo "${proc#/proc/}" ;;
     esac
   done
-}
-
-# The Pebble tool points /var/tmp/pebble-sdk at the data folder of its last command.
-restore_sdk_link() {
-  local link=/var/tmp/pebble-sdk
-  if [ "$(readlink "$link" || true)" = "$dir/data/pebble-sdk" ]; then
-    ln -sfn "$real_data/pebble-sdk" "$link"
-  fi
 }
 
 main "$@"

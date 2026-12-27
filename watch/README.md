@@ -24,9 +24,9 @@ TWEEN_MS=12000 pebble build      # slow tweens, to take a screenshot halfway
 pebble build                     # the normal app again
 ```
 
-With `tools/emu-own` in front (`tools/emu-own just watch emulator`), a command runs on an
-emulator of this checkout's own, without a window; `tools/emu-own --stop` ends it and removes its
-data. Agents always use it. Without it, commands use the one shared gabbro emulator, under the
+From `watch/`, with `tools/emu-own` in front (`tools/emu-own just emulator`), a command runs on
+an emulator of this checkout's own, without a window; `tools/emu-own --stop` ends it and removes
+its data. Agents always use it. Without it, commands use the one shared gabbro emulator, under the
 `tools/emu-lock` lock.
 
 ## Target platform
