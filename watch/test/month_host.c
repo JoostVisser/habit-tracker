@@ -13,13 +13,14 @@ static struct {
   uint8_t days[DAYS_BYTES];
 } s_blocks[BLOCKS];
 static int32_t s_failing_block = -1;
+static ArchiveRead s_failure; // what its read gives
 static int s_reads;
 
 static ArchiveRead read_block(int slot, int32_t block, uint8_t days[DAYS_BYTES]) {
   CHECK_INT(slot, SLOT);
   s_reads++;
   memset(days, 0, DAYS_BYTES);
-  if (block == s_failing_block) return ARCHIVE_FAILED;
+  if (block == s_failing_block) return s_failure;
   if (!s_blocks[block].has) return ARCHIVE_NONE;
   memcpy(days, s_blocks[block].days, DAYS_BYTES);
   return ARCHIVE_FOUND;
@@ -102,7 +103,7 @@ static void check_oldest_month(void) {
   CHECK_STR(m.summary, "31 of 31 days");
   CHECK_INT(m.levels[0], 1);
   CHECK_INT(m.levels[17], 1);
-  CHECK_INT(m.levels[17], 1);
+  CHECK_INT(m.levels[18], 1);
   CHECK_INT(m.today, NO_DAY);
   CHECK(m.earlier && m.later);
 
@@ -198,12 +199,17 @@ static void check_month_in_two_blocks(void) {
   CHECK_STR(built(&habit, &view, 21200).summary, "30 of 30 days");
   CHECK_INT(s_reads, 2);
 
-  s_failing_block = 55;
-  Month m = built(&habit, &view, 21200);
-  s_failing_block = -1;
-  for (int i = 0; i < 30; i++) CHECK_INT(m.levels[i], i < 3 ? DAY_BEFORE : 1);
-  CHECK_STR(m.summary, "Days can't be read");
-  CHECK(m.earlier && m.later);
+  const ArchiveRead failures[] = {ARCHIVE_UNREADABLE, ARCHIVE_UNKNOWN};
+  Month m;
+  for (int f = 0; f < 2; f++) {
+    s_failing_block = 55;
+    s_failure = failures[f];
+    m = built(&habit, &view, 21200);
+    s_failing_block = -1;
+    for (int i = 0; i < 30; i++) CHECK_INT(m.levels[i], i < 3 ? DAY_BEFORE : 1);
+    CHECK_STR(m.summary, "Days can't be read");
+    CHECK(m.earlier && m.later);
+  }
 
   s_blocks[55].has = false; // nothing was done in it
   m = built(&habit, &view, 21200);
