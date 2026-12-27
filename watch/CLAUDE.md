@@ -20,12 +20,16 @@ tween, build with `TWEEN_MS=12000`; end with a plain `pebble build`. The project
 `README.md`.
 
 CI (`.github/workflows/ci.yml`) runs `just watch test` in the job `watch`, and `just watch build` in
-`watch-build`, which installs the SDK and keeps the built `watch.pbw` with the run for 7 days. A
-compile error or warning turns it red, except the kinds of warning the SDK lets through (such as an
-unused variable or function): those only show in the build's output. On an SDK update, the versions,
-checksums and package date at the top of `watch-build` move together, and so do the versions that
-`README.md` repeats under "Building and running". A new uv version there needs its new `checksum`.
+`watch-build`, which installs the SDK and keeps the built `watch.pbw` with the run for 7 days.
+`watch-build` runs on every push to `main`, and on a pull request only when the job `changes` finds
+a change in `watch/`, `ci.yml`, the root `justfile` or `backend/justfile` (`just` reads it too): add
+to that list whatever else the build starts to read. A compile error or warning turns it red, except
+the kinds of warning the SDK lets through (such as an unused variable or function): those only show
+in the build's output. On an SDK update, the versions, checksums and package date at the top of
+`watch-build` move together, and so do the versions that `README.md` repeats under "Building and
+running". A new uv version there needs its new `checksum`.
 
-Wrap every pebble command that touches the emulator in `tools/emu-lock` (one session per lock, at
-most 10 minutes; never `--vnc`, `pebble kill` or `pebble wipe`): other spokes share the gabbro
-emulator.
+From `watch/`, run every command that touches the emulator through `tools/emu-own` (an emulator of
+your own, no window), one session at a time per checkout, and end with `tools/emu-own --stop` once
+no command still runs. Never the shared one, which the maintainer uses to look; never `--vnc`,
+`pebble kill` or `pebble wipe`.
