@@ -28,6 +28,7 @@
 // The days' diameters. Even, so that a ring's inside splits exactly in half.
 #define DOT_PAST 10
 #define DOT_TODAY 14
+#define SPECK 4 // a day without a level
 
 // A selection's layout at rest. Rows and a date that are scrolled off sit wholly outside
 // the circle, or above `rows_from`, so a tween slides them behind that edge instead of dropping
@@ -99,6 +100,8 @@ Layout layout_at_rest(int count, int selected, Header header);
 // count and header. What can't be interpolated switches halfway.
 void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t progress,
                   Header header);
+// Shrinks the rows' markers of days without a level to specks, around the same centre.
+void layout_specks(Frame *frame, const Overview *overview);
 // Lifts the header's dots for the celebration, at `elapsed` of `duration`: a wave from left to
 // right, then two hops together. The line below them stays.
 void layout_celebrate(Frame *frame, int32_t elapsed, int32_t duration);

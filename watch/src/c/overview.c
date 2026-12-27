@@ -22,10 +22,13 @@ static void build_habit(OverviewHabit *out, const Store *store, int slot, int32_
   out->max_level = habit->max_level;
   out->color = habit->color < PALETTE_COUNT ? PALETTE[habit->color] : "";
   for (int k = 0; k < WEEK_DAYS; k++) {
-    int level = habit_level(habit, today - (WEEK_DAYS - 1) + k);
-    out->levels[k] = (uint8_t)capped_level(level, habit->max_level);
+    int32_t day = today - (WEEK_DAYS - 1) + k;
+    // Today can be before the start (flown west, or a clock set back), and Select still sets it.
+    bool before = day < habit->start && day != today;
+    int level = before ? DAY_BEFORE : habit_level(habit, day);
+    out->levels[k] = (int8_t)capped_level(level, habit->max_level);
   }
-  out->level = out->levels[WEEK_DAYS - 1];
+  out->level = (uint8_t)out->levels[WEEK_DAYS - 1];
   out->streak = habit_streaks(habit, today).current;
 }
 

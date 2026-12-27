@@ -467,12 +467,14 @@ static void draw_view(GContext *ctx, int32_t elapsed, int32_t duration) {
   int32_t progress = ease_in_out(elapsed, duration);
   if (progress < PROGRESS_ONE && (s_motion == OPENING || s_motion == CLOSING)) {
     layout_frame(&frame, &s_to, &s_to, PROGRESS_ONE, s_store.header);
+    layout_specks(&frame, &s_overview);
     int32_t opened = s_motion == OPENING ? progress : PROGRESS_ONE - progress;
     draw_opening(ctx, &frame, s_selected, &s_month, opened, s_notice);
   } else if (s_in_month) {
     draw_month(ctx, s_selected, &s_month_from, &s_month, s_earlier, progress, s_notice);
   } else {
     layout_frame(&frame, &s_from, &s_to, progress, s_store.header);
+    layout_specks(&frame, &s_overview);
     if (s_motion == CELEBRATING) layout_celebrate(&frame, elapsed, duration);
     draw_frame(ctx, &frame, s_notice);
   }

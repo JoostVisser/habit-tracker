@@ -580,6 +580,84 @@ static void check_streak(void) {
   }
 }
 
+// Habits added today, 1 day ago, 2 days ago...
+static Overview new_habits(int count) {
+  Overview overview = {.days = WEEK_DAYS, .count = (uint8_t)count};
+  for (int i = 0; i < count; i++) {
+    for (int k = 0; k < WEEK_DAYS; k++) {
+      overview.habits[i].levels[k] = WEEK_DAYS - 1 - k > i ? DAY_BEFORE : 0;
+    }
+  }
+  return overview;
+}
+
+// Only the markers of days without a level change: 4 px around the same centre.
+static void check_specks_only(const Frame *before, const Overview *overview) {
+  Frame after = *before;
+  layout_specks(&after, overview);
+  for (int i = 0; i < before->count; i++) {
+    for (int k = 0; k < WEEK_DAYS; k++) {
+      const Marker *ring = &before->rows[i].markers[k];
+      Marker *speck = &after.rows[i].markers[k];
+      if (!ring->shown || overview->habits[i].levels[k] >= 0) continue;
+      CHECK_INT(speck->size, 4);
+      CHECK_INT(speck->left, ring->left + 3);
+      CHECK_INT(speck->top, ring->top + 3);
+      speck->size = ring->size;
+      speck->left = ring->left;
+      speck->top = ring->top;
+    }
+  }
+  CHECK(memcmp(&after, before, sizeof(after)) == 0);
+}
+
+static void check_specks_in_moves(int count, Header header) {
+  Overview overview = new_habits(count);
+  for (int a = 0; a < count; a++) {
+    for (int b = a - 1; b <= a + 1; b++) {
+      if (b < 0 || b >= count) continue;
+      Layout from = layout_at_rest(count, a, header), to = layout_at_rest(count, b, header);
+      for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
+        Frame frame;
+        layout_frame(&frame, &from, &to, progress, header);
+        check_specks_only(&frame, &overview);
+      }
+    }
+  }
+}
+
+static void check_sizes(const RowFrame *row, const int sizes[WEEK_DAYS]) {
+  for (int k = 0; k < WEEK_DAYS; k++) {
+    CHECK_INT(row->markers[k].shown ? row->markers[k].size : 0, sizes[k]);
+  }
+}
+
+static void check_specks(void) {
+  for (int header = 0; header < HEADER_VALUES; header++) {
+    for (int count = 1; count <= SLOTS; count++) check_specks_in_moves(count, (Header)header);
+  }
+
+  // The first was added today, the fourth 3 days ago.
+  Overview overview = new_habits(4);
+  Frame f = rest_frame(4, 0, HEADER_DOTS);
+  layout_specks(&f, &overview);
+  check_sizes(&f.rows[0], (int[]){4, 4, 4, 4, 4, 4, 14});
+  check_sizes(&f.rows[3], (int[]){0, 0, 0, 0, 10, 10, 14});
+  f = rest_frame(4, 3, HEADER_DOTS);
+  layout_specks(&f, &overview);
+  check_sizes(&f.rows[0], (int[]){0, 0, 0, 0, 4, 4, 14});
+  check_sizes(&f.rows[3], (int[]){4, 4, 4, 10, 10, 10, 14});
+
+  // The four oldest days come in halfway, as specks.
+  Layout from = layout_at_rest(4, 1, HEADER_DOTS), to = layout_at_rest(4, 0, HEADER_DOTS);
+  layout_frame(&f, &from, &to, 511, HEADER_DOTS);
+  layout_specks(&f, &overview);
+  check_sizes(&f.rows[0], (int[]){0, 0, 0, 0, 4, 4, 14});
+  layout_frame(&f, &from, &to, 512, HEADER_DOTS);
+  layout_specks(&f, &overview);
+  check_sizes(&f.rows[0], (int[]){4, 4, 4, 4, 4, 4, 14});
+}
+
 int main(void) {
   check_edge();
   for (int header = 0; header < HEADER_VALUES; header++) {
@@ -599,6 +677,7 @@ int main(void) {
   check_empty_list();
   check_date_moves();
   check_streak();
+  check_specks();
   CHECK_INT(ease_in_out(0, 250), 0);
   CHECK_INT(ease_in_out(125, 250), PROGRESS_ONE / 2);
   CHECK_INT(ease_in_out(250, 250), PROGRESS_ONE);

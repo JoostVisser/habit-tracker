@@ -9,6 +9,84 @@ static void check_streak_text(unsigned streak, const char *expected) {
   CHECK_STR(text, expected);
 }
 
+// The levels of the week that ends on `today`.
+static void check_levels(const Habit *habit, int32_t today, const int8_t expected[WEEK_DAYS]) {
+  static Store store;
+  static Overview overview;
+  store.mask = 1;
+  store.habits[0] = *habit;
+  overview_build(&overview, &store, today);
+  for (int k = 0; k < WEEK_DAYS; k++) CHECK_INT(overview.habits[0].levels[k], expected[k]);
+  CHECK_INT(overview.habits[0].level, expected[WEEK_DAYS - 1]);
+}
+
+static Habit habit_from(int32_t start) {
+  return (Habit){.max_level = 2, .anchor = start, .start = start};
+}
+
+#define NONE DAY_BEFORE
+
+static void check_days_before_start(void) {
+  Habit habit = habit_from(TODAY);
+  check_levels(&habit, TODAY, (int8_t[]){NONE, NONE, NONE, NONE, NONE, NONE, 0});
+
+  habit = habit_from(TODAY - 3);
+  const int8_t levels[] = {2, 1, 0, 1};
+  for (int i = 0; i < 4; i++) habit_set_level(&habit, TODAY - 3 + i, levels[i]);
+  check_levels(&habit, TODAY, (int8_t[]){NONE, NONE, NONE, 2, 1, 0, 1});
+
+  habit = habit_from(TODAY - 5);
+  check_levels(&habit, TODAY, (int8_t[]){NONE, 0, 0, 0, 0, 0, 0});
+  habit = habit_from(TODAY - 6);
+  check_levels(&habit, TODAY, (int8_t[WEEK_DAYS]){0});
+  habit = habit_from(TODAY - 7);
+  check_levels(&habit, TODAY, (int8_t[WEEK_DAYS]){0});
+}
+
+// Flown west, or a clock set back: today can still be set, so it is never without a level.
+static void check_today_before_start(void) {
+  Habit habit = habit_from(TODAY + 1);
+  check_levels(&habit, TODAY, (int8_t[]){NONE, NONE, NONE, NONE, NONE, NONE, 0});
+  // The next day, with nothing set.
+  check_levels(&habit, TODAY + 1, (int8_t[]){NONE, NONE, NONE, NONE, NONE, NONE, 0});
+
+  CHECK(habit_cycle_level(&habit, TODAY));
+  CHECK_INT(habit.start, TODAY);
+  check_levels(&habit, TODAY, (int8_t[]){NONE, NONE, NONE, NONE, NONE, NONE, 1});
+  check_levels(&habit, TODAY + 1, (int8_t[]){NONE, NONE, NONE, NONE, NONE, 1, 0});
+  CHECK(habit_cycle_level(&habit, TODAY));
+  check_levels(&habit, TODAY + 1, (int8_t[]){NONE, NONE, NONE, NONE, NONE, 2, 0});
+  CHECK(habit_cycle_level(&habit, TODAY)); // cleared: the start stays
+  CHECK_INT(habit.start, TODAY);
+  check_levels(&habit, TODAY, (int8_t[]){NONE, NONE, NONE, NONE, NONE, NONE, 0});
+  check_levels(&habit, TODAY + 1, (int8_t[]){NONE, NONE, NONE, NONE, NONE, 0, 0});
+
+  // Added while the clock was over a year ahead: today is before the window.
+  habit = habit_from(day_number(2028, 1, 22));
+  CHECK(!habit_cycle_level(&habit, TODAY));
+  check_levels(&habit, TODAY, (int8_t[]){NONE, NONE, NONE, NONE, NONE, NONE, 0});
+}
+
+// The streak and today's level don't depend on how many days the habit has.
+static void check_streak_of_new_habit(void) {
+  static Store store;
+  static Overview overview;
+  store.mask = 3;
+  store.habits[0] = habit_from(TODAY - 1);
+  store.habits[1] = habit_from(TODAY - 20);
+  for (int slot = 0; slot < 2; slot++) {
+    habit_set_level(&store.habits[slot], TODAY - 1, 2);
+    habit_set_level(&store.habits[slot], TODAY, 1);
+  }
+  overview_build(&overview, &store, TODAY);
+  CHECK_INT(overview.habits[0].levels[4], DAY_BEFORE);
+  CHECK_INT(overview.habits[1].levels[4], 0);
+  for (int i = 0; i < 2; i++) {
+    CHECK_INT(overview.habits[i].streak, 2);
+    CHECK_INT(overview.habits[i].level, 1);
+  }
+}
+
 int main(void) {
   static Store store;
   static Overview overview;
@@ -29,13 +107,13 @@ int main(void) {
     CHECK_INT(overview.habits[i].max_level, max_levels[i]);
     CHECK_INT(overview.habits[i].streak, streaks[i]);
   }
-  const uint8_t read[] = {2, 1, 2, 2, 0, 2, 1};
+  const int8_t read[] = {2, 1, 2, 2, 0, 2, 1};
   CHECK(memcmp(overview.habits[0].levels, read, 7) == 0);
   CHECK_INT(overview.habits[0].level, 1);
 
   // Three days later nothing is stored for the new days: they read 0, and the streaks are over.
   overview_build(&overview, &store, TODAY + 3);
-  const uint8_t read_later[] = {2, 0, 2, 1, 0, 0, 0};
+  const int8_t read_later[] = {2, 0, 2, 1, 0, 0, 0};
   CHECK(memcmp(overview.habits[0].levels, read_later, 7) == 0);
   CHECK_INT(overview.habits[0].level, 0);
   CHECK_INT(overview.habits[0].streak, 0);
@@ -49,6 +127,10 @@ int main(void) {
   CHECK_INT(overview.habits[1].id, 7);
   CHECK_STR(overview.habits[0].color, "");
   CHECK_INT(overview.habits[0].levels[0], 1);
+
+  check_days_before_start();
+  check_today_before_start();
+  check_streak_of_new_habit();
 
   check_streak_text(0, "");
   check_streak_text(1, "1 day");
