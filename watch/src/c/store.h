@@ -1,4 +1,4 @@
-// The habits and a year of check-ins, in memory and as the bytes written to storage. Pure.
+// The habits and their last year of check-ins, in memory and as the bytes written to storage. Pure.
 //
 // Records, little-endian:
 //   meta      2 B: u8 version, u8 header
@@ -9,7 +9,7 @@
 // A habit's window is the 365 days up to its anchor: the last day a level was set, or the day the
 // habit was added. A day that falls out of the window is folded into `carry` (the run of done days
 // that ends just before the window) and `longest_before` (the longest run that ended there), so
-// streaks stay exact without keeping the days.
+// streaks stay exact without the days. The days themselves go to the archive (archive.h).
 //
 // A habit's start is the day it was added. It tells "not done" from "didn't have this habit yet"
 // when looking back at a month, and can't be worked out later.
@@ -63,6 +63,9 @@ void store_default_habit(Habit *habit, int slot, int32_t today);
 bool store_has(const Store *store, int slot);
 
 int capped_level(int level, int max_level);
+// A day's level in 368 two-bit places, whether the window has that day or not.
+int ring_level(const uint8_t days[DAYS_BYTES], int32_t day);
+void ring_set_level(uint8_t days[DAYS_BYTES], int32_t day, int level);
 // The window's first day: the oldest one that is stored and can be changed.
 int32_t habit_first_day(const Habit *habit);
 // The stored level, 0 outside the window.

@@ -38,6 +38,9 @@ function habitsPage() {
           asking = i;
         }
         render();
+        if (asking === i && !slots.isNew(i)) {
+          section.removeNote.$element[0].scrollIntoView({ block: 'nearest' });
+        }
       });
     });
 
@@ -80,6 +83,7 @@ function habitsPage() {
         var question = slots.isNew(i) ? REMOVE_ASK_NEW : REMOVE_ASK;
         section.remove.set(asking === i ? question : REMOVE);
         section.remove.$manipulatorTarget[0].classList.toggle('primary', asking === i);
+        renderRemoveNote(section, i);
       });
       var state = slots.addState();
       addNote.set(NOTES[state]);
@@ -90,6 +94,18 @@ function habitsPage() {
         addButton.hide();
         addNote.show();
       }
+    }
+
+    function renderRemoveNote(section, i) {
+      if (asking !== i || slots.isNew(i)) {
+        section.removeNote.hide();
+        return;
+      }
+      // Not set() either, for the name.
+      section.removeNote.$manipulatorTarget[0].textContent = 'Remove "' +
+        slots.heading(i, section.name.get()) + '"? All its days go, also those of earlier ' +
+        'years. After Save this can\'t be undone.';
+      section.removeNote.show();
     }
   });
 
@@ -106,7 +122,8 @@ function habitsPage() {
         element: heading.$element[0].parentNode,
         heading: heading,
         name: clayConfig.getItemByMessageKey('Name[' + i + ']'),
-        remove: clayConfig.getItemById('Remove' + i)
+        remove: clayConfig.getItemById('Remove' + i),
+        removeNote: clayConfig.getItemById('RemoveNote' + i)
       });
     }
     return sections;

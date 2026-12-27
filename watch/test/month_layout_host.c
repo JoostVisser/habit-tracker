@@ -32,7 +32,7 @@ static Month month_on(int32_t today, int32_t start) {
   for (int32_t day = start; day <= today; day++) habit_set_level(&habit, day, 1);
   MonthView view = month_view(today);
   Month month;
-  month_build(&month, &habit, &view, today);
+  month_build(&month, &habit, &view, today, 0, NULL);
   return month;
 }
 

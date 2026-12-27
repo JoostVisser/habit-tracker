@@ -34,7 +34,9 @@ function buildConfig(seed, palette, nameMax) {
             { label: 'Half, then full', value: '2' }
           ]
         },
-        { type: 'button', id: 'Remove' + i, defaultValue: 'Remove habit' }
+        { type: 'button', id: 'Remove' + i, defaultValue: 'Remove habit' },
+        // Below the button, which then stays under the finger for the second tap.
+        { type: 'text', id: 'RemoveNote' + i, defaultValue: '' }
       ]
     };
   });

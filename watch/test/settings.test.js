@@ -106,14 +106,15 @@ test('steps "2" and "1" pass, anything else is 1; an unknown colour is the slot 
   assert.deepEqual([msg[10116], msg[10122], msg[10117]], ['purple', 'red', 'pink']);
 });
 
-test('buildConfig: ten habit sections with name, colour, steps and Remove, then Add, Header and Save', () => {
+test('buildConfig: ten habit sections with name, colour, steps, Remove and its line, then Add, Header and Save', () => {
   const config = buildConfig(SEED, PALETTE);
   const sections = config.slice(0, 10);
   assert.ok(sections.every((item) => item.type === 'section'));
   sections.forEach((section, i) => {
-    const [heading, name, color, steps, remove] = section.items;
+    const [heading, name, color, steps, remove, removeNote] = section.items;
     assert.equal(heading.id, `Heading${i}`);
     assert.deepEqual([remove.type, remove.id], ['button', `Remove${i}`]);
+    assert.deepEqual([removeNote.type, removeNote.id], ['text', `RemoveNote${i}`]);
     assert.deepEqual([name.type, name.messageKey, name.attributes.maxlength, name.defaultValue],
       ['input', `Name[${i}]`, 24, SEED[i].name]);
     assert.deepEqual([color.type, color.messageKey, color.defaultValue], ['select', `Color[${i}]`, SEED[i].color]);

@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "archive.h"
 #include "days.h"
 #include "store.h"
 
@@ -13,7 +14,7 @@
 
 // A day of the month without a level.
 #define DAY_AHEAD (-1)  // after today: stays empty
-#define DAY_BEFORE (-2) // before the habit's first day: a speck
+#define DAY_BEFORE (-2) // before the habit's first day, or it can't be read: a speck
 
 typedef struct {
   int32_t first;  // the first day of the month on screen
@@ -34,11 +35,15 @@ typedef struct {
 
 // Today's month, with nothing edited.
 MonthView month_view(int32_t today);
-// Starts editing, on today or on an earlier month's last day.
-void month_edit(MonthView *view, int32_t today);
+// Starts editing, on today or on an earlier month's last day. False, changing nothing, when that
+// day is before the window, where nothing can be edited.
+bool month_edit(MonthView *view, const Habit *habit, int32_t today);
 // One month earlier (-1) or later (1); while editing one day, which can lead to another month.
 // False, changing nothing, when there is none.
 bool month_move(MonthView *view, const Habit *habit, int32_t today, int step);
 // After a new day: a month or an edited day after today, left by a clock set back, becomes today's.
 void month_limit(MonthView *view, int32_t today);
-void month_build(Month *month, const Habit *habit, const MonthView *view, int32_t today);
+// Days before the window come from the archive of `slot`: it is read once or twice for a month with
+// such days, and otherwise not at all.
+void month_build(Month *month, const Habit *habit, const MonthView *view, int32_t today, int slot,
+                 ArchiveReader *read);
