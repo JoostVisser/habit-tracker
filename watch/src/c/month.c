@@ -101,7 +101,8 @@ static int archived_level(Archive *archive, int32_t day) {
     archive->block = block;
     archive->result = archive->read(archive->slot, block, archive->days);
   }
-  return archive->result == ARCHIVE_FAILED ? DAY_BEFORE : ring_level(archive->days, day);
+  bool known = archive->result == ARCHIVE_FOUND || archive->result == ARCHIVE_NONE;
+  return known ? ring_level(archive->days, day) : DAY_BEFORE;
 }
 
 // The months go back to the habit's first day, the days to the window's: a day before the habit's

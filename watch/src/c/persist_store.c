@@ -31,7 +31,9 @@ static bool save_slot(const Store *store, int slot);
 static bool free_to_write(int slot);
 static bool remove_slot(int slot);
 static bool archive_leaving_days(const Habit *next, int slot);
+static ArchiveRead read_archive_twice(int slot, int32_t block, uint8_t days[DAYS_BYTES]);
 static bool no_block(int slot, uint32_t key);
+static bool block_there(uint32_t key, int size);
 static uint32_t archive_key(int slot, int32_t block);
 static bool delete_key(uint32_t key);
 static bool write_meta(const Store *store);
@@ -124,7 +126,8 @@ static bool save_unsaved_slot(const Store *store, int slot) {
 }
 
 // The order keeps every day in storage at all times: a day leaves the habit's record only once the
-// archive has it, and a removed habit's archive goes before the record that tells where it is.
+// archive has it (or its block can't be read, see below), and a removed habit's archive goes before
+// the record that tells where it is.
 static bool save_slot(const Store *store, int slot) {
   if ((store->unreadable >> slot) & 1) return true;
   if (!free_to_write(slot)) return false;
@@ -175,7 +178,10 @@ static bool remove_slot(int slot) {
 }
 
 // The days that the next record no longer has, a block at a time. Writing the same ones again, after
-// a cut-off, changes nothing.
+// a cut-off, changes nothing. A block that can't be read keeps its bytes, and its days are let go:
+// otherwise the habit could never be saved for a later day. When it isn't known whether the block is
+// there, or a write fails, a later try can still go well: false, and the days stay in the habit's
+// record.
 static bool archive_leaving_days(const Habit *next, int slot) {
   if (!store_has(&s_saved, slot)) return true;
   const Habit *stored = &s_saved.habits[slot];
@@ -183,13 +189,24 @@ static bool archive_leaving_days(const Habit *next, int slot) {
   if (span.last < span.first) return true; // most saves: nothing is read
   for (int32_t block = span.first / BLOCK_DAYS; block <= span.last / BLOCK_DAYS; block++) {
     uint8_t days[DAYS_BYTES];
-    if (persist_read_archive(slot, block, days) == ARCHIVE_FAILED) return false;
+    ArchiveRead read = read_archive_twice(slot, block, days);
+    if (read == ARCHIVE_UNKNOWN) return false;
+    if (read == ARCHIVE_UNREADABLE) continue;
     if (!archive_days(days, block, stored, span)) continue;
     uint8_t bytes[ARCHIVE_BYTES];
     encode_archive(days, bytes);
     if (!write_key(archive_key(slot, block), bytes, ARCHIVE_BYTES)) return false;
   }
   return true;
+}
+
+// A read that failed once can go well the next time. A block that was there and then isn't found is
+// not gone.
+static ArchiveRead read_archive_twice(int slot, int32_t block, uint8_t days[DAYS_BYTES]) {
+  ArchiveRead read = persist_read_archive(slot, block, days);
+  if (read != ARCHIVE_UNREADABLE) return read;
+  read = persist_read_archive(slot, block, days);
+  return read == ARCHIVE_NONE ? ARCHIVE_UNKNOWN : read;
 }
 
 ArchiveRead persist_read_archive(int slot, int32_t block, uint8_t days[DAYS_BYTES]) {
@@ -200,7 +217,14 @@ ArchiveRead persist_read_archive(int slot, int32_t block, uint8_t days[DAYS_BYTE
   memset(days, 0, DAYS_BYTES);
   if (size == E_DOES_NOT_EXIST && no_block(slot, key)) return ARCHIVE_NONE;
   APP_LOG(APP_LOG_LEVEL_ERROR, "HZ1 error store key=%d code=%d", (int)key, size);
-  return ARCHIVE_FAILED;
+  return block_there(key, size) ? ARCHIVE_UNREADABLE : ARCHIVE_UNKNOWN;
+}
+
+// Whether a block that didn't give its days is there after all: a read gave its size, or it failed
+// while a lookup does find the block. The failed read alone doesn't tell: it fails the same way when
+// the storage can't be opened. After "not found" the block may be there or not, whatever a lookup says.
+static bool block_there(uint32_t key, int size) {
+  return size >= 0 || (size != E_DOES_NOT_EXIST && persist_exists(key));
 }
 
 // A lookup that fails says "not found" too. So the habit's own record, which is there, has to be found

@@ -500,6 +500,10 @@ number there (see [Demo data](#demo-data)), and a normal build never reads, writ
 days are 368 levels of 2 bits; day d is in place d % 368, and in
 block d / 368 of the archive.
 
+**A build that changes the format of a habit or an archive block** writes the new records under new
+keys and leaves the old ones in place, so that an older build still finds its data. A later release
+removes them.
+
 **A habit is one record**, and a level, a name or a removed habit without old days is one write, so a
 crash can't leave half a change. The keys themselves say which slots hold a habit.
 
@@ -523,16 +527,22 @@ the firmware's source allows an app.
 
 - The save that moves a window first adds the days that leave it to their blocks, then writes the
   habit. Cut off in between, the habit still has those days, and the next save writes them again as
-  they are then, 0 included. So no day is lost, and none counts twice.
+  they are then, 0 included. So a cut-off loses no day, and none counts twice.
 - That is one more write for the first level of a day, three writes in all after a long pause. Other
   saves are one write and read nothing. A block in which nothing was done has no record.
 - A window moves only from a record that is stored: while a habit's last change isn't saved, a level
   for a later day first tries that again, and otherwise changes nothing and says "Not saved".
-- A block with another version or size, or one that can't be read, is not written over; a block that
-  isn't found is looked for again first (see "Not found" below). Known: a habit whose leaving days
-  belong in an unreadable block can't be saved for a later day any more, however long it takes, until
-  the block can be read again or the habit is removed. "Not saved" shows, new levels are gone at the
-  next start, and its stored days stay. Other habits are still saved.
+- **A block that can't be read, twice in a row, lets days go:** one with another version or size, or
+  whose read fails while a lookup finds it. The days that leave the window and belong in it are
+  lost, and the habit is saved, with its streaks right and its other blocks written. The block
+  itself is never written over. A new level is worth more than one of a year ago: otherwise that
+  habit could never be saved for a later day again. Known: when such a block can be read again later,
+  the month view shows the days that were let go as not done, while the streaks still count them.
+- When a write to the archive fails, or it isn't known whether a block is there, no day is let go:
+  the save is refused ("Not saved") and tried again later. That goes for a block that isn't found
+  (see "Not found" below) and for a read that fails while a lookup finds no block either. Such a read
+  says nothing about the block: the firmware gives an error, too, when it can't open the app's
+  storage at all.
 - Within the window the habit's record counts, never the archive; before the habit's first day nothing
   does.
   So a block that was left behind, by an older build that didn't know the archive or by a removal
@@ -575,8 +585,8 @@ clamped, and a start day after the anchor reads as the anchor.
 - Until a first write to a slot where the start found no record goes well, the app looks again. If one turns
   up, it stays, the save counts as failed, and the next start finds the habit.
 - An archive block counts as not there only when two looks don't find it and a look in between does
-  find the habit's own record. Otherwise the save fails and is tried again, and the month view says
-  "Days can't be read". A habit without a record, new or just removed, has no days that left its
+  find the habit's own record. When a block isn't found in any other way, the save fails and is tried
+  again, and the month view says "Days can't be read". A habit without a record, new or just removed, has no days that left its
   window, so no block is looked up for it. Known: when only the block's own two looks fail and the
   one for the habit doesn't, a new block replaces up to 367 archived days.
 - When meta isn't found, the app also reads it. Unless that says "does not exist" too, the storage
