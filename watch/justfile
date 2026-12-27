@@ -14,8 +14,9 @@ emulator: build
 phone ip: build
     pebble install --phone {{ip}}
 
-# Run the watch tests: Node (test/*.test.*), then the C modules on this machine
+# Run the watch tests, after fetching the npm packages if they are missing: Node (test/*.test.*), then the C modules on this machine
 test:
+    [ -d node_modules ] || npm ci --ignore-scripts
     node --test
     tools/host-tests
 

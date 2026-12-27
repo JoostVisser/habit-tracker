@@ -138,6 +138,43 @@ int main(void) {
   CHECK_INT(r.touched, 0);
   CHECK(memcmp(&store, &seed, sizeof(store)) == 0);
 
+  // Slots 9 and 10 hold a habit like the others; a message without them, from an earlier settings
+  // page, leaves them and the header as they are.
+  store = seed;
+  m = message();
+  m.slots[8].name = "Floss";
+  m.slots[9].name = "Draw";
+  m.has_header = true;
+  m.header = HEADER_DATE;
+  r = settings_apply(&store, &m, TODAY);
+  CHECK_INT(r.added, 2);
+  CHECK_INT(r.touched, 0x300);
+  CHECK(r.header_changed);
+  CHECK_INT(store.header, HEADER_DATE);
+  CHECK_INT(store.habits[8].color, color_index("purple"));
+  CHECK_INT(store.habits[9].color, color_index("teal"));
+  const Store ten = store;
+  m = message();
+  for (int i = 0; i < 8; i++) m.slots[i] = (SlotSettings){.name = i == 0 ? "Read more" : ""};
+  r = settings_apply(&store, &m, TODAY);
+  CHECK_INT(r.touched, 0x3f); // slots 7 and 8 were empty
+  CHECK(!r.header_changed);
+  CHECK(same_habit(&store, &ten, 8) && same_habit(&store, &ten, 9));
+  CHECK_INT(store.header, HEADER_DATE);
+
+  // A header that isn't one leaves the stored one; the same one again is no change.
+  const int32_t headers[] = {7, -1, HEADER_VALUES, 256, HEADER_DATE};
+  for (int i = 0; i < 5; i++) {
+    m = message();
+    m.has_header = true;
+    m.header = headers[i];
+    CHECK(!settings_apply(&store, &m, TODAY).header_changed);
+    CHECK_INT(store.header, HEADER_DATE);
+  }
+  m.header = HEADER_DOTS;
+  CHECK(settings_apply(&store, &m, TODAY).header_changed);
+  CHECK_INT(store.header, HEADER_DOTS);
+
   // Names are cut to 48 bytes without splitting a character: 47 bytes, then a two-byte é.
   store = seed;
   m = message();

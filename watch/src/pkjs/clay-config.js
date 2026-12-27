@@ -1,4 +1,4 @@
-// The Clay settings page: one section per slot, "Add habit", then Save. Defaults are the seed
+// The Clay settings page: one section per slot, "Add habit", the header's choice, then Save. Defaults are the seed
 // habits; after the first save Clay shows the last saved values instead. habits-page.js hides
 // the empty slots and handles the buttons, which it finds by their ids.
 
@@ -40,6 +40,21 @@ function buildConfig(seed, palette, nameMax) {
   });
   config.push({ type: 'button', id: 'AddHabit', defaultValue: 'Add habit' });
   config.push({ type: 'text', id: 'AddNote', defaultValue: '' });
+  config.push({
+    type: 'section',
+    items: [
+      {
+        type: 'radiogroup',
+        messageKey: 'Header',
+        label: 'Header',
+        defaultValue: '0',
+        options: [
+          { label: 'Dots, one per habit', value: '0' },
+          { label: 'Date', value: '1' }
+        ]
+      }
+    ]
+  });
   config.push({ type: 'submit', defaultValue: 'Save' });
   return config;
 }

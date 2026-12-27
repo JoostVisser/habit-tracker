@@ -12,7 +12,7 @@ function habitsPage() {
   var REMOVE_ASK_NEW = 'Remove this new habit?';
   var NOTES = {
     add: '',
-    full: 'Eight habits is the most.',
+    full: 'Ten habits is the most.',
     saveFirst: 'To add another habit, save first: the place of a removed habit is free once ' +
       'the watch has the change.'
   };
@@ -20,6 +20,9 @@ function habitsPage() {
   clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function () {
     var userData = clayConfig.meta.userData;
     var sections = findSections(userData.usedSlots.length);
+    sections.forEach(function (section) {
+      section.name.set(unescapeName(section.name.get()));
+    });
     var slots = userData.createHabitSlots(typedNames(), userData.usedSlots);
     var addButton = clayConfig.getItemById('AddHabit');
     var addNote = clayConfig.getItemById('AddNote');
@@ -89,6 +92,11 @@ function habitsPage() {
       }
     }
   });
+
+  // The other half of settings.js, escapeName.
+  function unescapeName(name) {
+    return name.charAt(0) === '\u0001' ? decodeURIComponent(name.slice(1)) : name;
+  }
 
   function findSections(count) {
     var sections = [];

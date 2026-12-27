@@ -12,7 +12,7 @@ typedef struct {
   uint8_t week[7]; // oldest first, ending today
 } SeedHabit;
 
-// The design's sample data. The last two slots start empty.
+// The design's sample data. The last four slots start empty.
 static const SeedHabit SEED[SLOTS] = {
     {"Read", "purple", 2, {2, 1, 2, 2, 0, 2, 1}},
     {"Meditate", "teal", 2, {2, 2, 0, 1, 2, 2, 0}},
@@ -22,6 +22,8 @@ static const SeedHabit SEED[SLOTS] = {
     {"Water", "yellow", 1, {1, 1, 1, 0, 1, 1, 1}},
     {"", "red", 1, {0}},
     {"", "green", 1, {0}},
+    {"", "purple", 1, {0}},
+    {"", "teal", 1, {0}},
 };
 
 static bool before_window(const Habit *habit, int32_t day);

@@ -6,12 +6,13 @@
 #define LIST_BOTTOM 240
 #define HEADER_HEIGHT 32
 
-#define HEADER_DOT_GAP 8
-#define HEADER_DOT_GAP_FULL 4 // with every slot in use
+#define TITLE_COUNT_MAX 3 // more habits leave no room for the title
 #define HEADER_LINE_GAP 3 // from the dots to the line below them
 // From the header's top, both centred above the first row.
 #define DATE_BASELINE 26
 #define DOTS_Y 14
+#define SMALL_DOTS_Y 17
+#define TITLE_TO_DOTS 11 // from its baseline
 
 // An empty list's title, date and hint, centred together.
 #define EMPTY_TITLE_BASELINE 138
@@ -36,6 +37,12 @@
 #define DOT_PAST 10
 #define DOT_TODAY 14
 
+typedef struct {
+  int size;
+  int gap;
+  int y; // from the header's top
+} HeaderDots;
+
 static int16_t row_height(const Layout *from, const Layout *to, int row, int32_t progress);
 static void push_hidden_rows(Layout *layout);
 static bool row_fits(const Layout *layout, int top, int height);
@@ -44,6 +51,7 @@ static void marker_frame(Marker *marker, int k, int center_y, int dots_right, in
                          bool filled);
 static int dot_center_x2(int k, int dots_right);
 static int dot_size(int k);
+static HeaderDots header_dots(int count);
 static void place_header_dots(Frame *frame, int top);
 static bool letter_fits(int center_x, int baseline);
 static int half_at(int y, int margin);
@@ -55,6 +63,7 @@ Layout layout_at_rest(int count, int selected, Header header) {
   Layout layout = {
       .count = count, .selected = selected, .hidden_above = NO_ROW, .hidden_below = NO_ROW};
   if (count == 0) {
+    layout.title_baseline = EMPTY_TITLE_BASELINE;
     layout.date_baseline = EMPTY_DATE_BASELINE;
     return layout;
   }
@@ -76,10 +85,11 @@ Layout layout_at_rest(int count, int selected, Header header) {
   }
   layout.first_top = (int16_t)(offset + HEADER_HEIGHT + ROW_GAP);
 
-  // The dots stay. The date scrolls away once it would touch the edge.
+  // The title and the dots stay. The date scrolls away once it would touch the edge.
   int date_top = offset >= -2 ? offset : min(offset, CENTER - EDGE_RADIUS - HEADER_HEIGHT);
   layout.date_baseline = (int16_t)(date_top + DATE_BASELINE);
-  layout.dots_y = (int16_t)(opening_offset + DOTS_Y);
+  layout.dots_y = (int16_t)(opening_offset + header_dots(count).y);
+  layout.title_baseline = (int16_t)(layout.dots_y - TITLE_TO_DOTS);
   push_hidden_rows(&layout);
   return layout;
 }
@@ -123,10 +133,10 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
   frame->count = to->count;
   frame->hidden_above = nearest->hidden_above;
   frame->hidden_below = nearest->hidden_below;
-  frame->title = to->count == 0;
-  frame->title_baseline = EMPTY_TITLE_BASELINE;
+  frame->title = to->count == 0 || (header == HEADER_DOTS && to->count <= TITLE_COUNT_MAX);
+  frame->title_baseline = to->title_baseline;
   frame->hint_y = EMPTY_HINT_Y;
-  frame->date = frame->title || header == HEADER_DATE;
+  frame->date = to->count == 0 || header == HEADER_DATE;
   frame->date_baseline = (int16_t)lerp(from->date_baseline, to->date_baseline, progress);
   frame->date_scrolling = frame->date_baseline < LIST_TOP + DATE_BASELINE;
   if (!frame->date) {
@@ -137,7 +147,8 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
         .shown = true,
         .row = (int8_t)nearest->selected,
         .left = (int16_t)lerp(dots[from->selected].left, dots[to->selected].left, progress),
-        .top = (int16_t)(dots[0].top + HEADER_DOT + HEADER_LINE_GAP)};
+        .top = (int16_t)(dots[0].top + dots[0].size + HEADER_LINE_GAP),
+        .width = dots[0].size};
   }
   frame->rows_from = to->rows_from;
 
@@ -216,15 +227,23 @@ static int dot_size(int k) {
   return k == TODAY ? DOT_TODAY : DOT_PAST;
 }
 
-// All one size, and closer together only when eight would not fit the circle.
+// All one size: closer together, then also smaller, only when more would not fit the circle. Small
+// ones are lower, where the circle is wide enough for ten.
+static HeaderDots header_dots(int count) {
+  if (count <= 7) return (HeaderDots){.size = 12, .gap = 8, .y = DOTS_Y};
+  if (count == 8) return (HeaderDots){.size = 12, .gap = 4, .y = DOTS_Y};
+  return (HeaderDots){.size = 10, .gap = 4, .y = SMALL_DOTS_Y};
+}
+
 static void place_header_dots(Frame *frame, int top) {
-  int pitch = HEADER_DOT + (frame->count < SLOTS ? HEADER_DOT_GAP : HEADER_DOT_GAP_FULL);
-  int left = CENTER - ((frame->count - 1) * pitch + HEADER_DOT) / 2;
+  HeaderDots dots = header_dots(frame->count);
+  int pitch = dots.size + dots.gap;
+  int left = CENTER - ((frame->count - 1) * pitch + dots.size) / 2;
   for (int i = 0; i < frame->count; i++) {
     frame->header_dots[i] = (Marker){.shown = true,
                                      .left = (int16_t)(left + i * pitch),
                                      .top = (int16_t)top,
-                                     .size = HEADER_DOT};
+                                     .size = (int16_t)dots.size};
   }
 }
 

@@ -16,7 +16,6 @@
 #define ROW_HEIGHT 28
 #define SELECTED_HEIGHT 66
 #define ROW_GAP 4
-#define HEADER_DOT 12
 #define HEADER_LINE_HEIGHT 2
 #define BAR_WIDTH 18
 #define BAR_HEIGHT 3
@@ -33,6 +32,7 @@
 typedef struct {
   int count;
   int selected;
+  int16_t title_baseline;
   int16_t date_baseline;
   int16_t dots_y;       // the header's dots
   int16_t rows_from;    // see Frame
@@ -56,6 +56,7 @@ typedef struct {
   int8_t row; // the row whose colour it takes
   int16_t left;
   int16_t top;
+  int16_t width; // a dot's
 } HeaderLine;
 
 typedef struct {
@@ -76,7 +77,7 @@ typedef struct {
 
 typedef struct {
   int count;
-  bool title; // above an empty list, with the date
+  bool title; // above a few habits' dots, and above an empty list, with the date
   bool date;
   bool date_scrolling; // it is on its way out, behind the edge
   Marker header_dots[SLOTS]; // by habit
