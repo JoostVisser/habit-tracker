@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Runs a command on a gabbro emulator of this checkout's own, without a window:
+#   tools/emu-own <command…>     from watch/, e.g. tools/emu-own just emulator
+#   tools/emu-own --stop         stops that emulator and removes its data
+# The emulator stays up between calls, so a session can be several calls. Every pebble command
+# of the session goes through here: without it a command talks to the shared emulator.
+# The Pebble tool keeps its data (flash image) under $XDG_DATA_HOME and its emulator registry
+# under $TMPDIR, so a folder with both gives an emulator, with its own ports, beside any other.
+# The folder is outside the checkout, one per checkout path; the SDK in it is a link to the real
+# one, and nothing else but the tool's settings is copied (no sign-in data). Linux only.
+set -euo pipefail
+
+main() {
+  if [ $# -eq 0 ]; then
+    echo "usage: tools/emu-own <command…> | --stop" >&2
+    exit 2
+  fi
+
+  watch_dir=$(dirname "$(dirname "$(realpath "$0")")")
+  dir=${XDG_RUNTIME_DIR:-/tmp}/habitz-emu-$(printf %s "$watch_dir" | sha1sum | cut -c1-12)
+  # Kept across nested calls, where XDG_DATA_HOME already points into the folder.
+  real_data=${HABITZ_REAL_DATA_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}}
+
+  if [ "$1" = --stop ]; then
+    stop
+  else
+    run "$@"
+  fi
+}
+
+run() {
+  # With this folder the Pebble tool ignores XDG_DATA_HOME, and would use the shared emulator.
+  if [ -e "$HOME/.pebble-sdk" ]; then
+    echo "emu-own: ~/.pebble-sdk exists, so the Pebble tool can't be given its own data" >&2
+    exit 1
+  fi
+  make_folder
+  export HABITZ_OWN_EMU=1 HABITZ_REAL_DATA_HOME=$real_data
+  export XDG_DATA_HOME=$dir/data TMPDIR=$dir/tmp SDL_VIDEODRIVER=dummy
+  exec "$@"
+}
+
+make_folder() {
+  mkdir -m 700 "$dir" 2>/dev/null || true
+  check_folder
+  mkdir -p "$dir/data/pebble-sdk" "$dir/tmp"
+  # -n: a link that is already there is replaced, not followed into the real SDK.
+  ln -sfn "$real_data/pebble-sdk/SDKs" "$dir/data/pebble-sdk/SDKs"
+  local settings=pebble-sdk/settings.json
+  if [ -f "$real_data/$settings" ] && [ ! -f "$dir/data/$settings" ]; then
+    cp "$real_data/$settings" "$dir/data/$settings"
+  fi
+}
+
+# /tmp is everyone's: don't use or remove what someone else put at this path.
+check_folder() {
+  if [ -L "$dir" ] || [ ! -d "$dir" ] || [ ! -O "$dir" ]; then
+    echo "emu-own: $dir is not a folder of yours" >&2
+    exit 1
+  fi
+}
+
+stop() {
+  signal_emulator TERM
+  for _ in {1..50}; do
+    [ -n "$(emulator_pids)" ] || break
+    sleep 0.1
+  done
+  signal_emulator KILL
+
+  [ -e "$dir" ] || return 0
+  check_folder
+  rm -rf -- "$dir" # removes the SDKs link, not what it points to
+}
+
+signal_emulator() {
+  local pid
+  for pid in $(emulator_pids); do
+    kill -s "$1" "$pid" 2>/dev/null || true
+  done
+}
+
+# The processes of this folder's emulator: qemu and pypkjs that were started with its TMPDIR.
+# Read from /proc rather than the tool's registry, which misses an emulator whose start failed
+# halfway and can name a pid that another process has by now.
+emulator_pids() {
+  local proc args
+  for proc in /proc/[0-9]*; do
+    grep -qzxF "TMPDIR=$dir/tmp" "$proc/environ" 2>/dev/null || continue
+    mapfile -d '' -t args 2>/dev/null <"$proc/cmdline" || continue
+    [ ${#args[@]} -gt 0 ] || continue # it exited between the two reads
+    case "${args[0]##*/} ${args[1]:-} ${args[2]:-}" in
+    "qemu-pebble "* | *" -m pypkjs") echo "${proc#/proc/}" ;;
+    esac
+  done
+}
+
+main "$@"
