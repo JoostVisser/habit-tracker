@@ -4,21 +4,21 @@
 
 typedef enum { SLOT_SAME, SLOT_ADDED, SLOT_REMOVED, SLOT_CHANGED } SlotChange;
 
-static SlotChange apply_slot(Store *store, int slot, const SlotSettings *settings);
+static SlotChange apply_slot(Store *store, int slot, const SlotSettings *settings, int32_t today);
 static void clean_name(const char *in, char out[NAME_BYTES + 1]);
 static bool is_space(char c);
 static uint8_t clamp_max_level(int32_t level);
 
-SettingsResult settings_apply(Store *store, const SettingsMessage *message) {
+SettingsResult settings_apply(Store *store, const SettingsMessage *message, int32_t today) {
   SettingsResult result = {0};
   if (!message->has_format || message->format != SETTINGS_FORMAT) {
     result.ignored = true;
     return result;
   }
   for (int i = 0; i < SLOTS; i++) {
-    SlotChange change = apply_slot(store, i, &message->slots[i]);
+    SlotChange change = apply_slot(store, i, &message->slots[i], today);
     if (change == SLOT_SAME) continue;
-    result.touched |= (uint8_t)(1u << i);
+    result.touched |= (uint16_t)(1u << i);
     result.added += change == SLOT_ADDED;
     result.removed += change == SLOT_REMOVED;
     result.changed += change == SLOT_CHANGED;
@@ -26,21 +26,25 @@ SettingsResult settings_apply(Store *store, const SettingsMessage *message) {
   return result;
 }
 
-static SlotChange apply_slot(Store *store, int slot, const SlotSettings *settings) {
+static SlotChange apply_slot(Store *store, int slot, const SlotSettings *settings, int32_t today) {
   if (!settings->name) return SLOT_SAME;
   Habit *habit = &store->habits[slot];
-  uint8_t bit = (uint8_t)(1u << slot);
+  uint16_t bit = (uint16_t)(1u << slot);
+  bool unreadable = store->unreadable & bit;
   bool had = store_has(store, slot);
   char name[NAME_BYTES + 1];
   clean_name(settings->name, name);
 
   if (name[0] == '\0') {
     memset(habit, 0, sizeof(*habit));
-    store->mask &= (uint8_t)~bit;
-    return had ? SLOT_REMOVED : SLOT_SAME;
+    store->mask &= (uint16_t)~bit;
+    store->unreadable &= (uint16_t)~bit;
+    return had || unreadable ? SLOT_REMOVED : SLOT_SAME;
   }
+  // Its record stays as it is until the habit is removed.
+  if (unreadable) return SLOT_SAME;
   if (!had) {
-    store_default_habit(habit, slot);
+    store_default_habit(habit, slot, today);
     store->mask |= bit;
   }
   uint8_t color = settings->color ? color_index(settings->color) : habit->color;

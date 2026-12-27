@@ -80,6 +80,8 @@ key a 7-byte header and its value. Eight names of 48 bytes plus the terminating 
   - A changed name, colour or steps keeps that slot's history.
   - Name "" clears the slot and its history.
   - A name in an empty slot starts an empty history.
+  - A slot whose record can't be read (see [Storage](#storage)) takes no settings. Only name ""
+    does something: it deletes the record and frees the slot.
   - A slot without `Name[i]` is unchanged: its `Color[i]` and `MaxLevel[i]` are ignored.
     (The phone sends a slot whole or not at all.)
 - Names are trimmed and cut to 48 bytes at a UTF-8 boundary.
@@ -195,7 +197,7 @@ in screen pixels on the 260×260 round screen.
 | Names and streak | Gothic 18 Bold |
 | Date and day letters | Gothic 14 Bold, not dimmed |
 | Title | Silkscreen 32 |
-| Messages (an empty list's hint, "Not saved") | Gothic 18 Bold |
+| Messages (an empty list's hint, "Not saved", "1 habit can't be read") | Gothic 18 Bold |
 
 ### List
 
@@ -288,20 +290,61 @@ from the response instead.
 
 ### Storage
 
-For now this is still the spike's format; the app will replace it with its own, so that a crash at the
-04:00 rollover can't count a day twice (see the [report](spike-alloy-or-c.md#left-for-the-real-build)).
-Keeping a year of days, with a running count for longer streaks, stays.
-
-The records, in `persist_*` keys, little-endian; 648 B for six habits:
+The records, in `persist_*` keys, little-endian; 666 B for the six sample habits:
 
 | Key | Record | Bytes | Holds |
 |---|---|---|---|
-| 1 | meta | 8 | version, 0, anchor day (2 B), slot mask, 0 (3 B) |
-| 10 + i | habit i | 7 + name | colour, max level, `carry` (2 B), `longest_before` (2 B), name length, name (UTF-8, ≤ 48 B) |
-| 20 + i | days i | 92 | 368 levels of 2 bits; day d is in place d % 368 |
+| 3 | meta | 2 | version (3), header (0 dots, 1 date) |
+| 40 + i | habit i | 103 + name | version (3), colour, max level, anchor day (2 B), start day (2 B), `carry` (2 B), `longest_before` (2 B), days (92 B), name (UTF-8, 1–48 B) |
 
-- The bytes of meta that are 0 held the look in the spike's build; they are ignored when read.
-- The stored window is the 365 days up to the anchor day.
+Keys 40–49 are kept for ten habits. Keys 1, 2, 10–17, 20–27 and 30–39 are never used again: earlier
+builds kept their records there, which the app doesn't read, count as data or delete. The days are
+368 levels of 2 bits; day d is in place d % 368.
+
+**A habit is one record and one write**, and no record depends on another, so a crash can't leave
+half a change. The keys themselves say which slots hold a habit.
+
+**Each habit has its own window:** the 365 days up to its anchor, the last day a level was set (or
+the day it was added). Days after the anchor read 0.
+
+- Nothing is written when the day changes. Setting a level for a later day moves that habit's window
+  there, in the same write as the level.
 - A day that leaves the window is folded into `carry` (the run that ends just before the window)
   and `longest_before` (the longest run up to there), so streaks over a year stay exact.
-- After a failed write, the next save writes every record.
+- Opening the app while the clock is wrong changes nothing. Known and accepted: a level set while
+  the clock is far ahead moves that habit's window there. Days that fall out of it are gone (the
+  longest streak stays), and Select does nothing for that habit while today is before the window. The
+  same goes for a habit added while the clock is over a year ahead: Select ignores it once the clock
+  is right.
+
+**The start day is the day the habit was added.** Nothing uses it yet: a look back over old days
+needs it to tell "not done" from "didn't have this habit yet", and it can't be worked out later.
+Changing the habit on the settings page keeps it. Removed and added again, it starts on the new day, if
+the page was saved in between: emptied and filled in one save, the watch sees only a new name. The
+sample habits start six days before the first launch, with their first sample day.
+
+A level above 0 on an earlier day (the clock was set back) moves the start to that day. Known and
+accepted: it stays there, also once that level is 0 again, and a habit added while the clock is behind
+keeps a start that is too early.
+
+**What can't be read is never overwritten.** A habit's record with another version, an impossible
+size or a failed read is left out, and at the start a notice says "1 habit can't be read". The record
+stays until the habit is removed on the settings page. A meta that can't be read gives the dots; only
+choosing a header writes it again. An unknown colour is drawn grey, a max level outside 1–2 is
+clamped, and a start day after the anchor reads as the anchor.
+
+**"Not found" isn't proof that nothing is there:** a lookup that fails looks the same.
+
+- Until a first write to a slot where the start found no record goes well, the app looks again. If one turns
+  up, it stays, the save counts as failed, and the next start finds the habit.
+- When meta isn't found, the app also reads it. Unless that says "does not exist" too, the notice
+  says "Storage can't be read". That run saves nothing and shows no sample habits; the next start
+  tries again.
+
+**The first start** is one without meta. When no slot has a record it starts with the sample habits;
+otherwise the slots keep what they have. It writes the habits first and meta last, so a first launch
+cut off before its first write starts over, and one cut off later keeps only the sample habits it
+wrote. When meta got lost later, the habits stay and the header is the dots again.
+
+**A failed write** shows "Not saved". The change stays in memory, and the next save of anything
+tries it again.

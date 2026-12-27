@@ -22,11 +22,11 @@ static void build_habit(OverviewHabit *out, const Store *store, int slot, int32_
   out->max_level = habit->max_level;
   out->color = habit->color < PALETTE_COUNT ? PALETTE[habit->color] : "";
   for (int k = 0; k < WEEK_DAYS; k++) {
-    int level = habit_level(habit, store->anchor, today - (WEEK_DAYS - 1) + k);
+    int level = habit_level(habit, today - (WEEK_DAYS - 1) + k);
     out->levels[k] = (uint8_t)capped_level(level, habit->max_level);
   }
   out->level = out->levels[WEEK_DAYS - 1];
-  out->streak = habit_streaks(habit, store->anchor, today).current;
+  out->streak = habit_streaks(habit, today).current;
 }
 
 void format_streak(uint32_t streak, char out[STREAK_TEXT_SIZE]) {
