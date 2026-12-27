@@ -581,7 +581,7 @@ clamped, and a start day after the anchor reads as the anchor.
 "Storage can't be read", what to do, and that removing the app deletes the days. It stays until Back
 closes the app; the other buttons and 04:00 do nothing. That run saves nothing and takes no settings:
 AppMessage stays closed, so the phone keeps a save (see [The phone's retry](#the-phones-retry)). The
-next start tries again. The message tells the user to export the data, which the app can't do yet.
+next start tries again.
 
 **The first start** is one without meta. When no slot has a record it starts with the sample habits;
 otherwise the slots keep what they have. It writes the habits first and meta last, so a first launch
