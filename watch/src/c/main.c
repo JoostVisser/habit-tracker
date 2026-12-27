@@ -394,11 +394,12 @@ static bool finishes_day(void) {
 // while the clock was far ahead.
 static void show_too_early(const Habit *habit) {
   show_notice(s_today < habit_first_day(habit) ? "Wrong date? Not saved" : "Too old to change");
+  play_buzz(BUZZ_NOT_SAVED);
 }
 
-// Tells the new level, or that it isn't saved, without looking. The firmware ignores a buzz during
-// another one, so the app's own running one stops first, also when the new level has none. During a
-// notification's or an alarm's buzz, this one is lost.
+// Tells the new level, or that nothing was changed or saved, without looking. The firmware ignores a
+// buzz during another one, so the app's own running one stops first, also when the new level has
+// none. During a notification's or an alarm's buzz, this one is lost.
 static void play_buzz(Buzz buzz) {
   static const uint32_t HALF[] = {BUZZ_HALF_MS};
   static const uint32_t FULL[] = {BUZZ_FULL_MS};
