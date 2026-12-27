@@ -594,10 +594,10 @@ clamped, and a start day after the anchor reads as the anchor.
   can't be read, and a fixed screen takes the place of the list.
 
 **When the storage can't be read,** the app shows only a message, also when some habits could be read:
-"Storage can't be read", what to do, and that removing the app deletes the days. It stays until Back
-closes the app; the other buttons and 04:00 do nothing. That run saves nothing and takes no settings:
-AppMessage stays closed, so the phone keeps a save (see [The phone's retry](#the-phones-retry)). The
-next start tries again.
+"Storage can't be read" and three things to try, with reinstalling the app last, as that deletes the
+data. It stays until Back closes the app; the other buttons and 04:00 do nothing. That run saves
+nothing and takes no settings: AppMessage stays closed, so the phone keeps a save (see
+[The phone's retry](#the-phones-retry)). The next start tries again.
 
 **The first start** is one without meta. When no slot has a record it starts with the sample habits;
 otherwise the slots keep what they have. It writes the habits first and meta last, so a first launch
