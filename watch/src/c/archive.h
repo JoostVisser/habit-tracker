@@ -10,8 +10,9 @@
 
 typedef enum {
   ARCHIVE_FOUND,
-  ARCHIVE_NONE,   // no day of the block was done
-  ARCHIVE_FAILED, // what the block holds isn't known
+  ARCHIVE_NONE,       // no day of the block was done
+  ARCHIVE_UNREADABLE, // the block is there, but what it holds can't be read
+  ARCHIVE_UNKNOWN,    // whether the block is there isn't known
 } ArchiveRead;
 // Fills `days`, a ring like Habit's, with a block's levels: all 0 unless found.
 typedef ArchiveRead ArchiveReader(int slot, int32_t block, uint8_t days[DAYS_BYTES]);

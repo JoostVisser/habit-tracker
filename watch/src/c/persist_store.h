@@ -1,6 +1,7 @@
 // The store in the watch's persistent storage: keys 3 = meta, 40 + i = habit i (40-49, for
 // ten habits), 20000 + 1000 * i + b = its archive's block b (days 368 * b to 368 * b + 367). Each
-// habit is one record and one write; before that write, days that leave its window go to the archive.
+// habit is one record and one write; before that write, days that leave its window go to the archive,
+// except those of a block that can't be read.
 // Keys 1, 2, 10-17, 20-27, 30-39 and 1000-9200 are never used: they can still hold an earlier
 // build's records. Nor is key 60: only a demo build (demo/) uses it.
 // A failed write logs `HZ1 error store`; the next save of anything tries it again.
@@ -29,7 +30,7 @@ bool persist_save_meta(const Store *store);
 // not move: levels that would leave it aren't stored yet, and the archive takes only stored ones.
 bool persist_settle(const Store *store, int slot);
 // Reads storage every time. ARCHIVE_NONE only when two looks find no block and the habit's record is
-// found: without that record it is ARCHIVE_FAILED.
+// found: without that record it is ARCHIVE_UNKNOWN. ARCHIVE_UNREADABLE only when the block is found.
 ArchiveRead persist_read_archive(int slot, int32_t block, uint8_t days[DAYS_BYTES]);
 // What meta and the habits take; the archive doesn't count.
 int persist_bytes(const Store *store);
