@@ -348,10 +348,9 @@ opens it.
   to change". When today itself is before it (see the wrong clock under [Storage](#storage)), Select
   says "Wrong date? Not saved", here and in the list.
 - At 04:00 the month and the edited day stay on screen; on the 1st the month becomes an earlier one.
-  A clock set back takes a later month or day along to today. After a day
-  that was itself before the habit's first one, a new day takes along what could no longer be edited:
-  an edited day before the first one, or a month that ends before it. When the habit is removed on the
-  phone, the list comes back.
+  Two things do go along to the new today: a later month or day, after a clock set back, and an edited
+  day before the habit's first one or a month that ends before it, left from a today before that day.
+  When the habit is removed on the phone, the list comes back.
 
 Known limits:
 
