@@ -359,6 +359,7 @@ static void step_level(int32_t day, Stopwatch pressed) {
   Habit *habit = &s_store.habits[slot];
   if (day > habit->anchor && !persist_settle(&s_store, slot)) {
     check_saved(false);
+    play_buzz(BUZZ_NOT_SAVED);
     return;
   }
   if (!habit_cycle_level(habit, day)) {
