@@ -380,7 +380,7 @@ its frames only read it.
 - Opening a month is one tween of 320 ms, over the list at rest. The row's colour grows to the whole
   screen, the name moves to the top and the seven days move to their places in the month. A day of
   the month before has no place there: it stays where it was and goes halfway. Days before the habit's
-  first one are specks from the start; only a today before the first day shrinks to one. From 60 % on the
+  first one are specks from the start; a today before the first day shrinks to one. From 60 % on the
   month's other days grow in, each once the colour is under it; those that end as specks have their
   size at once. Each line of text shows once it is clear of the name and lies inside the colour.
 - Closing is the same tween backwards, always from today's month: an earlier one doesn't have the
