@@ -5,8 +5,8 @@
 # (or the Selects start the celebration). Groups 1.5 s apart:
 # Down ×5, Select ×6 and Up ×5 at 600 ms (each tween runs out), then Down ×5 and Up ×5 at
 # 150 ms (each press cuts the running tween short). 26 tweens, 8 of them cut.
-# The build has the frame timer in (HABITZ_TIMING); afterwards build/ holds the normal app again,
-# but the emulator keeps the timing build.
+# The build has the frame timer in (HABITZ_TIMING); afterwards build/ holds the normal app again
+# whatever build settings the caller has set, but the emulator keeps the timing build.
 # The sequence and the log lines: docs/architecture.md, "Measuring frames".
 set -euo pipefail
 self=$(realpath "$0")
@@ -14,21 +14,32 @@ cd "$(dirname "$self")/.."
 out=${1:?usage: tools/emu-s1 <outdir>}
 log="$out/logs/emulator-s1.log"
 
+# The normal app: without anything the wscript reads from the environment.
+normal_build=(env -u HABITZ_DEMO_DAYS -u HABITZ_TIMING -u TWEEN_MS pebble build)
+
 # Build outside the lock, then re-run this script under it for the emulator session.
 if [ -z "${HABITZ_EMU_LOCKED:-}" ]; then
   mkdir -p "$out/logs"
-  trap 'pebble build' EXIT # also when the session fails or is interrupted
+  trap '"${normal_build[@]}"' EXIT # also when the session fails or is interrupted
   HABITZ_TIMING=1 pebble build
   HABITZ_EMU_LOCKED=1 tools/emu-lock "$self" "$@"
   trap - EXIT
-  pebble build
+  "${normal_build[@]}"
   exec node tools/hz-summary.mjs "$log"
 fi
 
 EMU=(--emulator gabbro)
 
-# Logs start before the install, so they catch the app's start lines; unbuffered, so killing
-# the logger loses nothing. SIGTERM, not SIGINT: bash starts background jobs with SIGINT ignored.
+# Boot the emulator, or find it running, before anything else: `pebble logs` boots one too, but
+# the tool registers it only once the firmware is up, and an install before that starts a second
+# one on the same flash image. A screenshot, thrown away, returns once the watch answers, fails if
+# it can't, and leaves the watch as it was (`pebble ping` shows a popup, which eats a press).
+pebble screenshot --no-open "${EMU[@]}" /dev/null >/dev/null
+
+# Logs start before the install, so they catch the app's start lines; the waits give the logger
+# time to connect and the app time to start.
+# Unbuffered, so killing the logger loses nothing. SIGTERM, not SIGINT: bash starts background
+# jobs with SIGINT ignored.
 PYTHONUNBUFFERED=1 pebble logs "${EMU[@]}" >"$log" 2>&1 &
 logs_pid=$!
 trap 'kill "$logs_pid" 2>/dev/null; wait "$logs_pid" 2>/dev/null || true' EXIT
