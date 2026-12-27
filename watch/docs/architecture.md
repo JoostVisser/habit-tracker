@@ -256,8 +256,8 @@ What the spike ([report](spike-alloy-or-c.md)) showed for each question asked be
 
 ## Screen design
 
-As settled on the real watch. Only the specks in the list, and a selected day before the habit's first
-one, have been on the emulator only. Sizes are in screen pixels on the 260×260 round screen.
+As settled on the real watch. Only the specks in the list, a selected day before the habit's first one and
+a month with only specks have been on the emulator only. Sizes are in screen pixels on the 260×260 round screen.
 
 ### Fonts
 
@@ -337,10 +337,11 @@ opens it.
   specks that don't count, and the line below says "Days can't be read".
 - An earlier year's months have the year: "December 2025".
 - The line below says "Streak 2, best 20" in today's month and "22 of 30 days" in an earlier one,
-  where half counts, as in a streak. Only days with a circle count. "Best" counts every day since the
-  habit's first one. A notice ("Not saved") takes the line's place for 3 s.
-- Up goes a month earlier, to the one with the habit's first day, and Down a month later, to
-  today's. A black triangle at that edge shows that there is one.
+  where half counts, as in a streak. Only days with a circle count; an earlier month with only specks
+  says "Not started yet". "Best" counts every day since the habit's first one. A notice ("Not saved") takes the line's place for 3 s.
+- Up goes a month earlier and Down a month later, to today's. Up stops at the month of the day a year
+  before today, also when the habit is newer: days before its first one can be filled in. When the first
+  day is older, Up stops at that day's month. A black triangle at that edge shows that there is one.
 - Select starts editing: a frame of 24 × 22 px surrounds one day, the month's name makes place for
   that day ("Today, 18 Dec", "Yesterday, 17 Dec", "Wed 16 Dec", in another year
   "Fri 19 Dec 2025") and the line below says "Edit days".
@@ -348,18 +349,20 @@ opens it.
 - Days before the habit's first one can be filled in. The earliest one becomes the first day, so the
   empty days after it are missed ones; clearing it makes them specks again. Left empty, a day is a speck
   again once another one is selected.
-- While editing, Up stops at the oldest day of the habit's window, though older circles can show before
-  it. The window is the year up to today for a habit in use, but up to its last level for one left
-  alone: with a last level 300 days ago it goes 22 months back.
+- While editing, Up stops at the same day, a year before today or the habit's first day when that is
+  older, but never goes past the oldest day of the habit's window, though older circles can show before
+  it. The window is the year up to the habit's last level, so for a habit left alone it holds days over
+  a year ago: those can be changed from its first day on, but not filled in before it. After a clock that
+  ran ahead the window starts less than a year ago, and Up stops there, with and without editing.
 - Older days are only to look at. In a month whose last day is before the window, Select says "Too old
   to change". When today itself is before it (see the wrong clock under [Storage](#storage)), Select
   says "Wrong date? Not saved", here and in the list.
 - At 04:00 the month and the edited day stay on screen, also a day before the first one; on the 1st the
   month becomes an earlier one. After a clock set back, a later month or day becomes today's; so
   does an edited day before the window, once a clock that was over a year behind is right again.
-- While nothing is edited, a month wholly before the habit's first day becomes that day's month, or
-  today's when that comes first. This happens after editing there, and after a clock that was behind is
-  corrected.
+- While nothing is edited, a month before the earliest one Up reaches becomes that one, or today's when
+  that comes first. This happens when a day passes, after a clock that was behind is corrected, and
+  after editing when a first day over a year ago was cleared.
 - When the habit is removed on the phone, the list comes back.
 
 Known limits:
@@ -417,10 +420,9 @@ its frames only read it.
 - Select in the month view starts editing. Then Up and Down move to the day before or after, also
   into another month and every 100 ms when held, and Select steps that day's level. These all act on
   the press.
-- Back undoes one thing: editing, then the month view, then the app. After editing in a month before the
-  habit's first day, the first day's month shows. Every level is saved at once, so there is nothing to
-  cancel. The app handles Back in the list too: once a window has handled it, the
-  firmware's own Back doesn't return.
+- Back undoes one thing: editing, then the month view, then the app. After editing, the month stays, also
+  one with only specks. Every level is saved at once, so there is nothing to cancel. The app handles
+  Back in the list too: once a window has handled it, the firmware's own Back doesn't return.
 - Select also buzzes, so the level can be felt: 60 ms for half, 180 ms for full. A change that isn't
   saved, clearing included, gives three 100 ms buzzes, 100 ms apart, instead, and so does a Select
   that is refused ("Too old to change", "Wrong date? Not saved"). A saved clear is silent, and in
