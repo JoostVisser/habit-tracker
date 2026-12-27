@@ -740,7 +740,7 @@ static bool rename_slot(Store *store, int slot, const char *name, int32_t today)
 // The level of any day of slot 0, from the habit or from its archive.
 static int level_on(const Store *store, int32_t day) {
   const Habit *habit = &store->habits[0];
-  if (day >= habit_first_day(habit)) return habit_level(habit, day);
+  if (day >= window_first_day(habit)) return habit_level(habit, day);
   uint8_t days[DAYS_BYTES];
   ArchiveRead read = persist_read_archive(0, day / BLOCK_DAYS, days);
   CHECK(read == ARCHIVE_FOUND || read == ARCHIVE_NONE);

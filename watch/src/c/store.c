@@ -73,12 +73,12 @@ int capped_level(int level, int max_level) {
   return level < max_level ? level : max_level;
 }
 
-int32_t habit_first_day(const Habit *habit) {
+int32_t window_first_day(const Habit *habit) {
   return habit->anchor - WINDOW_DAYS + 1;
 }
 
 int32_t habit_since(const Habit *habit) {
-  for (int32_t day = habit_first_day(habit); day < habit->start; day++) {
+  for (int32_t day = window_first_day(habit); day < habit->start; day++) {
     if (ring_level(habit->days, day) > 0) return day;
   }
   return habit->start;
@@ -96,7 +96,7 @@ bool habit_set_level(Habit *habit, int32_t day, int level) {
 }
 
 static bool before_window(const Habit *habit, int32_t day) {
-  return day < habit_first_day(habit);
+  return day < window_first_day(habit);
 }
 
 // A done day that leaves before the start becomes the start: the window can't tell it any more. The

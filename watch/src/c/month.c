@@ -26,7 +26,7 @@ MonthView month_view(int32_t today) {
 bool month_edit(MonthView *view, const Habit *habit, int32_t today) {
   int32_t last = next_month_start(view->first) - 1;
   int32_t day = last < today ? last : today;
-  if (day < habit_first_day(habit)) return false;
+  if (day < window_first_day(habit)) return false;
   view->edited = day;
   return true;
 }
@@ -44,7 +44,7 @@ bool month_move(MonthView *view, const Habit *habit, int32_t today, int step) {
 
 void month_limit(MonthView *view, const Habit *habit, int32_t today) {
   if (view->edited != NO_DAY) {
-    bool too_old = view->edited < habit_first_day(habit);
+    bool too_old = view->edited < window_first_day(habit);
     if (view->edited > today || too_old) view->edited = today;
     view->first = month_start(view->edited);
     return;
@@ -74,7 +74,7 @@ void month_build(Month *month, const Habit *habit, const MonthView *view, int32_
       level = DAY_AHEAD;
     } else if (day < since) {
       level = day == view->edited ? 0 : DAY_BEFORE; // it can be filled in
-    } else if (day < habit_first_day(habit)) {
+    } else if (day < window_first_day(habit)) {
       level = archived_level(&archive, day);
       if (level == DAY_BEFORE) unknown = true;
     } else {
@@ -110,7 +110,7 @@ static int archived_level(Archive *archive, int32_t day) {
 static bool can_move(const MonthView *view, const Habit *habit, int32_t today, int step) {
   if (view->edited != NO_DAY) {
     if (step > 0) return view->edited < today;
-    return view->edited > habit_first_day(habit);
+    return view->edited > window_first_day(habit);
   }
   return step < 0 ? view->first > habit_since(habit) : next_month_start(view->first) <= today;
 }

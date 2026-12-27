@@ -361,7 +361,7 @@ static void check_edited_streaks(void) {
 
   // The oldest stored day joins the window to the days before it, which only `carry` still counts.
   habit = habit_done_daily(400);
-  int32_t oldest = habit_first_day(&habit);
+  int32_t oldest = window_first_day(&habit);
   CHECK(habit_cycle_level(&habit, oldest));
   check_streaks(&habit, 364, 364);
   CHECK_INT(habit.carry, 35);

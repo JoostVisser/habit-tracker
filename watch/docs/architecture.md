@@ -569,7 +569,8 @@ yet". It is worked out each time, so clearing an earlier day needs nothing undon
 - The days that leave go to the archive from the first day on, and a removal deletes the blocks from
   there, so both include days that were filled in.
 - Known: when that write fails after the archive's, and the day is then cleared, the archive keeps a
-  level for a day before the first one, and removing the habit may leave its block. It never shows.
+  level for a day before the first one, and removing the habit may leave its block. It doesn't show,
+  with the same exception as any block that was left behind (see the archive, above).
 - Known: earlier builds moved the start at once, to any earlier day that was set. Such a start stays
   there, also once that day is cleared. A habit added while the clock is behind also keeps a start that
   is too early.

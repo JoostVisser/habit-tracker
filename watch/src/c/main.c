@@ -402,7 +402,7 @@ static bool finishes_day(void) {
 // For a day before the window. Today itself is one only when a level was set, or the habit added,
 // while the clock was far ahead.
 static void show_too_early(const Habit *habit) {
-  show_notice(s_today < habit_first_day(habit) ? "Wrong date? Not saved" : "Too old to change");
+  show_notice(s_today < window_first_day(habit) ? "Wrong date? Not saved" : "Too old to change");
   play_buzz(BUZZ_NOT_SAVED);
 }
 
