@@ -19,6 +19,7 @@ compiler and `unzip`; its first run fetches the npm packages. For a screenshot h
 tween, build with `TWEEN_MS=12000`; end with a plain `pebble build`. The project layout is in
 `README.md`.
 
-Wrap every pebble command that touches the emulator in `tools/emu-lock` (one session per lock, at
-most 10 minutes; never `--vnc`, `pebble kill` or `pebble wipe`): other spokes share the gabbro
-emulator.
+From `watch/`, run every command that touches the emulator through `tools/emu-own` (an emulator of
+your own, no window), one session at a time per checkout, and end with `tools/emu-own --stop` once
+no command still runs. Never the shared one, which the maintainer uses to look; never `--vnc`,
+`pebble kill` or `pebble wipe`.
