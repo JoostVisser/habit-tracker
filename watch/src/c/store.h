@@ -11,8 +11,9 @@
 // that ends just before the window) and `longest_before` (the longest run that ended there), so
 // streaks stay exact without the days. The days themselves go to the archive (archive.h).
 //
-// A habit's start is the day it was added. It tells "not done" from "didn't have this habit yet"
-// when looking back at a month, and can't be worked out later.
+// A habit's start is the day it was added, or an earlier done day that has left the window. Its first
+// day (`habit_since`) can be earlier still: a day before the start that was filled in. That tells
+// "not done" from "didn't have this habit yet" when looking back at a month.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
@@ -37,7 +38,8 @@ typedef struct {
   uint8_t color; // index in PALETTE, or COLOR_UNKNOWN
   uint8_t max_level;
   int32_t anchor; // the window's last day
-  int32_t start;  // the day it was added, never after the anchor
+  // The day it was added, or an earlier done day that has left the window; never after the anchor.
+  int32_t start;
   uint16_t carry;
   uint16_t longest_before;
   uint8_t days[DAYS_BYTES];
@@ -71,11 +73,14 @@ int capped_level(int level, int max_level);
 int ring_level(const uint8_t days[DAYS_BYTES], int32_t day);
 void ring_set_level(uint8_t days[DAYS_BYTES], int32_t day, int level);
 // The window's first day: the oldest one that is stored and can be changed.
-int32_t habit_first_day(const Habit *habit);
+int32_t window_first_day(const Habit *habit);
+// The habit's first day: the earliest done day in the window when that is before the start, or else
+// the start. Clearing that day moves it on again.
+int32_t habit_since(const Habit *habit);
 // The stored level, 0 outside the window.
 int habit_level(const Habit *habit, int32_t day);
-// A day after the anchor moves the window there; a level above 0 before the start moves the start
-// there. False, changing nothing, when the day is before the window.
+// A day after the anchor moves the window there. False, changing nothing, when the day is before
+// the window.
 bool habit_set_level(Habit *habit, int32_t day, int level);
 // Steps a day's level: 0, 1 ... max level, 0. False when the day is before the window.
 bool habit_cycle_level(Habit *habit, int32_t day);

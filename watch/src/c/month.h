@@ -26,7 +26,7 @@ typedef struct {
   bool earlier;                  // Up has somewhere to go
   bool later;                    // and so has Down
   char title[DAY_TEXT_SIZE]; // the month, or the edited day
-  char summary[SUMMARY_SIZE]; // the line below the days; "" for none
+  char summary[SUMMARY_SIZE]; // the line below the days
 } Month;
 
 // Today's month, with nothing edited.
@@ -35,11 +35,12 @@ MonthView month_view(int32_t today);
 // day is before the window, where nothing can be edited.
 bool month_edit(MonthView *view, const Habit *habit, int32_t today);
 // One month earlier (-1) or later (1); while editing one day, which can lead to another month.
-// False, changing nothing, when there is none: nothing is before the habit's first day, and no day
-// before the window can be edited.
+// False, changing nothing, when there is none. Both stop a year before today, or at the habit's
+// first day when that is older; the edited day never goes past the window's first day.
 bool month_move(MonthView *view, const Habit *habit, int32_t today, int step);
-// After a new day: an edited day after today or before the habit's first day becomes today, and a
-// month after today's or wholly before the first day becomes today's. The rest stays.
+// After a new day or the end of editing: an edited day after today or before the window becomes
+// today. While nothing is edited, a month after today's becomes today's, and one from before where
+// `month_move` stops becomes the earliest it reaches (today's at the latest). The rest stays.
 void month_limit(MonthView *view, const Habit *habit, int32_t today);
 // Days before the window come from the archive of `slot`: it is read once or twice for a month with
 // such days, and otherwise not at all.

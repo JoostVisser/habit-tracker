@@ -10,7 +10,7 @@ static void check_ring(void) {
   CHECK_INT(habit.days[197 >> 2], 2 << (2 * (197 & 3))); // slot 197
 
   CHECK(habit_set_level(&habit, DAY - 364, 1));
-  CHECK_INT(habit_first_day(&habit), DAY - 364);
+  CHECK_INT(window_first_day(&habit), DAY - 364);
   CHECK(!habit_set_level(&habit, DAY - 365, 1));
   CHECK_INT(habit_level(&habit, DAY - 365), 0);
   CHECK_INT(habit_level(&habit, DAY + 1), 0);
@@ -43,27 +43,89 @@ static void check_window_moves(void) {
   CHECK_INT(habit_level(&habit, DAY + 4), 1);
 }
 
-// The day the habit was added: only a level above 0 before it moves it.
-static void check_start(void) {
-  Habit habit;
-  store_default_habit(&habit, 0, DAY);
-  CHECK_INT(habit.start, DAY);
-  CHECK_INT(habit.anchor, DAY);
-  for (int32_t day = DAY + 1; day <= DAY + 400; day++) habit_set_level(&habit, day, 1);
-  CHECK_INT(habit.start, DAY);
-  CHECK_INT(habit.anchor, DAY + 400);
+#define ADDED 20814 // Sunday 2026-12-27
+#define DEC_20 20807
+#define DEC_23 20810
 
-  // The clock set back.
-  store_default_habit(&habit, 0, DAY);
-  CHECK(habit_set_level(&habit, DAY - 3, 0));
-  CHECK_INT(habit.start, DAY);
-  CHECK(habit_cycle_level(&habit, DAY - 3));
-  CHECK_INT(habit.start, DAY - 3);
-  CHECK_INT(habit.anchor, DAY);
-  CHECK(habit_set_level(&habit, DAY - 2, 2));
-  CHECK_INT(habit.start, DAY - 3);
-  CHECK(!habit_set_level(&habit, DAY - 365, 1)); // before the window: nothing changes
-  CHECK_INT(habit.start, DAY - 3);
+static Habit added_habit(void) {
+  Habit habit;
+  store_default_habit(&habit, 0, ADDED);
+  return habit;
+}
+
+// The day the habit was added stays; its first day is an earlier one that is done.
+static void check_start(void) {
+  Habit habit = added_habit();
+  CHECK_INT(habit.start, ADDED);
+  CHECK_INT(habit.anchor, ADDED);
+  CHECK_INT(habit_since(&habit), ADDED);
+  for (int32_t day = ADDED + 1; day <= ADDED + 400; day++) habit_set_level(&habit, day, 1);
+  CHECK_INT(habit.start, ADDED);
+  CHECK_INT(habit_since(&habit), ADDED);
+  CHECK_INT(habit.anchor, ADDED + 400);
+
+  habit = added_habit();
+  CHECK(habit_set_level(&habit, DEC_20, 0));
+  CHECK_INT(habit_since(&habit), ADDED);
+  CHECK(habit_cycle_level(&habit, DEC_20));
+  CHECK(habit_set_level(&habit, DEC_23, 2));
+  CHECK_INT(habit.start, ADDED);
+  CHECK_INT(habit.anchor, ADDED);
+  CHECK_INT(habit_since(&habit), DEC_20);
+  habit_set_level(&habit, DEC_20, 0);
+  CHECK_INT(habit_since(&habit), DEC_23);
+  habit_set_level(&habit, DEC_23, 0);
+  CHECK_INT(habit_since(&habit), ADDED);
+  CHECK(!habit_set_level(&habit, ADDED - 365, 1)); // before the window: nothing changes
+  CHECK_INT(habit_since(&habit), ADDED);
+  CHECK(habit_set_level(&habit, ADDED - 364, 1));
+  CHECK_INT(habit_since(&habit), ADDED - 364);
+  CHECK_INT(habit.start, ADDED);
+}
+
+// The first done day that leaves the window becomes the start: it can't be cleared any more.
+static void check_start_leaves_window(void) {
+  Habit habit = added_habit();
+  habit_set_level(&habit, ADDED - 364, 1);
+  habit_set_level(&habit, ADDED - 362, 1);
+  habit_set_level(&habit, ADDED + 1, 1);
+  CHECK_INT(habit.start, ADDED - 364);
+  CHECK_INT(habit_since(&habit), ADDED - 364);
+  habit_set_level(&habit, ADDED + 2, 1);
+  habit_set_level(&habit, ADDED + 3, 1);
+  CHECK_INT(habit.start, ADDED - 364);
+
+  // A day that isn't done leaves without a trace.
+  habit = added_habit();
+  habit_set_level(&habit, ADDED - 362, 1);
+  for (int32_t day = ADDED + 1; day <= ADDED + 3; day++) {
+    CHECK_INT(habit.start, ADDED);
+    CHECK_INT(habit_since(&habit), ADDED - 362);
+    habit_set_level(&habit, day, 1);
+  }
+  CHECK_INT(habit.start, ADDED - 362);
+  CHECK_INT(habit_since(&habit), ADDED - 362);
+}
+
+// Many days leave at once, the whole window too.
+static void check_start_after_jump(int32_t jump) {
+  Habit habit = added_habit();
+  habit_set_level(&habit, DEC_20, 1);
+  habit_set_level(&habit, DEC_23, 1);
+  habit_set_level(&habit, ADDED + jump, 1);
+  CHECK_INT(habit.start, DEC_20);
+  CHECK_INT(habit_since(&habit), DEC_20);
+}
+
+static void check_start_codec(void) {
+  Habit habit = added_habit();
+  habit_set_level(&habit, DEC_20, 1);
+  uint8_t bytes[HABIT_BYTES_MAX];
+  int size = encode_habit(&habit, bytes);
+  Habit back;
+  CHECK(decode_habit(&back, bytes, size));
+  CHECK_INT(back.start, ADDED);
+  CHECK_INT(habit_since(&back), DEC_20);
 }
 
 static void check_seed_start(void) {
@@ -188,6 +250,11 @@ int main(void) {
   check_ring();
   check_window_moves();
   check_start();
+  check_start_leaves_window();
+  check_start_after_jump(1000);
+  check_start_after_jump(365);
+  check_start_after_jump(366);
+  check_start_codec();
   check_seed_start();
   check_long_jump(365, 20); // every day of the old window folded in, the run carried on
   check_long_jump(366, 0);

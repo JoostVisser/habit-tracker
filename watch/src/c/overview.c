@@ -21,10 +21,11 @@ static void build_habit(OverviewHabit *out, const Store *store, int slot, int32_
   strcpy(out->name, habit->name);
   out->max_level = habit->max_level;
   out->color = habit->color < PALETTE_COUNT ? PALETTE[habit->color] : "";
+  int32_t since = habit_since(habit);
   for (int k = 0; k < WEEK_DAYS; k++) {
     int32_t day = today - (WEEK_DAYS - 1) + k;
-    // Today can be before the start (flown west, or a clock set back), and Select still sets it.
-    bool before = day < habit->start && day != today;
+    // Today can be before the first day (flown west, or a clock set back), and Select still sets it.
+    bool before = day < since && day != today;
     int level = before ? DAY_BEFORE : habit_level(habit, day);
     out->levels[k] = (int8_t)capped_level(level, habit->max_level);
   }

@@ -16,6 +16,7 @@ typedef struct {
 
 static int archived_level(Archive *archive, int32_t day);
 static bool can_move(const MonthView *view, const Habit *habit, int32_t today, int step);
+static int32_t earliest_day(const Habit *habit, int32_t today);
 static int8_t index_of(const Month *month, int32_t first, int32_t day);
 static void write_summary(Month *month, const Habit *habit, int32_t today);
 
@@ -26,7 +27,7 @@ MonthView month_view(int32_t today) {
 bool month_edit(MonthView *view, const Habit *habit, int32_t today) {
   int32_t last = next_month_start(view->first) - 1;
   int32_t day = last < today ? last : today;
-  if (day < habit_first_day(habit)) return false;
+  if (day < window_first_day(habit)) return false;
   view->edited = day;
   return true;
 }
@@ -44,10 +45,16 @@ bool month_move(MonthView *view, const Habit *habit, int32_t today, int step) {
 
 void month_limit(MonthView *view, const Habit *habit, int32_t today) {
   if (view->edited != NO_DAY) {
-    if (view->edited > today || view->edited < habit->start) view->edited = today;
+    bool too_old = view->edited < window_first_day(habit);
+    if (view->edited > today || too_old) view->edited = today;
     view->first = month_start(view->edited);
-  } else if (view->first > today || next_month_start(view->first) <= habit->start) {
+    return;
+  }
+  int32_t earliest = earliest_day(habit, today);
+  if (view->first > today) {
     view->first = month_start(today);
+  } else if (next_month_start(view->first) <= earliest) {
+    view->first = month_start(earliest < today ? earliest : today);
   }
 }
 
@@ -59,15 +66,16 @@ void month_build(Month *month, const Habit *habit, const MonthView *view, int32_
   month->today = index_of(month, view->first, today);
   month->edited = index_of(month, view->first, view->edited);
   Archive archive = {.read = read, .slot = slot, .block = -1};
+  int32_t since = habit_since(habit);
   bool unknown = false;
   for (int i = 0; i < month->count; i++) {
     int32_t day = view->first + i;
     int level;
     if (day > today) {
       level = DAY_AHEAD;
-    } else if (day < habit->start) {
-      level = DAY_BEFORE;
-    } else if (day < habit_first_day(habit)) {
+    } else if (day < since) {
+      level = day == view->edited ? 0 : DAY_BEFORE; // it can be filled in
+    } else if (day < window_first_day(habit)) {
       level = archived_level(&archive, day);
       if (level == DAY_BEFORE) unknown = true;
     } else {
@@ -98,14 +106,23 @@ static int archived_level(Archive *archive, int32_t day) {
   return known ? ring_level(archive->days, day) : DAY_BEFORE;
 }
 
-// The months go back to the start day, and so do the days, but not past the window. Today can be
-// before the start day (flown west, a clock set back): then there is nothing earlier.
 static bool can_move(const MonthView *view, const Habit *habit, int32_t today, int step) {
-  if (view->edited != NO_DAY) {
-    if (step > 0) return view->edited < today;
-    return view->edited > habit->start && view->edited > habit_first_day(habit);
-  }
-  return step < 0 ? view->first > habit->start : next_month_start(view->first) <= today;
+  bool editing = view->edited != NO_DAY;
+  if (step > 0) return (editing ? view->edited : next_month_start(view->first) - 1) < today;
+  int32_t earliest = earliest_day(habit, today);
+  if (!editing) return view->first > earliest;
+  return view->edited > earliest && view->edited > window_first_day(habit);
+}
+
+// How far back Up goes: a year before today, so that days before the habit's first one can be
+// filled in, or to that first day when it is older. The window can start later (a clock that ran
+// ahead).
+static int32_t earliest_day(const Habit *habit, int32_t today) {
+  int32_t since = habit_since(habit);
+  int32_t year_ago = today - (WINDOW_DAYS - 1);
+  int32_t oldest = window_first_day(habit);
+  int32_t fillable = year_ago > oldest ? year_ago : oldest;
+  return since < fillable ? since : fillable;
 }
 
 static int8_t index_of(const Month *month, int32_t first, int32_t day) {
@@ -124,6 +141,9 @@ static void write_summary(Month *month, const Habit *habit, int32_t today) {
     if (month->levels[i] > 0) done++;
     if (month->levels[i] >= 0) days++;
   }
-  if (days == 0) return;
+  if (days == 0) {
+    strcpy(month->summary, "Not started yet");
+    return;
+  }
   snprintf(month->summary, SUMMARY_SIZE, "%d of %d day%s", done, days, days == 1 ? "" : "s");
 }

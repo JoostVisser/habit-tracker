@@ -3,6 +3,8 @@
 #include "streaks.h"
 
 #define TODAY 20805 // Friday 2026-12-18
+#define ADDED 20814 // Sunday 2026-12-27
+#define DECEMBER 20788
 
 #define SLOT 3
 #define BLOCKS (LAST_BLOCK + 1)
@@ -40,6 +42,10 @@ static Habit read_habit(void) {
   static Store store;
   store_seed(&store, TODAY);
   return store.habits[0];
+}
+
+static Habit added_habit(void) {
+  return (Habit){.max_level = 2, .anchor = ADDED, .start = ADDED};
 }
 
 static Habit habit_done_daily(int days) {
@@ -87,8 +93,7 @@ static void check_this_month(void) {
   CHECK_INT(m.levels[18], DAY_AHEAD);
   CHECK_INT(m.levels[30], DAY_AHEAD);
   CHECK_INT(m.today, 17);
-  CHECK(!m.earlier && !m.later);
-  CHECK(!month_move(&view, &habit, TODAY, -1));
+  CHECK(m.earlier && !m.later);
   CHECK(!month_move(&view, &habit, TODAY, 1));
   CHECK_INT(view.first, day_number(2026, 12, 1));
 }
@@ -125,16 +130,55 @@ static void check_oldest_month(void) {
   CHECK(m.earlier && m.later);
 }
 
-// Up stops at the month that holds the start day, also when that is its first or its last day.
+// A first day over a year ago: Up stops at its month, also when that is its first or its last day.
 static void check_start_month(void) {
-  Habit habit = {.max_level = 1, .anchor = TODAY, .start = day_number(2026, 11, 30)};
-  MonthView view = month_view(TODAY);
+  Habit habit = {.max_level = 1, .anchor = TODAY, .start = day_number(2025, 11, 30)};
+  int32_t december = day_number(2025, 12, 1);
+  MonthView view = {.first = december, .edited = NO_DAY};
   CHECK(built(&habit, &view, TODAY).earlier);
   CHECK(month_move(&view, &habit, TODAY, -1));
   CHECK(!month_move(&view, &habit, TODAY, -1));
-  habit.start = day_number(2026, 12, 1);
-  view = month_view(TODAY);
+  habit.start = december;
+  view.first = december;
   CHECK(!month_move(&view, &habit, TODAY, -1));
+}
+
+static int moves_up(MonthView *view, const Habit *habit, int32_t today) {
+  int moves = 0;
+  while (moves < 1000 && month_move(view, habit, today, -1)) moves++;
+  CHECK(!built(habit, view, today).earlier);
+  return moves;
+}
+
+// The months of the last year can all be reached, also those before the first day.
+static void check_months_before_start(void) {
+  Habit habit = added_habit();
+  MonthView view = month_view(ADDED);
+  for (int i = 0; i < 12; i++) {
+    CHECK(built(&habit, &view, ADDED).earlier);
+    CHECK(month_move(&view, &habit, ADDED, -1));
+    Month m = built(&habit, &view, ADDED);
+    CHECK_STR(m.summary, "Not started yet");
+    CHECK_INT(m.levels[m.count - 1], DAY_BEFORE);
+  }
+  Month m = built(&habit, &view, ADDED);
+  CHECK_STR(m.title, "December 2025");
+  CHECK(!m.earlier && m.later);
+  CHECK(!month_move(&view, &habit, ADDED, -1));
+
+  // Added early in a month: the days before are one press away.
+  int32_t today = day_number(2027, 1, 2);
+  habit = (Habit){.max_level = 1, .anchor = today, .start = today};
+  view = month_view(today);
+  CHECK(month_move(&view, &habit, today, -1));
+  m = built(&habit, &view, today);
+  CHECK_STR(m.title, "December 2026");
+  CHECK(m.earlier);
+  CHECK(month_edit(&view, &habit, today));
+  CHECK_INT(view.edited, day_number(2026, 12, 31));
+  CHECK_STR(built(&habit, &view, today).summary, "Edit days");
+  CHECK(month_move(&view, &habit, today, -1));
+  CHECK_INT(view.edited, day_number(2026, 12, 30));
 }
 
 static void check_counts(void) {
@@ -166,7 +210,7 @@ static void check_day_changes(void) {
   CHECK_STR(m.title, "December 2026");
   CHECK_STR(m.summary, "18 of 31 days");
   CHECK_INT(m.today, NO_DAY);
-  CHECK(!m.earlier && m.later);
+  CHECK(m.earlier && m.later);
 
   // The clock set back.
   view = month_view(new_year);
@@ -361,7 +405,7 @@ static void check_edited_streaks(void) {
 
   // The oldest stored day joins the window to the days before it, which only `carry` still counts.
   habit = habit_done_daily(400);
-  int32_t oldest = habit_first_day(&habit);
+  int32_t oldest = window_first_day(&habit);
   CHECK(habit_cycle_level(&habit, oldest));
   check_streaks(&habit, 364, 364);
   CHECK_INT(habit.carry, 35);
@@ -369,25 +413,6 @@ static void check_edited_streaks(void) {
   check_streaks(&habit, 400, 400);
   CHECK(!habit_cycle_level(&habit, oldest - 1));
   check_streaks(&habit, 400, 400);
-}
-
-// Storage takes a level on any day in the window, and moves the start: today can be before it.
-static void check_level_before_start(void) {
-  Habit habit = read_habit();
-  MonthView view = month_view(TODAY);
-  int32_t day = TODAY - 8; // 10 December, two days before the start
-  CHECK(habit_cycle_level(&habit, day));
-  CHECK_INT(habit.start, day);
-  Month m = built(&habit, &view, TODAY);
-  CHECK_INT(m.levels[8], DAY_BEFORE);
-  CHECK_INT(m.levels[9], 1);
-  CHECK_INT(m.levels[10], 0);
-
-  habit_cycle_level(&habit, day);
-  CHECK(habit_cycle_level(&habit, day));
-  CHECK_INT(habit_level(&habit, day), 0);
-  CHECK_INT(habit.start, day);
-  CHECK_INT(built(&habit, &view, TODAY).levels[9], 0);
 }
 
 // The window moves to the edited day, not to today.
@@ -402,107 +427,246 @@ static void check_editing_after_anchor(void) {
   CHECK_INT(m.levels[17], 0);
 }
 
-// Up stops at the start day, also when it is held: the days before it can't be selected.
-static void check_editing_stops_at_start(void) {
-  Habit habit = read_habit();
-  MonthView view = month_view(TODAY);
-  CHECK(month_edit(&view, &habit, TODAY));
-  for (int i = 0; i < 6; i++) {
-    CHECK(built(&habit, &view, TODAY).earlier);
-    CHECK(month_move(&view, &habit, TODAY, -1));
+static int level_on(const Habit *habit, const MonthView *view, int32_t today, int32_t day) {
+  return built(habit, view, today).levels[day - view->first];
+}
+
+// A selected day before the first one is a day like any other: a circle, which Select steps.
+static void check_editing_before_start(void) {
+  Habit habit = added_habit();
+  MonthView view = month_view(ADDED);
+  CHECK(month_edit(&view, &habit, ADDED));
+  CHECK(built(&habit, &view, ADDED).earlier);
+  CHECK(month_move(&view, &habit, ADDED, -1));
+  Month m = built(&habit, &view, ADDED);
+  CHECK_STR(m.title, "Yesterday, 26 Dec");
+  CHECK_STR(m.summary, "Edit days");
+  CHECK_INT(m.edited, 25);
+  CHECK_INT(m.levels[25], 0);
+  CHECK_INT(m.levels[24], DAY_BEFORE);
+  CHECK_INT(m.levels[26], 0);
+  CHECK(month_move(&view, &habit, ADDED, -1));
+  CHECK_INT(level_on(&habit, &view, ADDED, ADDED - 1), DAY_BEFORE);
+  CHECK_INT(level_on(&habit, &view, ADDED, ADDED - 2), 0);
+
+  const int two_steps[] = {1, 2, 0}, one_step[] = {1, 0};
+  for (int i = 0; i < 3; i++) {
+    CHECK(habit_cycle_level(&habit, view.edited));
+    CHECK_INT(level_on(&habit, &view, ADDED, view.edited), two_steps[i]);
   }
-  check_edited(&habit, &view, day_number(2026, 12, 12), "Sat 12 Dec");
-  Month m = built(&habit, &view, TODAY);
+  habit.max_level = 1;
+  for (int i = 0; i < 2; i++) {
+    CHECK(habit_cycle_level(&habit, view.edited));
+    CHECK_INT(level_on(&habit, &view, ADDED, view.edited), one_step[i]);
+  }
+}
+
+// Specks up to `since`, then circles: `done` holds the done days.
+static void check_december(const Habit *habit, int since, uint32_t done) {
+  MonthView view = month_view(ADDED);
+  Month m = built(habit, &view, ADDED);
+  for (int date = 1; date <= 31; date++) {
+    int level = date > 27 ? DAY_AHEAD : date < since ? DAY_BEFORE : (int)((done >> date) & 1);
+    CHECK_INT(m.levels[date - 1], level);
+  }
+}
+
+static void check_filled_in_days(void) {
+  Habit habit = added_habit();
+  habit_set_level(&habit, ADDED - 7, 1);
+  habit_set_level(&habit, ADDED - 4, 1);
+  check_december(&habit, 20, 1u << 20 | 1u << 23);
+  habit_set_level(&habit, ADDED - 7, 0);
+  check_december(&habit, 23, 1u << 23);
+  habit_set_level(&habit, ADDED - 4, 0);
+  check_december(&habit, 27, 0);
+
+  // An earlier month counts from the first day.
+  int32_t day = day_number(2026, 11, 20);
+  habit_set_level(&habit, day, 1);
+  MonthView view = month_view(ADDED);
+  CHECK(built(&habit, &view, ADDED).earlier);
+  CHECK(month_move(&view, &habit, ADDED, -1));
+  Month m = built(&habit, &view, ADDED);
+  CHECK_STR(m.title, "November");
+  CHECK_STR(m.summary, "1 of 11 days");
+  CHECK(m.earlier);
+}
+
+// Up stops a year before today, whenever the habit was added.
+static void check_editing_stops_after_a_year(void) {
+  Habit habit = added_habit();
+  MonthView view = month_view(ADDED);
+  CHECK(month_edit(&view, &habit, ADDED));
+  CHECK_INT(moves_up(&view, &habit, ADDED), 364);
+  Month m = built(&habit, &view, ADDED);
+  CHECK_STR(m.title, "Sun 28 Dec 2025");
   CHECK(!m.earlier && m.later);
-  for (int i = 0; i < 20; i++) CHECK(!month_move(&view, &habit, TODAY, -1));
-  check_edited(&habit, &view, day_number(2026, 12, 12), "Sat 12 Dec");
-  CHECK(month_move(&view, &habit, TODAY, 1));
-  check_edited(&habit, &view, day_number(2026, 12, 13), "Sun 13 Dec");
+  CHECK_INT(m.levels[27], 0);
+  CHECK(!month_move(&view, &habit, ADDED, -1));
+  CHECK_INT(view.edited, ADDED - 364);
+  CHECK(month_move(&view, &habit, ADDED, 1));
+  CHECK_STR(built(&habit, &view, ADDED).title, "Mon 29 Dec 2025");
 }
 
-// The month before can't be reached from a start on the 1st.
-static void check_editing_stops_at_start_on_the_1st(void) {
-  int32_t start = day_number(2026, 12, 1);
-  Habit habit = habit_done_from(start, TODAY);
-  MonthView view = month_view(TODAY);
-  CHECK(month_edit(&view, &habit, TODAY));
-  for (int i = 0; i < 40; i++) month_move(&view, &habit, TODAY, -1);
-  check_edited(&habit, &view, start, "Tue 1 Dec");
-  CHECK_INT(view.first, start);
-  CHECK(!built(&habit, &view, TODAY).earlier);
+// Left alone for 300 days, its window goes 664 days back; `since` is its first day.
+static Habit habit_left_alone(int32_t since) {
+  Habit habit = {.max_level = 1, .anchor = ADDED - 310, .start = ADDED - 310};
+  habit_set_level(&habit, ADDED - 300, 1);
+  habit_set_level(&habit, since, 1);
+  return habit;
 }
 
-// Flown west, or a clock set back: today can be edited, and the start moves there.
+// The window can hold days over a year ago: Up goes there only for a first day that old.
+static void check_up_when_left_alone(void) {
+  Habit habit = habit_left_alone(ADDED - 310);
+  MonthView view = month_view(ADDED);
+  CHECK_INT(moves_up(&view, &habit, ADDED), 12);
+  view = month_view(ADDED);
+  CHECK(month_edit(&view, &habit, ADDED));
+  CHECK_INT(moves_up(&view, &habit, ADDED), 364);
+
+  habit = habit_left_alone(ADDED - 500);
+  view = month_view(ADDED);
+  moves_up(&view, &habit, ADDED);
+  CHECK_INT(view.first, month_start(ADDED - 500));
+  view = month_view(ADDED);
+  CHECK(month_edit(&view, &habit, ADDED));
+  CHECK_INT(moves_up(&view, &habit, ADDED), 500);
+
+  // Cleared while it is selected: after editing, its month is out of reach.
+  CHECK(habit_cycle_level(&habit, view.edited));
+  view.edited = NO_DAY;
+  month_limit(&view, &habit, ADDED);
+  CHECK_INT(view.first, month_start(ADDED - 364));
+  CHECK(!month_move(&view, &habit, ADDED, -1));
+}
+
+// A first day before the window: its month shows, but editing stops at the window.
+static void check_up_with_archive(void) {
+  Habit habit = habit_done_from(ADDED - 500, ADDED);
+  MonthView view = month_view(ADDED);
+  moves_up(&view, &habit, ADDED);
+  CHECK_INT(view.first, month_start(ADDED - 500));
+  view = month_view(ADDED);
+  CHECK(month_edit(&view, &habit, ADDED));
+  moves_up(&view, &habit, ADDED);
+  CHECK_INT(view.edited, window_first_day(&habit));
+}
+
+// A clock that ran 100 days ahead: the window starts less than a year ago, and Up stops there.
+static void check_up_when_clock_ran_ahead(void) {
+  Habit habit = added_habit();
+  habit_set_level(&habit, ADDED + 100, 1);
+  MonthView view = month_view(ADDED);
+  moves_up(&view, &habit, ADDED);
+  CHECK_INT(view.first, month_start(ADDED - 264));
+  view = month_view(ADDED);
+  CHECK(month_edit(&view, &habit, ADDED));
+  CHECK_INT(moves_up(&view, &habit, ADDED), 264);
+}
+
+static void check_limited(const Habit *habit, int32_t today, int32_t from, int32_t first) {
+  MonthView view = {.first = from, .edited = NO_DAY};
+  month_limit(&view, habit, today);
+  CHECK_INT(view.first, first);
+  CHECK_INT(view.edited, NO_DAY);
+}
+
+// Back from editing: the month stays, also with only days before the first one.
+static void check_stops_editing_before_start(void) {
+  int32_t october = day_number(2026, 10, 1);
+  Habit habit = added_habit();
+  check_limited(&habit, ADDED, october, october);
+  habit_set_level(&habit, day_number(2026, 11, 5), 1);
+  check_limited(&habit, ADDED, october, october);
+
+  // The window can lie wholly after today: never a month after today's.
+  habit = (Habit){.max_level = 1, .anchor = ADDED + 800, .start = ADDED + 800};
+  check_limited(&habit, ADDED, october, DECEMBER);
+}
+
+// Flown west, or a clock set back: a level on today makes it the first day, clearing undoes that.
 static void check_editing_today_before_start(void) {
   Habit habit = {.max_level = 1, .anchor = TODAY + 1, .start = TODAY + 1};
-  MonthView view = month_view(TODAY);
+  MonthView at_rest = month_view(TODAY), view = at_rest;
+  CHECK_INT(level_on(&habit, &at_rest, TODAY, TODAY), DAY_BEFORE);
   CHECK(month_edit(&view, &habit, TODAY));
   check_edited(&habit, &view, TODAY, "Today, 18 Dec");
-  Month m = built(&habit, &view, TODAY);
-  CHECK(!m.earlier && !m.later);
-  CHECK(!month_move(&view, &habit, TODAY, -1));
+  CHECK_INT(level_on(&habit, &view, TODAY, TODAY), 0);
   CHECK(habit_cycle_level(&habit, TODAY));
-  CHECK_INT(habit.start, TODAY);
-  CHECK_INT(built(&habit, &view, TODAY).levels[17], 1);
-  CHECK(!month_move(&view, &habit, TODAY, -1));
+  CHECK_INT(level_on(&habit, &view, TODAY, TODAY), 1);
+  CHECK_INT(level_on(&habit, &at_rest, TODAY, TODAY), 1);
+  CHECK(habit_cycle_level(&habit, TODAY));
+  CHECK_INT(level_on(&habit, &view, TODAY, TODAY), 0);
+  CHECK_INT(level_on(&habit, &at_rest, TODAY, TODAY), DAY_BEFORE);
+  Month m = built(&habit, &view, TODAY);
+  CHECK(m.earlier && !m.later);
+  CHECK(month_move(&view, &habit, TODAY, -1));
 }
 
-// Today moved forward past the start: a month wholly before the start becomes today's.
+// Today moved forward: a month that is out of reach now becomes the earliest one that isn't.
 static void check_day_changes_before_start(void) {
+  Habit habit = added_habit();
+  int32_t today = day_number(2026, 12, 30); // a year after 31 December 2025
+  int32_t december = day_number(2025, 12, 1), january = day_number(2026, 1, 1);
+  check_limited(&habit, today, december, december);
+  check_limited(&habit, today + 1, december, january);
+
+  // A wrong clock, corrected.
+  int32_t october = day_number(2025, 10, 1), november = day_number(2025, 11, 1);
+  check_limited(&habit, ADDED, october, december);
+  habit = habit_done_from(day_number(2025, 11, 5), ADDED);
+  check_limited(&habit, ADDED, october, november);
+
+  // 04:00 in the night to the start day, on the 1st: yesterday's month stays.
+  int32_t start = day_number(2026, 12, 1);
+  habit = (Habit){.max_level = 1, .anchor = start, .start = start};
+  check_limited(&habit, start, month_start(start - 1), month_start(start - 1));
+}
+
+// The edited day stays, also before the first one, unless it is after today or before the
+// window.
+static void check_day_changes_editing_before_start(void) {
   int32_t december = day_number(2026, 12, 1);
   Habit habit = habit_done_from(day_number(2026, 12, 12), TODAY);
-  MonthView view = month_view(day_number(2026, 10, 10)); // a wrong clock, corrected
+  MonthView view = month_view(december);
+  CHECK(month_edit(&view, &habit, december));
   month_limit(&view, &habit, TODAY);
-  CHECK_INT(view.first, december);
-  CHECK_INT(view.edited, NO_DAY);
+  check_edited(&habit, &view, december, "Tue 1 Dec");
 
-  // 04:00 in the night to the start day, on the 1st.
-  habit = (Habit){.max_level = 1, .anchor = december, .start = december};
-  view = month_view(december - 1);
-  month_limit(&view, &habit, december);
-  CHECK_INT(view.first, december);
-
-  // Today's own month stays, also when it ends before the start.
-  view = month_view(december - 2);
-  month_limit(&view, &habit, december - 1);
-  CHECK_INT(view.first, day_number(2026, 11, 1));
-
-  // So does the month with the start, on its last day too.
-  habit.start = december - 1;
-  view = month_view(december - 1);
-  month_limit(&view, &habit, december);
-  CHECK_INT(view.first, day_number(2026, 11, 1));
-}
-
-// The same for the edited day: one before the start becomes today.
-static void check_day_changes_editing_before_start(void) {
-  Habit habit = habit_done_from(day_number(2026, 12, 12), TODAY);
-  MonthView view = month_view(day_number(2026, 12, 1));
-  CHECK(month_edit(&view, &habit, day_number(2026, 12, 1)));
-  month_limit(&view, &habit, TODAY);
-  check_edited(&habit, &view, TODAY, "Today, 18 Dec");
-
-  // 04:00, with the start still ahead: yesterday can't be set any more, today can.
+  // 04:00, with the start still ahead.
   habit = (Habit){.max_level = 1, .anchor = TODAY + 1, .start = TODAY + 1};
   view = month_view(TODAY - 1);
   CHECK(month_edit(&view, &habit, TODAY - 1));
   month_limit(&view, &habit, TODAY);
-  check_edited(&habit, &view, TODAY, "Today, 18 Dec");
-  month_limit(&view, &habit, TODAY);
-  check_edited(&habit, &view, TODAY, "Today, 18 Dec");
+  check_edited(&habit, &view, TODAY - 1, "Yesterday, 17 Dec");
 
-  // From one month into the other.
-  int32_t december = day_number(2026, 12, 1);
+  // On the 1st, its month stays too.
   habit.start = december;
   view = month_view(december - 1);
   CHECK(month_edit(&view, &habit, december - 1));
   month_limit(&view, &habit, december);
-  CHECK_INT(view.edited, december);
-  CHECK_INT(view.first, december);
+  CHECK_INT(view.edited, december - 1);
+  CHECK_INT(view.first, day_number(2026, 11, 1));
 
-  // The start day itself stays.
-  month_limit(&view, &habit, december + 1);
-  CHECK_INT(view.edited, december);
+  habit = added_habit();
+  view = month_view(ADDED);
+  CHECK(month_edit(&view, &habit, ADDED));
+  CHECK(month_move(&view, &habit, ADDED, -1));
+  month_limit(&view, &habit, ADDED + 1);
+  CHECK_INT(view.edited, ADDED - 1);
+  month_limit(&view, &habit, ADDED - 5); // the clock set back
+  CHECK_INT(view.edited, ADDED - 5);
+
+  // Far back, to before the window, and right again: that day can't be changed.
+  month_limit(&view, &habit, ADDED - 800);
+  CHECK_INT(view.edited, ADDED - 800);
+  month_limit(&view, &habit, ADDED);
+  CHECK_INT(view.edited, ADDED);
+  view.edited = ADDED - 364;
+  month_limit(&view, &habit, ADDED);
+  CHECK_INT(view.edited, ADDED - 364);
 }
 
 static void check_day_changes_while_editing(void) {
@@ -529,6 +693,18 @@ static void check_editing_with_window_ahead(void) {
   CHECK(!month_move(&view, &habit, TODAY, -1));
   CHECK(!habit_cycle_level(&habit, TODAY));
   CHECK_INT(built(&habit, &view, TODAY).levels[17], 1);
+
+  // The first day is ahead too: today is a circle that can't be stepped.
+  habit = (Habit){.max_level = 1, .anchor = TODAY + 800, .start = TODAY + 800};
+  view = month_view(TODAY + 800);
+  CHECK(month_edit(&view, &habit, TODAY + 800));
+  s_reads = 0;
+  month_limit(&view, &habit, TODAY);
+  check_edited(&habit, &view, TODAY, "Today, 18 Dec");
+  CHECK_INT(built(&habit, &view, TODAY).levels[17], 0);
+  CHECK(!month_move(&view, &habit, TODAY, -1));
+  CHECK(!habit_cycle_level(&habit, TODAY));
+  CHECK_INT(s_reads, 0);
 }
 
 int main(void) {
@@ -539,6 +715,7 @@ int main(void) {
   check_this_month();
   check_oldest_month();
   check_start_month();
+  check_months_before_start();
   check_counts();
   check_day_changes();
   check_reads();
@@ -550,10 +727,14 @@ int main(void) {
   check_editing_earlier_month();
   check_editing_old_months();
   check_edited_streaks();
-  check_level_before_start();
   check_editing_after_anchor();
-  check_editing_stops_at_start();
-  check_editing_stops_at_start_on_the_1st();
+  check_editing_before_start();
+  check_filled_in_days();
+  check_editing_stops_after_a_year();
+  check_up_when_left_alone();
+  check_up_with_archive();
+  check_up_when_clock_ran_ahead();
+  check_stops_editing_before_start();
   check_editing_today_before_start();
   check_day_changes_before_start();
   check_day_changes_editing_before_start();

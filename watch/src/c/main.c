@@ -331,6 +331,7 @@ static void edit_month(void) {
 static void stop_editing(void) {
   end_tween(true);
   s_view.edited = NO_DAY;
+  month_limit(&s_view, selected_habit(), s_today);
   show_month();
   window_set_click_config_provider(s_window, configure_buttons);
 }
@@ -401,7 +402,7 @@ static bool finishes_day(void) {
 // For a day before the window. Today itself is one only when a level was set, or the habit added,
 // while the clock was far ahead.
 static void show_too_early(const Habit *habit) {
-  show_notice(s_today < habit_first_day(habit) ? "Wrong date? Not saved" : "Too old to change");
+  show_notice(s_today < window_first_day(habit) ? "Wrong date? Not saved" : "Too old to change");
   play_buzz(BUZZ_NOT_SAVED);
 }
 

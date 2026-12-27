@@ -60,7 +60,10 @@ static void check_undone_day_leaves(void);
 static void check_long_history(void);
 static void check_pauses(void);
 static void check_edit_moves_window(void);
-static void check_archive_after_earlier_start(void);
+static void check_archive_before_start(void);
+static void check_filled_in_days_after_wrong_clock(void);
+static void check_start_after_failed_write(void);
+static void check_new_habit_without_archive(void);
 static void check_edit_after_cut_off(void);
 static void check_archive_write_fails(void);
 static void check_archive_unreadable(void);
@@ -99,7 +102,10 @@ int main(void) {
   check_long_history();
   check_pauses();
   check_edit_moves_window();
-  check_archive_after_earlier_start();
+  check_archive_before_start();
+  check_filled_in_days_after_wrong_clock();
+  check_start_after_failed_write();
+  check_new_habit_without_archive();
   check_edit_after_cut_off();
   check_archive_write_fails();
   check_archive_unreadable();
@@ -734,7 +740,7 @@ static bool rename_slot(Store *store, int slot, const char *name, int32_t today)
 // The level of any day of slot 0, from the habit or from its archive.
 static int level_on(const Store *store, int32_t day) {
   const Habit *habit = &store->habits[0];
-  if (day >= habit_first_day(habit)) return habit_level(habit, day);
+  if (day >= window_first_day(habit)) return habit_level(habit, day);
   uint8_t days[DAYS_BYTES];
   ArchiveRead read = persist_read_archive(0, day / BLOCK_DAYS, days);
   CHECK(read == ARCHIVE_FOUND || read == ARCHIVE_NONE);
@@ -761,13 +767,22 @@ static void check_writes(uint32_t first, uint32_t second, uint32_t third) {
   CHECK_INT(s_writes, count);
 }
 
+static int archive_records(int slot) {
+  int records = 0;
+  for (int block = 0; block < BLOCKS; block++) {
+    records += s_keys[place(20000 + 1000 * (uint32_t)slot + (uint32_t)block)].size > 0;
+  }
+  return records;
+}
+
 #define HISTORY_DAYS 1200
 
 static void read_history(const Store *store, uint8_t levels[HISTORY_DAYS]) {
   memset(levels, 0, HISTORY_DAYS);
   const Habit *habit = &store->habits[0];
-  for (int32_t day = habit->start; day <= habit->anchor; day++) {
-    levels[day - habit->start] = (uint8_t)level_on(store, day);
+  int32_t since = habit_since(habit);
+  for (int32_t day = since; day <= habit->anchor; day++) {
+    levels[day - since] = (uint8_t)level_on(store, day);
   }
 }
 
@@ -894,17 +909,89 @@ static void check_edit_moves_window(void) {
   check_streaks(&store, TODAY, 1, 401);
 }
 
-// A level that moves the start keeps to the window; that day is archived like any other.
-static void check_archive_after_earlier_start(void) {
+// A filled-in day before the start is archived like any other, and is the start from then on.
+static void check_archive_before_start(void) {
   static Store store;
   add_read(&store, 20750);
   s_writes = 0;
   CHECK(press(&store, 0, 20500));
   check_writes(40, 0, 0);
+  CHECK(press(&store, 0, 20864)); // the last day that keeps it in the window
+  CHECK_INT(store.habits[0].start, 20750);
+  press_with_cuts(&store, 20865);
+  check_writes(20055, 40, 0);
   CHECK_INT(store.habits[0].start, 20500);
-  CHECK(press(&store, 0, 20865));
+  CHECK_INT(habit_since(&store.habits[0]), 20500);
   CHECK_INT(s_keys[place(20055)].size, 93);
   CHECK_INT(s_keys[place(20055)].bytes[66], 0x01);
+}
+
+#define ADDED 20814 // Sunday 2026-12-27
+
+// A level set while the clock is far ahead takes the whole window along, the filled-in days too.
+static void check_filled_in_days_after_wrong_clock(void) {
+  static Store store;
+  add_read(&store, ADDED);
+  CHECK(press(&store, 0, ADDED - 7));
+  CHECK(press(&store, 0, ADDED - 4));
+  press_with_cuts(&store, ADDED + 1000);
+  CHECK_INT(store.habits[0].start, ADDED - 7);
+  MonthView view = month_view(ADDED); // the clock is right again
+  Month month;
+  month_build(&month, &store.habits[0], &view, ADDED, 0, persist_read_archive);
+  for (int date = 1; date <= 31; date++) {
+    int level = date < 20 ? DAY_BEFORE : date > 27 ? DAY_AHEAD : date == 20 || date == 23;
+    CHECK_INT(month.levels[date - 1], level);
+  }
+}
+
+// The archive has the filled-in day, but the habit's own write, which moves the start, fails.
+static void add_read_with_cut_off_start(Store *store) {
+  add_read(store, ADDED);
+  CHECK(press(store, 0, ADDED - 364));
+  s_failing_write = 40;
+  CHECK(!press(store, 0, ADDED + 1));
+  s_failing_write = -1;
+  CHECK(persist_exists(20055));
+}
+
+static void check_start_after_failed_write(void) {
+  static Store store;
+  for (int restart = 0; restart < 2; restart++) {
+    add_read_with_cut_off_start(&store);
+    if (restart) {
+      CHECK_INT(persist_load(&store, ADDED + 1), LOADED);
+      CHECK_INT(store.habits[0].start, ADDED);
+      CHECK_INT(habit_since(&store.habits[0]), ADDED - 364);
+    }
+    CHECK(rename_slot(&store, 0, "", ADDED + 1));
+    CHECK_INT(archive_records(0), 0);
+    CHECK(!persist_exists(40));
+  }
+
+  // Cleared after the restart: it was never the first day.
+  add_read_with_cut_off_start(&store);
+  CHECK_INT(persist_load(&store, ADDED + 1), LOADED);
+  CHECK(press(&store, 0, ADDED - 364)); // 1 to 2
+  CHECK(press(&store, 0, ADDED - 364)); // 2 to 0
+  CHECK(press(&store, 0, ADDED + 1));
+  CHECK_INT(store.habits[0].start, ADDED);
+  CHECK_INT(habit_since(&store.habits[0]), ADDED);
+  MonthView view = month_view(ADDED - 364);
+  Month month;
+  month_build(&month, &store.habits[0], &view, ADDED + 1, 0, persist_read_archive);
+  CHECK_INT(month.levels[27], DAY_BEFORE);
+}
+
+// With nothing filled in, a new habit's days before its start don't leave: its archive isn't read.
+static void check_new_habit_without_archive(void) {
+  static Store store;
+  add_read(&store, ADDED);
+  put(20055, "\x02what", 5); // reading it would fail the save
+  put(20056, "\x02what", 5);
+  s_writes = 0;
+  CHECK(press(&store, 0, ADDED + 1));
+  check_writes(40, 0, 0);
 }
 
 // The archive got the day but the habit didn't move. The day is still in the window, so it can
@@ -1112,14 +1199,6 @@ static void check_archive_unreadable_then_missed(void) {
   CHECK(persist_save(&store, 0));
   check_levels(&store, TODAY, TODAY + 366, 1);
   check_streaks(&store, TODAY + 366, 367, 367);
-}
-
-static int archive_records(int slot) {
-  int records = 0;
-  for (int block = 0; block < BLOCKS; block++) {
-    records += s_keys[place(20000 + 1000 * (uint32_t)slot + (uint32_t)block)].size > 0;
-  }
-  return records;
 }
 
 static void check_remove_with_archive(void) {

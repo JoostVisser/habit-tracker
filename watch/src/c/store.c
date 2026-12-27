@@ -73,8 +73,15 @@ int capped_level(int level, int max_level) {
   return level < max_level ? level : max_level;
 }
 
-int32_t habit_first_day(const Habit *habit) {
+int32_t window_first_day(const Habit *habit) {
   return habit->anchor - WINDOW_DAYS + 1;
+}
+
+int32_t habit_since(const Habit *habit) {
+  for (int32_t day = window_first_day(habit); day < habit->start; day++) {
+    if (ring_level(habit->days, day) > 0) return day;
+  }
+  return habit->start;
 }
 
 int habit_level(const Habit *habit, int32_t day) {
@@ -84,21 +91,25 @@ int habit_level(const Habit *habit, int32_t day) {
 bool habit_set_level(Habit *habit, int32_t day, int level) {
   if (before_window(habit, day)) return false;
   if (day > habit->anchor) move_window(habit, day);
-  if (level > 0 && day < habit->start) habit->start = day;
   ring_set_level(habit->days, day, level);
   return true;
 }
 
 static bool before_window(const Habit *habit, int32_t day) {
-  return day < habit_first_day(habit);
+  return day < window_first_day(habit);
 }
 
+// A done day that leaves before the start becomes the start: the window can't tell it any more. The
+// oldest leaves first, so this never changes `habit_since`.
 static void move_window(Habit *habit, int32_t to) {
   int32_t from = habit->anchor;
   bool all_new = to - from > WINDOW_DAYS;
   int32_t last_fold = all_new ? from + WINDOW_DAYS : to;
   for (int32_t day = from + 1; day <= last_fold; day++) {
-    fold_into_carry(habit, ring_level(habit->days, day - WINDOW_DAYS) > 0);
+    int32_t leaving = day - WINDOW_DAYS;
+    bool done = ring_level(habit->days, leaving) > 0;
+    if (done && leaving < habit->start) habit->start = leaving;
+    fold_into_carry(habit, done);
     ring_set_level(habit->days, day, 0);
   }
   if (all_new) {

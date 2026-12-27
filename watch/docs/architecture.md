@@ -256,8 +256,9 @@ What the spike ([report](spike-alloy-or-c.md)) showed for each question asked be
 
 ## Screen design
 
-As settled on the real watch, except the month view, which has only been on the emulator. Sizes are
-in screen pixels on the 260×260 round screen.
+As settled on the real watch. Only the specks in the list, a selected day before the habit's first
+one and a month with only specks have been on the emulator only. Sizes are in screen pixels on the
+260×260 round screen.
 
 ### Fonts
 
@@ -291,8 +292,10 @@ in screen pixels on the 260×260 round screen.
   filled) or full, following the habit's levels
   ([0006](../../docs/decisions/0006-check-ins-are-set-levels.md)).
 - A day before the habit's first one is a solid 4 px speck around the same centre, so that a new habit
-  doesn't look like one that was missed. Today is always a circle, also before the first day (flown
-  west, or the clock was set back): Select still sets it, and that moves the first day there.
+  doesn't look like one that was missed. The first day is the day the habit was added, or an earlier
+  one that is filled in (see [Storage](#storage)).
+- Today is always a circle, also before the first day (flown west, or the clock was set back): Select
+  still sets it. That makes it the first day, and clearing it undoes that.
 - The week start only matters in the month view, where it is Monday. If it becomes a choice, it is a
   watch setting, not a backend one.
 
@@ -328,33 +331,42 @@ opens it.
 - Weeks start on Monday, in the week strip's columns and 21 px apart. A month takes 4 to 6 of them.
 - A day is the same circle as in the list, 10 px and today 14 px. A day before the habit's first one
   or after today is a 4 px speck, as in the list, which doesn't count. That goes for a today before the
-  first day too, which the list shows as a circle. While editing, neither Up nor Down goes to a speck.
+  first day too, which the list shows as a circle. While a day before the first one is selected, it is
+  an empty circle instead: it can be filled in.
 - Every day since the habit's first one shows, however long ago: those before the habit's window come
   from its archive (see [Storage](#storage)). When a part of the archive can't be read, its days are
   specks that don't count, and the line below says "Days can't be read".
 - An earlier year's months have the year: "December 2025".
 - The line below says "Streak 2, best 20" in today's month and "22 of 30 days" in an earlier one,
-  where half counts, as in a streak. Only days with a circle count. "Best" counts every day since the
-  habit's first one. A notice ("Not saved") takes the line's place for 3 s.
-- Up goes a month earlier, to the one with the habit's first day, and Down a month later, to
-  today's. A black triangle at that edge shows that there is one.
+  where half counts, as in a streak. Only days with a circle count; an earlier month with only
+  specks says "Not started yet". "Best" counts every day since the habit's first one. A notice ("Not
+  saved") takes the line's place for 3 s.
+- Up goes a month earlier and Down a month later, to today's. Up stops at the month of the day a year
+  before today, also when the habit is newer: days before its first one can be filled in. When the first
+  day is older, Up stops at that day's month. A black triangle at that edge shows that there is one.
 - Select starts editing: a frame of 24 × 22 px surrounds one day, the month's name makes place for
   that day ("Today, 18 Dec", "Yesterday, 17 Dec", "Wed 16 Dec", in another year
   "Fri 19 Dec 2025") and the line below says "Edit days".
   It starts on today, in an earlier month on that month's last day.
-- Up stops at the habit's first day: a level before it would move the start there for good, and make
-  every day between a missed one. Today can always be edited, also when it is before that day (see the
-  start day under [Storage](#storage)).
-- Up also stops at the oldest day of the habit's window, though older circles can show before it. The
-  window is the year up to today for a habit in use, but up to its last level for one left alone: with
-  a last level 300 days ago it goes 22 months back, if the habit is that old.
+- Days before the habit's first one can be filled in. The earliest one becomes the first day, so the
+  empty days after it are missed ones; clearing it makes them specks again. Left empty, a day is a speck
+  again once another one is selected.
+- While editing, Up stops at the same day, a year before today or the habit's first day when that is
+  older, but never goes past the oldest day of the habit's window, though older circles can show before
+  it. The window is the year up to the habit's last level, so for a habit left alone it holds days over
+  a year ago: those can be changed from its first day on, but not filled in before it. After a clock that
+  ran ahead the window starts less than a year ago, and Up stops there; without editing it still goes
+  on to an older first day.
 - Older days are only to look at. In a month whose last day is before the window, Select says "Too old
   to change". When today itself is before it (see the wrong clock under [Storage](#storage)), Select
   says "Wrong date? Not saved", here and in the list.
-- At 04:00 the month and the edited day stay on screen; on the 1st the month becomes an earlier one.
-  Two things do go along to the new today: a later month or day, after a clock set back, and an edited
-  day before the habit's first one or a month that ends before it, left from a today before that day.
-  When the habit is removed on the phone, the list comes back.
+- At 04:00 the month and the edited day stay on screen, also a day before the first one; on the 1st the
+  month becomes an earlier one. After a clock set back, a later month or day becomes today's; so
+  does an edited day before the window, once a clock that was over a year behind is right again.
+- While nothing is edited, a month before the earliest one Up reaches becomes that one, or today's when
+  that comes first. This happens when a day passes, after a clock that was behind is corrected, and
+  after editing when a first day over a year ago was cleared.
+- When the habit is removed on the phone, the list comes back.
 
 Known limits:
 
@@ -411,9 +423,9 @@ its frames only read it.
 - Select in the month view starts editing. Then Up and Down move to the day before or after, also
   into another month and every 100 ms when held, and Select steps that day's level. These all act on
   the press.
-- Back undoes one thing: editing, then the month view, then the app. Every level is saved at once, so
-  there is nothing to cancel. The app handles Back in the list too: once a window has handled it, the
-  firmware's own Back doesn't return.
+- Back undoes one thing: editing, then the month view, then the app. After editing, the month stays, also
+  one with only specks. Every level is saved at once, so there is nothing to cancel. The app handles
+  Back in the list too: once a window has handled it, the firmware's own Back doesn't return.
 - Select also buzzes, so the level can be felt: 60 ms for half, 180 ms for full. A change that isn't
   saved, clearing included, gives three 100 ms buzzes, 100 ms apart, instead, and so does a Select
   that is refused ("Too old to change", "Wrong date? Not saved"). A saved clear is silent, and in
@@ -536,9 +548,10 @@ the firmware's source allows an app.
   (see "Not found" below) and for a read that fails while a lookup finds no block either. Such a read
   says nothing about the block: the firmware gives an error, too, when it can't open the app's
   storage at all.
-- Within the window the habit's record counts, never the archive; before the start day nothing does.
+- Within the window the habit's record counts, never the archive; before the habit's first day nothing
+  does.
   So a block that was left behind, by an older build that didn't know the archive or by a removal
-  that didn't find it, doesn't show, unless it has days after the new habit's start (set while the
+  that didn't find it, doesn't show, unless it has days after the new habit's first day (set while the
   clock was ahead) that this habit skipped.
 - Archived levels can't change. The streaks don't need them (`carry` and `longest_before`).
 - Removing a habit deletes its blocks first and then its record, which is what tells the blocks: cut
@@ -548,16 +561,24 @@ the firmware's source allows an app.
   window. Known: while a window's move isn't saved ("Not saved"), the days that just left it show as
   not done there.
 
-**The start day is the day the habit was added.** The list and the month view need it to tell "not done"
-from "didn't have this habit yet", and it can't be worked out later.
-Changing the habit on the settings page keeps it. Removed and added again, it starts on the new day, if
-the page was saved in between: emptied and filled in one save, the watch sees only a new name. The
-sample habits start six days before the first launch, with their first sample day.
+**A habit's first day** is the start day in its record, or the earliest done day in its window when that
+is before the start. The list and the month view need it to tell "not done" from "didn't have this habit
+yet". It is worked out each time, so clearing an earlier day needs nothing undone.
 
-A level above 0 on an earlier day moves the start to that day. That happens only when today is before
-the start (flown west, or the clock was set back): the month view lets no other day before it be edited.
-Known and accepted: the start stays there, also once that level is 0 again, and a habit added while the
-clock is behind keeps a start that is too early.
+- The start day is the day the habit was added, which can't be worked out later. Changing the habit on
+  the settings page keeps it. Removed and added again, it starts on the new day, if the page was saved in
+  between: emptied and filled in one save, the watch sees only a new name. The sample habits start six
+  days before the first launch, with their first sample day.
+- The start moves only when a done day before it leaves the window: it moves to that day, in the write
+  that moves the window. The day can't be changed from then on, and the first day stays the same.
+- The days that leave go to the archive from the first day on, and a removal deletes the blocks from
+  there, so both include days that were filled in.
+- Known: when that write fails after the archive's, and the day is then cleared, the archive keeps a
+  level for a day before the first one, and removing the habit may leave its block. It doesn't show,
+  with the same exception as any block that was left behind (see the archive, above).
+- Known: earlier builds moved the start at once, to any earlier day that was set. Such a start stays
+  there, also once that day is cleared. A habit added while the clock is behind also keeps a start that
+  is too early.
 
 **What can't be read is never overwritten.** A habit's record with another version, an impossible
 size or a failed read is left out, and at the start a notice says "1 habit can't be read". The record
