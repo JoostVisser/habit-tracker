@@ -80,6 +80,23 @@ static void check_edit_frame(void) {
   CHECK_INT(month_edit_frame(&month, -30).top, 161);
 }
 
+// Selected, a day before the first one is a circle in the middle of the frame; else a speck.
+static void check_edited_before_start(void) {
+  Habit habit = {.max_level = 1, .anchor = TODAY, .start = TODAY};
+  MonthView view = {.first = day_number(2026, 12, 1), .edited = TODAY - 1};
+  Month month;
+  Marker days[MONTH_DAYS_MAX];
+  month_build(&month, &habit, &view, TODAY, 0, NULL);
+  month_days(days, &month, 0);
+  Marker frame = month_edit_frame(&month, 0);
+  check_marker(&days[16], frame.left + 7, frame.top + 6, 10);
+
+  view.edited = TODAY;
+  month_build(&month, &habit, &view, TODAY, 0, NULL);
+  month_days(days, &month, 0);
+  check_marker(&days[16], frame.left + 10, frame.top + 9, 4);
+}
+
 // 4, 5 and 6 weeks, with today, the largest, on every one of their days.
 static void check_inside_circle(void) {
   const int32_t firsts[] = {day_number(2027, 2, 1), day_number(2026, 12, 1),
@@ -357,6 +374,7 @@ int main(void) {
   check_places();
   check_days_after_today();
   check_edit_frame();
+  check_edited_before_start();
   check_inside_circle();
   check_opening_ends();
   check_opening_in_new_month();

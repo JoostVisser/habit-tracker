@@ -1,5 +1,6 @@
-// The one shape the list reads, built from the store and shaped like the backend's
-// GET /overview, so an API version can fill it instead. Pure.
+// The one shape the list reads, built from the store and shaped like the backend's GET /overview, so
+// an API version can fill it instead. That response doesn't say which days are before the habit's
+// first one: an API version needs that from elsewhere. Pure.
 #pragma once
 #include "days.h"
 #include "store.h"

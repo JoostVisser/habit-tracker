@@ -4,7 +4,8 @@
 
 DaySpan leaving_days(const Habit *stored, const Habit *next) {
   DaySpan span = {habit_first_day(stored), habit_first_day(next) - 1};
-  if (span.first < stored->start) span.first = stored->start;
+  int32_t since = habit_since(stored);
+  if (span.first < since) span.first = since;
   if (span.last > stored->anchor) span.last = stored->anchor;
   return span;
 }

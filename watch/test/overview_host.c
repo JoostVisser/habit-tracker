@@ -51,20 +51,47 @@ static void check_today_before_start(void) {
   check_levels(&habit, TODAY + 1, (int8_t[]){NONE, NONE, NONE, NONE, NONE, NONE, 0});
 
   CHECK(habit_cycle_level(&habit, TODAY));
-  CHECK_INT(habit.start, TODAY);
+  CHECK_INT(habit_since(&habit), TODAY);
   check_levels(&habit, TODAY, (int8_t[]){NONE, NONE, NONE, NONE, NONE, NONE, 1});
   check_levels(&habit, TODAY + 1, (int8_t[]){NONE, NONE, NONE, NONE, NONE, 1, 0});
   CHECK(habit_cycle_level(&habit, TODAY));
   check_levels(&habit, TODAY + 1, (int8_t[]){NONE, NONE, NONE, NONE, NONE, 2, 0});
-  CHECK(habit_cycle_level(&habit, TODAY)); // cleared: the start stays
-  CHECK_INT(habit.start, TODAY);
+  CHECK(habit_cycle_level(&habit, TODAY)); // cleared: the first day is the start again
+  CHECK_INT(habit_since(&habit), TODAY + 1);
   check_levels(&habit, TODAY, (int8_t[]){NONE, NONE, NONE, NONE, NONE, NONE, 0});
-  check_levels(&habit, TODAY + 1, (int8_t[]){NONE, NONE, NONE, NONE, NONE, 0, 0});
+  check_levels(&habit, TODAY + 1, (int8_t[]){NONE, NONE, NONE, NONE, NONE, NONE, 0});
 
   // Added while the clock was over a year ahead: today is before the window.
   habit = habit_from(day_number(2028, 1, 22));
   CHECK(!habit_cycle_level(&habit, TODAY));
   check_levels(&habit, TODAY, (int8_t[]){NONE, NONE, NONE, NONE, NONE, NONE, 0});
+}
+
+#define ADDED 20814 // Sunday 2026-12-27
+
+// The days between a filled-in one and the start are missed ones, until it is cleared.
+static void check_filled_in_days(void) {
+  Habit habit = habit_from(ADDED);
+  habit_set_level(&habit, ADDED - 7, 1);
+  habit_set_level(&habit, ADDED - 4, 1);
+  check_levels(&habit, ADDED, (int8_t[]){0, 0, 1, 0, 0, 0, 0});
+  habit_set_level(&habit, ADDED - 7, 0);
+  check_levels(&habit, ADDED, (int8_t[]){NONE, NONE, 1, 0, 0, 0, 0});
+  habit_set_level(&habit, ADDED - 4, 0);
+  check_levels(&habit, ADDED, (int8_t[]){NONE, NONE, NONE, NONE, NONE, NONE, 0});
+}
+
+static void check_streak_of_filled_in_days(void) {
+  static Store store;
+  static Overview overview;
+  store.mask = 1;
+  store.habits[0] = habit_from(ADDED);
+  for (int32_t day = ADDED - 3; day < ADDED; day++) habit_set_level(&store.habits[0], day, 1);
+  overview_build(&overview, &store, ADDED);
+  CHECK_INT(overview.habits[0].streak, 3);
+  habit_set_level(&store.habits[0], ADDED, 1);
+  overview_build(&overview, &store, ADDED);
+  CHECK_INT(overview.habits[0].streak, 4);
 }
 
 // The streak and today's level don't depend on how many days the habit has.
@@ -130,6 +157,8 @@ int main(void) {
 
   check_days_before_start();
   check_today_before_start();
+  check_filled_in_days();
+  check_streak_of_filled_in_days();
   check_streak_of_new_habit();
 
   check_streak_text(0, "");

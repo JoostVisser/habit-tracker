@@ -331,6 +331,7 @@ static void edit_month(void) {
 static void stop_editing(void) {
   end_tween(true);
   s_view.edited = NO_DAY;
+  month_limit(&s_view, selected_habit(), s_today);
   show_month();
   window_set_click_config_provider(s_window, configure_buttons);
 }

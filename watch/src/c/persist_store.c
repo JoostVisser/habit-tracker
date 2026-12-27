@@ -162,7 +162,7 @@ static bool remove_slot(int slot) {
   int32_t first = 0, last = -1;
   if (s_saved.unreadable & bit) last = LAST_BLOCK;
   if (store_has(&s_saved, slot)) {
-    first = s_saved.habits[slot].start / BLOCK_DAYS;
+    first = habit_since(&s_saved.habits[slot]) / BLOCK_DAYS;
     last = s_saved.habits[slot].anchor / BLOCK_DAYS;
   }
   for (int32_t block = first; block <= last; block++) {

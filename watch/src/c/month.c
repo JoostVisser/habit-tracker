@@ -44,10 +44,15 @@ bool month_move(MonthView *view, const Habit *habit, int32_t today, int step) {
 
 void month_limit(MonthView *view, const Habit *habit, int32_t today) {
   if (view->edited != NO_DAY) {
-    if (view->edited > today || view->edited < habit->start) view->edited = today;
+    if (view->edited > today) view->edited = today;
     view->first = month_start(view->edited);
-  } else if (view->first > today || next_month_start(view->first) <= habit->start) {
+    return;
+  }
+  int32_t since = habit_since(habit);
+  if (view->first > today) {
     view->first = month_start(today);
+  } else if (next_month_start(view->first) <= since) {
+    view->first = month_start(since < today ? since : today);
   }
 }
 
@@ -59,14 +64,15 @@ void month_build(Month *month, const Habit *habit, const MonthView *view, int32_
   month->today = index_of(month, view->first, today);
   month->edited = index_of(month, view->first, view->edited);
   Archive archive = {.read = read, .slot = slot, .block = -1};
+  int32_t since = habit_since(habit);
   bool unknown = false;
   for (int i = 0; i < month->count; i++) {
     int32_t day = view->first + i;
     int level;
     if (day > today) {
       level = DAY_AHEAD;
-    } else if (day < habit->start) {
-      level = DAY_BEFORE;
+    } else if (day < since) {
+      level = day == view->edited ? 0 : DAY_BEFORE; // it can be filled in
     } else if (day < habit_first_day(habit)) {
       level = archived_level(&archive, day);
       if (level == DAY_BEFORE) unknown = true;
@@ -97,14 +103,14 @@ static int archived_level(Archive *archive, int32_t day) {
   return archive->result == ARCHIVE_FAILED ? DAY_BEFORE : ring_level(archive->days, day);
 }
 
-// The months go back to the start day, and so do the days, but not past the window. Today can be
-// before the start day (flown west, a clock set back): then there is nothing earlier.
+// The months go back to the habit's first day, the days to the window's: a day before the habit's
+// first one can be filled in.
 static bool can_move(const MonthView *view, const Habit *habit, int32_t today, int step) {
   if (view->edited != NO_DAY) {
     if (step > 0) return view->edited < today;
-    return view->edited > habit->start && view->edited > habit_first_day(habit);
+    return view->edited > habit_first_day(habit);
   }
-  return step < 0 ? view->first > habit->start : next_month_start(view->first) <= today;
+  return step < 0 ? view->first > habit_since(habit) : next_month_start(view->first) <= today;
 }
 
 static int8_t index_of(const Month *month, int32_t first, int32_t day) {

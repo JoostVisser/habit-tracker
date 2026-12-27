@@ -35,11 +35,12 @@ MonthView month_view(int32_t today);
 // day is before the window, where nothing can be edited.
 bool month_edit(MonthView *view, const Habit *habit, int32_t today);
 // One month earlier (-1) or later (1); while editing one day, which can lead to another month.
-// False, changing nothing, when there is none: nothing is before the habit's first day, and no day
-// before the window can be edited.
+// False, changing nothing, when there is none: the months stop at the habit's first day, the edited
+// day at the window's.
 bool month_move(MonthView *view, const Habit *habit, int32_t today, int step);
-// After a new day: an edited day after today or before the habit's first day becomes today, and a
-// month after today's or wholly before the first day becomes today's. The rest stays.
+// After a new day or the end of editing: an edited day after today becomes today. While nothing is
+// edited, a month after today's becomes today's, and one wholly before the habit's first day becomes
+// that day's (today's, when the first day is after today). The rest stays.
 void month_limit(MonthView *view, const Habit *habit, int32_t today);
 // Days before the window come from the archive of `slot`: it is read once or twice for a month with
 // such days, and otherwise not at all.

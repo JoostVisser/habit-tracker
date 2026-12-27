@@ -34,6 +34,30 @@ static void check_leaving_days(void) {
   check_span(FIRST, FIRST + 10, FIRST + 5000, FIRST, FIRST + 10);
 }
 
+// Days that were filled in before the start leave with the rest, from the earliest done one on.
+static void check_leaving_days_before_start(void) {
+  Habit stored = habit_from(FIRST, FIRST);
+  Habit next = stored;
+  habit_set_level(&next, FIRST + 361, 1);
+  DaySpan span = leaving_days(&stored, &next); // nothing done before the start
+  CHECK(span.last < span.first);
+
+  habit_set_level(&stored, FIRST - 7, 1);
+  habit_set_level(&stored, FIRST - 4, 1);
+  next = stored;
+  habit_set_level(&next, FIRST + 361, 1);
+  span = leaving_days(&stored, &next);
+  CHECK_INT(span.first, FIRST - 7);
+  CHECK_INT(span.last, FIRST - 4);
+
+  // The start hasn't moved yet, and the days after it leave too.
+  next = stored;
+  habit_set_level(&next, FIRST + 1000, 1);
+  span = leaving_days(&stored, &next);
+  CHECK_INT(span.first, FIRST - 7);
+  CHECK_INT(span.last, FIRST);
+}
+
 static int days_in(const uint8_t days[DAYS_BYTES]) {
   int count = 0;
   for (int32_t place = 0; place < BLOCK_DAYS; place++) count += ring_level(days, place) > 0;
@@ -89,6 +113,7 @@ static void check_record(void) {
 
 int main(void) {
   check_leaving_days();
+  check_leaving_days_before_start();
   check_block_edge();
   check_zero_over_old_level();
   check_record();
