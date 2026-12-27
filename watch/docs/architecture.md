@@ -256,8 +256,9 @@ What the spike ([report](spike-alloy-or-c.md)) showed for each question asked be
 
 ## Screen design
 
-As settled on the real watch. Only the specks in the list, a selected day before the habit's first one and
-a month with only specks have been on the emulator only. Sizes are in screen pixels on the 260×260 round screen.
+As settled on the real watch. Only the specks in the list, a selected day before the habit's first
+one and a month with only specks have been on the emulator only. Sizes are in screen pixels on the
+260×260 round screen.
 
 ### Fonts
 
@@ -337,8 +338,9 @@ opens it.
   specks that don't count, and the line below says "Days can't be read".
 - An earlier year's months have the year: "December 2025".
 - The line below says "Streak 2, best 20" in today's month and "22 of 30 days" in an earlier one,
-  where half counts, as in a streak. Only days with a circle count; an earlier month with only specks
-  says "Not started yet". "Best" counts every day since the habit's first one. A notice ("Not saved") takes the line's place for 3 s.
+  where half counts, as in a streak. Only days with a circle count; an earlier month with only
+  specks says "Not started yet". "Best" counts every day since the habit's first one. A notice ("Not
+  saved") takes the line's place for 3 s.
 - Up goes a month earlier and Down a month later, to today's. Up stops at the month of the day a year
   before today, also when the habit is newer: days before its first one can be filled in. When the first
   day is older, Up stops at that day's month. A black triangle at that edge shows that there is one.
@@ -353,7 +355,8 @@ opens it.
   older, but never goes past the oldest day of the habit's window, though older circles can show before
   it. The window is the year up to the habit's last level, so for a habit left alone it holds days over
   a year ago: those can be changed from its first day on, but not filled in before it. After a clock that
-  ran ahead the window starts less than a year ago, and Up stops there, with and without editing.
+  ran ahead the window starts less than a year ago, and Up stops there; without editing it still goes
+  on to an older first day.
 - Older days are only to look at. In a month whose last day is before the window, Select says "Too old
   to change". When today itself is before it (see the wrong clock under [Storage](#storage)), Select
   says "Wrong date? Not saved", here and in the list.

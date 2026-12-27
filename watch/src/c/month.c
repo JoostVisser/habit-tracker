@@ -114,8 +114,8 @@ static bool can_move(const MonthView *view, const Habit *habit, int32_t today, i
   return view->edited > earliest && view->edited > window_first_day(habit);
 }
 
-// How far back Up goes: a year before today, so that days before the habit's first one can be filled
-// in, or to that first day when it is older. The window can start later (a clock that ran ahead).
+// How far back Up goes: a year before today, so that days before the habit's first one can be
+// filled in, or to that first day when it is older. The window can start later (a clock that ran ahead).
 static int32_t earliest_day(const Habit *habit, int32_t today) {
   int32_t since = habit_since(habit);
   int32_t year_ago = today - (WINDOW_DAYS - 1);
