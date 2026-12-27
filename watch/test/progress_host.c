@@ -24,10 +24,12 @@ static void check_buzz(void) {
   // Cleared.
   CHECK_INT(buzz_for_level(0, 2, true), BUZZ_NONE);
   CHECK_INT(buzz_for_level(0, 1, true), BUZZ_NONE);
-  // Not saved.
-  CHECK_INT(buzz_for_level(1, 2, false), BUZZ_NONE);
-  CHECK_INT(buzz_for_level(2, 2, false), BUZZ_NONE);
-  CHECK_INT(buzz_for_level(1, 1, false), BUZZ_NONE);
+  // Not saved: the same for every level, clearing included.
+  CHECK_INT(buzz_for_level(1, 2, false), BUZZ_NOT_SAVED); // half
+  CHECK_INT(buzz_for_level(2, 2, false), BUZZ_NOT_SAVED); // full
+  CHECK_INT(buzz_for_level(1, 1, false), BUZZ_NOT_SAVED); // done-or-not
+  CHECK_INT(buzz_for_level(0, 2, false), BUZZ_NOT_SAVED); // cleared
+  CHECK_INT(buzz_for_level(0, 1, false), BUZZ_NOT_SAVED);
 }
 
 static void check_glance(void) {

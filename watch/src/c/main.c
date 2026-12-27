@@ -17,9 +17,10 @@
 #define FRAME_MS 33
 #define HOLD_STEP_MS 150 // a held button; the firmware waits 400 ms before the first repeat
 #define NOTICE_MS 3000
-// The buzz after Select. Both lengths were felt on a real Round 2.
+// The buzz after Select. The half and full lengths were felt on a real Round 2.
 #define BUZZ_HALF_MS 60
 #define BUZZ_FULL_MS 180
+#define BUZZ_NOT_SAVED_MS 100 // each of two buzzes, and the pause between them
 #define INBOX_BYTES 1024 // the largest settings message is 833 B (docs/architecture.md)
 #define OUTBOX_BYTES 64  // nothing is sent
 
@@ -211,16 +212,21 @@ static void step_level(Stopwatch pressed) {
   play_buzz(buzz_for_level(habit->level, habit->max_level, s_stored));
 }
 
-// Tells the new level without looking. The firmware ignores a buzz during another one, so the
+// Tells the new level, or that it isn't saved, without looking. The firmware ignores a buzz during another one, so the
 // app's own running one stops first, also when the new level has none. During a notification's or
 // an alarm's buzz, this one is lost.
 static void play_buzz(Buzz buzz) {
   static const uint32_t HALF[] = {BUZZ_HALF_MS};
   static const uint32_t FULL[] = {BUZZ_FULL_MS};
+  static const uint32_t NOT_SAVED[] = {BUZZ_NOT_SAVED_MS, BUZZ_NOT_SAVED_MS, BUZZ_NOT_SAVED_MS};
+  static const VibePattern PATTERNS[] = {
+      [BUZZ_HALF] = {.durations = HALF, .num_segments = ARRAY_LENGTH(HALF)},
+      [BUZZ_FULL] = {.durations = FULL, .num_segments = ARRAY_LENGTH(FULL)},
+      [BUZZ_NOT_SAVED] = {.durations = NOT_SAVED, .num_segments = ARRAY_LENGTH(NOT_SAVED)},
+  };
   vibes_cancel();
   if (buzz == BUZZ_NONE || quiet_time_is_active()) return;
-  vibes_enqueue_custom_pattern(
-      (VibePattern){.durations = buzz == BUZZ_FULL ? FULL : HALF, .num_segments = 1});
+  vibes_enqueue_custom_pattern(PATTERNS[buzz]);
 }
 
 static void begin_tween(Motion motion, TweenKind kind, Stopwatch pressed) {
