@@ -70,7 +70,7 @@ jobs:
       # Node and C host tests: the runner has Node and gcc, and no Pebble SDK
       - run: just watch test
 
-  # Compiles the C that `watch` can't: main.c, draw.c and hzlog.c need the Pebble SDK
+  # Compiles the C that `watch` can't: main.c, draw.c, hzlog.c and storage_error.c need the Pebble SDK
   watch-build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
