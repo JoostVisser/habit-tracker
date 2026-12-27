@@ -90,7 +90,7 @@ jobs:
           watch=true
           if [ "$GITHUB_EVENT_NAME" = pull_request ] &&
             git diff --quiet --no-renames HEAD^1 HEAD -- \
-              backend/justfile; then
+              watch .github/workflows/ci.yml justfile backend/justfile; then
             watch=false
           fi
           echo "watch=$watch" >> "$GITHUB_OUTPUT"
