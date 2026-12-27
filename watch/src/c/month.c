@@ -42,9 +42,13 @@ bool month_move(MonthView *view, const Habit *habit, int32_t today, int step) {
   return true;
 }
 
-void month_limit(MonthView *view, int32_t today) {
-  if (view->edited > today) view->edited = today;
-  if (view->first > today) view->first = month_start(today);
+void month_limit(MonthView *view, const Habit *habit, int32_t today) {
+  if (view->edited != NO_DAY) {
+    if (view->edited > today || view->edited < habit->start) view->edited = today;
+    view->first = month_start(view->edited);
+  } else if (view->first > today || next_month_start(view->first) <= habit->start) {
+    view->first = month_start(today);
+  }
 }
 
 void month_build(Month *month, const Habit *habit, const MonthView *view, int32_t today, int slot,
@@ -94,11 +98,12 @@ static int archived_level(Archive *archive, int32_t day) {
   return known ? ring_level(archive->days, day) : DAY_BEFORE;
 }
 
-// The months go back to the start day. Any day in the window can be edited, also one before the
-// start day.
+// The months go back to the start day, and so do the days, but not past the window. Today can be
+// before the start day (flown west, a clock set back): then there is nothing earlier.
 static bool can_move(const MonthView *view, const Habit *habit, int32_t today, int step) {
   if (view->edited != NO_DAY) {
-    return step < 0 ? view->edited > habit_first_day(habit) : view->edited < today;
+    if (step > 0) return view->edited < today;
+    return view->edited > habit->start && view->edited > habit_first_day(habit);
   }
   return step < 0 ? view->first > habit->start : next_month_start(view->first) <= today;
 }

@@ -894,7 +894,7 @@ static void check_edit_moves_window(void) {
   check_streaks(&store, TODAY, 1, 401);
 }
 
-// An edit that moves the start keeps to the window; that day is archived like any other.
+// A level that moves the start keeps to the window; that day is archived like any other.
 static void check_archive_after_earlier_start(void) {
   static Store store;
   add_read(&store, 20750);

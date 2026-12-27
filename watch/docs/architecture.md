@@ -319,11 +319,12 @@ in screen pixels on the 260×260 round screen.
 One habit's month, over the whole screen in its colour, all else black. Holding Select on a habit
 opens it.
 
-- From the top: the name (cut to 146 px with "…", which most 24-character names need), the month's
+- From the top: the name (cut to 134 px with "…", which most 24-character names need), the month's
   name, the day letters, the days and a line of text.
 - Weeks start on Monday, in the week strip's columns and 21 px apart. A month takes 4 to 6 of them.
 - A day is the same circle as in the list, 10 px and today 14 px. A day before the habit's first one
-  is a 4 px speck; a day after today is left out.
+  or after today is a 4 px speck, which doesn't count. While editing, neither Up nor Down goes to a
+  speck.
 - Every day since the habit's first one shows, however long ago: those before the habit's window come
   from its archive (see [Storage](#storage)). When a part of the archive can't be read, its days are
   specks that don't count, and the line below says "Days can't be read".
@@ -337,16 +338,26 @@ opens it.
   that day ("Today, 18 Dec", "Yesterday, 17 Dec", "Wed 16 Dec", in another year
   "Fri 19 Dec 2025") and the line below says "Edit days".
   It starts on today, in an earlier month on that month's last day.
-- Any day in the habit's window can be edited, also one before the habit's first day, which then moves
-  there. The window is the year up to today for a habit in use, but up to its last level for one left
-  alone: with a last level 300 days ago it goes 22 months back. Up stops at its oldest day, though
-  older circles can show before it.
+- Up stops at the habit's first day: a level before it would move the start there for good, and make
+  every day between a missed one. Today can always be edited, also when it is before that day (see the
+  start day under [Storage](#storage)).
+- Up also stops at the oldest day of the habit's window, though older circles can show before it. The
+  window is the year up to today for a habit in use, but up to its last level for one left alone: with
+  a last level 300 days ago it goes 22 months back, if the habit is that old.
 - Older days are only to look at. In a month whose last day is before the window, Select says "Too old
   to change". When today itself is before it (see the wrong clock under [Storage](#storage)), Select
   says "Wrong date? Not saved", here and in the list.
 - At 04:00 the month and the edited day stay on screen; on the 1st the month becomes an earlier one.
-  A clock set back takes a later month or day along to today. When the habit is removed on the
-  phone, the list comes back.
+  Two things do go along to the new today: a later month or day, after a clock set back, and an edited
+  day before the habit's first one or a month that ends before it, left from a today before that day.
+  When the habit is removed on the phone, the list comes back.
+
+Known limits:
+
+- Days before the habit's window can't be changed ("Too old to change"). Accepted: the streaks don't
+  read the archive. They start from two totals (`carry` and `longest_before`) for everything before the
+  window. Changing an older day would mean reading the habit's whole archive to work those out again,
+  and writing a second record in step with the habit's. That isn't worth it for a day over a year ago.
 
 `month` works out what shows and `month_layout` where. A month is built when something changes, and
 its frames only read it.
@@ -365,8 +376,8 @@ its frames only read it.
 - Opening a month is one tween of 320 ms, over the list at rest. The row's colour grows to the whole
   screen, the name moves to the top and the seven days move to their places in the month. A day of
   the month before has no place there: it stays where it was and goes halfway. From 60 % on the
-  month's other days grow in. Each line of text shows once it is clear of the name and lies inside
-  the colour.
+  month's other days grow in, each once the colour is under it; those that end as specks have their
+  size at once. Each line of text shows once it is clear of the name and lies inside the colour.
 - Closing is the same tween backwards, always from today's month: an earlier one doesn't have the
   row's days.
 - From one month to another takes 250 ms. The days slide up or down between the day letters and the
@@ -393,7 +404,7 @@ its frames only read it.
   Select ends it when it goes down, before its release or hold acts.
 - In the month view Up and Down change the month. Held, they go on every 300 ms.
 - Select in the month view starts editing. Then Up and Down move to the day before or after, also
-  into another month and every 150 ms when held, and Select steps that day's level. These all act on
+  into another month and every 100 ms when held, and Select steps that day's level. These all act on
   the press.
 - Back undoes one thing: editing, then the month view, then the app. Every level is saved at once, so
   there is nothing to cancel. The app handles Back in the list too: once a window has handled it, the
@@ -534,10 +545,10 @@ Changing the habit on the settings page keeps it. Removed and added again, it st
 the page was saved in between: emptied and filled in one save, the watch sees only a new name. The
 sample habits start six days before the first launch, with their first sample day.
 
-A level above 0 on an earlier day (edited in the month view, or the clock was set back) moves the
-start to that day, and clearing that day again leaves it there. Known and
-accepted: it stays there, also once that level is 0 again, and a habit added while the clock is behind
-keeps a start that is too early.
+A level above 0 on an earlier day moves the start to that day. That happens only when today is before
+the start (flown west, or the clock was set back): the month view lets no other day before it be edited.
+Known and accepted: the start stays there, also once that level is 0 again, and a habit added while the
+clock is behind keeps a start that is too early.
 
 **What can't be read is never overwritten.** A habit's record with another version, an impossible
 size or a failed read is left out, and at the start a notice says "1 habit can't be read". The record

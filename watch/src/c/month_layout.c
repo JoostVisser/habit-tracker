@@ -26,7 +26,6 @@ static bool text_shows(const OpeningFrame *frame, int baseline, int reach);
 void month_days(Marker days[MONTH_DAYS_MAX], const Month *month, int offset) {
   memset(days, 0, MONTH_DAYS_MAX * sizeof(*days));
   for (int i = 0; i < month->count; i++) {
-    if (month->levels[i] == DAY_AHEAD) continue;
     days[i] = day_marker(month, i, offset, day_size(month, i));
   }
 }
@@ -79,12 +78,16 @@ static Marker moving_day(const Marker *from, const Month *month, int i, int32_t 
   return day;
 }
 
-// The days that weren't in the row, from a speck's size to their own. By then the colour reaches
-// past every place they can have.
+// The days that aren't in the row, from a speck's size to their own. The colour is under all of
+// them by then, except for a sixth week when the list's first row opens: that one comes a moment
+// later.
 static void grow_days(OpeningFrame *frame, const Month *month, int32_t growth) {
-  for (int i = 0; i <= month->today - WEEK_DAYS; i++) {
+  for (int i = 0; i < month->count; i++) {
+    if (i > month->today - WEEK_DAYS && i <= month->today) continue; // in the row
     int size = 2 * lerp(SPECK / 2, day_size(month, i) / 2, growth);
-    frame->days[i] = day_marker(month, i, 0, size);
+    Marker day = day_marker(month, i, 0, size);
+    day.shown = day.top + day.size <= frame->bottom;
+    frame->days[i] = day;
   }
 }
 
@@ -98,7 +101,7 @@ static Marker day_marker(const Month *month, int i, int offset, int size) {
 }
 
 static int day_size(const Month *month, int i) {
-  if (month->levels[i] == DAY_BEFORE) return SPECK;
+  if (month->levels[i] < 0) return SPECK;
   return i == month->today ? DOT_TODAY : DOT_PAST;
 }
 
