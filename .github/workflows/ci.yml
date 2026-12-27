@@ -70,8 +70,36 @@ jobs:
       # Node and C host tests: the runner has Node and gcc, and no Pebble SDK
       - run: just watch test
 
+  # Says whether `watch-build` has something to do: a push to main always, a pull request when it
+  # changes what `just watch build` reads. No `paths:` filter on the workflow: a required check that
+  # never starts stays pending, while a job skipped by its `if` counts as passed.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      watch: ${{ steps.diff.outputs.watch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: diff
+        # A pull request is checked out as its merge commit, whose first parent is the base.
+        # `just` also reads the module justfiles. A diff that fails counts as a change.
+        run: |
+          watch=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] &&
+            git diff --quiet --no-renames HEAD^1 HEAD -- \
+              watch .github/workflows/ci.yml justfile backend/justfile; then
+            watch=false
+          fi
+          echo "watch=$watch" >> "$GITHUB_OUTPUT"
+
   # Compiles the C that `watch` can't: main.c, draw.c, hzlog.c and storage_error.c need the Pebble SDK
   watch-build:
+    needs: changes
+    # Also builds when `changes` failed or said nothing: skipped would count as passed
+    if: ${{ !cancelled() && needs.changes.outputs.watch != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
