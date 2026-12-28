@@ -269,7 +269,8 @@ static void check_missed_record(void) {
   memcpy(before, s_keys, sizeof(s_keys));
   s_missed = 41;
   s_misses = 1;
-  CHECK_INT(persist_load(&store, TODAY), LOAD_NOT_SAVED);
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  CHECK(!persist_all_saved());
   CHECK(same_keys(before, 41, 41));
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   CHECK_INT(store.unreadable, 0);
@@ -383,7 +384,7 @@ static void check_unreadable(void) {
     CHECK(persist_save(&store, 1));
     SettingsMessage message = {.has_format = true, .format = 1};
     message.slots[2].name = "Stretch more";
-    CHECK(persist_save(&store, settings_apply(&store, &message, TODAY).touched));
+    CHECK_INT(settings_apply(&store, &message, TODAY).touched, 0);
     CHECK(persist_save(&store, 0xffff)); // whatever is asked for
     CHECK(same_keys(before, 42, 42));
 
@@ -450,6 +451,7 @@ static void check_meta_lost(void) {
   s_keys[41].bytes[0] = 4;
   s_keys[3].size = 0;
   CHECK_INT(persist_load(&store, TODAY + 1), LOADED);
+  CHECK(persist_all_saved());
   CHECK_INT(habit_level(&store.habits[0], TODAY + 1), 2);
   CHECK_INT(store.mask, 0x3d);
   CHECK_INT(store.unreadable, 2);
@@ -459,6 +461,7 @@ static void check_meta_lost(void) {
   empty_storage();
   put(40, "\x04", 1);
   CHECK_INT(persist_load(&store, TODAY), LOADED);
+  CHECK(persist_all_saved());
   CHECK_INT(store.mask, 0);
   CHECK_INT(store.unreadable, 1);
   CHECK_INT(s_keys[40].size, 1);
@@ -496,10 +499,12 @@ static void check_first_launch_cut_off(void) {
     static Store store, seed;
     store_seed(&seed, TODAY);
     s_writes_left = writes;
-    CHECK_INT(persist_load(&store, TODAY), writes == 7 ? LOADED : LOAD_NOT_SAVED);
+    CHECK_INT(persist_load(&store, TODAY), LOADED);
+    CHECK(persist_all_saved() == (writes == 7));
     CHECK_INT(s_writes, writes);
     s_writes_left = NO_LIMIT;
     CHECK_INT(persist_load(&store, TODAY), LOADED);
+    CHECK(persist_all_saved());
     int habits = writes == 0 || writes > 6 ? 6 : writes;
     CHECK_INT(store.mask, (1 << habits) - 1);
     for (int i = 0; i < habits; i++) {
@@ -515,7 +520,8 @@ static void check_first_launch_with_failing_write(void) {
   empty_storage();
   static Store store, read;
   s_failing_write = 42;
-  CHECK_INT(persist_load(&store, TODAY), LOAD_NOT_SAVED);
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  CHECK(!persist_all_saved());
   CHECK_INT(s_writes, 5);
   store.header = HEADER_DATE;
   CHECK(!persist_save_meta(&store));
@@ -546,7 +552,8 @@ static void check_first_launch_without_storage(void) {
   empty_storage();
   static Store store, seed;
   s_writes_left = 0;
-  CHECK_INT(persist_load(&store, TODAY), LOAD_NOT_SAVED);
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  CHECK(!persist_all_saved());
   store.header = HEADER_DATE;
   CHECK(!persist_save_meta(&store));
   habit_set_level(&store.habits[0], TODAY, 2);
@@ -554,6 +561,7 @@ static void check_first_launch_without_storage(void) {
   s_writes_left = NO_LIMIT;
   store_seed(&seed, TODAY + 1);
   CHECK_INT(persist_load(&store, TODAY + 1), LOADED);
+  CHECK(persist_all_saved());
   CHECK(memcmp(&store, &seed, sizeof(store)) == 0);
 }
 
@@ -562,9 +570,11 @@ static void check_first_launch_without_meta(void) {
   empty_storage();
   static Store store;
   s_failing_write = 3;
-  CHECK_INT(persist_load(&store, TODAY), LOAD_NOT_SAVED);
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  CHECK(!persist_all_saved());
   CHECK(persist_save(&store, 1));
-  CHECK_INT(persist_load(&store, TODAY), LOAD_NOT_SAVED);
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  CHECK(!persist_all_saved());
   CHECK_INT(store.mask, 0x3f);
   s_failing_write = 40;
   CHECK(!persist_save(&store, 1));
@@ -577,7 +587,8 @@ static void check_first_launch_all_removed(void) {
   empty_storage();
   static Store store;
   s_writes_left = 0;
-  CHECK_INT(persist_load(&store, TODAY), LOAD_NOT_SAVED);
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  CHECK(!persist_all_saved());
   store.mask = 0;
   CHECK(persist_save(&store, 0x3f));
   CHECK(!persist_all_saved());

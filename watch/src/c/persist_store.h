@@ -13,13 +13,12 @@
 
 typedef enum {
   LOADED,
-  LOAD_NOT_SAVED, // loaded, but what a first start has to write isn't all written
-  LOAD_FAILED,    // what is stored isn't known: this run saves nothing
+  LOAD_FAILED, // what is stored isn't known: this run saves nothing
 } LoadResult;
 
 // Reads the store. A record that can't be read sets its slot's `unreadable` bit and stays as it is.
 // Without meta it's a first start: it starts with the sample habits when there is no record at all,
-// and saves that.
+// and saves that; persist_all_saved tells whether that went well.
 LoadResult persist_load(Store *store, int32_t today);
 // The slots whose bit is set in `slots`: written, or deleted with their archive when empty. An
 // unreadable slot is left alone. False when one of these isn't saved. What an earlier save couldn't

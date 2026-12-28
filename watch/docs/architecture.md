@@ -620,3 +620,8 @@ habit. When meta got lost later, the habits stay and the header is the dots agai
 tries it again. Select tells it only for its own habit, so the others keep their buzz and the
 celebration. A start and a settings message tell it while anything isn't saved, also when the same
 settings come again. The header doesn't wait for a habit, except on a first launch (above).
+Known: a removal or a header that isn't saved has no habit to press, so only the 3 s notice after a
+settings message tells it, though every save tries it again. When Stretch is removed on the phone and
+its delete keeps failing, later presses feel normal and Stretch is back at the next start. A sample
+habit that can't be written on a first launch is told at that start, and later only when it is pressed
+or by a settings message.

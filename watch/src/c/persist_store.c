@@ -59,6 +59,9 @@ LoadResult persist_load(Store *store, int32_t today) {
     s_load_failed = true;
     return LOAD_FAILED;
   }
+  // With a habit stored, a first launch was cut off or meta got lost, and meta waits for none of them.
+  // Known: when meta can't be written at this start, and then every stored habit is removed while the
+  // ones added can't be written and meta can, the next start shows an empty list, not the samples.
   if (!stored) {
     store_seed(store, today);
     s_unsaved = store->mask;
@@ -66,7 +69,7 @@ LoadResult persist_load(Store *store, int32_t today) {
   }
   s_meta_unsaved = true;
   save_unsaved(store);
-  return persist_all_saved() ? LOADED : LOAD_NOT_SAVED;
+  return LOADED;
 }
 
 // The slots that have a record, readable or not.
