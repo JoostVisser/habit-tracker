@@ -56,7 +56,7 @@ function createLink(deps) {
       done: done,
       received: gotImportAnswer,
       parts: records.toParts(restored),
-      end: records.toEnd(backup.header, restored)
+      end: records.toEnd(backup, restored)
     };
     ask({ step: BEGIN, run: id, at: 0 });
   }
@@ -180,6 +180,7 @@ function createLink(deps) {
   function toText(backup) {
     backup.made = localTime(deps.now());
     backup.header = job.head.header;
+    backup.weekStart = job.head.weekStart;
     backup.unsaved = job.head.unsaved;
     return text.writeBackup(backup);
   }

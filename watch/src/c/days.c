@@ -52,6 +52,14 @@ char weekday_letter(int32_t day) {
   return WEEKDAYS[3 * weekday(day)];
 }
 
+int week_place(int32_t day, int week_start) {
+  return (weekday(day) - week_start + 7) % 7;
+}
+
+char week_letter(int place, int week_start) {
+  return WEEKDAYS[3 * ((week_start + place) % 7)];
+}
+
 void format_iso_date(int32_t day, char out[ISO_DATE_SIZE]) {
   Date date = date_from_day(day);
   put_digits(out, date.year, 4);

@@ -2,7 +2,9 @@
 
 #include <string.h>
 
-#define SHORT_META_BYTES 2 // an earlier build's
+// Earlier builds': without a side and an id, and without a week start.
+#define SHORT_META_BYTES 2
+#define SIDE_META_BYTES 7
 
 const char *const PALETTE[PALETTE_COUNT] = {"red",  "orange", "yellow", "green",
                                             "teal", "blue",   "purple", "pink"};
@@ -146,21 +148,27 @@ void ring_set_level(uint8_t days[DAYS_BYTES], int32_t day, int level) {
   *byte = (uint8_t)((*byte & ~(3 << shift)) | ((level & 3) << shift));
 }
 
+bool is_week_start(int32_t day) {
+  return day == WEEK_FROM_MONDAY || day == WEEK_FROM_SATURDAY || day == WEEK_FROM_SUNDAY;
+}
+
 void encode_meta(const Meta *meta, uint8_t out[META_BYTES]) {
   out[0] = STORE_VERSION;
   out[1] = meta->header;
   out[2] = meta->side;
   put_u16(out + 3, (uint16_t)meta->id);
   put_u16(out + 5, (uint16_t)(meta->id >> 16));
+  out[7] = meta->week_start;
 }
 
 bool decode_meta(Meta *meta, const uint8_t *in, int size) {
-  bool with_side = size >= META_BYTES;
+  bool with_side = size >= SIDE_META_BYTES;
   if ((size != SHORT_META_BYTES && !with_side) || in[0] != STORE_VERSION) return false;
   if (with_side && in[2] > 1) return false;
   meta->header = in[1] < HEADER_VALUES ? in[1] : HEADER_DOTS;
   meta->side = with_side ? in[2] : 0;
   meta->id = with_side ? get_u16(in + 3) | (uint32_t)get_u16(in + 5) << 16 : 0;
+  meta->week_start = size >= META_BYTES && is_week_start(in[7]) ? in[7] : WEEK_FROM_MONDAY;
   return true;
 }
 

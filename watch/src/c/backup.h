@@ -39,7 +39,7 @@ typedef struct {
   int32_t step; // a BackupStep
   int32_t run;  // the phone's number for this read; the id of the import
   int32_t at;   // the cursor: 0, or the last answer's `next`; the number of the import's part
-  const uint8_t *data; // BACKUP_PART: records; BACKUP_END: the header, the slots and how many records
+  const uint8_t *data; // BACKUP_PART: records; BACKUP_END: see END_BYTES in backup.c
   int size;
 } BackupRequest;
 

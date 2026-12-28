@@ -39,7 +39,7 @@ _Static_assert(HABITZ_DEMO_DAYS >= 60 && HABITZ_DEMO_DAYS <= 1500, "60 to 1500 d
 #define BUZZ_HALF_MS 60
 #define BUZZ_FULL_MS 180
 #define BUZZ_NOT_SAVED_MS 100 // each of three buzzes, and the pauses between them
-#define INBOX_BYTES 1024 // the largest settings message is 833 B (docs/architecture.md)
+#define INBOX_BYTES 1024 // the largest settings message is 844 B (docs/architecture.md)
 #define OUTBOX_BYTES 636 // the largest answer to a backup message is 634 B; always available
 
 static Window *s_window;
@@ -312,8 +312,8 @@ static void carry_out(Press press, int step, Stopwatch pressed) {
 }
 
 static void show_month(void) {
-  month_build(&s_month, state_habit(&s_state), &s_state.view, s_state.today, state_slot(&s_state),
-              persist_read_archive);
+  month_build(&s_month, state_habit(&s_state), &s_state.view, s_state.today,
+              s_state.store.week_start, state_slot(&s_state), persist_read_archive);
   layer_mark_dirty(s_screen);
 }
 
@@ -457,7 +457,7 @@ static void on_message(DictionaryIterator *message, void *context) {
   }
   end_tween(true);
   persist_save(&s_state.store, result.touched);
-  if (result.header_changed) persist_save_meta(&s_state.store);
+  if (result.meta_changed) persist_save_meta(&s_state.store);
   // Everything, not only what these two saved: the page sends every habit each time, and one that
   // doesn't differ from memory can still wait for storage.
   check_all_saved();

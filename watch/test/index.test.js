@@ -184,7 +184,7 @@ test('a Save after a backup sends and stores what it did before', () => {
   phone.close(names(['Read']));
   assert.deepEqual(phone.sent, plain.sent);
   assert.deepEqual(phone.stored(), plain.stored());
-  assert.ok(Object.keys(phone.stored()).every((key) => /^(Name|Color|MaxLevel)\[\d+\]$|^Header$/.test(key)));
+  assert.ok(Object.keys(phone.stored()).every((key) => /^(Name|Color|MaxLevel)\[\d+\]$|^(Header|WeekStart)$/.test(key)));
 });
 
 test('a Save that isn\'t delivered is sent again', () => {
@@ -207,7 +207,7 @@ test('a restore goes to the watch, and through the real Clay leaves no text in i
     phone.answerAll();
     assert.deepEqual(phone.steps(), [2, 3, 4]);
     assert.deepEqual(phone.sent, []);
-    assert.deepEqual(Object.keys(phone.stored()).length, 31);
+    assert.deepEqual(Object.keys(phone.stored()).length, 32);
     const page = phone.openPage(shared.recordsAnswer);
     assert.equal(page.settings['Name[3]'], shared.habits[1].name);
     assert.equal(page.settings['Name[1]'], '');

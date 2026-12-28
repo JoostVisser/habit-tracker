@@ -1,6 +1,8 @@
 #include "check.h"
 #include "month_layout.h"
 
+static const int WEEK_STARTS[] = {WEEK_FROM_MONDAY, WEEK_FROM_SATURDAY, WEEK_FROM_SUNDAY};
+
 #define TODAY 20805 // Friday 2026-12-18
 #define SCREEN_RADIUS (SCREEN_SIZE / 2)
 // How far a text's letters reach from its baseline.
@@ -26,13 +28,19 @@ static void check_marker(const Marker *marker, int left, int top, int size) {
   CHECK_INT(marker->size, size);
 }
 
+static Month month_from(int32_t today, int32_t start, int week_start);
+
 // Today's month of a habit with a level on every day since `start`.
 static Month month_on(int32_t today, int32_t start) {
+  return month_from(today, start, WEEK_FROM_MONDAY);
+}
+
+static Month month_from(int32_t today, int32_t start, int week_start) {
   Habit habit = {.max_level = 1, .anchor = start, .start = start};
   for (int32_t day = start; day <= today; day++) habit_set_level(&habit, day, 1);
   MonthView view = month_view(today);
   Month month;
-  month_build(&month, &habit, &view, today, 0, NULL);
+  month_build(&month, &habit, &view, today, week_start, 0, NULL);
   return month;
 }
 
@@ -52,6 +60,17 @@ static void check_places(void) {
   month_days(moved, &month, -30);
   check_marker(&moved[17], 148, 102, 14);
   check_marker(&moved[18], 178, 107, 4);
+}
+
+// The 18th from Monday, Saturday and Sunday: only its column differs.
+static void check_place_of_today(void) {
+  const int lefts[] = {148, 198, 173};
+  for (int w = 0; w < 3; w++) {
+    Marker days[MONTH_DAYS_MAX];
+    Month month = month_from(TODAY, TODAY - 6, WEEK_STARTS[w]);
+    month_days(days, &month, 0);
+    check_marker(&days[17], lefts[w], 132, 14);
+  }
 }
 
 // Only the days after today are specks here, and nothing shows after the month's last day.
@@ -86,25 +105,26 @@ static void check_edited_before_start(void) {
   MonthView view = {.first = day_number(2026, 12, 1), .edited = TODAY - 1};
   Month month;
   Marker days[MONTH_DAYS_MAX];
-  month_build(&month, &habit, &view, TODAY, 0, NULL);
+  month_build(&month, &habit, &view, TODAY, WEEK_FROM_MONDAY, 0, NULL);
   month_days(days, &month, 0);
   Marker frame = month_edit_frame(&month, 0);
   check_marker(&days[16], frame.left + 7, frame.top + 6, 10);
 
   view.edited = TODAY;
-  month_build(&month, &habit, &view, TODAY, 0, NULL);
+  month_build(&month, &habit, &view, TODAY, WEEK_FROM_MONDAY, 0, NULL);
   month_days(days, &month, 0);
   check_marker(&days[16], frame.left + 10, frame.top + 9, 4);
 }
 
 // 4, 5 and 6 weeks, with today, the largest, on every one of their days.
-static void check_inside_circle(void) {
-  const int32_t firsts[] = {day_number(2027, 2, 1), day_number(2026, 12, 1),
-                            day_number(2026, 11, 1), day_number(2026, 8, 1)};
-  for (int m = 0; m < 4; m++) {
+static void check_inside_circle(int week_start) {
+  const int32_t firsts[] = {day_number(2027, 2, 1), day_number(2025, 2, 1), day_number(2026, 2, 1),
+                            day_number(2026, 12, 1), day_number(2026, 11, 1), day_number(2026, 8, 1),
+                            day_number(2027, 1, 1)};
+  for (int m = 0; m < 7; m++) {
     for (int32_t today = firsts[m]; today < next_month_start(firsts[m]); today++) {
       Marker days[MONTH_DAYS_MAX];
-      Month month = month_on(today, firsts[m]);
+      Month month = month_from(today, firsts[m], week_start);
       month_days(days, &month, 0);
       for (int i = 0; i < month.count; i++) {
         const Marker *day = &days[i];
@@ -273,11 +293,11 @@ static void check_opening_frame(const OpeningFrame *f) {
   if (f->summary) CHECK(text_in_color(f, WIDEST_TEXT, MONTH_SUMMARY_BASELINE));
 }
 
-static void check_every_opening(void) {
+static void check_every_opening(int week_start) {
   const int32_t todays[] = {TODAY, day_number(2027, 1, 2), day_number(2026, 11, 30),
                             day_number(2026, 8, 31), day_number(2027, 2, 28)};
   for (int t = 0; t < 5; t++) {
-    Month month = month_on(todays[t], todays[t] - 20);
+    Month month = month_from(todays[t], todays[t] - 20, week_start);
     for (int count = 1; count <= SLOTS; count++) {
       for (int selected = 0; selected < count; selected++) {
         for (int header = 0; header < HEADER_VALUES; header++) {
@@ -372,15 +392,16 @@ static void check_months_slide(void) {
 
 int main(void) {
   check_places();
+  check_place_of_today();
   check_days_after_today();
   check_edit_frame();
   check_edited_before_start();
-  check_inside_circle();
+  for (int w = 0; w < 3; w++) check_inside_circle(WEEK_STARTS[w]);
   check_opening_ends();
   check_opening_in_new_month();
   check_opening_of_new_habit();
   check_opening_today_before_start();
-  check_every_opening();
+  for (int w = 0; w < 3; w++) check_every_opening(WEEK_STARTS[w]);
   check_opening_on_the_first();
   check_new_habit_on_the_first();
   check_months_slide();

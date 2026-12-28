@@ -28,10 +28,10 @@ LoadResult persist_load(Store *store, int32_t today);
 // unreadable slot is left alone. False when one of these isn't saved. What an earlier save couldn't
 // write is tried again too, but doesn't count here.
 bool persist_save(const Store *store, uint16_t slots);
-// The header, with the side in use and its id. Also over a meta that can't be read: the id is 0 then.
+// The header and the week start, with the side in use and its id. Also over a meta that can't be read: the id is 0 then.
 // False when it isn't saved: on a first launch it also waits for every habit.
 bool persist_save_meta(const Store *store);
-// Storage holds all of the store, the header too.
+// Storage holds all of the store, the header and the week start too.
 bool persist_all_saved(void);
 // Tries again what this slot's last save couldn't write. While it is false the habit's window may
 // not move: levels that would leave it aren't stored yet, and the archive takes only stored ones.
@@ -42,10 +42,10 @@ ArchiveRead persist_read_archive(int slot, int32_t block, uint8_t days[DAYS_BYTE
 // The same after a second try when the block can't be read. A block that was found and then isn't is
 // ARCHIVE_UNKNOWN.
 ArchiveRead persist_read_block(int slot, int32_t block, uint8_t days[DAYS_BYTES]);
-// The habits and the header as storage holds them, without what isn't saved yet.
+// The habits, the header and the week start as storage holds them, without what isn't saved yet.
 const Store *persist_saved(void);
-// Changes when a habit is added or removed in storage, for another header, and at a load; not for a
-// habit's days or settings.
+// Changes when a habit is added or removed in storage, for another header or week start, and at a load;
+// not for a habit's days or settings.
 int32_t persist_state(void);
 // The slots with a record that can't be read, or that the load didn't see and that is there after all.
 uint16_t persist_unreadable(void);
@@ -53,8 +53,8 @@ uint16_t persist_unreadable(void);
 // that brought them. 0 for one from before there were ids, or when meta was lost.
 uint32_t persist_id(void);
 
-// An import replaces every habit, the archives and the header. It is built on the side that isn't in
-// use: until persist_import_finish is done, which is one write, storage loads as if there were none.
+// An import replaces every habit, the archives, the header and the week start. It is built on the
+// side that isn't in use: until persist_import_finish is done, which is one write, storage loads as if there were none.
 typedef enum {
   IMPORT_DONE,
   IMPORT_REFUSED, // it can't be part of a backup; nothing was written
@@ -66,9 +66,9 @@ ImportResult persist_import_begin(void);
 ImportResult persist_import_habit(int slot, const uint8_t *bytes, int size);
 // Only after its habit, and a block with days from the habit's first one to the last before its window.
 ImportResult persist_import_block(int slot, int32_t block, const uint8_t days[DAYS_BYTES]);
-// Once done, nothing is saved until persist_load. When it isn't saved, the habits from before are
-// still the ones in use.
-ImportResult persist_import_finish(uint8_t header, uint32_t id);
+// Its header, id and week start; the side is worked out here. Once done, nothing is saved until
+// persist_load. When it isn't saved, the habits from before are still the ones in use.
+ImportResult persist_import_finish(const Meta *import);
 
 // What meta and the habits take; the archive doesn't count.
 int persist_bytes(const Store *store);

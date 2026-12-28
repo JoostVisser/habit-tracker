@@ -42,6 +42,18 @@ int main(void) {
 
   CHECK_INT(weekday_letter(20805), 'F');
 
+  // A week from Monday, Saturday and Sunday: its letters, and where Friday the 18th to Thursday are.
+  const int starts[] = {0, 5, 6};
+  const char *const letters[] = {"MTWTFSS", "SSMTWTF", "SMTWTFS"};
+  const int places[][7] = {{4, 5, 6, 0, 1, 2, 3}, {6, 0, 1, 2, 3, 4, 5}, {5, 6, 0, 1, 2, 3, 4}};
+  for (int s = 0; s < 3; s++) {
+    for (int k = 0; k < 7; k++) {
+      CHECK_INT(week_letter(k, starts[s]), letters[s][k]);
+      CHECK_INT(week_place(20805 + k, starts[s]), places[s][k]);
+      CHECK_INT(week_letter(places[s][k], starts[s]), weekday_letter(20805 + k));
+    }
+  }
+
   check_day(20805, 20805, "Today, 18 Dec");
   check_day(20804, 20805, "Yesterday, 17 Dec");
   check_day(20803, 20805, "Wed 16 Dec");

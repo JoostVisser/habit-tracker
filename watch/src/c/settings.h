@@ -17,6 +17,8 @@ typedef struct {
   int32_t format;
   bool has_header;
   int32_t header; // a Header; anything else leaves the stored one
+  bool has_week_start;
+  int32_t week_start; // a WeekStart; anything else leaves the stored one
   SlotSettings slots[SLOTS];
 } SettingsMessage;
 
@@ -26,7 +28,7 @@ typedef struct {
   int removed;
   int changed;
   uint16_t touched; // bit i: slot i was added, removed or changed
-  bool header_changed;
+  bool meta_changed; // the header or the week start
 } SettingsResult;
 
 SettingsResult settings_apply(Store *store, const SettingsMessage *message, int32_t today);

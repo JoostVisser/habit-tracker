@@ -71,7 +71,7 @@ static void draw_month_days(GBitmap *fb, const Month *month, const Marker days[M
                             int max_level);
 static void draw_edit_frame(GBitmap *fb, const Marker *frame);
 static void draw_month_name(GContext *ctx, int row, int x, int baseline);
-static void draw_month_letters(GContext *ctx);
+static void draw_month_letters(GContext *ctx, const Month *month);
 static void draw_month_line(GContext *ctx, const char *text, int baseline);
 static void draw_line(GContext *ctx, const char *text, GFont font, GRect box,
                       GTextAlignment alignment, uint8_t argb);
@@ -369,7 +369,7 @@ void draw_month(GContext *ctx, int row, const Month *from, const Month *to, bool
   const Month *named = progress * 2 < PROGRESS_ONE ? from : to;
   draw_month_name(ctx, row, CENTER - s_styles[row].name_width / 2, MONTH_NAME_BASELINE);
   draw_month_line(ctx, named->title, MONTH_TITLE_BASELINE);
-  draw_month_letters(ctx);
+  draw_month_letters(ctx, to);
   draw_month_line(ctx, notice ? notice : named->summary, MONTH_SUMMARY_BASELINE);
 }
 
@@ -392,7 +392,7 @@ void draw_opening(GContext *ctx, const Frame *list, int row, const Month *month,
 
   draw_month_name(ctx, row, frame.name_x, frame.name_baseline);
   if (frame.title) draw_month_line(ctx, month->title, MONTH_TITLE_BASELINE);
-  if (frame.letters) draw_month_letters(ctx);
+  if (frame.letters) draw_month_letters(ctx, month);
   if (frame.summary) {
     draw_month_line(ctx, notice ? notice : month->summary, MONTH_SUMMARY_BASELINE);
   }
@@ -435,10 +435,10 @@ static void draw_month_name(GContext *ctx, int row, int x, int baseline) {
             GTextAlignmentCenter, GColorBlackARGB8);
 }
 
-static void draw_month_letters(GContext *ctx) {
-  static const char LETTERS[WEEK_DAYS][2] = {"M", "T", "W", "T", "F", "S", "S"};
+static void draw_month_letters(GContext *ctx, const Month *month) {
   for (int k = 0; k < WEEK_DAYS; k++) {
-    draw_line(ctx, LETTERS[k], s_small.font,
+    const char letter[] = {week_letter(k, month->week_start), '\0'};
+    draw_line(ctx, letter, s_small.font,
               GRect(strip_center_x2(k) / 2 - 10, MONTH_LETTERS_BASELINE - s_small.size, 20,
                     s_small.size + 6),
               GTextAlignmentCenter, GColorBlackARGB8);

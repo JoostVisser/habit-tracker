@@ -22,6 +22,10 @@ int32_t habit_day(int year, int month, int day, int hour);
 // 0 = Monday ... 6 = Sunday.
 int weekday(int32_t day);
 char weekday_letter(int32_t day);
+// The day's column, 0 to 6, in a week that starts on this weekday.
+int week_place(int32_t day, int week_start);
+// The letter above that column.
+char week_letter(int place, int week_start);
 void format_iso_date(int32_t day, char out[ISO_DATE_SIZE]);
 int32_t parse_iso_date(const char *date);
 void format_header_date(int32_t day, char out[HEADER_DATE_SIZE]);

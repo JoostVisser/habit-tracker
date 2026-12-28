@@ -21,7 +21,8 @@ test('toMessage on the Clay defaults gives the seed slots and Format 1', () => {
   assert.deepEqual(range(10132), [2, 2, 2, 2, 1, 1, 1, 1, 1, 1]);
   assert.equal(msg[10148], 1);
   assert.equal(msg[10149], 0); // the page without a stored Header shows Dots
-  assert.equal(Object.keys(msg).length, 32);
+  assert.equal(msg[10158], 0); // nor Week starts on: Monday
+  assert.equal(Object.keys(msg).length, 33);
 });
 
 test('Header is sent as 0 or 1, and left out when the page has no value', () => {
@@ -29,6 +30,13 @@ test('Header is sent as 0 or 1, and left out when the page has no value', () => 
   assert.deepEqual(['0', '1', 0, 1].map(header), [0, 1, 0, 1]);
   assert.deepEqual(['2', '', null, undefined, 'date'].map(header), Array(5).fill(undefined));
   assert.ok(!(10149 in toMessage({}, KEYS, ALL_USED)));
+});
+
+test('the week start is sent as 0, 5 or 6, and left out when the page has no value', () => {
+  const start = (value) => toMessage({ WeekStart: { value } }, KEYS, ALL_USED)[10158];
+  assert.deepEqual(['0', '5', '6', 5].map(start), [0, 5, 6, 5]);
+  assert.deepEqual(['1', '7', '-1', '', null, undefined, 'Sunday'].map(start), Array(7).fill(undefined));
+  assert.ok(!(10158 in toMessage({}, KEYS, ALL_USED)));
 });
 
 test('an empty slot is sent only when the watch may hold a habit there', () => {
@@ -39,18 +47,18 @@ test('an empty slot is sent only when the watch may hold a habit there', () => {
   assert.deepEqual([msg[10102], msg[10109]], ['', '']);
 });
 
-test('the largest message is 833 bytes, within the watch\'s inbox', () => {
-  const values = { Header: { value: '1' } };
+test('the largest message is 844 bytes, within the watch\'s inbox', () => {
+  const values = { Header: { value: '1' }, WeekStart: { value: '6' } };
   SEED.forEach((_, i) => {
     values[`Name[${i}]`] = { value: 'é'.repeat(24) };
     values[`Color[${i}]`] = { value: 'yellow' };
     values[`MaxLevel[${i}]`] = { value: '2' };
   });
   const msg = toMessage(values, KEYS, ALL_USED);
-  assert.equal(Object.keys(msg).length, 32);
+  assert.equal(Object.keys(msg).length, 33);
   const bytes = 1 + Object.values(msg).reduce((sum, value) =>
     sum + 7 + (typeof value === 'string' ? Buffer.byteLength(value) + 1 : 4), 0);
-  assert.equal(bytes, 833);
+  assert.equal(bytes, 844);
   const main = readFileSync(`${__dirname}/../src/c/main.c`, 'utf8');
   assert.ok(bytes <= Number(main.match(/#define INBOX_BYTES (\d+)/)[1]));
 });
@@ -106,7 +114,7 @@ test('steps "2" and "1" pass, anything else is 1; an unknown colour is the slot 
   assert.deepEqual([msg[10116], msg[10122], msg[10117]], ['purple', 'red', 'pink']);
 });
 
-test('buildConfig: a line on top, ten habit sections with name, colour, steps, Remove and its line, then Add, Header, Save, Backup and Restore', () => {
+test('buildConfig: a line on top, ten habit sections with name, colour, steps, Remove and its line, then Add, Header and week start, Save, Backup and Restore', () => {
   const [top, ...config] = buildConfig(SEED, PALETTE);
   assert.deepEqual([top.type, top.id], ['text', 'TopNote']);
   const sections = config.slice(0, 10);
@@ -138,12 +146,20 @@ test('buildConfig: a line on top, ten habit sections with name, colour, steps, R
   assert.deepEqual(restore.map((item) => item.id),
     ['RestoreHeading', 'RestoreAbout', 'RestoreText', 'RestoreNote', 'Restore', 'RestoreAskNote']);
   assert.ok(backup.concat(restore).every((item) => !('messageKey' in item))); // or Clay sends and stores it
-  const [header] = config[12].items;
+  const [header, weekStart, ...more] = config[12].items;
+  assert.deepEqual(more, []);
   assert.deepEqual([header.type, header.messageKey, header.label, header.defaultValue],
     ['radiogroup', 'Header', 'Header', '0']);
   assert.deepEqual(header.options, [
     { label: 'Dots, one per habit', value: '0' },
     { label: 'Date', value: '1' }
+  ]);
+  assert.deepEqual([weekStart.type, weekStart.messageKey, weekStart.label, weekStart.defaultValue],
+    ['radiogroup', 'WeekStart', 'Week starts on', '0']);
+  assert.deepEqual(weekStart.options, [
+    { label: 'Monday', value: '0' },
+    { label: 'Saturday', value: '5' },
+    { label: 'Sunday', value: '6' }
   ]);
 });
 

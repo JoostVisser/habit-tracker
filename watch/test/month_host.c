@@ -33,7 +33,7 @@ static void set_levels(Habit *habit, int32_t first, int32_t last, int level);
 
 static Month built(const Habit *habit, const MonthView *view, int32_t today) {
   Month month;
-  month_build(&month, habit, view, today, SLOT, read_block);
+  month_build(&month, habit, view, today, WEEK_FROM_MONDAY, SLOT, read_block);
   return month;
 }
 
@@ -71,12 +71,14 @@ static void set_levels(Habit *habit, int32_t first, int32_t last, int level) {
   }
 }
 
-static void check_weeks(int year, int month, int count, int lead, int weeks) {
+static void check_weeks(int year, int month, int count, int week_start, int lead, int weeks) {
   int32_t first = day_number(year, month, 1);
   Habit habit = {.max_level = 1, .anchor = first, .start = first};
   MonthView view = month_view(first);
-  Month m = built(&habit, &view, first);
+  Month m;
+  month_build(&m, &habit, &view, first, week_start, SLOT, read_block);
   CHECK_INT(m.count, count);
+  CHECK_INT(m.week_start, week_start);
   CHECK_INT(m.lead, lead);
   CHECK_INT((m.lead + m.count + 6) / 7, weeks);
 }
@@ -708,10 +710,22 @@ static void check_editing_with_window_ahead(void) {
 }
 
 int main(void) {
-  check_weeks(2026, 12, 31, 1, 5);
-  check_weeks(2026, 11, 30, 6, 6);
-  check_weeks(2027, 2, 28, 0, 4);
-  check_weeks(2028, 2, 29, 1, 5);
+  check_weeks(2026, 12, 31, WEEK_FROM_MONDAY, 1, 5);
+  check_weeks(2026, 12, 31, WEEK_FROM_SATURDAY, 3, 5);
+  check_weeks(2026, 12, 31, WEEK_FROM_SUNDAY, 2, 5);
+  check_weeks(2026, 11, 30, WEEK_FROM_MONDAY, 6, 6);
+  check_weeks(2026, 11, 30, WEEK_FROM_SATURDAY, 1, 5);
+  check_weeks(2026, 11, 30, WEEK_FROM_SUNDAY, 0, 5);
+  check_weeks(2026, 8, 31, WEEK_FROM_MONDAY, 5, 6);
+  check_weeks(2026, 8, 31, WEEK_FROM_SATURDAY, 0, 5);
+  check_weeks(2026, 8, 31, WEEK_FROM_SUNDAY, 6, 6);
+  check_weeks(2027, 1, 31, WEEK_FROM_MONDAY, 4, 5);
+  check_weeks(2027, 1, 31, WEEK_FROM_SATURDAY, 6, 6);
+  check_weeks(2027, 1, 31, WEEK_FROM_SUNDAY, 5, 6);
+  check_weeks(2027, 2, 28, WEEK_FROM_MONDAY, 0, 4);
+  check_weeks(2025, 2, 28, WEEK_FROM_SATURDAY, 0, 4);
+  check_weeks(2026, 2, 28, WEEK_FROM_SUNDAY, 0, 4);
+  check_weeks(2028, 2, 29, WEEK_FROM_MONDAY, 1, 5);
   check_this_month();
   check_oldest_month();
   check_start_month();

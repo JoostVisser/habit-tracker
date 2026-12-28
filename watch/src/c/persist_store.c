@@ -25,8 +25,8 @@ static bool s_load_failed;
 // The slots where the load found no record, and nothing is written yet. A lookup that failed looks
 // the same.
 static uint16_t s_not_seen;
-// The habits and the header as storage holds them: the days that leave a window are in here and not in
-// the habit to write.
+// The habits, the header and the week start as storage holds them: the days that leave a window are in
+// here and not in the habit to write.
 static Store s_saved;
 static int32_t s_state; // persist_state
 // The slots whose habit was removed while storage still has some of it.
@@ -52,7 +52,7 @@ static bool block_there(uint32_t key, int size);
 static uint32_t habit_key(int side, int slot);
 static uint32_t archive_key(int side, int slot, int32_t block);
 static bool delete_key(uint32_t key);
-static bool write_meta(uint8_t header);
+static bool write_meta(const Store *store);
 static bool write_key(uint32_t key, const void *data, int size);
 
 LoadResult persist_load(Store *store, int32_t today) {
@@ -76,6 +76,7 @@ LoadResult persist_load(Store *store, int32_t today) {
   }
   s_id = meta.id;
   store->header = meta.header;
+  store->week_start = meta.week_start;
   s_not_seen = (uint16_t)~stored;
   s_saved = *store;
   s_removed = 0;
@@ -202,7 +203,7 @@ static void save_unsaved(const Store *store) {
   if (s_load_failed) return;
   for (int i = 0; i < SLOTS; i++) save_unsaved_slot(store, i);
   if (!s_meta_unsaved || (s_first_launch && s_unsaved)) return;
-  if (!write_meta(store->header)) return;
+  if (!write_meta(store)) return;
   s_meta_unsaved = false;
   s_first_launch = false;
 }
@@ -329,7 +330,7 @@ static bool no_block(int slot, uint32_t key) {
 // it may tell the side that is emptied here. On a first launch meta still waits for the sample habits.
 ImportResult persist_import_begin(void) {
   if (s_load_failed || s_first_launch) return IMPORT_NOT_SAVED;
-  if (s_meta_doubtful && !write_meta(s_saved.header)) return IMPORT_NOT_SAVED;
+  if (s_meta_doubtful && !write_meta(&s_saved)) return IMPORT_NOT_SAVED;
   return clear_side(!s_side) ? IMPORT_DONE : IMPORT_NOT_SAVED;
 }
 
@@ -357,19 +358,23 @@ ImportResult persist_import_block(int slot, int32_t block, const uint8_t days[DA
 }
 
 // The other side becomes the one in use with this one write.
-ImportResult persist_import_finish(uint8_t header, uint32_t id) {
-  if (header >= HEADER_VALUES || id == 0) return IMPORT_REFUSED;
+ImportResult persist_import_finish(const Meta *import) {
+  if (import->header >= HEADER_VALUES || !is_week_start(import->week_start) || import->id == 0) {
+    return IMPORT_REFUSED;
+  }
   if (s_load_failed) return IMPORT_NOT_SAVED;
+  Meta meta = *import;
+  meta.side = !s_side;
   uint8_t bytes[META_BYTES];
-  encode_meta(&(Meta){.header = header, .side = !s_side, .id = id}, bytes);
+  encode_meta(&meta, bytes);
   if (!write_key(KEY_META, bytes, META_BYTES)) {
     // It can have arrived all the same, and the next start would take the import. So the side in use is
     // written again: now, or else by the next save or the next import.
     s_meta_doubtful = true;
-    if (!write_meta(s_saved.header)) s_meta_unsaved = true;
+    if (!write_meta(&s_saved)) s_meta_unsaved = true;
     return IMPORT_NOT_SAVED;
   }
-  s_id = id;
+  s_id = import->id;
   s_load_failed = true;
   return IMPORT_DONE;
 }
@@ -383,13 +388,15 @@ static uint32_t archive_key(int side, int slot, int32_t block) {
          ARCHIVE_KEYS_PER_SIDE * (uint32_t)side + (uint32_t)block;
 }
 
-static bool write_meta(uint8_t header) {
+static bool write_meta(const Store *store) {
+  Meta meta = {.header = store->header, .side = s_side, .id = s_id, .week_start = store->week_start};
   uint8_t bytes[META_BYTES];
-  encode_meta(&(Meta){.header = header, .side = s_side, .id = s_id}, bytes);
+  encode_meta(&meta, bytes);
   if (!write_key(KEY_META, bytes, META_BYTES)) return false;
   s_meta_doubtful = false;
-  if (header != s_saved.header) s_state++;
-  s_saved.header = header;
+  if (store->header != s_saved.header || store->week_start != s_saved.week_start) s_state++;
+  s_saved.header = store->header;
+  s_saved.week_start = store->week_start;
   return true;
 }
 

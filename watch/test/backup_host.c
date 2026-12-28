@@ -62,6 +62,7 @@ static void start(void);
 static void add_long_habit(int slot, bool in_54);
 static void set_level(int slot, int32_t day, int level);
 static void settings(int slot, const char *name, const char *color);
+static void choose_week_start(int week_start);
 
 time_t fake_time(time_t *tloc) {
   (void)tloc; // persist_store.c passes none
@@ -95,7 +96,7 @@ int main(void) {
 // The bytes that the phone's test reads as well: habits, an older block and the head.
 static void check_shared_records(void) {
   empty_storage();
-  put(3, (const uint8_t[]){3, HEADER_DATE}, 2);
+  put(3, (const uint8_t[]){3, HEADER_DATE, 0, 0, 0, 0, 0, WEEK_FROM_SUNDAY}, META_BYTES);
   for (int i = 0; i < STORED_HABIT_COUNT; i++) {
     const StoredHabit *stored = &STORED_HABITS[i];
     Habit habit = {.color = color_index(stored->color), .max_level = (uint8_t)stored->max_level,
@@ -134,8 +135,9 @@ static void check_head(void) {
   CHECK_INT(s_answer.request.run, 77);
   CHECK_INT(s_answer.request.at, 0);
   CHECK_INT(s_answer.next, 1);
-  const uint8_t head[] = {1, HEADER_DATE, TODAY & 0xff, TODAY >> 8, 0x3f, 0, 0, 0,
-                          0x00, 0xe8, 0x24, 0x6b, 0}; // the id: the time of the first start
+  const uint8_t head[] = {2, HEADER_DATE, TODAY & 0xff, TODAY >> 8, 0x3f, 0, 0, 0,
+                          0x00, 0xe8, 0x24, 0x6b, // the id: the time of the first start
+                          0, WEEK_FROM_MONDAY};
   CHECK_INT(s_answer.size, sizeof(head));
   CHECK(memcmp(s_answer.data, head, sizeof(head)) == 0);
 }
@@ -257,7 +259,10 @@ static void check_state(void) {
   settings(-1, NULL, NULL); // another header
   CHECK(persist_state() != state);
   state = persist_state();
-  persist_save_meta(&s_store); // the same one
+  choose_week_start(WEEK_FROM_SUNDAY);
+  CHECK(persist_state() != state);
+  state = persist_state();
+  persist_save_meta(&s_store); // the same ones
   CHECK_INT(persist_state(), state);
   ask(BACKUP_READ, 1);
   CHECK_INT(s_answer.state, state);
@@ -360,7 +365,7 @@ typedef struct {
   int sizes[PARTS_MAX];
   int count;
   int records;
-  uint8_t head[13];
+  uint8_t head[14];
 } Export;
 
 static void export(Export *out) {
@@ -386,7 +391,9 @@ static void check_export_restored(void) {
   settings(9, "Swim", "blue");
   settings(4, "", NULL);
   settings(-1, NULL, NULL);
+  choose_week_start(WEEK_FROM_SATURDAY);
   export(&before);
+  CHECK_INT(before.head[13], WEEK_FROM_SATURDAY);
   CHECK(before.count > 1);
 
   start();
@@ -397,12 +404,14 @@ static void check_export_restored(void) {
     tell(BACKUP_PART, IMPORT, i, before.data[i], before.sizes[i]);
     check_answer(BACKUP_OK, i + 1, BACKUP_NO_EVENT);
   }
-  const uint8_t end[] = {before.head[1], before.head[4], before.head[5], (uint8_t)before.records, 0};
+  const uint8_t end[] = {before.head[1], before.head[4], before.head[5], (uint8_t)before.records, 0,
+                         before.head[13]};
   tell(BACKUP_END, IMPORT, before.count, end, sizeof(end));
   check_answer(BACKUP_OK, BACKUP_NO_NEXT, BACKUP_RESTORED);
   CHECK_INT(persist_load(&s_store, TODAY), LOADED);
   export(&after);
   CHECK(memcmp(before.head, after.head, 8) == 0);
+  CHECK_INT(after.head[13], WEEK_FROM_SATURDAY);
   CHECK_INT(after.head[8] | after.head[9] << 8, IMPORT);
   CHECK_INT(after.records, before.records);
   CHECK(memcmp(before.data, after.data, sizeof(before.data)) == 0);
@@ -447,7 +456,8 @@ static void check_parts_in_order(void) {
 // Each ends the import: the phone doesn't know which records of the part were written.
 static void check_import_refused(void) {
   enum { LONG_NAME, SLOT_10, TWICE, TWICE_LATER, NO_HABIT, OTHER_BLOCK, CUT_SHORT, NO_LENGTH, SHORT_BLOCK,
-         LONG_BLOCK, UNREADABLE, NOTHING, TOO_MANY, OTHER_SLOTS, OTHER_HEADER, SHORT_END, PROBLEMS };
+         LONG_BLOCK, UNREADABLE, NOTHING, TOO_MANY, OTHER_SLOTS, OTHER_HEADER, OTHER_WEEK_START, SHORT_END,
+         PROBLEMS };
   for (int problem = 0; problem < PROBLEMS; problem++) {
     start();
     uint8_t data[2 * BACKUP_DATA_BYTES];
@@ -475,8 +485,9 @@ static void check_import_refused(void) {
     if (problem == NOTHING) size = 0;
     if (problem == TOO_MANY) end_import(IMPORT, 1, 1, 2);
     else if (problem == OTHER_SLOTS) end_import(IMPORT, 1, 3, 1);
-    else if (problem == OTHER_HEADER) tell(BACKUP_END, IMPORT, 1, (uint8_t[]){HEADER_VALUES, 1, 0, 1, 0}, 5);
-    else if (problem == SHORT_END) tell(BACKUP_END, IMPORT, 1, (uint8_t[]){0, 1, 0, 1}, 4);
+    else if (problem == OTHER_HEADER) tell(BACKUP_END, IMPORT, 1, (uint8_t[]){HEADER_VALUES, 1, 0, 1, 0, 0}, 6);
+    else if (problem == OTHER_WEEK_START) tell(BACKUP_END, IMPORT, 1, (uint8_t[]){0, 1, 0, 1, 0, 3}, 6);
+    else if (problem == SHORT_END) tell(BACKUP_END, IMPORT, 1, (uint8_t[]){0, 1, 0, 1, 0}, 5); // #37's
     else tell(BACKUP_PART, IMPORT, problem == TWICE_LATER, data, size);
     check_answer(BACKUP_REFUSED, BACKUP_NO_NEXT, BACKUP_NOT_RESTORED);
     end_import(IMPORT, 1, 1, 1);
@@ -641,7 +652,8 @@ static int add_block(uint8_t *data, int size, int slot, int block) {
 }
 
 static void end_import(int32_t run, int32_t at, uint16_t slots, int records) {
-  const uint8_t end[] = {HEADER_DATE, (uint8_t)(slots & 0xff), (uint8_t)(slots >> 8), (uint8_t)records, 0};
+  const uint8_t end[] = {HEADER_DATE, (uint8_t)(slots & 0xff), (uint8_t)(slots >> 8), (uint8_t)records, 0,
+                         WEEK_FROM_SUNDAY};
   tell(BACKUP_END, run, at, end, sizeof(end));
 }
 
@@ -711,6 +723,11 @@ static void add_long_habit(int slot, bool in_54) {
 static void set_level(int slot, int32_t day, int level) {
   CHECK(habit_set_level(&s_store.habits[slot], day, level));
   persist_save(&s_store, (uint16_t)(1u << slot));
+}
+
+static void choose_week_start(int week_start) {
+  s_store.week_start = (uint8_t)week_start;
+  CHECK(persist_save_meta(&s_store));
 }
 
 // A slot's name and colour as the settings page changes them; slot -1: the date as the header.
