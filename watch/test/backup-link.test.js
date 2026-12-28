@@ -134,15 +134,18 @@ test('a refusal or bytes that make no sense give no text', () => {
   const { BackupResult, ...without } = answer(noResult.asked[0], { next: 1 });
   noResult.link.received(without);
   assert.equal(noResult.results[0].error, 'refused');
-  const newer = start();
-  newer.link.received(answer(newer.asked[0], { data: [3, ...head().slice(1)], next: 1 }));
-  assert.ok(newer.results[0].error);
-  const older = start(); // #37's watch app
-  older.link.received(answer(older.asked[0], { data: [1, ...head().slice(1, 13)], next: 1 }));
-  assert.ok(older.results[0].error);
-  const noList = start(); // #38's
-  noList.link.received(answer(noList.asked[0], { data: head().slice(0, 14), next: 1 }));
-  assert.ok(noList.results[0].error);
+  const heads = {
+    'another version': [2, ...head().slice(1)],
+    "#37's watch app": head().slice(0, 13),
+    "#38's": [2, ...head().slice(1, 14)],
+    'a byte short': head().slice(0, 14),
+    'a byte more': [...head(), 0]
+  };
+  for (const [name, data] of Object.entries(heads)) {
+    const other = start();
+    other.link.received(answer(other.asked[0], { data, next: 1 }));
+    assert.ok(other.results[0]?.error, name);
+  }
   const cut = start();
   cut.link.received(answer(cut.asked[0], { data: head(), next: 1 }));
   cut.link.received(answer(cut.asked[1], { data: habit(0).slice(0, -1) }));
@@ -350,7 +353,7 @@ function answer(message, { data, next = -1, state = 0, result = 1 }) {
 function head({ slots = [0], missing = [], unsaved = 0, weekStart = 0, listDays = 0 } = {}) {
   const mask = (list) => list.reduce((bits, slot) => bits | (1 << slot), 0);
   const u16 = (value) => [value & 255, value >> 8];
-  return [2, 0, 69, 81, ...u16(mask(slots)), ...u16(mask(missing)), 0, 0, 0, 0, unsaved, weekStart, listDays];
+  return [1, 0, 69, 81, ...u16(mask(slots)), ...u16(mask(missing)), 0, 0, 0, 0, unsaved, weekStart, listDays];
 }
 
 // Its record, in a window that ends on 18 December 2026.

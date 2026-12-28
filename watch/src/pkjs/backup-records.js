@@ -9,7 +9,7 @@ var NO_BLOCK = 4;
 
 var PART_BYTES = 560; // the most that a message holds
 
-var HEAD_VERSION = 2;
+var HEAD_VERSION = 1;
 var HEAD_BYTES = 15;
 var HABIT_VERSION = 3;
 var NAME_AT = 103; // in a habit's bytes, after its days

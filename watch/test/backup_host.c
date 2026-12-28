@@ -136,7 +136,7 @@ static void check_head(void) {
   CHECK_INT(s_answer.request.run, 77);
   CHECK_INT(s_answer.request.at, 0);
   CHECK_INT(s_answer.next, 1);
-  const uint8_t head[] = {2, HEADER_DATE, TODAY & 0xff, TODAY >> 8, 0x3f, 0, 0, 0,
+  const uint8_t head[] = {1, HEADER_DATE, TODAY & 0xff, TODAY >> 8, 0x3f, 0, 0, 0,
                           0x00, 0xe8, 0x24, 0x6b, // the id: the time of the first start
                           0, WEEK_FROM_MONDAY, LIST_LAST_DAYS};
   CHECK_INT(s_answer.size, sizeof(head));

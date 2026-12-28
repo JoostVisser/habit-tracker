@@ -5,7 +5,7 @@
 #include "archive.h"
 #include "persist_store.h"
 
-#define HEAD_VERSION 2
+#define HEAD_VERSION 1
 #define HEAD_BYTES 15
 #define END_BYTES 7 // the header, the slots, the number of records, the week start and the list's days
 // A cursor after the head is 1 + 256 * slot + part: part 0 is the habit's record, 1 + b its block b.

@@ -219,7 +219,7 @@ three. The largest answer is 634 B, of the watch's
 636-byte outbox: a 1-byte count, seven 7-byte headers, six int32 values and the 560 B. An answer that
 doesn't fit goes without its `BackupResult`, and the phone gives up.
 
-- **Cursor 0 is the head,** 15 B: version (2), header, today (2 B), the slots with a habit (2 B, a bit
+- **Cursor 0 is the head,** 15 B: version (1), header, today (2 B), the slots with a habit (2 B, a bit
   each), the slots that can't be read (2 B, also a habit that the start didn't see and that is there), the
   id of what is stored (4 B, see [Storage](#storage)), 1 when something isn't saved, the week start and the
   list's days. It first tries again what isn't saved.
