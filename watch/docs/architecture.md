@@ -19,14 +19,16 @@ habits are the ones shown, and the page's are not used.
 
 ### The page
 
-One section per habit, headed by its name, with:
+The page has two tabs, **Habits** and **Settings**, and one bar with **Save** below both.
+
+**Habits** has a closed row per habit, in the habit's colour. One row is open at a time. In it:
 
 - Name: at most 24 characters.
-- Colour: one of the eight hue names of [0008](../../docs/decisions/0008-colors-are-hue-names.md).
-- Steps: "Done or not" (max level 1) or "Half, then full" (max level 2).
+- Colour: one of the eight hue names of [0008](../../docs/decisions/0008-colors-are-hue-names.md), as dots.
+- "A day can be": "Done" (max level 1) or "Half or fully done" (max level 2).
 
-Below them, **Header** chooses what stands above the list on the watch: "Dots, one per habit"
-(the default) or "Date" (see [Header and scrolling](#header-and-scrolling)). **Week starts on** chooses
+**Settings** has the settings of the watch, then "Make a backup" and "Restore a backup" as closed rows
+(see [Backup](#backup)). **Header** chooses what stands above the list on the watch: "Dots" (the default) or "Date" (see [Header and scrolling](#header-and-scrolling)). **Week starts on** chooses
 Monday (the default), Saturday or Sunday for the weeks of the [month view](#month-view) and of the list's
 "This week". **Days in the list** chooses what the selected habit shows: "Last 7 days" (the default) or
 "This week" (see [Week strip](#week-strip)).
@@ -37,9 +39,9 @@ Water). After a save the page shows the names as sent to the watch.
 Underneath are ten fixed slots, in the watch's order; the page hides the empty ones
 (`src/pkjs/habits-page.js`, which runs inside the page):
 
-- **Add habit** shows an empty slot, below the last habit if there is one there. With ten
-  habits it gives way to a line saying so.
-- **Remove habit** asks for a second tap, then hides the section. A line below the button says what
+- **Add habit** opens an empty slot, below the last habit if there is one there, with "Done" and the first
+  colour no other habit has. With ten habits it gives way to a line saying so.
+- **Remove habit** asks for a second tap, then hides the row. A line below the button says what
   goes: "Remove "Read"? All its days go, also those of earlier years. After Save this can't be
   undone." A new habit, which has no days yet, gets no line. The habit and its history go only on
   Save; closing the page keeps them.
@@ -64,8 +66,17 @@ Underneath are ten fixed slots, in the watch's order; the page hides the empty o
   - The watch couldn't delete a removed habit ("Not saved") and the app stopped before a later save
     did. The habit is back at the next start, though the phone has its slot as empty, and a habit
     added there takes over its days.
-- **An emptied name removes nothing:** the habit keeps its old name, and a new habit without a
-  name is not added.
+- **Every habit needs a name.** With a nameless one Save sends nothing: the page opens that habit and asks
+  for its name. Only Remove removes a habit.
+
+The Save bar says "No changes" or "Unsaved changes", and a dot marks the tab that has them. The page
+compares what it shows now with what it showed when it opened, so a change that is undone is no change, nor
+is a space around a name. Save works without changes too: it sends everything again.
+
+The page is still Clay's. Clay keeps the stored values, fills the fields and gives Save's answer;
+`page-frame.js` moves the items Clay made into tabs and rows, and `page-style.js` replaces Clay's look. A
+page of our own would mean writing the storage and the answer again, for the same look. These functions run
+inside the page, copied by their source text, so they are ES5 and use nothing from outside themselves.
 
 Save sends the slots in one AppMessage, without the empty ones the phone counts as unused: an
 empty name deletes the watch's habit, and the page didn't show one there. A name is cut on the phone to 24 characters and 48
@@ -75,8 +86,8 @@ Clay pastes its stored values into the page's script with `String.replace`, wher
 `</script>` in a name would break the page. So while Clay makes the page, such a name is stored
 escaped (`escapeName` in `settings.js`), and `habits-page.js` undoes that when the page opens.
 
-Below **Save** is the [backup](#backup): the text and a button that copies it, then a field to
-[put one back](#putting-a-backup-back). The page can't get anything from the watch once it is open, so the
+"Make a backup" holds the text of the [backup](#backup) and a button that copies it, and "Restore a backup"
+a field to [put one back](#putting-a-backup-back). The page can't get anything from the watch once it is open, so the
 phone makes the backup first, and the page opens when that is done, or after 6 s without one.
 
 When the backup lacks something, a line above **Copy backup** says what, and the introduction no longer

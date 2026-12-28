@@ -54,6 +54,8 @@ src/pkjs/index.js              PebbleKit JS (phone-side): wiring for the setting
 src/pkjs/settings.js           Settings message and its sender (retries, pending resend)
 src/pkjs/clay-config.js        The Clay settings page
 src/pkjs/habits-page.js        Script inside that page: add and remove habits, copy a backup, check one to put back
+src/pkjs/page-frame.js         Tabs, rows and the Save bar inside that page, and what counts as a change
+src/pkjs/page-style.js         The page's look
 src/pkjs/backup-link.js        Asks the watch for its habits, or sends it a backup, a message at a time
 src/pkjs/backup-records.js     Turns the watch's records into habits and days, and back
 src/pkjs/backup-text.js        Writes and reads the backup's text
@@ -62,6 +64,7 @@ demo/                          Demo habits, only in a demo build
 resources/fonts/               The title font, its licence and source (README.md)
 test/*.test.*                  Node tests: phone side, tools and message keys
 test/*_host.c                  C tests of src/c, on this computer
+test/fake-page.js              The settings page without a browser, for its tests
 test/fakes/                    The Pebble SDK calls those need, faked
 test/fixtures/                 Test data, with a copy of the backend's streak cases
 tools/emu-own                  Runs a command on this checkout's own emulator, without a window

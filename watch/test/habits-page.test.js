@@ -1,15 +1,20 @@
-// The settings page's decisions (src/pkjs/habits-page.js): which slots show, which one Add
-// takes, what is saved. Runs the function as the page does, from its source text.
+// The settings page (src/pkjs/habits-page.js, page-frame.js): its decisions, such as which slot Add
+// takes and what counts as a change, and the page itself on a stand-in for the browser (fake-page.js).
+// Runs the functions as the page does, from their source text.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const page = require('../src/pkjs/habits-page');
+const frame = require('../src/pkjs/page-frame');
+const { PAGE_CSS, HUES } = require('../src/pkjs/page-style');
 const { readBackup, writeBackup, missingLines } = require('../src/pkjs/backup-text');
 const { buildConfig } = require('../src/pkjs/clay-config');
 const { SEED, PALETTE, toMessage, escapeName } = require('../src/pkjs/settings');
+const { fakePage, fromSource, linesOf } = require('./fake-page');
 const { messageKeys } = require('../package.json').pebble;
 
-const createHabitSlots = new Function(`return ${page.createHabitSlots.toString()}`)();
-const describeBackup = new Function(`return ${page.describeBackup.toString()}`)();
+const createHabitSlots = fromSource(page.createHabitSlots);
+const describeBackup = fromSource(page.describeBackup);
+const createChanges = fromSource(frame.createChanges);
 const SEED_NAMES = SEED.map((habit) => habit.name);
 const TEN = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
 
@@ -18,7 +23,7 @@ test('only slots with a habit show, each headed by its name', () => {
   assert.deepEqual(shown(slots), [0, 1, 2, 3, 4, 5]);
   assert.equal(slots.heading(0, 'Read'), 'Read');
   assert.equal(slots.heading(0, 'Read more'), 'Read more'); // follows the field
-  assert.equal(slots.heading(0, ' '), 'Read'); // what an emptied name is saved as
+  assert.equal(slots.heading(0, ' '), 'Read'); // until it has another name
   slots.add();
   assert.equal(slots.heading(6, ''), 'New habit');
 });
@@ -81,12 +86,21 @@ test('a new habit removed again leaves its slot free', () => {
   assert.equal(slots.add(), 7);
 });
 
-test('an emptied name keeps the old one; a new habit without a name is not added', () => {
+test('a habit that shows needs a name, also one that had a name', () => {
   const slots = open(SEED_NAMES);
+  assert.equal(slots.firstNameless(SEED_NAMES), -1); // the slots that don't show need none
+  const typed = [...SEED_NAMES];
   slots.add();
-  const typed = ['', '  ', 'Yoga', 'Journal', 'No social media', 'Water', ' ', '', '', ''];
+  assert.equal(slots.firstNameless(typed), 6);
+  typed[6] = '   ';
+  assert.equal(slots.firstNameless(typed), 6);
+  typed[1] = '';
+  assert.equal(slots.firstNameless(typed), 1);
+  slots.remove(1);
+  typed[6] = ' Swim ';
+  assert.equal(slots.firstNameless(typed), -1);
   assert.deepEqual(slots.namesToSave(typed),
-    ['Read', 'Meditate', 'Yoga', 'Journal', 'No social media', 'Water', '', '', '', '']);
+    ['Read', '', 'Stretch', 'Journal', 'No social media', 'Water', 'Swim', '', '', '']);
 });
 
 test('two habits removed and two added in one save all reach the message', () => {
@@ -107,11 +121,13 @@ test('two habits removed and two added in one save all reach the message', () =>
 
 test('page: Remove asks once more; a tap elsewhere takes the question back', () => {
   const env = fakePage(SEED_NAMES);
+  env.openRow('Heading0');
   env.tap('Remove0');
   assert.equal(env.items.Remove0.get(), 'Remove, with its history?');
   assert.equal(env.isHidden(0), false);
-  env.tap('Heading3');
+  env.openRow('Heading3');
   assert.equal(env.items.Remove0.get(), 'Remove habit');
+  env.openRow('Heading0');
   env.tap('Remove0');
   env.tap('Remove0');
   assert.equal(env.isHidden(0), true);
@@ -120,12 +136,13 @@ test('page: Remove asks once more; a tap elsewhere takes the question back', () 
 test('page: the first tap on Remove says that all its days go', () => {
   const env = fakePage(['Read', '<b>x', '']);
   assert.deepEqual([env.removeNote(0), env.removeNote(1), env.removeNote(2)], ['', '', '']);
+  env.openRow('Heading0');
   env.tap('Remove0');
   assert.equal(env.removeNote(0),
     'Remove "Read"? All its days go, also those of earlier years. After Save this can\'t be undone.');
   assert.equal(env.removeNote(1), '');
   assert.deepEqual(env.scrolled, ['RemoveNote0']);
-  env.tap('Heading1');
+  env.openRow('Heading1');
   assert.equal(env.removeNote(0), '');
 
   // As typed, not as HTML; and it follows the field.
@@ -157,15 +174,15 @@ test('page: a section\'s heading follows the name as it is typed', () => {
   assert.equal(env.heading(0), 'Read more');
 });
 
-test('page: submit writes the names to save into the fields before Clay reads them', () => {
+test('page: Save writes the names to save into the fields before Clay reads them', () => {
   const env = fakePage(SEED_NAMES);
+  env.openRow('Heading0');
   env.tap('Remove0');
   env.tap('Remove0');
-  env.items['Name[1]'].set('');
   env.tap('AddHabit');
-  env.items['Name[6]'].set('Swim');
+  env.type(6, ' Swim ');
   assert.equal(env.items['Name[0]'].get(), 'Read'); // nothing changes until Save
-  env.submit();
+  assert.equal(env.save(), true);
   assert.deepEqual(SEED_NAMES.map((_, i) => env.items[`Name[${i}]`].get()),
     ['', 'Meditate', 'Stretch', 'Journal', 'No social media', 'Water', 'Swim', '', '', '']);
 });
@@ -181,27 +198,366 @@ test('page: a ninth and a tenth habit can be added, then Add gives way to a line
 });
 
 test('page: an escaped name shows and is saved as it was typed', () => {
-  const names = ["a$'b", 'a$$b', '$$META$$', '</script>x', 'Read', '100%', '\u0001x', '\u000150%', ''];
+  const names = ["a$'b", 'a$$b', '$$META$$', '</script>x', '<b>x', '100%', '\u0001x', '\u000150%', ''];
   const env = fakePage(names.map(escapeName));
   assert.deepEqual(names.map((_, i) => env.items[`Name[${i}]`].get()), names);
   assert.equal(env.heading(0), "a$'b");
-  env.submit();
+  assert.equal(env.heading(3), '</script>x');
+  assert.equal(env.status(), 'No changes');
+  assert.equal(env.save(), true);
   assert.deepEqual(names.map((_, i) => env.items[`Name[${i}]`].get()), names);
+});
+
+test('page: it opens on Habits, with a closed row for each habit', () => {
+  const env = fakePage(SEED_NAMES, 'text');
+  assert.deepEqual(env.tabs().map((tab) => [tab.textContent, tab.getAttribute('aria-selected')]),
+    [['Habits', 'true'], ['Settings', 'false']]);
+  assert.deepEqual(seenRows(env), ['Read', 'Meditate', 'Stretch', 'Journal', 'No social media', 'Water']);
+  assert.deepEqual(env.openRows(), []);
+  assert.equal(env.isSeen(env.nameField(0)), false);
+  assert.equal(env.shownText('AddHabit'), 'Add habit');
+  assert.equal(env.shownText('WatchHeading'), '');
+
+  env.showTab(1);
+  assert.deepEqual(seenRows(env), ['Make a backup', 'Restore a backup']);
+  assert.deepEqual(env.openRows(), []);
+  assert.deepEqual([env.shownText('WatchHeading'), env.shownText('BackupsHeading')], ['Watch', 'Backup']);
+  for (const key of ['Header', 'WeekStart', 'ListDays']) {
+    assert.equal(env.isSeen(env.items[key].$element[0]), true);
+  }
+  assert.deepEqual([env.shownText('AddHabit'), env.shownText('BackupAbout')], ['', '']);
+  assert.equal(env.shownText('Save'), 'Save'); // on both tabs
+});
+
+test('page: one habit is open at a time, and a second tap closes it', () => {
+  const env = fakePage(SEED_NAMES);
+  env.openRow('Heading0');
+  assert.deepEqual(env.openRows(), ['Heading0']);
+  assert.equal(env.isSeen(env.nameField(0)), true);
+  env.openRow('Heading1');
+  assert.deepEqual(env.openRows(), ['Heading1']);
+  assert.deepEqual([0, 1].map((i) => env.isSeen(env.nameField(i))), [false, true]);
+  env.openRow('Heading1');
+  assert.deepEqual(env.openRows(), []);
+  assert.equal(env.isSeen(env.nameField(1)), false);
+});
+
+test('page: a row that opens or closes above the tapped one doesn\'t move that one away', () => {
+  const env = fakePage(SEED_NAMES);
+  env.openRow('Heading0');
+  // Read's 300 px go when Meditate opens below it. The middle part shows 0 to 600.
+  const scroller = env.all('.middle')[0];
+  scroller.scrollTop = 250;
+  scroller.getBoundingClientRect = () => ({ top: 0, bottom: 600 });
+  const top = () => (env.isOpen('Heading0') ? 350 : 50) - scroller.scrollTop;
+  env.row('Heading1').getBoundingClientRect = () => ({ top: top() });
+  env.section(1).getBoundingClientRect = () => ({ top: top(), bottom: top() + 300 });
+  assert.equal(top(), 100);
+  env.openRow('Heading1');
+  assert.equal(top(), 100);
+});
+
+test('page: a row that opens at the bottom is scrolled into view, its title never out of it', () => {
+  for (const [height, scrolledBy] of [[200, 50], [400, 250], [900, 450]]) {
+    const env = fakePage(SEED_NAMES);
+    const scroller = env.all('.middle')[0];
+    scroller.getBoundingClientRect = () => ({ top: 0, bottom: 600 });
+    const top = () => 450 - scroller.scrollTop;
+    env.row('Heading5').getBoundingClientRect = () => ({ top: top() });
+    env.section(5).getBoundingClientRect = () => ({ top: top(), bottom: top() + (env.isOpen('Heading5') ? height : 50) });
+    env.openRow('Heading5');
+    assert.equal(scroller.scrollTop, scrolledBy);
+  }
+});
+
+test('page: the backup and the restore row are open one at a time, apart from the habits', () => {
+  const env = fakePage(SEED_NAMES, 'text');
+  env.openRow('Heading2');
+  openBackup(env);
+  assert.deepEqual(env.openRows(), ['Heading2', 'BackupHeading']);
+  env.openRow('RestoreHeading');
+  assert.deepEqual(env.openRows(), ['Heading2', 'RestoreHeading']);
+  env.openRow('RestoreHeading');
+  assert.deepEqual(env.openRows(), ['Heading2']);
+});
+
+test('page: another tab starts at its top; what was typed and the open row stay', () => {
+  const env = fakePage(SEED_NAMES);
+  const scroller = env.all('.middle')[0];
+  env.openRow('Heading1');
+  env.type(1, 'Meditate more');
+  scroller.scrollTop = 80;
+  env.showTab(0); // the one that shows
+  assert.equal(scroller.scrollTop, 80);
+  env.showTab(1);
+  assert.equal(scroller.scrollTop, 0);
+  scroller.scrollTop = 80;
+  env.showTab(0);
+  assert.equal(scroller.scrollTop, 0);
+  assert.deepEqual(env.openRows(), ['Heading1']);
+  assert.equal(env.nameField(1).value, 'Meditate more');
+});
+
+test('page: a row has the colour of the chosen dot at once', () => {
+  assert.deepEqual(Object.keys(HUES), PALETTE);
+  const env = fakePage(SEED_NAMES);
+  const hue = () => env.section(0).className.split(' ').filter((name) => name.startsWith('hue-'));
+  assert.deepEqual(hue(), ['hue-purple']);
+  env.openRow('Heading0');
+  env.choose('Color[0]', 'green');
+  assert.deepEqual(hue(), ['hue-green']);
+});
+
+test('page: Add opens a new row with "Done", the first unused colour, and its name focused', () => {
+  const env = fakePage(SEED_NAMES);
+  env.openRow('Heading0');
+  env.tap('AddHabit');
+  assert.equal(seenRows(env).at(-1), 'New habit');
+  assert.deepEqual(env.openRows(), ['Heading6']);
+  assert.deepEqual(env.valuesOf(6), ['', 'red', '1']);
+  assert.equal(env.document.activeElement, env.nameField(6));
+  env.tap('AddHabit');
+  assert.deepEqual(env.valuesOf(7), ['', 'green', '1']);
+  env.tap('AddHabit'); // all eight are in use
+  assert.deepEqual(env.valuesOf(8), ['', 'red', '1']);
+});
+
+test('page: a free slot\'s old values don\'t come back with a new habit', () => {
+  const env = fakePage(SEED_NAMES, '', undefined, {}, { 'Color[6]': 'teal', 'MaxLevel[6]': '2' });
+  env.tap('AddHabit');
+  assert.deepEqual(env.valuesOf(6), ['', 'red', '1']);
+  // Nor what was typed in a new habit that was removed again.
+  env.type(6, 'Swim');
+  env.choose('MaxLevel[6]', '2');
+  env.tap('Remove6');
+  env.tap('Remove6');
+  env.tap('AddHabit');
+  assert.deepEqual(env.valuesOf(6), ['', 'red', '1']);
+  assert.equal(env.heading(6), 'New habit');
+});
+
+test('page: a colour is unused when no habit that shows has it', () => {
+  const env = fakePage(SEED_NAMES, '', undefined, {}, { 'Color[5]': 'red' });
+  env.openRow('Heading5');
+  env.tap('Remove5');
+  env.tap('Remove5');
+  env.tap('AddHabit');
+  assert.equal(env.valuesOf(6)[1], 'red');
+});
+
+test('page: with only removed slots left, it says to save first', () => {
+  const env = fakePage(TEN);
+  assert.equal(env.shownText('AddNote'), 'Ten habits is the most.');
+  env.openRow('Heading2');
+  env.tap('Remove2');
+  env.tap('Remove2');
+  assert.match(env.shownText('AddNote'), /^To add another habit, save first/);
+  assert.equal(env.shownText('AddHabit'), '');
+});
+
+test('page: after Remove the focus goes to the next habit, else to Add, else to the line in its place', () => {
+  const remove = (env, i) => {
+    env.openRow(`Heading${i}`);
+    env.tap(`Remove${i}`);
+    env.tap(`Remove${i}`);
+    return env.document.activeElement;
+  };
+  const env = fakePage(SEED_NAMES);
+  assert.equal(remove(env, 2), env.row('Heading3'));
+  assert.equal(remove(env, 1), env.row('Heading3')); // Stretch is gone
+  assert.deepEqual(env.openRows(), []);
+  assert.equal(remove(env, 5), env.items.AddHabit.$manipulatorTarget[0]);
+  const full = fakePage(TEN);
+  assert.equal(remove(full, 9), full.items.AddNote.$manipulatorTarget[0]);
+});
+
+test('page: a line says how a day is marked, for "Done" and for "Half or fully done"', () => {
+  const env = fakePage(SEED_NAMES);
+  env.openRow('Heading0');
+  assert.equal(env.shownText('StepsNote0'),
+    'Press Select once for half, twice for full. Half counts for the streak.');
+  env.choose('MaxLevel[0]', '1');
+  assert.equal(env.shownText('StepsNote0'), 'Press Select once when it\'s done.');
+});
+
+test('page: two habits may have the same name', () => {
+  const env = fakePage(SEED_NAMES);
+  env.type(1, 'Read');
+  assert.equal(env.save(), true);
+  assert.deepEqual([env.valuesOf(0), env.valuesOf(1)], [['Read', 'purple', '2'], ['Read', 'teal', '2']]);
+});
+
+test('page: a stored colour or number of steps it doesn\'t know shows as what the watch gets for it', () => {
+  const env = fakePage(SEED_NAMES, '', undefined, {}, { 'Color[0]': 'grey', 'Color[1]': '', 'MaxLevel[2]': '3' });
+  assert.deepEqual([0, 1, 2].map(env.valuesOf),
+    [['Read', 'purple', '2'], ['Meditate', 'teal', '2'], ['Stretch', 'orange', '1']]);
+  assert.equal(env.status(), 'No changes');
+});
+
+test('page: Save with a nameless habit sends nothing and goes to its name', () => {
+  for (const [name, start] of [['', 0], ['  ', 0], ['', 1]]) {
+    const env = fakePage(SEED_NAMES, 'text');
+    env.type(3, name);
+    env.type(1, name);
+    env.showTab(start);
+    assert.equal(env.save(), false);
+    assert.equal(env.tabs()[0].getAttribute('aria-selected'), 'true');
+    assert.deepEqual(env.openRows(), ['Heading1']);
+    assert.equal(env.document.activeElement, env.nameField(1));
+    assert.equal(env.shownText('NameNote1'), 'Give this habit a name.');
+    assert.equal(env.nameField(1).getAttribute('aria-invalid'), 'true');
+    env.type(1, 'Sit');
+    assert.equal(env.shownText('NameNote1'), 'Short names fit best on the watch.');
+    assert.equal(env.nameField(1).getAttribute('aria-invalid'), 'false');
+    assert.equal(env.save(), false);
+    assert.deepEqual(env.openRows(), ['Heading3']);
+    env.type(3, 'Write');
+    assert.equal(env.save(), true);
+    assert.deepEqual([env.valuesOf(1)[0], env.valuesOf(3)[0]], ['Sit', 'Write']);
+  }
+});
+
+test('page: a Save that is stopped doesn\'t reach Clay, one without changes does', () => {
+  const env = fakePage(SEED_NAMES);
+  let read = 0;
+  env.form.addEventListener('submit', () => { read++; });
+  env.type(0, '');
+  env.save();
+  assert.equal(read, 0);
+  env.type(0, 'Read');
+  assert.equal(env.status(), 'No changes');
+  env.save();
+  assert.equal(read, 1);
+});
+
+test('page: Enter closes the keyboard and doesn\'t save', () => {
+  const env = fakePage(SEED_NAMES);
+  env.openRow('Heading0');
+  const field = env.nameField(0);
+  field.focus();
+  assert.equal(env.press(field, 'a', 65).defaultPrevented, false);
+  assert.equal(env.press(field, 'Enter', 229).defaultPrevented, false); // it only picks a word
+  assert.equal(env.document.activeElement, field);
+  assert.equal(env.press(field, 'Enter', 13).defaultPrevented, true); // a browser would submit
+  assert.notEqual(env.document.activeElement, field);
+  // A radio button submits too.
+  const radio = env.items['Color[0]'].$element[0].querySelector('input');
+  assert.equal(env.press(radio, 'Enter', 13).defaultPrevented, true);
+  assert.equal(env.press(env.items.AddHabit.$manipulatorTarget[0], 'Enter', 13).defaultPrevented, false);
+  assert.equal(env.press(env.area() || env.all('textarea')[0], 'Enter', 13).defaultPrevented, false);
+});
+
+test('page: no button but Save submits', () => {
+  const env = fakePage(SEED_NAMES, 'text');
+  const submits = env.all('button').filter((button) => button.getAttribute('type') !== 'button');
+  assert.deepEqual(submits.map((button) => [button.getAttribute('type'), button.textContent]), [['submit', 'Save']]);
+});
+
+test('page: the bar and a dot on the tab tell of unsaved changes, and stop when they are undone', () => {
+  const env = fakePage(SEED_NAMES);
+  const told = () => [env.status(), ...env.tabs().map((tab) => tab.textContent)];
+  const NONE = ['No changes', 'Habits', 'Settings'];
+  assert.deepEqual(told(), NONE);
+  env.type(0, 'Reading');
+  assert.deepEqual(told(), ['Unsaved changes', 'Habits, Unsaved changes', 'Settings']);
+  env.type(0, 'Read ');
+  assert.deepEqual(told(), NONE);
+  env.showTab(1);
+  env.choose('WeekStart', '6');
+  assert.deepEqual(told(), ['Unsaved changes', 'Habits', 'Settings, Unsaved changes']);
+  env.showTab(0);
+  env.tap('AddHabit');
+  assert.deepEqual(told(), ['Unsaved changes', 'Habits, Unsaved changes', 'Settings, Unsaved changes']);
+  env.choose('WeekStart', '0');
+  env.tap('Remove6');
+  env.tap('Remove6');
+  assert.deepEqual(told(), NONE);
+  env.choose('Color[0]', 'red');
+  assert.equal(env.status(), 'Unsaved changes');
+  env.choose('Color[0]', 'purple');
+  env.choose('MaxLevel[0]', '1');
+  assert.equal(env.status(), 'Unsaved changes');
+  env.choose('MaxLevel[0]', '2');
+  assert.deepEqual(told(), NONE);
+});
+
+test('what counts as a change: a habit without a name and a removed one do, a space around a name doesn\'t', () => {
+  const read = { name: 'Read', color: 'purple', steps: '2' };
+  const settings = { Header: '0', WeekStart: '0', ListDays: '0' };
+  const changes = createChanges({ habits: [read, null], settings });
+  const NONE = { habits: false, settings: false };
+  const HABITS = { habits: true, settings: false };
+  assert.deepEqual(changes({ habits: [read, null], settings: { ...settings } }), NONE);
+  assert.deepEqual(changes({ habits: [{ ...read, name: ' Read ' }, null], settings }), NONE);
+  assert.deepEqual(changes({ habits: [{ ...read, name: 'Reading' }, null], settings }), HABITS);
+  assert.deepEqual(changes({ habits: [{ ...read, name: '' }, null], settings }), HABITS);
+  assert.deepEqual(changes({ habits: [{ ...read, color: 'red' }, null], settings }), HABITS);
+  assert.deepEqual(changes({ habits: [{ ...read, steps: '1' }, null], settings }), HABITS);
+  assert.deepEqual(changes({ habits: [null, null], settings }), HABITS);
+  assert.deepEqual(changes({ habits: [read, { name: '', color: 'red', steps: '1' }], settings }), HABITS);
+  for (const [key, value] of [['Header', '1'], ['WeekStart', '6'], ['ListDays', '1']]) {
+    assert.deepEqual(changes({ habits: [read, null], settings: { ...settings, [key]: value } }),
+      { habits: false, settings: true });
+  }
+});
+
+test('page: tabs, rows and choices have the roles and names that a screen reader needs', () => {
+  const env = fakePage(SEED_NAMES, 'text');
+  const byId = (id) => env.all('div').concat(env.all('p'), env.all('button')).find((element) => element.id === id);
+  const [habits, settings] = env.tabs();
+  assert.equal(habits.parentNode.getAttribute('role'), 'tablist');
+  for (const tab of [habits, settings]) {
+    const panel = byId(tab.getAttribute('aria-controls'));
+    assert.equal(panel.getAttribute('role'), 'tabpanel');
+    assert.equal(panel.getAttribute('aria-labelledby'), tab.id);
+  }
+  const tabIndexes = () => env.tabs().map((tab) => tab.getAttribute('tabindex'));
+  assert.deepEqual(tabIndexes(), ['0', '-1']);
+  const chosen = () => env.tabs().findIndex((tab) => tab.getAttribute('aria-selected') === 'true');
+  for (const [key, keyCode, expected] of [['ArrowRight', 39, 1], ['ArrowRight', 39, 0], ['ArrowLeft', 37, 1], ['ArrowLeft', 37, 0]]) {
+    env.press(env.tabs()[chosen()], key, keyCode);
+    assert.equal(chosen(), expected);
+    assert.equal(env.document.activeElement, env.tabs()[expected]);
+  }
+  env.press(settings, 'ArrowRight', 39);
+
+  const ids = [];
+  for (const id of ['Heading0', 'Heading9', 'BackupHeading', 'RestoreHeading']) {
+    const row = env.row(id);
+    assert.equal(row.getAttribute('aria-expanded'), 'false');
+    const panel = byId(row.getAttribute('aria-controls'));
+    assert.equal(panel.parentNode, env.items[id].$element[0].parentNode);
+    ids.push(panel.id);
+  }
+  assert.equal(new Set(ids).size, 4);
+
+  for (const [key, name] of [['Color[0]', 'Colour'], ['MaxLevel[0]', 'A day can be'], ['Header', 'Header'],
+    ['WeekStart', 'Week starts on'], ['ListDays', 'Days in the list']]) {
+    const group = env.items[key].$element[0].querySelector('.radio-group');
+    assert.deepEqual([group.getAttribute('role'), group.getAttribute('aria-label')], ['radiogroup', name]);
+  }
+  assert.equal(byId(env.nameField(0).getAttribute('aria-describedby')), env.items.NameNote0.$manipulatorTarget[0]);
+  assert.deepEqual(env.all('textarea').map((area) => area.getAttribute('aria-label')),
+    ['Text of the backup', 'Text of the backup']);
+  assert.equal(env.all('.status')[0].getAttribute('role'), 'status');
 });
 
 test('page: the backup\'s text is shown to read, and Copy copies all of it', () => {
   const env = fakePage(SEED_NAMES, 'Habitz backup 1\n100% $\' \u{1F3C3}');
+  openBackup(env);
   assert.equal(env.area().value, 'Habitz backup 1\n100% $\' \u{1F3C3}');
   assert.equal(env.area().readOnly, true);
   assert.equal(env.items.BackupNote.hidden, true);
   env.tap('CopyBackup');
   assert.deepEqual(env.copied, [env.area().value]);
   assert.deepEqual([env.items.BackupNote.hidden, env.items.BackupNote.get()], [false, 'Copied']);
+  assert.deepEqual(env.scrolled, ['BackupNote']);
 });
 
 test('page: what a backup lacks stands above Copy, a line each, and it isn\'t called whole', () => {
   const lines = ['Habit 3 can\'t be read.', '2 days can\'t be read.'];
   const env = fakePage(SEED_NAMES, 'text', undefined, { backupMissing: lines });
+  openBackup(env);
   const missing = env.items.BackupMissing;
   assert.equal(missing.hidden, false);
   assert.deepEqual(linesOf(missing), lines);
@@ -215,12 +571,13 @@ test('page: what a backup lacks stands above Copy, a line each, and it isn\'t ca
 test('page: a whole backup has no such lines, and its introduction stays', () => {
   const env = fakePage(SEED_NAMES, 'text');
   assert.equal(env.items.BackupMissing.hidden, true);
-  assert.equal(env.items.BackupAbout.get(), 'About');
+  assert.equal(env.items.BackupAbout.get(), defaultOf('BackupAbout'));
 });
 
 test('page: when it can\'t copy, it says how to', () => {
   for (const copy of [() => false, () => { throw new Error('not allowed'); }]) {
     const env = fakePage(SEED_NAMES, 'text', copy);
+    openBackup(env);
     env.tap('CopyBackup');
     assert.equal(env.items.BackupNote.get(), 'Hold the text to copy it.');
   }
@@ -232,11 +589,12 @@ test('page: without a backup it says so, and there is nothing to copy', () => {
   assert.equal(env.items.BackupNote.hidden, false);
   assert.equal(env.items.BackupNote.get(),
     'The watch didn\'t send its habits. Close this page and open it again.');
-  assert.equal(env.area(), undefined);
+  assert.equal(env.area(), null);
 });
 
 test('page: a text that isn\'t a backup is refused, with its line when it has one', () => {
   const env = fakePage(SEED_NAMES);
+  openRestore(env);
   assert.equal(env.items.RestoreNote.hidden, true);
   assert.equal(env.items.Restore.get(), 'Check backup');
   env.tap('Restore');
@@ -268,15 +626,16 @@ test('page: without a current backup it doesn\'t point at one', () => {
 
 test('page: the second tap says that it can\'t be undone, below the button', () => {
   const env = fakePage(SEED_NAMES);
+  openRestore(env);
   const undone = () => (env.items.RestoreAskNote.hidden ? '' : env.items.RestoreAskNote.get());
   env.paste(textOf({}));
   env.tap('Restore');
   assert.equal(undone(), '');
-  assert.deepEqual(env.scrolled, []);
+  assert.deepEqual(env.scrolled, ['Restore']); // what it told pushes the button down
   env.tap('Restore');
   assert.equal(undone(), 'This can\'t be undone.');
-  assert.deepEqual(env.scrolled, ['RestoreAskNote']); // the page may end above it
-  env.tap('AddHabit');
+  assert.deepEqual(env.scrolled, ['Restore', 'RestoreAskNote']);
+  env.tap('WatchHeading');
   assert.equal(undone(), '');
   env.tap('Restore');
   env.paste(textOf({}));
@@ -285,6 +644,7 @@ test('page: the second tap says that it can\'t be undone, below the button', () 
 
 test('page: a backup is told, and replaces everything after a second tap', () => {
   const env = fakePage(SEED_NAMES);
+  openRestore(env);
   const text = textOf({ name: "100% $' é" });
   env.paste(text);
   env.tap('Restore');
@@ -300,10 +660,12 @@ test('page: a backup is told, and replaces everything after a second tap', () =>
 
 test('page: a tap elsewhere takes the question back, and another text has to be checked again', () => {
   const env = fakePage(SEED_NAMES);
+  openRestore(env);
   env.paste(textOf({}));
   env.tap('Restore');
   env.tap('Restore');
-  env.tap('AddHabit');
+  env.showTab(0);
+  env.showTab(1);
   assert.equal(env.items.Restore.get(), 'Replace everything on the watch');
   env.tap('Restore');
   env.paste('Habitz backup 1');
@@ -315,6 +677,7 @@ test('page: a tap elsewhere takes the question back, and another text has to be 
 
 test('page: a backup can be put back when the watch didn\'t send its habits', () => {
   const env = fakePage(SEED_NAMES, '');
+  openRestore(env);
   env.paste(textOf({}));
   env.tap('Restore');
   assert.equal(env.items.Restore.get(), 'Replace everything on the watch');
@@ -323,7 +686,9 @@ test('page: a backup can be put back when the watch didn\'t send its habits', ()
 test('page: while a backup is being restored there is only that message', () => {
   const env = fakePage(SEED_NAMES, '', undefined, { restoring: true });
   assert.equal(env.items.TopNote.get(), 'A backup is being restored. Close this page and open it again in a moment.');
-  assert.deepEqual(env.form.map((element) => element.classes.has('hide')), [false, true, true]);
+  const shown = env.form.children.filter((element) => !element.classList.contains('hide'));
+  assert.deepEqual(shown, [env.items.TopNote.$element[0]]); // no tabs, no rows and no Save
+  assert.deepEqual(env.tabs(), []);
 });
 
 test('page: a restore that failed is told above the habits', () => {
@@ -353,6 +718,7 @@ test('page: a pasted backup says what it lacks in the words above Copy', () => {
   ]) {
     const text = textOf(fields);
     const env = fakePage(SEED_NAMES, text, undefined, { backupMissing: missingLines(readBackup(text).backup) });
+    openRestore(env);
     env.paste(text);
     env.tap('Restore');
     const [summary, ...lacks] = env.restoreNote().split('\n');
@@ -369,6 +735,7 @@ test('page: a pasted backup says what it lacks in the words above Copy', () => {
 test('page: a pasted backup is told by what it lacks itself, not by what the watch\'s lacks', () => {
   const told = (watch, pasted) => {
     const env = fakePage(SEED_NAMES, watch, undefined, { backupMissing: missingLines(readBackup(watch).backup) });
+    openRestore(env);
     env.paste(pasted);
     env.tap('Restore');
     return env.restoreNote().split('\n').slice(1);
@@ -392,8 +759,11 @@ test('what is in a backup: its habits and days, what it lacks, and days after to
 });
 
 test('the sources copied into the page survive Clay\'s String.replace', () => {
-  for (const fn of [page.habitsPage, page.createHabitSlots, page.describeBackup, readBackup, missingLines]) {
-    assert.doesNotMatch(fn.toString(), /\$[$&`'"]/);
+  const sources = [page.habitsPage, page.createHabitSlots, page.describeBackup, frame.createFrame,
+    frame.createChanges, readBackup, missingLines, PAGE_CSS].map(String);
+  for (const source of sources) {
+    assert.doesNotMatch(source, /\$[$&`'"]/);
+    assert.doesNotMatch(source, /<\/script/i);
   }
 });
 
@@ -410,95 +780,14 @@ function textOf({ name = 'Read', marks = '2001', unsaved = false, missing = [], 
   return writeBackup({ made: '2026-12-28 09:14', header: 'dots', weekStart: 0, listDays: 0, habits: habits || [habit], missing, unsaved });
 }
 
-// habitsPage run from its source on stand-ins for Clay's items and the document. tap() calls the
-// document's capture handlers, then the item's own. copied: what the page copied, unless copy() says
-// that it can't; area(): the backup's text field; paste(text) fills the one to put a backup back. location is
-// the window's. userData: what else the phone gave the page, such as backupMissing.
-function fakePage(names, backup = '', copy = () => true, userData = {}) {
-  const items = {};
-  const scrolled = [];
-  const copied = [];
-  let selected = null;
-  const documentHandlers = { click: [], submit: [] };
-  const sections = names.map(() => fakeElement());
-  names.forEach((name, i) => {
-    items[`Heading${i}`] = fakeItem('', sections[i]);
-    items[`Name[${i}]`] = fakeItem(name, sections[i]);
-    items[`Remove${i}`] = fakeItem('', sections[i]);
-    items[`RemoveNote${i}`] = fakeItem('', sections[i]);
-    items[`RemoveNote${i}`].$element[0].scrollIntoView = () => scrolled.push(`RemoveNote${i}`);
-  });
-  items.AddHabit = fakeItem('Add habit');
-  items.AddNote = fakeItem('');
-  for (const id of ['BackupAbout', 'BackupText', 'BackupMissing', 'CopyBackup', 'BackupNote']) {
-    items[id] = fakeItem(id === 'BackupAbout' ? 'About' : '', { parentNode: { style: {} } });
-  }
-  const restoreSection = { style: {} };
-  for (const id of ['RestoreAbout', 'RestoreText', 'RestoreNote', 'Restore', 'RestoreAskNote']) {
-    items[id] = fakeItem(defaultOf(id), { parentNode: restoreSection });
-  }
-  items.RestoreAskNote.$element[0].scrollIntoView = () => scrolled.push('RestoreAskNote');
-  const form = [];
-  items.TopNote = fakeItem('', { children: form });
-  form.push(items.TopNote.$element[0], fakeElement(), fakeElement());
-  const window = { returnTo: 'back#', location: { href: 'page' } };
-  const document = {
-    createElement(tag) {
-      assert.ok(['textarea', 'div'].includes(tag));
-      const area = Object.assign(fakeElement(), { value: '' });
-      area.setSelectionRange = (from, to) => { selected = area.value.slice(from, to); };
-      return area;
-    },
-    execCommand(command) {
-      assert.equal(command, 'copy');
-      return copy() && copied.push(selected) > 0;
-    },
-    addEventListener(type, handler, capture) {
-      assert.equal(capture, true);
-      documentHandlers[type].push(handler);
-    }
-  };
-  const clayConfig = {
-    EVENTS: { AFTER_BUILD: 'AFTER_BUILD' },
-    meta: { userData: { createHabitSlots, usedSlots: names.map((name) => name !== ''),
-      backup: encodeURIComponent(backup), backupMissing: [], readBackup, missingLines, describeBackup,
-      restoring: false, restoreFailed: '', ...userData } },
-    getItemById: (id) => items[id],
-    getItemByMessageKey: (key) => items[key],
-    on: (event, handler) => handler()
-  };
-  new Function('document', 'window', `return ${page.habitsPage.toString()}`)(document, window).call(clayConfig);
-  return {
-    items,
-    scrolled,
-    copied,
-    form,
-    location: window.location,
-    area: () => items.BackupText.$element[0].children[0],
-    paste(text) {
-      const area = items.RestoreText.$element[0].children[0];
-      area.value = text;
-      area.listeners.input();
-    },
-    // The lines under the pasted text, '' when they are hidden.
-    restoreNote: () => (items.RestoreNote.hidden ? '' : linesOf(items.RestoreNote).join('\n')),
-    tap(id) {
-      documentHandlers.click.forEach((handler) => handler({ target: items[id].$element[0] }));
-      items[id].handlers.forEach((handler) => handler());
-    },
-    submit: () => documentHandlers.submit.forEach((handler) => handler()),
-    type(i, name) {
-      items[`Name[${i}]`].set(name);
-      items[`Name[${i}]`].$manipulatorTarget[0].listeners.input();
-    },
-    heading: (i) => items[`Heading${i}`].$manipulatorTarget[0].textContent,
-    // What the line below Remove shows, '' when it is hidden.
-    removeNote: (i) => {
-      const note = items[`RemoveNote${i}`];
-      return note.hidden ? '' : note.$manipulatorTarget[0].textContent;
-    },
-    isHidden: (i) => sections[i].classes.has('hide')
-  };
+function openBackup(env) {
+  env.showTab(1);
+  env.openRow('BackupHeading');
+}
+
+function openRestore(env) {
+  env.showTab(1);
+  env.openRow('RestoreHeading');
 }
 
 function aboutRestore() {
@@ -511,51 +800,12 @@ function defaultOf(id) {
   return items.find((item) => item.id === id).defaultValue;
 }
 
-// The lines that the page's showLines put in an item.
-function linesOf(item) {
-  return item.$manipulatorTarget[0].children.map((line) => line.textContent);
-}
-
-function fakeItem(value, parentNode) {
-  const element = fakeElement(parentNode);
-  const item = {
-    hidden: false,
-    handlers: [],
-    $element: [element],
-    $manipulatorTarget: [element],
-    get: () => value,
-    set: (v) => { value = v; },
-    on: (event, handler) => item.handlers.push(handler),
-    hide: () => { item.hidden = true; },
-    show: () => { item.hidden = false; }
-  };
-  return item;
-}
-
-function fakeElement(parentNode) {
-  const classes = new Set();
-  let text = '';
-  const element = {
-    get textContent() { return text; },
-    set textContent(value) { // takes the children away, as the browser does
-      text = value;
-      element.children.length = 0;
-    },
-    parentNode,
-    style: {},
-    classes,
-    children: [],
-    appendChild: (child) => element.children.push(child),
-    listeners: {},
-    classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) },
-    contains: (other) => other === element,
-    addEventListener: (type, handler) => { element.listeners[type] = handler; },
-    focus() {},
-    scrollIntoView() {}
-  };
-  return element;
-}
-
 function shown(slots) {
   return TEN.map((_, i) => i).filter(slots.isShown);
+}
+
+// The titles of the rows that show, on the open tab.
+function seenRows(env) {
+  return env.all('button').filter((button) => button.getAttribute('aria-expanded') !== null && env.isSeen(button))
+    .map((button) => button.textContent);
 }

@@ -1,8 +1,10 @@
-// The settings page's own script: shows only the slots that hold a habit, with "Add habit" and
-// "Remove habit", the backup's text, and the field to put one back. The functions are copied into the page
-// with toString() (habitsPage as Clay's custom function, the others and backup-text.js's readBackup and
-// missingLines through clay.meta.userData), so none may use anything from outside itself. ES5, and no "$"
-// followed by "$", "&", "`" or a quote: Clay inserts the source with String.replace.
+// The settings page's own script: puts Clay's items in the tabs "Habits" and "Settings", a row per
+// habit, with only the slots that hold one, "Add habit" and "Remove habit", tells of unsaved changes,
+// shows the backup's text, and the field to put one back. The functions are copied into the page
+// with toString() (habitsPage as Clay's custom function, the others, page-frame.js's and
+// backup-text.js's readBackup and missingLines through clay.meta.userData), so none may use anything
+// from outside itself. ES5, and no "$" followed by "$", "&", "`" or a quote: Clay inserts the source
+// with String.replace. Clay's own set() gives no event: call update() after it.
 
 // Runs in the page, with the ClayConfig as `this`.
 function habitsPage() {
@@ -10,6 +12,12 @@ function habitsPage() {
   var REMOVE = 'Remove habit';
   var REMOVE_ASK = 'Remove, with its history?';
   var REMOVE_ASK_NEW = 'Remove this new habit?';
+  var NAME_NOTE = 'Short names fit best on the watch.';
+  var NAMELESS = 'Give this habit a name.';
+  var STEPS_NOTES = {
+    1: 'Press Select once when it\'s done.',
+    2: 'Press Select once for half, twice for full. Half counts for the streak.'
+  };
   var NOTES = {
     add: '',
     full: 'Ten habits is the most.',
@@ -33,10 +41,30 @@ function habitsPage() {
   clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function () {
     var userData = clayConfig.meta.userData;
     if (userData.restoring) return showOnly(clayConfig.getItemById('TopNote'), RESTORING);
+    addStyle(userData.css);
+    var sections = findSections(userData.usedSlots.length);
+    var frame = createFrame(sections);
     showTopNote(RESTORE_FAILED[userData.restoreFailed]);
-    showHabits();
+    var habits = showHabits(sections, frame, update);
     showBackup(decodeURIComponent(userData.backup), userData.backupMissing);
     showRestore();
+    var changesOf = userData.createChanges(state());
+    document.addEventListener('input', update, true);
+    document.addEventListener('change', update, true);
+    document.addEventListener('keydown', keepFromSaving, true);
+    update();
+
+    // What the page shows, from its values: after each change of one.
+    function update() {
+      habits.render();
+      markChosen();
+      var changes = changesOf(state());
+      frame.showUnsaved([changes.habits, changes.settings]);
+    }
+
+    function state() {
+      return { habits: habits.state(), settings: settingsState() };
+    }
   });
 
   function showOnly(item, text) {
@@ -47,63 +75,167 @@ function habitsPage() {
     item.set(text);
   }
 
+  function addStyle(css) {
+    var style = document.createElement('style');
+    style.appendChild(document.createTextNode(css));
+    document.head.appendChild(style); // after Clay's
+  }
+
+  // The tabs, and a row for each habit, for the backup and for putting one back.
+  function createFrame(sections) {
+    var header = clayConfig.getItemByMessageKey('Header').$element[0];
+    var watch = header.parentNode;
+    var backup = elementOf('BackupHeading').parentNode;
+    var restore = elementOf('RestoreHeading').parentNode;
+    var habitElements = sections.map(function (section) { return section.element; });
+    var frame = clayConfig.meta.userData.createFrame(document, clayConfig.$rootContainer[0], [
+      {
+        title: 'Habits',
+        elements: [elementOf('TopNote')].concat(habitElements, elementOf('AddHabit'), elementOf('AddNote'))
+      },
+      {
+        title: 'Settings',
+        elements: [elementOf('WatchHeading'), watch, elementOf('BackupsHeading'), backup, restore]
+      }
+    ], elementOf('Save'));
+
+    var habitRows = frame.createRows();
+    sections.forEach(function (section) {
+      section.element.classList.add('habit');
+      section.row = habitRows.add(section.heading);
+      showChoice(section.color, 'dots');
+      showChoice(section.steps, 'segments');
+      section.name.$element[0].classList.add('field');
+      section.nameNote.$element[0].classList.add('hint');
+      section.stepsNote.$element[0].classList.add('hint');
+      section.remove.$element[0].classList.add('field');
+      section.removeNote.$element[0].classList.add('hint');
+    });
+    var backupRows = frame.createRows();
+    backupRows.add(clayConfig.getItemById('BackupHeading'));
+    backupRows.add(clayConfig.getItemById('RestoreHeading'));
+
+    watch.classList.remove('section');
+    watch.classList.add('card');
+    ['Header', 'WeekStart', 'ListDays'].forEach(function (key) {
+      showChoice(clayConfig.getItemByMessageKey(key), 'segments');
+    });
+    elementOf('TopNote').classList.add('card');
+    elementOf('AddHabit').classList.add('add');
+    elementOf('RestoreAskNote').classList.add('hint');
+    return frame;
+  }
+
+  // A radio group as a row of 'dots' or 'segments' (page-style.js).
+  function showChoice(item, look) {
+    var group = item.$element[0].querySelector('.radio-group');
+    group.setAttribute('role', 'radiogroup');
+    group.setAttribute('aria-label', item.config.label);
+    item.$element[0].classList.add('field');
+    item.$element[0].classList.add(look);
+  }
+
+  function markChosen() {
+    [].forEach.call(clayConfig.$rootContainer[0].querySelectorAll('.segments'), function (choice) {
+      [].forEach.call(choice.querySelectorAll('label'), function (label) {
+        label.classList.toggle('on', label.querySelector('input').checked);
+      });
+    });
+  }
+
+  // Enter in a field, or on a radio button, is a Save to a browser. Here it only closes the keyboard.
+  // While it picks a word it has another keyCode.
+  function keepFromSaving(event) {
+    if (event.keyCode !== 13 || event.target.tagName !== 'INPUT') return;
+    event.preventDefault();
+    if (event.target.type !== 'radio') event.target.blur();
+  }
+
+  function settingsState() {
+    var values = {};
+    ['Header', 'WeekStart', 'ListDays'].forEach(function (key) {
+      values[key] = clayConfig.getItemByMessageKey(key).get();
+    });
+    return values;
+  }
+
   function showTopNote(text) {
     var note = clayConfig.getItemById('TopNote');
     if (text) note.set(text);
     else note.hide();
   }
 
-  function showHabits() {
+  // Returns what the page needs of them: {render, state}. update: to call after a change made here.
+  function showHabits(sections, frame, update) {
     var userData = clayConfig.meta.userData;
-    var sections = findSections(userData.usedSlots.length);
-    sections.forEach(function (section) {
+    sections.forEach(function (section, i) {
       section.name.set(unescapeName(section.name.get()));
+      // A value that no button has, such as a grey of an earlier build: as the phone would send it.
+      if (section.color.get() === undefined) section.color.set(section.color.config.defaultValue);
+      if (section.steps.get() === undefined) section.steps.set('1');
+      var note = section.nameNote.$manipulatorTarget[0];
+      note.id = 'name-note-' + i;
+      nameField(section).setAttribute('aria-describedby', note.id);
     });
     var slots = userData.createHabitSlots(typedNames(), userData.usedSlots);
     var addButton = clayConfig.getItemById('AddHabit');
     var addNote = clayConfig.getItemById('AddNote');
     var asking = -1; // the slot whose Remove button asks for the second tap
+    var nameless = -1; // the slot that kept Save from going on
+    addNote.$manipulatorTarget[0].setAttribute('tabindex', '-1'); // for focusBelow
 
     sections.forEach(function (section, i) {
-      section.name.$manipulatorTarget[0].addEventListener('input', render);
       section.remove.on('click', function () {
         if (asking === i) {
           slots.remove(i);
           asking = -1;
-        } else {
-          asking = i;
+          section.row.close();
+          update();
+          focusBelow(i);
+          return;
         }
-        render();
-        if (asking === i && !slots.isNew(i)) {
-          section.removeNote.$element[0].scrollIntoView({ block: 'nearest' });
-        }
+        asking = i;
+        update();
+        if (!slots.isNew(i)) bringIntoView(section.removeNote);
       });
     });
 
     addButton.on('click', function () {
       var i = slots.add();
       if (i < 0) return;
+      // The slot can still have the values of a habit that was removed.
       sections[i].name.set('');
-      render();
-      sections[i].name.$manipulatorTarget[0].focus();
-      sections[i].element.scrollIntoView(); // to the top: the keyboard covers the bottom
+      sections[i].color.set(unusedColor(i));
+      sections[i].steps.set('1');
+      update();
+      sections[i].row.show(nameField(sections[i]));
     });
 
     // A tap anywhere else takes the question back. Capture: before the buttons' own handlers.
     document.addEventListener('click', function (event) {
       if (asking < 0 || sections[asking].remove.$element[0].contains(event.target)) return;
       asking = -1;
-      render();
+      update();
     }, true);
 
-    // Clay reads the fields in its own submit handler on the form; capture runs before it.
-    document.addEventListener('submit', function () {
+    // Clay reads the fields and closes the page in its own submit handler on the form; capture runs
+    // before it.
+    document.addEventListener('submit', function (event) {
+      nameless = slots.firstNameless(typedNames());
+      if (nameless >= 0) {
+        event.preventDefault();
+        event.stopPropagation();
+        update();
+        frame.showTab(0);
+        sections[nameless].row.show(nameField(sections[nameless]));
+        return;
+      }
       slots.namesToSave(typedNames()).forEach(function (name, i) {
         sections[i].name.set(name);
       });
     }, true);
 
-    render();
+    return { render: render, state: state };
 
     function typedNames() {
       return sections.map(function (section) {
@@ -111,11 +243,45 @@ function habitsPage() {
       });
     }
 
+    function state() {
+      return sections.map(function (section, i) {
+        if (!slots.isShown(i)) return null;
+        return { name: section.name.get(), color: section.color.get(), steps: section.steps.get() };
+      });
+    }
+
+    // The first colour that no other habit has, or the first one of all.
+    function unusedColor(added) {
+      var colors = colorsOf(sections[added]);
+      var unused = colors.filter(function (color) {
+        return !sections.some(function (section, i) {
+          return i !== added && slots.isShown(i) && section.color.get() === color;
+        });
+      });
+      return unused[0] || colors[0];
+    }
+
+    // The next habit's row, or what stands below the last one.
+    function focusBelow(removed) {
+      var next = sections.filter(function (section, i) { return i > removed && slots.isShown(i); })[0];
+      if (next) next.row.button.focus();
+      else if (slots.addState() === 'add') addButton.$manipulatorTarget[0].focus();
+      else addNote.$manipulatorTarget[0].focus();
+    }
+
     function render() {
+      if (nameless >= 0 && sections[nameless].name.get().trim() !== '') nameless = -1;
       sections.forEach(function (section, i) {
         section.element.classList.toggle('hide', !slots.isShown(i));
         // Not heading.set(): that writes HTML, and a name is any text.
-        section.heading.$manipulatorTarget[0].textContent = slots.heading(i, section.name.get());
+        section.row.title.textContent = slots.heading(i, section.name.get());
+        colorsOf(section).forEach(function (color) {
+          section.element.classList.toggle('hue-' + color, color === section.color.get());
+        });
+        section.nameNote.set(nameless === i ? NAMELESS : NAME_NOTE);
+        section.nameNote.$element[0].classList.toggle('warn', nameless === i);
+        nameField(section).setAttribute('aria-invalid', String(nameless === i));
+        section.stepsNote.set(STEPS_NOTES[section.steps.get()]);
         var question = slots.isNew(i) ? REMOVE_ASK_NEW : REMOVE_ASK;
         section.remove.set(asking === i ? question : REMOVE);
         section.remove.$manipulatorTarget[0].classList.toggle('primary', asking === i);
@@ -142,6 +308,14 @@ function habitsPage() {
         slots.heading(i, section.name.get()) + '"? All its days go, also those of earlier ' +
         'years. After Save this can\'t be undone.';
       section.removeNote.show();
+    }
+
+    function colorsOf(section) {
+      return section.color.config.options.map(function (option) { return option.value; });
+    }
+
+    function nameField(section) {
+      return section.name.$manipulatorTarget[0];
     }
   }
 
@@ -171,6 +345,7 @@ function habitsPage() {
       area.setSelectionRange(0, text.length);
       note.set(copySelection() ? 'Copied' : 'Hold the text to copy it.');
       note.show();
+      bringIntoView(note);
     });
   }
 
@@ -183,8 +358,6 @@ function habitsPage() {
     var askNote = clayConfig.getItemById('RestoreAskNote');
     var checked = null; // the text, once it is one that can be put back
     var asking = false; // for the second tap
-    // The page ends here, and without this the section touches the screen's edge.
-    button.$element[0].parentNode.parentNode.style.paddingBottom = '.7rem';
     note.hide();
     if (userData.backup === '') clayConfig.getItemById('RestoreAbout').set(ABOUT_RESTORE_ONLY);
 
@@ -199,7 +372,7 @@ function habitsPage() {
       else if (asking) return sendBack(checked);
       else asking = true;
       render();
-      if (asking) askNote.$element[0].scrollIntoView({ block: 'nearest' });
+      bringIntoView(asking ? askNote : button); // the Save bar hides what doesn't fit
     });
     // As for Remove: a tap anywhere else takes the question back.
     document.addEventListener('click', function (event) {
@@ -232,6 +405,11 @@ function habitsPage() {
     }
   }
 
+  // Only as far as it takes to see all of it.
+  function bringIntoView(item) {
+    item.$element[0].scrollIntoView({ block: 'nearest' });
+  }
+
   // In place of what the item showed. Not set(), which writes HTML: a line can hold what a pasted text has.
   function showLines(item, lines) {
     var target = item.$manipulatorTarget[0];
@@ -261,9 +439,7 @@ function habitsPage() {
     var area = document.createElement('textarea');
     area.rows = 12;
     area.wrap = 'off';
-    area.style.cssText = 'display: block; width: 100%; box-sizing: border-box; padding: 8px; ' +
-      'resize: none; border: 0; border-radius: 4px; background: #333; color: #fff; ' +
-      'font: 11px/1.5 monospace; -webkit-user-select: text; user-select: text;';
+    area.setAttribute('aria-label', 'Text of the backup');
     clayConfig.getItemById(id).$manipulatorTarget[0].appendChild(area);
     return area;
   }
@@ -284,16 +460,23 @@ function habitsPage() {
   function findSections(count) {
     var sections = [];
     for (var i = 0; i < count; i++) {
-      var heading = clayConfig.getItemById('Heading' + i);
       sections.push({
-        element: heading.$element[0].parentNode,
-        heading: heading,
+        element: elementOf('Heading' + i).parentNode,
+        heading: clayConfig.getItemById('Heading' + i),
         name: clayConfig.getItemByMessageKey('Name[' + i + ']'),
+        nameNote: clayConfig.getItemById('NameNote' + i),
+        color: clayConfig.getItemByMessageKey('Color[' + i + ']'),
+        steps: clayConfig.getItemByMessageKey('MaxLevel[' + i + ']'),
+        stepsNote: clayConfig.getItemById('StepsNote' + i),
         remove: clayConfig.getItemById('Remove' + i),
         removeNote: clayConfig.getItemById('RemoveNote' + i)
       });
     }
     return sections;
+  }
+
+  function elementOf(id) {
+    return clayConfig.getItemById(id).$element[0];
   }
 }
 
@@ -367,10 +550,17 @@ function createHabitSlots(savedNames, usedSlots) {
     return slots.every(function (slot) { return slot.shown; }) ? 'full' : 'saveFirst';
   }
 
-  // Removed, or added without a name: ''. A habit whose name was emptied keeps its old one.
+  // The first habit without a name, also one that had a name, or -1.
+  function firstNameless(typedNames) {
+    return slots.map(function (slot, i) {
+      return slot.shown && typedNames[i].trim() === '';
+    }).indexOf(true);
+  }
+
+  // Removed: ''.
   function namesToSave(typedNames) {
     return slots.map(function (slot, i) {
-      return slot.shown ? typedNames[i].trim() || slot.name : '';
+      return slot.shown ? typedNames[i].trim() : '';
     });
   }
 
@@ -386,6 +576,7 @@ function createHabitSlots(savedNames, usedSlots) {
     add: add,
     remove: remove,
     addState: addState,
+    firstNameless: firstNameless,
     namesToSave: namesToSave,
     heading: heading,
     isShown: function (i) { return slots[i].shown; },

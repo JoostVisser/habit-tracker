@@ -1,7 +1,8 @@
-// The Clay settings page: one section per slot, "Add habit", the choices for the whole app,
-// Save, then the backup and the field to put one back. Defaults are the seed habits; after the first
-// save Clay shows the last saved values instead. habits-page.js hides the empty slots, fills in the
-// backup's parts and handles the buttons, which it finds by their ids.
+// The Clay settings page: every value on it, and the texts and buttons around them. One section per
+// slot, "Add habit", the choices for the whole app, the backup, the field to put one back, and Save.
+// Defaults are the seed habits; after the first save Clay shows the last saved values instead.
+// habits-page.js puts it all in tabs and rows, hides the empty slots, fills in the backup's parts and
+// handles the buttons. It finds them by their ids.
 
 function buildConfig(seed, palette, nameMax) {
   var config = seed.map(function (habit, i) {
@@ -14,27 +15,35 @@ function buildConfig(seed, palette, nameMax) {
           messageKey: 'Name[' + i + ']',
           label: 'Name',
           defaultValue: habit.name,
-          attributes: { maxlength: nameMax || 24, placeholder: 'Name of the habit' }
+          attributes: {
+            maxlength: nameMax || 24,
+            placeholder: 'Name of the habit',
+            autocomplete: 'off',
+            enterkeyhint: 'done'
+          }
         },
+        { type: 'text', id: 'NameNote' + i, defaultValue: 'Short names fit best on the watch.' },
         {
-          type: 'select',
+          type: 'radiogroup',
           messageKey: 'Color[' + i + ']',
           label: 'Colour',
           defaultValue: habit.color,
           options: palette.map(function (hue) {
-            return { label: capitalise(hue), value: hue };
+            // A dot of that colour stands next to it (page-style.js).
+            return { label: '<span class="unseen">' + capitalise(hue) + '</span>', value: hue };
           })
         },
         {
           type: 'radiogroup',
           messageKey: 'MaxLevel[' + i + ']',
-          label: 'Steps',
+          label: 'A day can be',
           defaultValue: String(habit.maxLevel),
           options: [
-            { label: 'Done or not', value: '1' },
-            { label: 'Half, then full', value: '2' }
+            { label: circles(['empty', 'full']) + 'Done', value: '1' },
+            { label: circles(['empty', 'half', 'full']) + 'Half or fully done', value: '2' }
           ]
         },
+        { type: 'text', id: 'StepsNote' + i, defaultValue: '' },
         { type: 'button', id: 'Remove' + i, defaultValue: 'Remove habit' },
         // Below the button, which then stays under the finger for the second tap.
         { type: 'text', id: 'RemoveNote' + i, defaultValue: '' }
@@ -45,6 +54,7 @@ function buildConfig(seed, palette, nameMax) {
   config.unshift({ type: 'text', id: 'TopNote', defaultValue: '' });
   config.push({ type: 'button', id: 'AddHabit', defaultValue: 'Add habit' });
   config.push({ type: 'text', id: 'AddNote', defaultValue: '' });
+  config.push({ type: 'heading', id: 'WatchHeading', size: 3, defaultValue: 'Watch' });
   config.push({
     type: 'section',
     items: [
@@ -54,7 +64,7 @@ function buildConfig(seed, palette, nameMax) {
         label: 'Header',
         defaultValue: '0',
         options: [
-          { label: 'Dots, one per habit', value: '0' },
+          { label: 'Dots', value: '0' },
           { label: 'Date', value: '1' }
         ]
       },
@@ -81,12 +91,12 @@ function buildConfig(seed, palette, nameMax) {
       }
     ]
   });
-  config.push({ type: 'submit', defaultValue: 'Save' });
-  // Below Save, as it isn't a setting. Without message keys: Clay would send and store the text.
+  config.push({ type: 'heading', id: 'BackupsHeading', size: 3, defaultValue: 'Backup' });
+  // These two without message keys: Clay would send and store the text.
   config.push({
     type: 'section',
     items: [
-      { type: 'heading', id: 'BackupHeading', defaultValue: 'Backup' },
+      { type: 'heading', id: 'BackupHeading', defaultValue: 'Make a backup' },
       {
         type: 'text',
         id: 'BackupAbout',
@@ -117,7 +127,15 @@ function buildConfig(seed, palette, nameMax) {
       { type: 'text', id: 'RestoreAskNote', defaultValue: 'This can\'t be undone.' }
     ]
   });
+  config.push({ type: 'submit', id: 'Save', defaultValue: 'Save' });
   return config;
+}
+
+// The steps of a day, for the eye only: the words after them say it.
+function circles(kinds) {
+  return '<span class="circles" aria-hidden="true">' + kinds.map(function (kind) {
+    return '<b class="' + kind + '"></b>';
+  }).join('') + '</span>';
 }
 
 function capitalise(word) {
