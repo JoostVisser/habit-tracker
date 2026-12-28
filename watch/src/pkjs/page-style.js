@@ -20,6 +20,10 @@ var FRAME = [
   'body { height: 100%; margin: 0; padding: 0; overflow: hidden; background: #1d1d1d; }',
   '#main-form { display: flex; flex-direction: column; height: 100%; color: #f4f4f4;',
   '  font: 16px/1.5 system-ui, Roboto, sans-serif; letter-spacing: normal; }',
+  // No press effect: a phone shows it a moment longer than the tap, so a row that opens, or a button that
+  // changes, would take its new colour in two steps. Only Save has one (below), as it stays the same.
+  '#main-form, #main-form button, #main-form label { -webkit-tap-highlight-color: transparent; }',
+  '#main-form label:active { background: none; }',
   '#main-form .middle { flex: 1 1 0%; min-height: 0; overflow-y: auto; overflow-x: hidden;',
   '  overscroll-behavior: contain; overflow-anchor: none; padding: 16px 12px 24px;',
   '  -webkit-overflow-scrolling: touch; }',
@@ -27,18 +31,20 @@ var FRAME = [
   '#main-form .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden;',
   '  clip: rect(0, 0, 0, 0); white-space: nowrap; }',
 
-  '#main-form .tabs { flex: none; display: flex; background: #111; }',
+  // Both bars show the body's colour, with a line where the page scrolls under them.
+  '#main-form .tabs { flex: none; display: flex; box-shadow: inset 0 -1px #4a4a4a; }',
   '#main-form .tabs button { flex: 1 1 0%; min-height: 50px; border-radius: 0; background: none;',
   '  color: #bdbdbd; border-bottom: 3px solid transparent; }',
   '#main-form .tabs button[aria-selected="true"] { color: #fff; border-color: #ff6a33; }',
   '#main-form .dot { display: inline-block; width: 8px; height: 8px; margin-left: 7px;',
   '  border-radius: 50%; background: #ff6a33; vertical-align: middle; }',
 
-  '#main-form .save-bar { flex: none; display: flex; align-items: center; background: #111;',
-  '  padding: 10px 12px; }',
+  '#main-form .save-bar { flex: none; display: flex; align-items: center;',
+  '  padding: 10px 12px; box-shadow: inset 0 1px #4a4a4a; }',
   '#main-form .status { flex: 1 1 0%; margin-right: 12px; font-size: 15px; color: #bdbdbd; }',
   '#main-form .save-bar .component { flex: 0 0 44%; }',
   '#main-form .save-bar button { background: #ff6a33; color: #1a0800; font-weight: 700; }',
+  '#main-form .save-bar button:active { opacity: .8; }',
 
   '#main-form h3 { position: static; margin: 22px 4px 10px; font: inherit; font-size: 17px;',
   '  font-weight: 600; letter-spacing: normal; text-transform: none; }',
@@ -98,11 +104,9 @@ var FIELDS = [
   '  background: #595959; color: #fff; font: inherit; font-weight: 600; letter-spacing: normal;',
   '  text-transform: none; }',
   '#main-form button.primary { background: #ff6a33; color: #1a0800; }',
-  '#main-form button:active { opacity: .8; }',
   '#main-form .field { margin-top: 16px; }',
   '#main-form .field:first-child { margin-top: 0; }',
   '#main-form label { padding: 0; }',
-  '#main-form label:active { background: none; }',
   '#main-form .component-input .label, #main-form .component-radio > .label { display: block;',
   '  margin: 0 0 6px; padding: 0; font-size: 15px; color: #bdbdbd; }',
   '#main-form .component-input .input { display: block; max-width: none; margin: 0; }',
