@@ -363,8 +363,10 @@ ImportResult persist_import_finish(uint8_t header, uint32_t id) {
   uint8_t bytes[META_BYTES];
   encode_meta(&(Meta){.header = header, .side = !s_side, .id = id}, bytes);
   if (!write_key(KEY_META, bytes, META_BYTES)) {
-    // It can have arrived all the same: the next save, or the next import, writes the side in use again.
-    s_meta_unsaved = s_meta_doubtful = true;
+    // It can have arrived all the same, and the next start would take the import. So the side in use is
+    // written again: now, or else by the next save or the next import.
+    s_meta_doubtful = true;
+    if (!write_meta(s_saved.header)) s_meta_unsaved = true;
     return IMPORT_NOT_SAVED;
   }
   s_id = id;

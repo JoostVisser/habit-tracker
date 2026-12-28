@@ -205,6 +205,7 @@ test('a name that the watch can\'t hold is refused with its line', () => {
   assert.equal(readBackup(named('\u{1F3C3}'.repeat(12)).join('\n')).backup.habits[0].name, '\u{1F3C3}'.repeat(12));
   refused(5, '49 bytes', named('\u{1F3C3}'.repeat(12) + 'x'));
   refused(5, 'half an emoji', named('x\ud83c'));
+  refused(5, 'a NUL character', named('Re\0ad'));
 });
 
 // A watch whose clock is wrong can write any day that two bytes hold, and its last year starts 364

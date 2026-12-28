@@ -176,7 +176,7 @@ and their lines in any order. `Streak before` may be left out. Anything else it 
 with the line's number: an unknown line, a line that is there twice, a month with too few marks. A first
 line that is something else and a last line that isn't there have their own message. When the last line's
 numbers aren't the text's, the message gives both. What the watch can't hold is refused with its line too:
-a name over 48 bytes, and a done or added day outside 1970-01-01 to 2149-06-06, which are all the days that
+a name over 48 bytes or with a NUL character, and a done or added day outside 1970-01-01 to 2149-06-06, which are all the days that
 two bytes hold. A watch whose clock is wrong can write any of those, and its own text has to be readable.
 
 ### Messages
@@ -813,8 +813,10 @@ A [restored backup](#putting-a-backup-back) replaces all of this, and one write 
 3. **The end** writes meta, with that side, the backup's header and the import's id. Then the app loads again.
 
 Until that write a start finds the habits from before, whatever was cut off or failed, and after it nothing
-more has to go well. When the write itself fails, the next save writes meta again for the side in use,
-whatever is there by then.
+more has to go well. When the write itself fails, it can have arrived all the same. So meta is written again
+at once for the side in use, and when that fails too, by the next save or the next import. Known: if the app
+closes before one of these went well, the next start can still find the import, though the watch and the
+phone said that it wasn't restored.
 
 - What is on the other side is deleted at every start whose meta was read well: an import that was cut off,
   or the habits it replaced. When that fails, the next start tries again.
@@ -824,6 +826,7 @@ whatever is there by then.
 - Known: when meta gets lost while both sides hold habits, which takes a failed clearing too, the storage
   can't be read any more, and there is no app to restore a backup with. Reinstalling is what is left.
 - Known: a build from before there were sides reads only side 0. After an import to side 1 it shows an empty
-  list. Back on this build the restored habits are there again, but not what was added in between. If that
-  build wrote the header, it is the other way round: its meta has no side, so side 0 counts and the
-  restored habits are deleted.
+  list and the dots, whatever the header was. Back on this build the restored habits are there again, but not
+  what was added in between. It is the other way round once that build wrote meta: that has no side, so side 0
+  counts, and the first start of this build deletes the restored habits. Every Save sends the header, so with
+  the date as header any Save there does it, and it also fills side 0 with the page's habits, without their days.

@@ -174,7 +174,7 @@ function readBackup(text) {
     var wrong = take(n);
     if (wrong) return wrong;
     if (name === '') return 'This habit has no name.';
-    if (!(utf8Length(name) <= NAME_MAX_BYTES)) return 'The watch can\'t hold this name.';
+    if (!(utf8Length(name) <= NAME_MAX_BYTES) || name.indexOf('\u0000') >= 0) return 'The watch can\'t hold this name.';
     habit = { slot: n - 1, name: name, months: {}, line: number };
     backup.habits.push(habit);
   }

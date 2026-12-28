@@ -63,6 +63,7 @@ static void check_import(void);
 static void check_import_cut_off(void);
 static void check_import_write_fails(void);
 static void check_import_meta_fails(void);
+static void check_restart_after_doubtful_switch(void);
 static void check_import_after_doubtful_switch(void);
 static void check_import_twice(void);
 static void check_second_side_in_use(void);
@@ -131,6 +132,7 @@ int main(void) {
   check_import_cut_off();
   check_import_write_fails();
   check_import_meta_fails();
+  check_restart_after_doubtful_switch();
   check_import_after_doubtful_switch();
   check_import_twice();
   check_second_side_in_use();
@@ -1579,6 +1581,49 @@ static void check_import_meta_fails(void) {
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   CHECK_INT(store.mask, 0x3f);
   CHECK_INT(habit_level(&store.habits[0], TODAY), 2);
+}
+
+// The switch did arrive though its write failed. Without any press after it, the next start still has the
+// old habits: meta is written again at once.
+static void check_restart_after_doubtful_switch(void) {
+  static Store store;
+  for (int failures = 1; failures <= 2; failures++) {
+    empty_storage();
+    put_records();
+    persist_load(&store, TODAY);
+    s_failing_write = 3;
+    s_write_failures = failures;
+    s_failed_write_arrives = true;
+    CHECK_INT(import_backup(IMPORT_ID), IMPORT_NOT_SAVED);
+    CHECK_INT(persist_all_saved(), failures == 1);
+    if (failures == 2) { // known: with that write failing too, storage names what arrived last
+      CHECK_INT(s_keys[3].bytes[2], 0);
+      put(3, (const uint8_t[]){3, 1, 1, 0x78, 0x56, 0x34, 0x12}, 7); // the second one didn't arrive
+      CHECK_INT(persist_load(&store, TODAY), LOADED);
+      check_imported(&store, IMPORT_ID);
+      continue;
+    }
+    CHECK_INT(persist_load(&store, TODAY), LOADED);
+    check_habits(&store, 0x3f);
+    CHECK_INT(store.header, HEADER_DOTS);
+    CHECK_INT(side_records(1), 0);
+  }
+
+  // A header that wasn't saved before the import still waits for its save.
+  empty_storage();
+  put_records();
+  persist_load(&store, TODAY);
+  store.header = HEADER_DATE;
+  s_failing_write = 3;
+  CHECK(!persist_save_meta(&store));
+  s_write_failures = 1;
+  CHECK_INT(import_backup(IMPORT_ID), IMPORT_NOT_SAVED);
+  CHECK(!persist_all_saved());
+  CHECK(persist_save(&store, 0));
+  CHECK(persist_all_saved());
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  CHECK_INT(store.header, HEADER_DATE);
+  check_habits(&store, 0x3f);
 }
 
 // The switch did arrive though its write failed, so storage names the other side. A next import may

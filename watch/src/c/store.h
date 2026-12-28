@@ -1,7 +1,7 @@
 // The habits and their last year of check-ins, in memory and as the bytes written to storage. Pure.
 //
 // Records, little-endian:
-//   meta      2 B: u8 version, u8 header
+//   meta      7 B: u8 version, u8 header, u8 side in use, u32 id of what is stored there
 //   habit   103 + n B: u8 version, u8 colour, u8 max level, u16 anchor day, u16 start day,
 //             u16 carry, u16 longest before, 92 B days, name (UTF-8, n bytes)
 //   days     368 two-bit levels; day d sits in place d % 368

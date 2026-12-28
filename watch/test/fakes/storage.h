@@ -19,6 +19,8 @@ static struct {
   uint8_t bytes[256];
 } s_keys[KEYS];
 static int s_failing_write = -1; // a key, or -1
+static int s_write_failures = NO_LIMIT; // that many times
+static bool s_failed_write_arrives;     // it reports a failure, and the value is there all the same
 static int s_failing_read = -1;
 static int s_read_failures = NO_LIMIT; // that many times
 static int s_missed = -1; // a key whose lookup fails, or EVERY_KEY: it looks as if nothing is there
@@ -32,6 +34,8 @@ static int s_writes_left = NO_LIMIT; // then storage is cut off, as when the app
 static int place(uint32_t key);
 static bool missed(uint32_t key);
 static bool may_write(uint32_t key);
+static bool write_fails(uint32_t key);
+static void put(uint32_t key, const void *bytes, int size);
 
 bool persist_exists(uint32_t key) {
   return s_keys[place(key)].size > 0 && !s_unopened && !missed(key);
@@ -71,6 +75,10 @@ int persist_read_data(uint32_t key, void *buffer, size_t size) {
 }
 
 int persist_write_data(uint32_t key, const void *data, size_t size) {
+  if (write_fails(key)) {
+    if (s_failed_write_arrives) put(key, data, (int)size);
+    return -6;
+  }
   if (!may_write(key)) return -6;
   memcpy(s_keys[place(key)].bytes, data, size);
   s_keys[place(key)].size = (int)size;
@@ -79,13 +87,19 @@ int persist_write_data(uint32_t key, const void *data, size_t size) {
 
 int32_t persist_delete(uint32_t key) {
   if (s_keys[place(key)].size == 0) return E_DOES_NOT_EXIST;
-  if (!may_write(key)) return -6;
+  if (write_fails(key) || !may_write(key)) return -6;
   s_keys[place(key)].size = 0;
   return 1;
 }
 
+static bool write_fails(uint32_t key) {
+  if ((int)key != s_failing_write || s_write_failures == 0) return false;
+  if (s_write_failures > 0) s_write_failures--;
+  return true;
+}
+
 static bool may_write(uint32_t key) {
-  if ((int)key == s_failing_write || s_writes_left == 0) return false;
+  if (s_writes_left == 0) return false;
   if (s_writes_left > 0) s_writes_left--;
   s_written[s_writes++ % 16] = key;
   return true;
@@ -100,7 +114,8 @@ static void put(uint32_t key, const void *bytes, int size) {
 static void empty_storage(void) {
   memset(s_keys, 0, sizeof(s_keys));
   s_failing_write = s_failing_read = s_missed = -1;
-  s_misses = s_read_failures = NO_LIMIT;
+  s_misses = s_read_failures = s_write_failures = NO_LIMIT;
+  s_failed_write_arrives = false;
   s_lookups_first = 0;
   s_unopened = false;
   s_writes = 0;

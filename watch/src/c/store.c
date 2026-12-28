@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#define SHORT_META_BYTES 2 // an earlier build's
+
 const char *const PALETTE[PALETTE_COUNT] = {"red",  "orange", "yellow", "green",
                                             "teal", "blue",   "purple", "pink"};
 
@@ -29,7 +31,6 @@ static const SeedHabit SEED[SLOTS] = {
 static bool before_window(const Habit *habit, int32_t day);
 static void move_window(Habit *habit, int32_t to);
 static void fold_into_carry(Habit *habit, bool done);
-#define SHORT_META_BYTES 2 // an earlier build's
 
 static void put_u16(uint8_t *out, uint16_t value);
 static uint16_t get_u16(const uint8_t *in);
