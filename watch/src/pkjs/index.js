@@ -1,36 +1,82 @@
 // Phone-side wiring: the Clay settings page and its message to the watch.
-// The logic is in settings.js, clay-config.js and habits-page.js.
+// The logic is in settings.js, clay-config.js, habits-page.js and backup-link.js.
 var Clay = require('@rebble/clay');
 var keys = require('message_keys');
 var settings = require('./settings');
 var buildConfig = require('./clay-config').buildConfig;
 var page = require('./habits-page');
+var createLink = require('./backup-link').createLink;
+
+var PAGE_WAIT_MS = 6000; // the phone app gives up on a page that isn't there within 10 s
 
 var clay = new Clay(buildConfig(settings.SEED, settings.PALETTE, settings.NAME_MAX), page.habitsPage, {
   autoHandleEvents: false
 });
 
 var sender = settings.createSender({
-  send: function (msg, onAck, onNack) {
-    Pebble.sendAppMessage(msg, onAck, onNack);
-  },
-  schedule: setTimeout,
+  send: send,
+  schedule: schedule,
   storage: localStorage,
   keys: keys
 });
+
+var link = createLink({
+  send: send,
+  schedule: schedule,
+  now: function () { return new Date(); },
+  keys: keys
+});
+
+function send(msg, onAck, onNack) {
+  Pebble.sendAppMessage(msg, onAck, onNack);
+}
+
+// Not setTimeout itself: called as a property of another object, a browser refuses it.
+function schedule(run, ms) {
+  setTimeout(run, ms);
+}
 
 Pebble.addEventListener('ready', function () {
   sender.resendPending();
 });
 
+Pebble.addEventListener('appmessage', function (e) {
+  link.received(e.payload);
+});
+
+// The page can't get anything once it is open, so the backup is made first. Of two taps on
+// Settings only the last one opens a page.
+var opening = 0;
+
 Pebble.addEventListener('showConfiguration', function () {
+  var own = ++opening;
+  link.exportAll(function (error, text) {
+    if (error) console.log('No backup: ' + error);
+    openOnce(text || '');
+  });
+  schedule(function () {
+    if (own !== opening) return;
+    link.stop();
+    openOnce('');
+  }, PAGE_WAIT_MS);
+
+  function openOnce(backup) {
+    if (own !== opening) return;
+    opening++;
+    openPage(backup);
+  }
+});
+
+// backup: its text, or '' without one.
+function openPage(backup) {
   // Set here, not as a Clay option: that is copied once, and usedSlots changes with each save.
   clay.meta.userData = {
     createHabitSlots: page.createHabitSlots,
-    usedSlots: settings.usedSlots(localStorage)
+    usedSlots: settings.usedSlots(localStorage),
+    backup: encodeURIComponent(backup) // Clay's String.replace and a "</script>" would break it
   };
   Pebble.openURL(pageUrl());
-});
+}
 
 // Clay reads its stored values while it makes the page: the names are escaped only for that moment.
 function pageUrl() {

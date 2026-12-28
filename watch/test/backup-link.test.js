@@ -1,0 +1,270 @@
+// Reading the watch's habits for a backup (src/pkjs/backup-link.js and backup-records.js): asked a
+// message at a time, asked again when an answer is lost, and turned into the backup's text. The watch
+// here is a list of answers; its side is tested in backup_host.c, on the same bytes
+// (fixtures/backup-records.json).
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createLink } = require('../src/pkjs/backup-link');
+const { readBackup } = require('../src/pkjs/backup-text');
+const { messageKeys } = require('../package.json').pebble;
+const shared = require('./fixtures/backup-records.json');
+
+const BLOCK_54 = 19872; // 2024-05-29 to 2025-05-31
+const FIRST_DAY = 20441; // 2025-12-19, of the window that ends on 2026-12-18
+
+test('the bytes the watch makes become its habits and days', () => {
+  const { link, asked, results } = start();
+  link.received(answer(asked[0], { data: hex(shared.headAnswer), next: 1 }));
+  link.received(answer(asked[1], { data: hex(shared.recordsAnswer) }));
+  assert.equal(asked.length, 2);
+  const { backup } = readBackup(results[0].text);
+  assert.equal(backup.made, '2026-12-28 09:04');
+  assert.equal(backup.header, shared.header);
+  assert.deepEqual(backup.missing, []);
+  assert.equal(backup.habits.length, shared.habits.length);
+  shared.habits.forEach((stored, i) => {
+    const habit = backup.habits[i];
+    for (const field of ['slot', 'name', 'color', 'maxLevel', 'carry']) assert.equal(habit[field], stored[field]);
+    assert.equal(habit.best, stored.longestBefore);
+    assert.equal(habit.start, day(stored.start));
+    assert.equal(habit.window, day(stored.anchor) - 364);
+    const days = { ...stored.days, ...(stored.slot === shared.block.slot ? shared.block.days : {}) };
+    assert.deepEqual(doneDays(habit), days);
+    assert.equal(habit.first + habit.marks.length - 1, day(stored.anchor));
+  });
+});
+
+test('payload fields can come by their number, and bytes as signed ones', () => {
+  const { link, asked, results } = start();
+  const byNumber = (payload) => Object.fromEntries(
+    Object.entries(payload).map(([name, value]) => [messageKeys[name], value]));
+  link.received(byNumber(answer(asked[0], { data: hex(shared.headAnswer).map((b) => (b << 24) >> 24), next: 1 })));
+  link.received(byNumber(answer(asked[1], { data: hex(shared.recordsAnswer).map((b) => (b << 24) >> 24) })));
+  assert.equal(readBackup(results[0].text).backup.habits[1].name, 'Café 🏃');
+});
+
+test('a lost answer is asked again after 3 s; the late one then changes nothing', () => {
+  const { link, asked, results, wait } = start();
+  wait(2999);
+  assert.equal(asked.length, 1);
+  wait(1);
+  assert.equal(asked.length, 2);
+  assert.deepEqual(asked[1], asked[0]);
+  link.received(answer(asked[1], { data: head(), next: 1 }));
+  assert.equal(asked.length, 3);
+  link.received(answer(asked[0], { data: head(), next: 1 }));
+  assert.equal(asked.length, 3);
+  link.received(answer(asked[2], { data: habit(0) }));
+  link.received(answer(asked[2], { data: habit(0) }));
+  assert.equal(results.length, 1);
+  assert.equal(readBackup(results[0].text).backup.habits.length, 1);
+  wait(20000);
+  assert.equal(asked.length, 3);
+});
+
+test('answers of another run, step or cursor are ignored', () => {
+  const { link, asked } = start();
+  for (const other of [{ BackupRun: 1 }, { BackupStep: 4 }, { BackupAt: 1 }]) {
+    link.received({ ...answer(asked[0], { data: head(), next: 1 }), ...other });
+  }
+  link.received({ Header: 1 });
+  assert.equal(asked.length, 1);
+});
+
+test('after three tries without an answer there is no text', () => {
+  const { asked, results, wait } = start();
+  wait(8999);
+  assert.deepEqual([asked.length, results.length], [3, 0]);
+  wait(1);
+  assert.deepEqual(results, [{ error: 'no answer', text: undefined }]);
+  wait(20000);
+  assert.deepEqual([asked.length, results.length], [3, 1]);
+});
+
+test('a message that can\'t be delivered is sent again 1 s later', () => {
+  const { link, asked, nack, results, wait } = start();
+  nack(0);
+  wait(999);
+  assert.equal(asked.length, 1);
+  wait(1);
+  assert.equal(asked.length, 2);
+  wait(2000); // the first try's 3 s: over, and not a try of its own
+  assert.equal(asked.length, 2);
+  link.received(answer(asked[1], { data: head(), next: 1 }));
+  nack(1);
+  wait(1500); // nor does this one ask twice
+  assert.equal(asked.length, 3);
+  assert.equal(results.length, 0);
+});
+
+test('when the habits change meanwhile it starts over, three times at most', () => {
+  const { link, asked, results } = start();
+  for (const run of [0, 1, 2]) {
+    assert.equal(asked.length, 1 + 3 * run);
+    link.received(answer(asked.at(-1), { data: head(), next: 1, state: run }));
+    link.received(answer(asked.at(-1), { data: habit(0), next: 257, state: run }));
+    assert.equal(asked.at(-1).BackupAt, 257);
+    link.received(answer(asked.at(-1), { data: habit(1), next: 513, state: run + 1 }));
+  }
+  assert.equal(asked.length, 9);
+  assert.equal(new Set(asked.map((message) => message.BackupRun)).size, 3);
+  assert.deepEqual(results, [{ error: 'changed', text: undefined }]);
+});
+
+test('a run that starts over keeps nothing of the first', () => {
+  const { link, asked, results } = start();
+  link.received(answer(asked[0], { data: head(), next: 1, state: 5 }));
+  link.received(answer(asked[1], { data: habit(3), next: 1025, state: 5 }));
+  link.received(answer(asked[2], { data: [], state: 6 }));
+  assert.equal(asked[3].BackupAt, 0);
+  link.received(answer(asked[3], { data: head(), next: 1, state: 6 }));
+  link.received(answer(asked[4], { data: habit(1), state: 6 }));
+  assert.deepEqual(readBackup(results[0].text).backup.habits.map(({ slot }) => slot), [1]);
+});
+
+test('a refusal or bytes that make no sense give no text', () => {
+  const refusal = start();
+  refusal.link.received(answer(refusal.asked[0], { result: 3 }));
+  assert.equal(refusal.results[0].error, 'refused');
+  const newer = start();
+  newer.link.received(answer(newer.asked[0], { data: [2, 0], next: 1 }));
+  assert.ok(newer.results[0].error);
+  const cut = start();
+  cut.link.received(answer(cut.asked[0], { data: head(), next: 1 }));
+  cut.link.received(answer(cut.asked[1], { data: habit(0).slice(0, -1) }));
+  assert.ok(cut.results[0].error);
+  assert.equal(cut.results.length, 1);
+});
+
+test('the days of a block that can\'t be read are named, and those of the next block are there', () => {
+  const start2024 = day('2024-05-01');
+  const text = exported([
+    ...habit(0, { start: start2024 }),
+    ...block(0, 53, { [start2024]: 1 }),
+    4, 0, 1, 54,
+    ...block(0, 55, { [day('2025-06-01')]: 2 })
+  ]);
+  assert.ok(text.includes('\n# Can\'t be read: 2024-05-29 to 2025-05-31. Replace each ? with 0, 1 or 2.\n2024-05 '));
+  const read = readBackup(text).backup.habits[0];
+  const marks = (from, to) => read.marks.slice(from - read.first, to - read.first + 1);
+  assert.equal(marks(start2024, BLOCK_54 - 1), '1' + '0'.repeat(27));
+  assert.equal(marks(BLOCK_54, BLOCK_54 + 367), '?'.repeat(368));
+  assert.equal(marks(BLOCK_54 + 368, BLOCK_54 + 369), '20');
+});
+
+test('a block that didn\'t come has no done day', () => {
+  const read = readBackup(exported(habit(0, { start: FIRST_DAY - 3 }))).backup.habits[0];
+  assert.equal(read.first, FIRST_DAY - 3);
+  assert.equal(read.marks.slice(0, 4), '0000');
+});
+
+test('a day that is in the record and in a block has the record\'s level', () => {
+  const days = { [FIRST_DAY]: 1 };
+  const text = exported([
+    ...habit(0, { start: FIRST_DAY - 1, days }),
+    ...block(0, 55, { [FIRST_DAY - 2]: 2, [FIRST_DAY - 1]: 2, [FIRST_DAY]: 2, [FIRST_DAY + 1]: 2 })
+  ]);
+  const read = readBackup(text).backup.habits[0];
+  assert.equal(read.first, FIRST_DAY - 1); // a day before the habit's first one isn't its own
+  assert.equal(read.marks.slice(0, 3), '210');
+});
+
+test('a done day before the habit was added is its first', () => {
+  const start = day('2026-12-12');
+  const read = readBackup(exported(habit(0, { start, days: { [start - 9]: 1 } }))).backup.habits[0];
+  assert.equal(read.start, start);
+  assert.equal(read.first, start - 9);
+});
+
+test('a habit that can\'t be read is missing', () => {
+  const { backup } = readBackup(exported([3, 2, 0, ...habit(4)]));
+  assert.deepEqual(backup.missing, [2]);
+  assert.deepEqual(backup.habits.map(({ slot }) => slot), [4]);
+});
+
+// exportAll has asked for the head. asked: the messages sent, by name; nack(i): the ith wasn't
+// delivered; results: what exportAll gave; wait(ms) runs the timers.
+function start() {
+  const names = Object.fromEntries(Object.entries(messageKeys).map(([name, number]) => [number, name]));
+  const asked = [];
+  const nacks = [];
+  const results = [];
+  let timers = [];
+  let time = 0;
+  const link = createLink({
+    send(message, onAck, onNack) {
+      asked.push(Object.fromEntries(Object.entries(message).map(([key, value]) => [names[key], value])));
+      nacks.push(onNack);
+    },
+    schedule(run, ms) { timers.push({ run, due: time + ms }); },
+    now: () => new Date(2026, 11, 28, 9, 4),
+    keys: messageKeys
+  });
+  link.exportAll((error, text) => results.push({ error, text }));
+  assert.deepEqual([asked[0].BackupStep, asked[0].BackupAt], [1, 0]);
+
+  function wait(ms) {
+    const end = time + ms;
+    for (;;) {
+      timers.sort((a, b) => a.due - b.due);
+      if (timers.length === 0 || timers[0].due > end) break;
+      const timer = timers.shift();
+      time = timer.due;
+      timer.run();
+    }
+    time = end;
+  }
+  return { link, asked, results, wait, nack: (i) => nacks[i]() };
+}
+
+function exported(records) {
+  const { link, asked, results } = start();
+  link.received(answer(asked[0], { data: head(), next: 1 }));
+  link.received(answer(asked[1], { data: records }));
+  return results[0].text;
+}
+
+function answer(message, { data, next = -1, state = 0, result = 1 }) {
+  const payload = { ...message, BackupNext: next, BackupState: state, BackupResult: result };
+  return data && data.length ? { ...payload, BackupData: data } : payload;
+}
+
+function head() {
+  return [1, 0, 69, 81, 1, 0, 0, 0, 0, 0, 0, 0, 0];
+}
+
+// Its record, in a window that ends on 18 December 2026.
+function habit(slot, { start = FIRST_DAY + 364, days = {} } = {}) {
+  const u16 = (value) => [value & 255, value >> 8];
+  const bytes = [3, 6, 2, ...u16(FIRST_DAY + 364), ...u16(start), ...u16(0), ...u16(0), ...ring(days), 82];
+  return [1, slot, bytes.length, ...bytes];
+}
+
+function block(slot, number, days) {
+  return [2, slot, 93, number, ...ring(days)];
+}
+
+function ring(days) {
+  const bytes = Array(92).fill(0);
+  for (const [date, level] of Object.entries(days)) {
+    bytes[(date % 368) >> 2] |= level << (2 * (date % 368 % 4));
+  }
+  return bytes;
+}
+
+function doneDays(habit) {
+  const days = [...habit.marks].map((mark, i) => [iso(habit.first + i), Number(mark)]);
+  return Object.fromEntries(days.filter(([, level]) => level > 0));
+}
+
+function hex(text) {
+  return text.match(/../g).map((byte) => parseInt(byte, 16));
+}
+
+function day(date) {
+  return Date.parse(`${date}T00:00:00Z`) / 86400000;
+}
+
+function iso(number) {
+  return new Date(number * 86400000).toISOString().slice(0, 10);
+}

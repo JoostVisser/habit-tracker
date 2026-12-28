@@ -106,7 +106,7 @@ test('steps "2" and "1" pass, anything else is 1; an unknown colour is the slot 
   assert.deepEqual([msg[10116], msg[10122], msg[10117]], ['purple', 'red', 'pink']);
 });
 
-test('buildConfig: ten habit sections with name, colour, steps, Remove and its line, then Add, Header and Save', () => {
+test('buildConfig: ten habit sections with name, colour, steps, Remove and its line, then Add, Header, Save and Backup', () => {
   const config = buildConfig(SEED, PALETTE);
   const sections = config.slice(0, 10);
   assert.ok(sections.every((item) => item.type === 'section'));
@@ -129,7 +129,11 @@ test('buildConfig: ten habit sections with name, colour, steps, Remove and its l
   const submits = config.filter((item) => item.type === 'submit');
   assert.deepEqual(submits, [{ type: 'submit', defaultValue: 'Save' }]);
   assert.deepEqual(config.slice(10).map((item) => item.id || item.type),
-    ['AddHabit', 'AddNote', 'section', 'submit']);
+    ['AddHabit', 'AddNote', 'section', 'submit', 'section']);
+  const backup = config[14].items;
+  assert.deepEqual(backup.map((item) => item.id),
+    ['BackupHeading', 'BackupAbout', 'BackupText', 'CopyBackup', 'BackupNote']);
+  assert.ok(backup.every((item) => !('messageKey' in item))); // or Clay sends and stores it
   const [header] = config[12].items;
   assert.deepEqual([header.type, header.messageKey, header.label, header.defaultValue],
     ['radiogroup', 'Header', 'Header', '0']);

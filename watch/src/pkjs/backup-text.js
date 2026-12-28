@@ -1,0 +1,235 @@
+// A backup as text: the habits with all their days, to keep outside the watch and to change by hand.
+// The format is in docs/architecture.md, Backup; it can't change for texts that people have.
+//
+// A backup: {made: '2026-12-28 09:14', header: 'dots' or 'date', habits: [...], missing: [slots of the
+// habits that can't be read]}. A habit: {slot, name, color: a hue name or 'grey', maxLevel, start: the
+// day it was added, first: the day of the first mark, marks: '0', '1', '2', '?' (can't be read) or '.'
+// (no day) per day, window: the first day of its last year, carry and best: the run that ends just
+// before that day, and the longest one up to there}. Days are day numbers.
+
+var DAY_MS = 86400000;
+
+function writeBackup(backup) {
+  var parts = [['Habitz backup 1', 'Made: ' + backup.made, 'Header: ' + backup.header]];
+  backup.habits.forEach(function (habit) { parts.push(habitLines(habit)); });
+  var end = [];
+  backup.missing.forEach(function (slot) {
+    end.push('Missing: habit ' + (slot + 1));
+    end.push('# Habit ' + (slot + 1) + ' can\'t be read on the watch.');
+  });
+  var count = backup.habits.length;
+  end.push('End of backup, ' + count + (count === 1 ? ' habit' : ' habits'));
+  parts.push(end);
+  return parts.map(function (lines) { return lines.join('\n'); }).join('\n\n');
+}
+
+function habitLines(habit) {
+  return [
+    'Habit ' + (habit.slot + 1) + ': ' + habit.name.replace(/\r\n|\r|\n/g, ' '),
+    'Colour: ' + habit.color,
+    'Steps: ' + habit.maxLevel,
+    'Added: ' + isoDate(habit.start),
+    'Streak before ' + isoDate(habit.window) + ': ' + habit.carry + ', best ' + habit.best
+  ].concat(monthLines(habit));
+}
+
+// From the first mark's month to the last one's. A run of days that can't be read is named above the
+// month it starts in.
+function monthLines(habit) {
+  var lines = [];
+  var end = habit.first + habit.marks.length;
+  var month = monthOf(habit.first);
+  while (month.first < end) {
+    var next = monthOf(month.first + 31); // at most 3 days into the next one
+    var marks = '';
+    for (var day = month.first; day < next.first; day++) {
+      if (markOn(habit, day) === '?' && markOn(habit, day - 1) !== '?') {
+        lines.push('# Can\'t be read: ' + isoDate(day) + ' to ' + isoDate(lastUnread(habit, day)) +
+          '. Replace each ? with 0, 1 or 2.');
+      }
+      marks += markOn(habit, day);
+    }
+    lines.push(month.name + ' ' + marks.match(/.{1,5}/g).join(' '));
+    month = next;
+  }
+  return lines;
+}
+
+function lastUnread(habit, day) {
+  while (markOn(habit, day + 1) === '?') day++;
+  return day;
+}
+
+function markOn(habit, day) {
+  return habit.marks.charAt(day - habit.first) || '.';
+}
+
+function monthOf(day) {
+  var name = isoDate(day).slice(0, 7);
+  return { name: name, first: Date.parse(name + '-01T00:00:00Z') / DAY_MS };
+}
+
+function isoDate(day) {
+  return new Date(day * DAY_MS).toISOString().slice(0, 10);
+}
+
+// Returns {backup: ...}, or {error: what is wrong, line: its number, when it is one line}. The
+// settings page gets a copy by toString(), so this uses nothing from outside itself, is ES5, and
+// follows habits-page.js's rule on "$".
+function readBackup(text) {
+  var COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'grey'];
+  var SLOTS = 10;
+  var COUNT_MAX = 65535; // the watch keeps a streak in two bytes
+  var backup = { habits: [], missing: [] };
+  var taken = {}; // the slots that have had a line
+  var habit = null; // the one whose lines these are
+  var lines = [];
+  String(text).split(/\r\n|\r|\n/).forEach(function (line, i) {
+    var trimmed = line.trim();
+    if (trimmed !== '' && trimmed.charAt(0) !== '#') lines.push({ text: trimmed, number: i + 1 });
+  });
+
+  var version = lines.length > 0 && lines[0].text.match(/^Habitz backup ([1-9]\d*)$/);
+  if (!version) return { error: 'This isn\'t a Habitz backup.' };
+  if (version[1] !== '1') return { error: 'This backup was made by a newer version of the app.' };
+  var incomplete = { error: 'This text isn\'t complete. Copy all of it.' };
+  var end = lines[lines.length - 1].text.match(/^End of backup, (\d+) habits?$/);
+  if (!end) return incomplete;
+
+  for (var i = 1; i < lines.length - 1; i++) {
+    var error = readLine(lines[i].text, lines[i].number);
+    if (error) return { error: error, line: lines[i].number };
+  }
+  if (Number(end[1]) !== backup.habits.length) return incomplete;
+  if (!backup.made) return { error: 'The backup has no "Made" line.', line: lines[0].number };
+  if (!backup.header) return { error: 'The backup has no "Header" line.', line: lines[0].number };
+  for (var k = 0; k < backup.habits.length; k++) {
+    var lacking = lacks(backup.habits[k]);
+    if (lacking) return { error: 'This habit has no "' + lacking + '" line.', line: backup.habits[k].line };
+  }
+  backup.habits = backup.habits.map(withMarks).sort(function (a, b) { return a.slot - b.slot; });
+  backup.missing.sort(function (a, b) { return a - b; });
+  return { backup: backup };
+
+  // Each returns what is wrong with the line, or nothing.
+  function readLine(line, number) {
+    var match;
+    if ((match = line.match(/^Made: (\d{4}-\d\d-\d\d) (\d\d:\d\d)$/))) {
+      if (dayOf(match[1]) === null) return 'There is no such date.';
+      return set(backup, 'made', match[1] + ' ' + match[2]);
+    }
+    if ((match = line.match(/^Header: (dots|date)$/))) return set(backup, 'header', match[1]);
+    if ((match = line.match(/^Missing: habit (\d+)$/))) return readMissing(Number(match[1]));
+    if ((match = line.match(/^Habit (\d+):/))) {
+      return startHabit(Number(match[1]), line.slice(match[0].length).trim(), number);
+    }
+    if (!habit) return 'This line isn\'t part of a backup, or it belongs below a habit.';
+    if ((match = line.match(/^(\d{4}-\d\d)(\s.*)?$/))) {
+      return readMonth(match[1], (match[2] || '').replace(/\s/g, ''));
+    }
+    if ((match = line.match(/^Colour: (.*)$/))) return readColor(match[1]);
+    if ((match = line.match(/^Steps: (.*)$/))) return readSteps(match[1]);
+    if ((match = line.match(/^Added: (.*)$/))) return readDay('start', match[1]);
+    if ((match = line.match(/^Streak before (.*): (\d+), best (\d+)$/))) {
+      return readStreak(match[1], Number(match[2]), Number(match[3]));
+    }
+    return 'This line isn\'t part of a backup.';
+  }
+
+  function readMissing(n) {
+    habit = null;
+    return take(n) || void backup.missing.push(n - 1);
+  }
+
+  function startHabit(n, name, number) {
+    var wrong = take(n);
+    if (wrong) return wrong;
+    if (name === '') return 'This habit has no name.';
+    habit = { slot: n - 1, name: name, months: {}, line: number };
+    backup.habits.push(habit);
+  }
+
+  function take(n) {
+    if (n < 1 || n > SLOTS) return 'There is no habit ' + n + ': a backup has habits 1 to ' + SLOTS + '.';
+    if (taken[n]) return 'Habit ' + n + ' is in this text twice.';
+    taken[n] = true;
+  }
+
+  function readColor(color) {
+    if (COLORS.indexOf(color) < 0) return 'The colour is one of ' + COLORS.join(', ') + '.';
+    return set(habit, 'color', color);
+  }
+
+  function readSteps(steps) {
+    if (steps !== '1' && steps !== '2') return 'Steps is 1 or 2.';
+    return set(habit, 'maxLevel', Number(steps));
+  }
+
+  function readDay(field, date) {
+    var day = dayOf(date);
+    return day === null ? 'There is no such date.' : set(habit, field, day);
+  }
+
+  function readStreak(date, carry, best) {
+    if (carry > COUNT_MAX || best > COUNT_MAX) return 'A streak is at most ' + COUNT_MAX + ' days.';
+    var wrong = readDay('window', date);
+    if (wrong) return wrong;
+    habit.carry = carry;
+    habit.best = best;
+  }
+
+  function readMonth(month, marks) {
+    var first = dayOf(month + '-01');
+    if (first === null) return 'There is no month ' + month + '.';
+    if (/[^012.?]/.test(marks)) return 'A day is 0, 1, 2, . or ?.';
+    var days = 28;
+    while (dayOf(month + '-' + (days + 1)) !== null) days++;
+    if (marks.length !== days) {
+      return month + ' has ' + days + ' days, and this line has ' + marks.length + ' marks.';
+    }
+    return set(habit.months, first, marks) && month + ' is in this habit twice.';
+  }
+
+  function set(target, field, value) {
+    if (field in target) return 'This line is here twice.';
+    target[field] = value;
+  }
+
+  // Null when there is no such day.
+  function dayOf(date) {
+    if (!/^\d{4}-\d\d-\d\d$/.test(date)) return null;
+    var time = Date.parse(date + 'T00:00:00Z');
+    return isNaN(time) || new Date(time).toISOString().slice(0, 10) !== date ? null : time / 86400000;
+  }
+
+  function lacks(read) {
+    if (!('color' in read)) return 'Colour';
+    if (!('maxLevel' in read)) return 'Steps';
+    return 'start' in read ? '' : 'Added';
+  }
+
+  // The habit with its months as one row of marks, from its first day to its last.
+  function withMarks(read) {
+    var firsts = Object.keys(read.months).map(Number).sort(function (a, b) { return a - b; });
+    var row = [];
+    firsts.forEach(function (first) {
+      for (var day = firsts[0] + row.length; day < first; day++) row.push('.');
+      row = row.concat(read.months[first].split(''));
+    });
+    var marks = row.join('');
+    var before = marks.match(/^\.*/)[0].length;
+    marks = marks.slice(before).replace(/\.+$/, '');
+    var whole = { slot: read.slot, name: read.name, color: read.color, maxLevel: read.maxLevel };
+    whole.start = read.start;
+    if ('window' in read) {
+      whole.window = read.window;
+      whole.carry = read.carry;
+      whole.best = read.best;
+    }
+    whole.first = marks === '' ? read.start : firsts[0] + before;
+    whole.marks = marks;
+    return whole;
+  }
+}
+
+module.exports = { writeBackup: writeBackup, readBackup: readBackup };

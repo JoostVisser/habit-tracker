@@ -1,5 +1,5 @@
 // The settings page's own script: shows only the slots that hold a habit, with "Add habit" and
-// "Remove habit". Both functions are copied into the page with toString() (habitsPage as Clay's
+// "Remove habit", and the backup's text. Both functions are copied into the page with toString() (habitsPage as Clay's
 // custom function, createHabitSlots through clay.meta.userData), so neither may use anything
 // from outside itself. ES5, and no "$" followed by "$", "&", "`" or a quote: Clay inserts the
 // source with String.replace.
@@ -16,8 +16,14 @@ function habitsPage() {
     saveFirst: 'To add another habit, save first: the place of a removed habit is free once ' +
       'the watch has the change.'
   };
+  var NO_BACKUP = 'The watch didn\'t send its habits. Close this page and open it again.';
 
   clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function () {
+    showHabits();
+    showBackup(decodeURIComponent(clayConfig.meta.userData.backup));
+  });
+
+  function showHabits() {
     var userData = clayConfig.meta.userData;
     var sections = findSections(userData.usedSlots.length);
     sections.forEach(function (section) {
@@ -107,7 +113,46 @@ function habitsPage() {
         'years. After Save this can\'t be undone.';
       section.removeNote.show();
     }
-  });
+  }
+
+  // text: '' when the watch didn't send its habits.
+  function showBackup(text) {
+    var copyButton = clayConfig.getItemById('CopyBackup');
+    var note = clayConfig.getItemById('BackupNote');
+    if (text === '') {
+      clayConfig.getItemById('BackupAbout').hide();
+      clayConfig.getItemById('BackupText').hide();
+      copyButton.hide();
+      note.set(NO_BACKUP);
+      return;
+    }
+    var area = document.createElement('textarea'); // Clay has none
+    area.readOnly = true;
+    area.rows = 12;
+    area.wrap = 'off';
+    // A month's line fits the width of a phone.
+    area.style.cssText = 'display: block; width: 100%; box-sizing: border-box; padding: 8px; ' +
+      'border: 0; border-radius: 4px; background: #333; color: #fff; ' +
+      'font: 11px/1.5 monospace; -webkit-user-select: text; user-select: text;';
+    area.value = text;
+    clayConfig.getItemById('BackupText').$manipulatorTarget[0].appendChild(area);
+    note.hide();
+
+    copyButton.on('click', function () {
+      area.focus();
+      area.setSelectionRange(0, text.length);
+      note.set(copySelection() ? 'Copied' : 'Hold the text to copy it.');
+      note.show();
+    });
+  }
+
+  function copySelection() {
+    try {
+      return document.execCommand('copy');
+    } catch (e) {
+      return false;
+    }
+  }
 
   // The other half of settings.js, escapeName.
   function unescapeName(name) {
