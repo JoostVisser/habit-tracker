@@ -437,8 +437,7 @@ static void draw_month_name(GContext *ctx, int row, int x, int baseline) {
 
 static void draw_month_letters(GContext *ctx, const Month *month) {
   for (int k = 0; k < WEEK_DAYS; k++) {
-    const char letter[] = {week_letter(k, month->week_start), '\0'};
-    draw_line(ctx, letter, s_small.font,
+    draw_line(ctx, month->letters[k], s_small.font,
               GRect(strip_center_x2(k) / 2 - 10, MONTH_LETTERS_BASELINE - s_small.size, 20,
                     s_small.size + 6),
               GTextAlignmentCenter, GColorBlackARGB8);

@@ -19,8 +19,8 @@ typedef struct {
 
 typedef struct {
   int8_t count;                  // its days
-  int8_t lead;                   // empty places before the first one, in a week from `week_start`
-  int8_t week_start;             // a WeekStart
+  int8_t lead;                   // empty places before the first one, in a week from the chosen day
+  char letters[WEEK_DAYS][2];    // each column's weekday, as text
   int8_t today;                  // today's index in `levels`, or NO_DAY
   int8_t edited;                 // the edited day's
   int8_t levels[MONTH_DAYS_MAX]; // capped, or DAY_AHEAD or DAY_BEFORE

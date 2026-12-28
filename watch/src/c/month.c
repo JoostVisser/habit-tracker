@@ -63,7 +63,7 @@ void month_build(Month *month, const Habit *habit, const MonthView *view, int32_
   memset(month, 0, sizeof(*month));
   month->count = (int8_t)(next_month_start(view->first) - view->first);
   month->lead = (int8_t)week_place(view->first, week_start);
-  month->week_start = (int8_t)week_start;
+  for (int k = 0; k < WEEK_DAYS; k++) month->letters[k][0] = week_letter(k, week_start);
   month->today = index_of(month, view->first, today);
   month->edited = index_of(month, view->first, view->edited);
   Archive archive = {.read = read, .slot = slot, .block = -1};

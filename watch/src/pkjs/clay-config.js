@@ -1,7 +1,7 @@
 // The Clay settings page: one section per slot, "Add habit", the choices for the whole app,
 // Save, then the backup and the field to put one back. Defaults are the seed habits; after the first
-// save Clay shows the last saved values instead. habits-page.js hides the empty slots, fills in the backup's parts and
-// handles the buttons, which it finds by their ids.
+// save Clay shows the last saved values instead. habits-page.js hides the empty slots, fills in the
+// backup's parts and handles the buttons, which it finds by their ids.
 
 function buildConfig(seed, palette, nameMax) {
   var config = seed.map(function (habit, i) {

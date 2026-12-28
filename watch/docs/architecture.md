@@ -163,8 +163,8 @@ End of backup, 1 habit, 11 lines
 ```
 
 **The format is for good:** people keep these texts, so an app must go on reading version 1. A change that
-version 1's reader can't read gets another number in the first line. That counts from the first release in
-the store: until then the format may still change under number 1.
+version 1's reader can't read gets another number in the first line. Until the first release in the
+store, a new line may still be added under number 1 when it may be left out: old texts stay readable.
 
 - **A month is a line** with a mark for each of its days, in fives: `0`, `1` or `2` for the stored level,
   `.` for no day (before the habit's first one, or after its last), `?` for a day that can't be read. Every
@@ -833,18 +833,18 @@ nothing and takes no settings: AppMessage stays closed, so the phone keeps a sav
 [The phone's retry](#the-phones-retry)). The next start tries again.
 
 **The first start** is one without meta. When no slot has a record it starts with the sample habits;
-otherwise the slots keep what they have. It writes the habits first and meta last, so a first launch
-cut off before its first write starts over, and one cut off later keeps only the sample habits it
-wrote. While a sample habit can't be written, meta waits for it, and so does a header or a week
-start chosen meanwhile. Known: that choice is lost when the app closes first. Once meta is written, it waits for no
-habit. When meta got lost later, the habits stay, the header is the dots and weeks start on
-Monday again.
+otherwise the slots keep what they have. It writes the habits first and meta last, so a first launch cut
+off before its first write starts over, and one cut off later keeps only the sample habits it wrote.
+While a sample habit can't be written, meta waits for it, and so does a header or a week start chosen
+meanwhile. Known: that choice is lost when the app closes first. Once meta is written, it waits for no
+habit. When meta got lost later, the habits stay, the header is the dots and weeks start on Monday
+again.
 
-**A failed write** shows "Not saved". The change stays in memory, and the next save of anything
-tries it again. Select tells it only for its own habit, so the others keep their buzz and the
-celebration. A start and a settings message tell it while anything isn't saved, also when the same
-settings come again. The header and the week start don't wait for a habit, except on a first launch (above).
-Known: a removal, a header or a week start that isn't saved has no habit to press, so only the 3 s notice after a
+**A failed write** shows "Not saved". The change stays in memory, and the next save of anything tries it
+again. Select tells it only for its own habit, so the others keep their buzz and the celebration. A
+start and a settings message tell it while anything isn't saved, also when the same settings come again.
+The header and the week start don't wait for a habit, except on a first launch (above). Known: a
+removal, a header or a week start that isn't saved has no habit to press, so only the 3 s notice after a
 settings message tells it, though every save tries it again. When Stretch is removed on the phone and
 its delete keeps failing, later presses feel normal and Stretch is back at the next start. A sample
 habit that can't be written on a first launch is told at that start, and later only when it is pressed

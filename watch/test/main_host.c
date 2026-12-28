@@ -931,11 +931,12 @@ static void message_with_the_month_open(void) {
 static void week_start_with_the_month_open(void) {
   go_to_month();
   CHECK_INT(shown.month.lead, 1);
-  CHECK_INT(shown.month.week_start, WEEK_FROM_MONDAY);
+  CHECK_STR(shown.month.letters[0], "M");
   send_week_start(WEEK_FROM_SUNDAY);
   CHECK_INT(shown.view, MONTH);
   CHECK_INT(shown.month.lead, 2);
-  CHECK_INT(shown.month.week_start, WEEK_FROM_SUNDAY);
+  CHECK_STR(shown.month.letters[0], "S");
+  CHECK_STR(shown.month.letters[1], "M");
   CHECK_INT(stored_week_start(), WEEK_FROM_SUNDAY);
   CHECK_STR(shown.notice, "");
   send_week_start(WEEK_FROM_SATURDAY);

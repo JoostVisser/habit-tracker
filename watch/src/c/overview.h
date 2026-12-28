@@ -5,7 +5,6 @@
 #include "days.h"
 #include "store.h"
 
-#define WEEK_DAYS 7
 #define STREAK_TEXT_SIZE 16
 
 typedef struct {

@@ -78,7 +78,11 @@ static void check_weeks(int year, int month, int count, int week_start, int lead
   Month m;
   month_build(&m, &habit, &view, first, week_start, SLOT, read_block);
   CHECK_INT(m.count, count);
-  CHECK_INT(m.week_start, week_start);
+  // Each column has the letter of the days under it.
+  for (int k = 0; k < WEEK_DAYS; k++) {
+    const char expected[] = {weekday_letter(first - lead + k), '\0'};
+    CHECK_STR(m.letters[k], expected);
+  }
   CHECK_INT(m.lead, lead);
   CHECK_INT((m.lead + m.count + 6) / 7, weeks);
 }

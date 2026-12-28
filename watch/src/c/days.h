@@ -3,6 +3,8 @@
 #pragma once
 #include <stdint.h>
 
+#define WEEK_DAYS 7
+
 #define ROLLOVER_HOUR 4
 #define ISO_DATE_SIZE 11    // "2026-12-18" and its terminator
 #define HEADER_DATE_SIZE 11 // "FRI 18 DEC" and its terminator
