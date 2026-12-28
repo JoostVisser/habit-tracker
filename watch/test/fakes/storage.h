@@ -8,7 +8,8 @@
 #include "store.h"
 
 #define BLOCKS (LAST_BLOCK + 1)
-#define KEYS (64 + SLOTS * BLOCKS) // the keys below 64, then the archive's
+#define SIDES 2
+#define KEYS (64 + SLOTS * SIDES * BLOCKS) // the keys below 64, then the archive's
 #define NO_LIMIT -1
 #define EVERY_KEY -2
 
@@ -39,12 +40,12 @@ bool persist_exists(uint32_t key) {
 // Where a key's value is in s_keys. A key the app has no use for ends the test.
 static int place(uint32_t key) {
   if (key < 64) return (int)key;
-  uint32_t slot = (key - 20000) / 1000, block = (key - 20000) % 1000;
+  uint32_t slot = (key - 20000) / 1000, side = (key - 20000) % 1000 / 500, block = (key - 20000) % 500;
   if (key < 20000 || slot >= SLOTS || block >= BLOCKS) {
     printf("no such key: %u\n", (unsigned)key);
     exit(1);
   }
-  return 64 + (int)(slot * BLOCKS + block);
+  return 64 + (int)((slot * SIDES + side) * BLOCKS + block);
 }
 
 static bool missed(uint32_t key) {

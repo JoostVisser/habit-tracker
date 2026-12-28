@@ -58,6 +58,18 @@ static void check_remove_with_archive(void);
 static void check_remove_fails(void);
 static void check_remove_unreadable_with_archive(void);
 static void check_leftover_archive(void);
+static void check_short_meta(void);
+static void check_import(void);
+static void check_import_cut_off(void);
+static void check_import_write_fails(void);
+static void check_import_meta_fails(void);
+static void check_import_twice(void);
+static void check_second_side_in_use(void);
+static void check_meta_lost_on_second_side(void);
+static void check_import_clearing_fails(void);
+static void check_import_refused(void);
+static void check_import_needs_meta(void);
+static void check_first_launch_id(void);
 static void check_demo(int days, int archives);
 static void check_demo_once(void);
 static void check_demo_cut_off(void);
@@ -112,6 +124,18 @@ int main(void) {
   check_remove_fails();
   check_remove_unreadable_with_archive();
   check_leftover_archive();
+  check_short_meta();
+  check_import();
+  check_import_cut_off();
+  check_import_write_fails();
+  check_import_meta_fails();
+  check_import_twice();
+  check_second_side_in_use();
+  check_meta_lost_on_second_side();
+  check_import_clearing_fails();
+  check_import_refused();
+  check_import_needs_meta();
+  check_first_launch_id();
   check_demo(120, 0);
   check_demo(1100, 15);
   check_demo_once();
@@ -178,7 +202,7 @@ static void check_format(void) {
 
   store.header = HEADER_DATE;
   CHECK(persist_save_meta(&store));
-  CHECK_INT(s_keys[3].size, 2);
+  CHECK_INT(s_keys[3].size, 7);
   CHECK_INT(s_keys[3].bytes[0], 3);
   CHECK_INT(s_keys[3].bytes[1], 1);
   static Store read;
@@ -1369,6 +1393,434 @@ static void check_leftover_archive(void) {
     }
   } while (month_move(&view, &store.habits[0], 21300, -1));
   CHECK_INT(view.first, day_number(2027, 3, 1));
+}
+
+// Meta of the builds before an import existed: the first place, and nothing is written at the load.
+static void check_short_meta(void) {
+  static Store store;
+  empty_storage();
+  put_records();
+  s_keys[3].bytes[1] = HEADER_DATE;
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  check_habits(&store, 0x3f);
+  CHECK_INT(store.header, HEADER_DATE);
+  CHECK_INT(persist_id(), 0);
+  CHECK_INT(s_writes, 0);
+  CHECK(persist_all_saved());
+}
+
+#define IMPORT_ID 0x12345678
+#define SECOND_ID 77
+#define IMPORT_WRITES 5
+#define LONG_AGO 19844 // 2024-05-01, in block 53
+
+// "Read" since 2024-05-01 and done every day: its window starts in block 55.
+static Habit imported_habit(void) {
+  Habit habit;
+  store_default_habit(&habit, 0, LONG_AGO);
+  habit.max_level = 1;
+  for (int32_t day = LONG_AGO; day <= TODAY; day++) habit_set_level(&habit, day, 1);
+  return habit;
+}
+
+static ImportResult import_habit(int slot, const Habit *habit) {
+  uint8_t bytes[HABIT_BYTES_MAX];
+  int size = encode_habit(habit, bytes);
+  return persist_import_habit(slot, bytes, size);
+}
+
+// The whole backup: that habit in slot 0 with its three blocks, and the date as header. Stops at what
+// goes wrong.
+static ImportResult import_backup(uint32_t id) {
+  Habit habit = imported_habit();
+  uint8_t days[DAYS_BYTES];
+  memset(days, 0x55, sizeof(days));
+  ImportResult result = persist_import_begin();
+  if (result == IMPORT_DONE) result = import_habit(0, &habit);
+  for (int32_t block = 53; block <= 55 && result == IMPORT_DONE; block++) {
+    // The days in the window are in the habit's record only.
+    for (int32_t day = window_first_day(&habit); day / BLOCK_DAYS == block; day++) {
+      ring_set_level(days, day, 0);
+    }
+    result = persist_import_block(0, block, days);
+  }
+  return result == IMPORT_DONE ? persist_import_finish(HEADER_DATE, id) : result;
+}
+
+static void check_imported(const Store *store, uint32_t id) {
+  Habit expected = imported_habit();
+  CHECK_INT(store->mask, 1);
+  CHECK_INT(store->unreadable, 0);
+  CHECK_INT(store->header, HEADER_DATE);
+  CHECK(memcmp(&store->habits[0], &expected, sizeof(expected)) == 0);
+  check_levels(store, LONG_AGO, TODAY, 1);
+  CHECK_INT(persist_id(), id);
+}
+
+// How many keys of a side hold something, its habits' and its archives'.
+static int side_records(int side) {
+  int records = 0;
+  for (uint32_t slot = 0; slot < SLOTS; slot++) {
+    records += s_keys[40 + 10 * side + (int)slot].size > 0;
+    for (uint32_t block = 0; block < BLOCKS; block++) {
+      records += s_keys[place(20000 + 1000 * slot + 500 * (uint32_t)side + block)].size > 0;
+    }
+  }
+  return records;
+}
+
+static void check_import(void) {
+  static Store store;
+  empty_storage();
+  put_records();
+  persist_load(&store, TODAY);
+  CHECK_INT(import_backup(IMPORT_ID), IMPORT_DONE);
+  const uint32_t keys[IMPORT_WRITES] = {50, 20553, 20554, 20555, 3};
+  CHECK_INT(s_writes, IMPORT_WRITES);
+  for (int i = 0; i < IMPORT_WRITES; i++) CHECK_INT(s_written[i], keys[i]);
+  const uint8_t meta[] = {3, HEADER_DATE, 1, 0x78, 0x56, 0x34, 0x12};
+  CHECK_INT(s_keys[3].size, 7);
+  CHECK(memcmp(s_keys[3].bytes, meta, sizeof(meta)) == 0);
+
+  // The habits from before are no longer what is stored: this run writes nothing until it loads.
+  CHECK_INT(persist_id(), IMPORT_ID);
+  CHECK(!persist_save(&store, 1));
+  CHECK_INT(s_writes, IMPORT_WRITES);
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  check_imported(&store, IMPORT_ID);
+  CHECK(persist_all_saved());
+}
+
+// Cut off after any number of writes and deletes, on a second place that is empty or still has an
+// import that was cut off: a load gives the old habits or the whole backup, and tidies the other place.
+static void check_import_cut_off(void) {
+  static uint8_t before[sizeof(s_keys)];
+  static Store store;
+  for (int leftovers = 0; leftovers < 2; leftovers++) {
+    empty_storage();
+    put_records();
+    persist_load(&store, TODAY);
+    if (leftovers) {
+      s_writes_left = 3;
+      CHECK_INT(import_backup(SECOND_ID), IMPORT_NOT_SAVED);
+      s_writes_left = NO_LIMIT;
+      CHECK_INT(side_records(1), 3);
+    }
+    memcpy(before, s_keys, sizeof(s_keys));
+    int writes = IMPORT_WRITES + (leftovers ? 3 : 0);
+    for (int left = 0; left <= writes; left++) {
+      memcpy(s_keys, before, sizeof(s_keys));
+      // Not by a load, which would tidy the second place first.
+      s_writes_left = left;
+      bool done = import_backup(IMPORT_ID) == IMPORT_DONE;
+      s_writes_left = NO_LIMIT;
+      CHECK(done == (left == writes));
+      if (!done) CHECK(same_keys(before, 0, 49));
+      CHECK_INT(persist_load(&store, TODAY), LOADED);
+      if (done) {
+        check_imported(&store, IMPORT_ID);
+      } else {
+        check_habits(&store, 0x3f);
+        CHECK(same_keys(before, 0, 49));
+      }
+      CHECK_INT(side_records(done ? 0 : 1), 0);
+      // The next round needs a run that is on the first place again.
+      memcpy(s_keys, before, sizeof(s_keys));
+      s_writes_left = 0;
+      persist_load(&store, TODAY);
+      s_writes_left = NO_LIMIT;
+    }
+  }
+}
+
+static void check_import_write_fails(void) {
+  const int failing[IMPORT_WRITES] = {50, 20553, 20554, 20555, 3};
+  static uint8_t before[sizeof(s_keys)];
+  static Store store;
+  for (int i = 0; i < IMPORT_WRITES; i++) {
+    empty_storage();
+    put_records();
+    memcpy(before, s_keys, sizeof(s_keys));
+    persist_load(&store, TODAY);
+    s_failing_write = failing[i];
+    CHECK_INT(import_backup(IMPORT_ID), IMPORT_NOT_SAVED);
+    CHECK_INT(persist_id(), 0);
+    s_failing_write = -1;
+    CHECK(same_keys(before, 0, 49));
+    CHECK_INT(persist_load(&store, TODAY), LOADED);
+    check_habits(&store, 0x3f);
+    CHECK_INT(side_records(1), 0);
+  }
+}
+
+// The one write that switches fails: the app goes on with the old habits, and says so in storage.
+static void check_import_meta_fails(void) {
+  static Store store;
+  empty_storage();
+  put_records();
+  persist_load(&store, TODAY);
+  s_failing_write = 3;
+  CHECK_INT(import_backup(IMPORT_ID), IMPORT_NOT_SAVED);
+  CHECK(!persist_all_saved());
+  s_failing_write = -1;
+  // As if the failed write did arrive.
+  put(3, (const uint8_t[]){3, 1, 1, 0x78, 0x56, 0x34, 0x12}, 7);
+  s_writes = 0;
+  habit_set_level(&store.habits[0], TODAY, 2);
+  CHECK(persist_save(&store, 1));
+  check_writes(40, 3, 0);
+  const uint8_t meta[] = {3, HEADER_DOTS, 0, 0, 0, 0, 0};
+  CHECK(memcmp(s_keys[3].bytes, meta, sizeof(meta)) == 0);
+  CHECK(persist_all_saved());
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  CHECK_INT(store.mask, 0x3f);
+  CHECK_INT(habit_level(&store.habits[0], TODAY), 2);
+}
+
+// The second one goes back to the first place, over nothing of what was there before. What the first
+// one had there and the second doesn't is gone, also when no load could tidy it.
+static void check_import_twice(void) {
+  static Store store;
+  empty_storage();
+  put_records();
+  persist_load(&store, TODAY);
+  CHECK_INT(import_backup(IMPORT_ID), IMPORT_DONE);
+  s_writes_left = 0; // the load can't tidy
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  s_writes_left = NO_LIMIT;
+  CHECK_INT(side_records(0), 6);
+  CHECK_INT(import_backup(SECOND_ID), IMPORT_DONE);
+  CHECK_INT(s_keys[3].bytes[2], 0);
+  CHECK_INT(side_records(0), 4);
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  check_imported(&store, SECOND_ID);
+  CHECK_INT(side_records(1), 0);
+}
+
+static void check_second_side_in_use(void) {
+  static Store store;
+  empty_storage();
+  put_records();
+  persist_load(&store, TODAY);
+  import_backup(IMPORT_ID);
+  persist_load(&store, TODAY);
+
+  // A day that leaves the window: 2025-12-19, in block 55.
+  s_writes = 0;
+  CHECK(press(&store, 0, TODAY + 1));
+  check_writes(20555, 50, 0);
+  check_levels(&store, LONG_AGO, TODAY + 1, 1);
+  uint8_t days[DAYS_BYTES];
+  CHECK_INT(persist_read_archive(0, 53, days), ARCHIVE_FOUND);
+  CHECK_INT(persist_read_archive(0, 52, days), ARCHIVE_NONE);
+
+  // Another header keeps the place and the id.
+  store.header = HEADER_DOTS;
+  CHECK(persist_save_meta(&store));
+  const uint8_t meta[] = {3, HEADER_DOTS, 1, 0x78, 0x56, 0x34, 0x12};
+  CHECK(memcmp(s_keys[3].bytes, meta, sizeof(meta)) == 0);
+
+  // A new habit, one that can't be read and one that the load missed.
+  CHECK(rename_slot(&store, 9, "Floss", TODAY + 1));
+  CHECK(persist_exists(59));
+  s_missed = 59;
+  persist_load(&store, TODAY + 1);
+  s_missed = -1;
+  CHECK_INT(store.mask, 1);
+  CHECK_INT(persist_unreadable(), 1 << 9);
+  s_keys[59].bytes[0] = 4;
+  persist_load(&store, TODAY + 1);
+  CHECK_INT(store.unreadable, 1 << 9);
+
+  s_writes = 0;
+  CHECK(rename_slot(&store, 0, "", TODAY + 1));
+  CHECK_INT(s_writes, 4);
+  CHECK_INT(s_written[0], 20553);
+  CHECK_INT(s_written[3], 50);
+  CHECK(rename_slot(&store, 9, "", TODAY + 1));
+  CHECK_INT(side_records(0) + side_records(1), 0);
+  CHECK_INT(persist_load(&store, TODAY + 1), LOADED);
+  CHECK_INT(store.mask, 0);
+}
+
+static void check_meta_lost_on_second_side(void) {
+  static uint8_t before[sizeof(s_keys)];
+  static Store store;
+  empty_storage();
+  put_records();
+  persist_load(&store, TODAY);
+  import_backup(IMPORT_ID);
+  persist_load(&store, TODAY);
+  memcpy(before, s_keys, sizeof(s_keys));
+
+  // A read that fails once.
+  s_failing_read = 3;
+  s_read_failures = 1;
+  s_writes = 0;
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  check_imported(&store, IMPORT_ID);
+  CHECK_INT(s_writes, 0);
+  s_failing_read = -1;
+
+  // Gone, or not readable: the place that has habits.
+  for (int damaged = 0; damaged < 2; damaged++) {
+    memcpy(s_keys, before, sizeof(s_keys));
+    s_keys[3].size = damaged ? 5 : 0;
+    s_writes = 0;
+    CHECK_INT(persist_load(&store, TODAY), LOADED);
+    CHECK_INT(store.mask, 1);
+    CHECK_INT(store.header, HEADER_DOTS);
+    CHECK_INT(s_writes, damaged ? 0 : 1);
+    CHECK_INT(s_keys[3].size, damaged ? 5 : 7);
+    CHECK(same_keys(before, 4, KEYS - 1));
+    CHECK(press(&store, 0, TODAY + 1));
+    if (!damaged) CHECK_INT(persist_load(&store, TODAY + 1), LOADED);
+    check_levels(&store, LONG_AGO, TODAY + 1, 1);
+  }
+
+  // Both have habits: which ones count isn't known. Nothing is deleted, and nothing is written.
+  for (int damaged = 0; damaged < 2; damaged++) {
+    memcpy(s_keys, before, sizeof(s_keys));
+    put(41, "\x04", 1);
+    s_keys[3].size = damaged ? 5 : 0;
+    s_writes = 0;
+    CHECK_INT(persist_load(&store, TODAY), LOAD_FAILED);
+    CHECK_INT(store.mask | store.unreadable, 0);
+    CHECK_INT(import_backup(SECOND_ID), IMPORT_NOT_SAVED);
+    CHECK(!persist_save(&store, 1));
+    CHECK(!persist_save_meta(&store));
+    CHECK_INT(s_writes, 0);
+    CHECK(same_keys(before, 42, KEYS - 1));
+  }
+
+  // One lookup misses the second place's habit: no first start, that would hide it for good.
+  memcpy(s_keys, before, sizeof(s_keys));
+  s_keys[3].size = 0;
+  s_missed = 50;
+  s_misses = 1;
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  CHECK_INT(store.mask, 1);
+
+  // Nor do the first place's habits count as gone when a lookup misses them.
+  empty_storage();
+  put(41, "\x04", 1);
+  put(50, "\x04", 1);
+  s_missed = 41;
+  s_misses = 2;
+  CHECK_INT(persist_load(&store, TODAY), LOAD_FAILED);
+  CHECK_INT(s_writes, 0);
+}
+
+// What is in the way can't be deleted, or a lookup says that it isn't there while a read does find it:
+// no import, and the old habits stay.
+static void check_import_clearing_fails(void) {
+  static uint8_t before[sizeof(s_keys)];
+  static Store store;
+  for (int problem = 0; problem < 5; problem++) {
+    empty_storage();
+    put_records();
+    persist_load(&store, TODAY);
+    uint8_t bytes[HABIT_BYTES_MAX];
+    Habit habit = imported_habit();
+    put(53, bytes, encode_habit(&habit, bytes));
+    put(23554, "\x01", 1);
+    memcpy(before, s_keys, sizeof(s_keys));
+    if (problem == 0) s_failing_write = 53;
+    if (problem == 1) s_failing_write = 23554;
+    if (problem == 2) s_missed = 53, s_misses = 1;
+    if (problem == 3) s_failing_read = 53, s_failing_write = 23554;
+    if (problem == 4) s_unopened = true;
+    CHECK_INT(import_backup(IMPORT_ID), IMPORT_NOT_SAVED);
+    CHECK(persist_all_saved());
+    if (problem != 4) CHECK_INT(persist_exists(53), 1);
+    CHECK(same_keys(before, 0, 49));
+    s_failing_write = s_failing_read = s_missed = -1;
+    s_misses = NO_LIMIT;
+    s_unopened = false;
+    CHECK_INT(import_backup(IMPORT_ID), IMPORT_DONE);
+    CHECK(!persist_exists(53) && !persist_exists(23554));
+  }
+}
+
+// What can't be part of a backup, and a run that doesn't know what is stored.
+static void check_import_refused(void) {
+  static Store store;
+  empty_storage();
+  put_records();
+  persist_load(&store, TODAY);
+  Habit habit = imported_habit();
+  uint8_t bytes[HABIT_BYTES_MAX + 1] = {0}, days[DAYS_BYTES] = {0};
+  int size = encode_habit(&habit, bytes);
+  CHECK_INT(persist_import_begin(), IMPORT_DONE);
+  CHECK_INT(persist_import_habit(-1, bytes, size), IMPORT_REFUSED);
+  CHECK_INT(persist_import_habit(SLOTS, bytes, size), IMPORT_REFUSED);
+  CHECK_INT(persist_import_habit(0, bytes, HABIT_FIXED_BYTES), IMPORT_REFUSED);
+  CHECK_INT(persist_import_habit(0, bytes, HABIT_BYTES_MAX + 1), IMPORT_REFUSED);
+  CHECK_INT(persist_import_block(0, 53, days), IMPORT_REFUSED); // before its habit
+  CHECK_INT(s_writes, 0);
+  CHECK_INT(persist_import_habit(0, bytes, size), IMPORT_DONE);
+  // Its window starts on 2025-12-19, in block 55.
+  CHECK_INT(persist_import_block(0, 52, days), IMPORT_REFUSED);
+  CHECK_INT(persist_import_block(0, 56, days), IMPORT_REFUSED);
+  CHECK_INT(persist_import_block(SLOTS, 53, days), IMPORT_REFUSED);
+  CHECK_INT(persist_import_block(1, 53, days), IMPORT_REFUSED);
+  CHECK_INT(persist_import_finish(HEADER_VALUES, IMPORT_ID), IMPORT_REFUSED);
+  CHECK_INT(persist_import_finish(HEADER_DOTS, 0), IMPORT_REFUSED);
+  CHECK_INT(s_writes, 1);
+
+  s_missed = 3;
+  s_misses = 1;
+  CHECK_INT(persist_load(&store, TODAY), LOAD_FAILED);
+  s_writes = 0;
+  CHECK_INT(persist_import_begin(), IMPORT_NOT_SAVED);
+  CHECK_INT(persist_import_habit(0, bytes, size), IMPORT_NOT_SAVED);
+  CHECK_INT(persist_import_finish(HEADER_DOTS, IMPORT_ID), IMPORT_NOT_SAVED);
+  CHECK_INT(s_writes, 0);
+}
+
+// Without a meta that tells the place in use, an import that is cut off would leave habits in both,
+// and the next start couldn't tell which ones count.
+static void check_import_needs_meta(void) {
+  static Store store;
+  for (int problem = 0; problem < 3; problem++) {
+    empty_storage();
+    put_records();
+    if (problem == 0) s_keys[3].size = 0; // can't be written again at the load
+    if (problem == 1) s_keys[3].size = 1;
+    if (problem == 2) s_failing_read = 3;
+    s_failing_write = 3;
+    CHECK_INT(persist_load(&store, TODAY), LOADED);
+    CHECK_INT(import_backup(IMPORT_ID), IMPORT_NOT_SAVED);
+    CHECK_INT(side_records(1), 0);
+    s_failing_write = s_failing_read = -1;
+    s_writes = 0;
+    s_writes_left = 3; // meta, the habit and a block
+    CHECK_INT(import_backup(IMPORT_ID), IMPORT_NOT_SAVED);
+    CHECK_INT(s_written[0], 3);
+    s_writes_left = NO_LIMIT;
+    CHECK_INT(persist_load(&store, TODAY), LOADED);
+    check_habits(&store, 0x3f);
+    CHECK_INT(side_records(1), 0);
+  }
+
+  // Not before the first launch is stored: its meta waits for every habit.
+  empty_storage();
+  s_failing_write = 42;
+  persist_load(&store, TODAY);
+  CHECK_INT(import_backup(IMPORT_ID), IMPORT_NOT_SAVED);
+  CHECK(!persist_exists(3));
+  CHECK_INT(side_records(1), 0);
+}
+
+static void check_first_launch_id(void) {
+  static Store store;
+  empty_storage();
+  persist_load(&store, TODAY);
+  CHECK_INT(s_keys[3].size, 7);
+  CHECK_INT(s_keys[3].bytes[2], 0);
+  CHECK_INT(persist_id(), 1797580800);
+  persist_load(&store, TODAY);
+  CHECK_INT(persist_id(), 1797580800);
 }
 
 // Over ten habits with archives, one of them unreadable, and the date as header. One Select on the

@@ -172,17 +172,36 @@ static void check_cycle(void) {
 }
 
 static void check_meta_codec(void) {
-  uint8_t bytes[META_BYTES];
-  encode_meta(HEADER_DATE, bytes);
-  const uint8_t expected[META_BYTES] = {3, 1};
+  uint8_t bytes[META_BYTES + 1] = {0};
+  encode_meta(&(Meta){.header = HEADER_DATE, .side = 1, .id = 0x7a1b2c3d}, bytes);
+  const uint8_t expected[META_BYTES] = {3, 1, 1, 0x3d, 0x2c, 0x1b, 0x7a};
   CHECK(memcmp(bytes, expected, META_BYTES) == 0);
-  CHECK_INT(decode_meta(bytes, META_BYTES), HEADER_DATE);
+  Meta meta;
+  // Also with bytes after it, which a later build adds.
+  for (int size = META_BYTES; size <= META_BYTES + 1; size++) {
+    CHECK(decode_meta(&meta, bytes, size));
+    CHECK_INT(meta.header, HEADER_DATE);
+    CHECK_INT(meta.side, 1);
+    CHECK_INT(meta.id, 0x7a1b2c3d);
+  }
 
-  // What can't be read gives the dots.
-  CHECK_INT(decode_meta(bytes, 1), HEADER_DOTS);
-  CHECK_INT(decode_meta(bytes, -9), HEADER_DOTS);
-  CHECK_INT(decode_meta((const uint8_t[]){2, 1}, META_BYTES), HEADER_DOTS);
-  CHECK_INT(decode_meta((const uint8_t[]){3, HEADER_VALUES}, META_BYTES), HEADER_DOTS);
+  // An earlier build's two bytes: the first place, without an id.
+  CHECK(decode_meta(&meta, (const uint8_t[]){3, 1}, 2));
+  CHECK_INT(meta.header, HEADER_DATE);
+  CHECK_INT(meta.side, 0);
+  CHECK_INT(meta.id, 0);
+
+  // An unknown header gives the dots, and still tells where the habits are.
+  CHECK(decode_meta(&meta, (const uint8_t[]){3, HEADER_VALUES, 1, 5, 0, 0, 0}, META_BYTES));
+  CHECK_INT(meta.header, HEADER_DOTS);
+  CHECK_INT(meta.side, 1);
+
+  for (int size = -9; size < META_BYTES; size++) {
+    if (size != 2) CHECK(!decode_meta(&meta, bytes, size));
+  }
+  CHECK(!decode_meta(&meta, (const uint8_t[]){2, 1}, 2));
+  CHECK(!decode_meta(&meta, (const uint8_t[]){4, 1, 0, 5, 0, 0, 0}, META_BYTES));
+  CHECK(!decode_meta(&meta, (const uint8_t[]){3, 1, 2, 5, 0, 0, 0}, META_BYTES));
 }
 
 static void check_habit_codec(void) {
