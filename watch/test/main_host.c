@@ -92,6 +92,7 @@ static void clock_set_back(void);
 static void new_week_in_the_list(void);
 static void new_week_during_a_move(void);
 static void clock_set_back_in_this_week(void);
+static void month_opens_from_this_week(void);
 
 static void message_with_the_month_open(void);
 static void week_start_with_the_month_open(void);
@@ -215,6 +216,7 @@ int main(void) {
   RUN(new_week_in_the_list);
   RUN(new_week_during_a_move);
   RUN(clock_set_back_in_this_week);
+  RUN(month_opens_from_this_week);
 
   RUN(message_with_the_month_open);
   RUN(week_start_with_the_month_open);
@@ -951,6 +953,19 @@ static void clock_set_back_in_this_week(void) {
   wait_ms(400);
   CHECK_STR(shown.overview.habits[shown.row].name, "Swim");
   check_strip(1, ".T....."); // today is a circle all the same
+}
+
+static void month_opens_from_this_week(void) {
+  send_list_days(LIST_THIS_WEEK);
+  hold(SELECT, 501);
+  wait_ms(100);
+  CHECK_INT(shown.view, OPENING);
+  check_strip(4, "aaaaT..");
+  wait_ms(1000);
+  press(BACK);
+  wait_ms(100);
+  CHECK_INT(shown.view, OPENING); // closing
+  check_strip(4, "aaaaT..");
 }
 
 static void message_with_the_month_open(void) {
