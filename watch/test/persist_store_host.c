@@ -66,6 +66,7 @@ static void check_import_meta_fails(void);
 static void check_import_after_doubtful_switch(void);
 static void check_import_twice(void);
 static void check_second_side_in_use(void);
+static void check_meta_lost_and_habit_missed(void);
 static void check_meta_lost_on_second_side(void);
 static void check_import_clearing_fails(void);
 static void check_import_refused(void);
@@ -134,6 +135,7 @@ int main(void) {
   check_import_twice();
   check_second_side_in_use();
   check_meta_lost_on_second_side();
+  check_meta_lost_and_habit_missed();
   check_import_clearing_fails();
   check_import_refused();
   check_import_needs_meta();
@@ -1651,6 +1653,9 @@ static void check_second_side_in_use(void) {
   s_missed = -1;
   CHECK_INT(store.mask, 1);
   CHECK_INT(persist_unreadable(), 1 << 9);
+  s_writes = 0;
+  CHECK(!rename_slot(&store, 9, "Run", TODAY + 1)); // not over the one that is there
+  CHECK_INT(s_writes, 0);
   s_keys[59].bytes[0] = 4;
   persist_load(&store, TODAY + 1);
   CHECK_INT(store.unreadable, 1 << 9);
@@ -1732,6 +1737,25 @@ static void check_meta_lost_on_second_side(void) {
   s_misses = 2;
   CHECK_INT(persist_load(&store, TODAY), LOAD_FAILED);
   CHECK_INT(s_writes, 0);
+}
+
+// Without meta nothing is deleted, however many looks at the first place find nothing.
+static void check_meta_lost_and_habit_missed(void) {
+  static Store store;
+  for (int misses = 1; misses <= 8; misses++) {
+    empty_storage();
+    put_records();
+    persist_load(&store, TODAY);
+    import_backup(IMPORT_ID);
+    persist_load(&store, TODAY);
+    put(40, s_keys[place(50)].bytes, s_keys[place(50)].size);
+    s_keys[3].size = 5;
+    s_missed = 40;
+    s_misses = misses;
+    persist_load(&store, TODAY);
+    s_missed = -1;
+    CHECK(persist_exists(40) && persist_exists(50));
+  }
 }
 
 // What is in the way can't be deleted, or a lookup says that it isn't there while a read does find it:

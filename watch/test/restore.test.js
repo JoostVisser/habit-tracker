@@ -79,6 +79,7 @@ test('a lost answer: the same message again after 3 s, and after 8 s for the las
     assert.deepEqual(phone.asked[count], phone.asked[count - 1]);
     assert.deepEqual(phone.watch.records, bytesOf(BACKUP));
     assert.equal(phone.restore.isWaiting(), false);
+    assert.equal(phone.restore.takeFailure(), ''); // the watch says "done before" the second time
   }
 });
 
@@ -183,6 +184,18 @@ test('a Save that waits is never sent once the backup arrived', () => {
   assert.deepEqual(phone.used(), [1, 8]);
 });
 
+test('a Save that was being sent isn\'t tried again while a restore goes on', () => {
+  const phone = start();
+  phone.watch.offline = true;
+  phone.sender.save({ [messageKeys.Name]: 'Renamed' });
+  phone.watch.offline = false;
+  phone.watch.loseAnswers = () => true;
+  phone.restore.start(BACKUP);
+  phone.wait(2500);
+  assert.equal(phone.restore.isBusy(), true);
+  assert.equal(phone.saves.length, 1);
+});
+
 test('a Save that waits is sent once the restore failed, and not before', () => {
   const save = { [messageKeys.Name]: 'Renamed' };
   const failed = start({ 'habitz-pending': JSON.stringify(save) });
@@ -274,7 +287,7 @@ function start(stored = {}, before = null) {
   function send(message, onAck, onNack) {
     if (!(messageKeys.BackupStep in message)) {
       saves.push(message);
-      return watch.offline ? undefined : onAck();
+      return watch.offline ? onNack() : onAck();
     }
     const next = Object.fromEntries(Object.entries(message).map(([key, value]) => [names[key], value]));
     // The answer to a message comes after the call that sent it.

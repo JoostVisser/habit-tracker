@@ -101,6 +101,7 @@ static void backup_answer_fits(void);
 static void backup_answer_too_large(void);
 static void backup_read_with_a_busy_outbox(void);
 static void restored_from_an_open_month(void);
+static void restored_from_the_month_of_a_kept_slot(void);
 static void restored_during_a_celebration(void);
 static void restore_not_saved(void);
 static void restored_with_a_damaged_habit(void);
@@ -202,6 +203,7 @@ int main(void) {
   RUN(backup_answer_too_large);
   RUN(backup_read_with_a_busy_outbox);
   RUN(restored_from_an_open_month);
+  RUN(restored_from_the_month_of_a_kept_slot);
   RUN(restored_during_a_celebration);
   RUN(restore_not_saved);
   RUN(restored_with_a_damaged_habit);
@@ -1111,6 +1113,17 @@ static void restored_from_an_open_month(void) {
   CHECK_INT(shown.view, LIST);
   press(BACK);
   CHECK(!app_open);
+}
+
+// Also when that habit is in the backup too.
+static void restored_from_the_month_of_a_kept_slot(void) {
+  press(DOWN);
+  press(DOWN);
+  go_to_month();
+  CHECK_INT(shown.row, STRETCH);
+  restore_two();
+  CHECK_INT(shown.view, LIST);
+  CHECK_INT(shown.row, 0);
 }
 
 static void restored_during_a_celebration(void) {
