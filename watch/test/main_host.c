@@ -42,6 +42,7 @@ static void run(Test test);
 static void select_saves_then_buzzes(void);
 static void clearing_stops_the_buzz(void);
 static void second_buzz_is_not_lost(void);
+static void moving_lets_the_buzz_go_on(void);
 static void quiet_time_is_silent(void);
 static void held_down_stops_at_the_end(void);
 static void second_slide_starts_from_the_first(void);
@@ -73,6 +74,7 @@ static void no_celebration_with_the_date(void);
 static void months_slide(void);
 static void editing_steps_days(void);
 static void held_up_steps_days(void);
+static void held_up_goes_on_after_a_level(void);
 static void held_up_steps_months(void);
 static void read_since_september_2025(void);
 static void back_from_a_cleared_first_day(void);
@@ -116,6 +118,7 @@ int main(void) {
   RUN(select_saves_then_buzzes);
   RUN(clearing_stops_the_buzz);
   RUN(second_buzz_is_not_lost);
+  RUN(moving_lets_the_buzz_go_on);
   RUN(quiet_time_is_silent);
   RUN(held_down_stops_at_the_end);
   RUN(second_slide_starts_from_the_first);
@@ -145,6 +148,7 @@ int main(void) {
   RUN(months_slide);
   RUN(editing_steps_days);
   RUN(held_up_steps_days);
+  RUN(held_up_goes_on_after_a_level);
   RUN(held_up_steps_months);
   RUN_WITH(read_since_september_2025, back_from_a_cleared_first_day);
 
@@ -224,6 +228,17 @@ static void second_buzz_is_not_lost(void) {
   CHECK_INT(stored_level(MEDITATE, december(18)), 2);
   CHECK_INT(buzzed.started, 2);
   CHECK_STR(buzzed.pattern, "180");
+}
+
+static void moving_lets_the_buzz_go_on(void) {
+  press(SELECT);
+  press(DOWN);
+  wait_ms(130); // 170 of its 180 ms
+  CHECK_INT(shown.row, MEDITATE);
+  CHECK(buzzed.running);
+  wait_ms(20);
+  CHECK(!buzzed.running);
+  CHECK_INT(buzzed.started, 1);
 }
 
 static void quiet_time_is_silent(void) {
@@ -652,6 +667,19 @@ static void held_up_steps_days(void) {
   press(BACK);
   wait_ms(1000);
   CHECK_INT(shown.view, LIST);
+}
+
+static void held_up_goes_on_after_a_level(void) {
+  go_to_month();
+  press(SELECT);
+  button_down(UP); // steps at 0, 400 and 500 ms
+  wait_ms(450);
+  CHECK_STR(shown.month.title, "Wed 16 Dec");
+  press(SELECT);
+  CHECK_INT(stored_level(READ, december(16)), 1);
+  wait_ms(20);
+  CHECK_STR(shown.month.title, "Tue 15 Dec");
+  button_up(UP);
 }
 
 static void held_up_steps_months(void) {

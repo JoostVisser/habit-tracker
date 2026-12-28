@@ -623,7 +623,7 @@ static void add_read(Store *store, int32_t day) {
   CHECK(persist_save(store, settings_apply(store, &message, day).touched));
 }
 
-// One Select, as main.c does it: false when it isn't saved.
+// One Select, as state.c does it: false when it isn't saved.
 static bool press(Store *store, int slot, int32_t day) {
   Habit *habit = &store->habits[slot];
   if (day > habit->anchor && !persist_settle(store, slot)) return false;
