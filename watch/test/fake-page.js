@@ -69,8 +69,7 @@ function fakePage(names, backup = '', copy = () => true, userData = {}, values =
       inputs.forEach((input) => { input.checked = input.getAttribute('value') === value; });
       const input = inputs.find((one) => one.checked);
       input.dispatch('click');
-      input.dispatch('input');
-      input.dispatch('change');
+      input.dispatch('change'); // older web views send no 'input' for a radio button
     },
     press: (element, key, keyCode) => element.dispatch('keydown', { key, keyCode }),
     // The Save button; true when the page lets Clay send its values.
