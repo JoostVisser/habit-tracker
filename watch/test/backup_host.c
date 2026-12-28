@@ -238,8 +238,11 @@ static void check_state(void) {
   ask(BACKUP_READ, 1);
   CHECK_INT(s_answer.state, state);
 
-  CHECK_INT(persist_load(&s_store, TODAY), LOADED); // the app was started again
-  CHECK(persist_state() != state);
+  for (int i = 0; i < 2; i++) { // loaded again, also within a second
+    CHECK_INT(persist_load(&s_store, TODAY), LOADED);
+    CHECK(persist_state() != state);
+    state = persist_state();
+  }
 
   // A removal that fails halfway has already taken days away.
   add_long_habit(0, true);
