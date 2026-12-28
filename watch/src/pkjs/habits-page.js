@@ -159,12 +159,9 @@ function habitsPage() {
 
   function drawWeekStrip() {
     var strip = clayConfig.getItemById('WeekStrip').$manipulatorTarget[0];
-    var listDays = clayConfig.getItemByMessageKey('ListDays');
     var values = settingsState();
-    var chosen = listDays.config.options.filter(function (option) {
-      return option.value === values.ListDays;
-    })[0];
-    strip.setAttribute('aria-label', 'How the list shows the days on a Tuesday: ' + (chosen ? chosen.label : ''));
+    var week = values.ListDays === '1' ? ', from ' + chosenLabel('WeekStart') : '';
+    strip.setAttribute('aria-label', 'How the list shows the days on a Tuesday: ' + chosenLabel('ListDays') + week);
     strip.textContent = '';
     clayConfig.meta.userData.weekStrip(values.WeekStart, values.ListDays).forEach(function (day) {
       var element = document.createElement('span');
@@ -179,6 +176,13 @@ function habitsPage() {
       element.appendChild(document.createElement('u')); // the bar under today
       strip.appendChild(element);
     });
+  }
+
+  // The words on the chosen button of a setting, '' when none is.
+  function chosenLabel(key) {
+    var item = clayConfig.getItemByMessageKey(key);
+    var chosen = item.config.options.filter(function (option) { return option.value === item.get(); })[0];
+    return chosen ? chosen.label : '';
   }
 
   // Enter in a field, or on a radio button, is a Save to a browser. Here it only closes the keyboard.

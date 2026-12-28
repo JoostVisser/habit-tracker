@@ -840,6 +840,8 @@ test('page: the strip, the help and the lines that warn have their look', () => 
   for (const name of ['warn', 'strip', 'help', 'day', 'mark', 'on', 'today', 'later']) {
     assert.match(PAGE_CSS, new RegExp(`\\.${name}[ :]`));
   }
+  assert.match(PAGE_CSS, /\.day u \{[^}]*height: 3px/);
+  assert.match(PAGE_CSS, /\.today u \{ background: #111; \}/);
 });
 
 // Today counted from 0, on a Tuesday.
@@ -864,10 +866,13 @@ test('page: the example strip follows the week settings at once', () => {
     strip.children.filter((day) => day.classList.contains('later')).length, strip.getAttribute('aria-label')];
   const LABEL = 'How the list shows the days on a Tuesday: ';
   assert.equal(strip.getAttribute('role'), 'img');
-  assert.deepEqual(drawn(), ['SMTWTFS', 2, 4, `${LABEL}This week`]);
+  assert.deepEqual(drawn(), ['SMTWTFS', 2, 4, `${LABEL}This week, from Sunday`]);
   assert.ok(strip.children.every((day) => day.querySelectorAll('b').length === 1)); // its circle
+  assert.ok(strip.children.every((day) => day.querySelectorAll('u').length === 1)); // shows as a bar under today
   env.choose('WeekStart', '5');
-  assert.deepEqual(drawn(), ['SSMTWTF', 3, 3, `${LABEL}This week`]);
+  assert.deepEqual(drawn(), ['SSMTWTF', 3, 3, `${LABEL}This week, from Saturday`]);
+  env.choose('WeekStart', '0');
+  assert.deepEqual(drawn(), ['MTWTFSS', 1, 5, `${LABEL}This week, from Monday`]);
   env.choose('ListDays', '0');
   assert.deepEqual(drawn(), ['WTFSSMT', 6, 0, `${LABEL}Last 7 days`]);
   const card = env.items.WeekStrip.$element[0].parentNode;
