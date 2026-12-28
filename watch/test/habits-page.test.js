@@ -15,6 +15,7 @@ const { messageKeys } = require('../package.json').pebble;
 const createHabitSlots = fromSource(page.createHabitSlots);
 const describeBackup = fromSource(page.describeBackup);
 const createChanges = fromSource(frame.createChanges);
+const weekStrip = fromSource(frame.weekStrip);
 const SEED_NAMES = SEED.map((habit) => habit.name);
 const TEN = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
 
@@ -212,7 +213,7 @@ test('page: it opens on Habits, with a closed row for each habit', () => {
   const env = fakePage(SEED_NAMES, 'text');
   assert.deepEqual(env.tabs().map((tab) => [tab.textContent, tab.getAttribute('aria-selected')]),
     [['Habits', 'true'], ['Settings', 'false']]);
-  assert.deepEqual(seenRows(env), ['Read', 'Meditate', 'Stretch', 'Journal', 'No social media', 'Water']);
+  assert.deepEqual(seenRows(env), [...SEED_NAMES.filter(Boolean), 'How to use Habitz']);
   assert.deepEqual(env.openRows(), []);
   assert.equal(env.isSeen(env.nameField(0)), false);
   assert.equal(env.shownText('AddHabit'), 'Add habit');
@@ -324,7 +325,7 @@ test('page: Add opens a new row with "Done", the first unused colour, and its na
   const env = fakePage(SEED_NAMES);
   env.openRow('Heading0');
   env.tap('AddHabit');
-  assert.equal(seenRows(env).at(-1), 'New habit');
+  assert.equal(seenRows(env).at(-2), 'New habit');
   assert.deepEqual(env.openRows(), ['Heading6']);
   assert.deepEqual(env.valuesOf(6), ['', 'red', '1']);
   assert.equal(env.document.activeElement, env.nameField(6));
@@ -725,15 +726,131 @@ test('page: while a backup is being restored there is only that message', () => 
   assert.deepEqual(env.tabs(), []);
 });
 
-test('page: a restore that failed is told above the habits', () => {
-  assert.equal(fakePage(SEED_NAMES).items.TopNote.hidden, true);
-  const late = fakePage(SEED_NAMES, '', undefined, { restoreFailed: 'late' });
-  assert.equal(late.items.TopNote.get(), 'The last restore didn\'t reach the watch. Nothing was changed. ' +
-    'To retry, paste the backup again under Settings, Restore a backup.');
-  assert.equal(late.items.TopNote.hidden, false);
-  const refused = fakePage(SEED_NAMES, '', undefined, { restoreFailed: 'refused' });
-  assert.equal(refused.items.TopNote.get(), 'The last restore failed. Nothing was changed. ' +
-    'To retry, paste the backup again under Settings, Restore a backup.');
+test('page: a restore that failed opens its own row, with what to do next at the top', () => {
+  for (const [restoreFailed, line] of [
+    ['late', 'The last restore didn\'t reach the watch. Nothing was changed. Paste the backup again to retry.'],
+    ['refused', 'The last restore failed. Nothing was changed. Paste the backup again to retry.']
+  ]) {
+    const env = fakePage(SEED_NAMES, textOf({}), undefined, { restoreFailed });
+    assert.equal(chosenTab(env), 'Settings');
+    assert.deepEqual(env.openRows(), ['RestoreHeading']);
+    assert.equal(env.shownText('TopNote'), line);
+    const panel = env.items.TopNote.$element[0].parentNode;
+    assert.equal(panel.children[0], env.items.TopNote.$element[0]);
+    assert.ok(panel.contains(env.items.RestoreText.$element[0]));
+    assert.equal(env.document.activeElement, null); // no keyboard before a tap
+    assert.equal(env.status(), 'No changes');
+    env.paste(textOf({}));
+    env.tap('Restore');
+    assert.equal(env.items.Restore.get(), 'Replace everything on the watch');
+  }
+});
+
+test('page: without a failed restore it opens on Habits, and the restore row has no such line', () => {
+  const env = fakePage(SEED_NAMES);
+  assert.equal(chosenTab(env), 'Habits');
+  assert.deepEqual(env.openRows(), []);
+  openRestore(env);
+  assert.equal(env.shownText('TopNote'), '');
+});
+
+test('page: a restore that failed is scrolled to its row\'s title', () => {
+  const env = fakePage(SEED_NAMES, '', undefined, { restoreFailed: 'late' }, {}, { restoreRowAt: 400 });
+  assert.equal(env.all('.middle')[0].scrollTop, 400);
+});
+
+test('page: with unsaved changes on either tab, the backup row says that they aren\'t in it', () => {
+  const env = fakePage(SEED_NAMES, 'text');
+  const line = () => env.shownText('BackupUnsaved');
+  openBackup(env);
+  assert.equal(line(), '');
+  env.choose('ListDays', '1');
+  assert.equal(line(), 'Your unsaved changes aren\'t in it.');
+  env.choose('ListDays', '0');
+  assert.equal(line(), '');
+  env.type(0, 'Reading');
+  assert.equal(line(), 'Your unsaved changes aren\'t in it.');
+  env.type(0, 'Read');
+  assert.equal(line(), '');
+});
+
+test('page: without a backup, that row says only so, also with unsaved changes', () => {
+  const env = fakePage(SEED_NAMES, '');
+  openBackup(env);
+  env.choose('ListDays', '1');
+  const shown = env.row('BackupHeading').parentNode.parentNode.parentNode.querySelector('.panel').children.filter(env.isSeen);
+  assert.deepEqual(shown, [env.items.BackupNote.$element[0]]);
+});
+
+test('page: a checked backup says that unsaved changes will be lost, and replaces all the same', () => {
+  const env = fakePage(SEED_NAMES, 'text');
+  const line = () => env.shownText('RestoreUnsaved');
+  const LOST = 'Your unsaved changes will be lost.';
+  openRestore(env);
+  env.choose('WeekStart', '6');
+  assert.equal(line(), '');
+  env.paste('Hello');
+  env.tap('Restore');
+  assert.equal(line(), ''); // nothing to replace them with
+  env.paste(textOf({}));
+  assert.equal(line(), '');
+  env.tap('Restore');
+  assert.equal(line(), LOST);
+  env.choose('WeekStart', '0');
+  assert.equal(line(), '');
+  env.type(0, 'Reading');
+  assert.equal(line(), LOST);
+  env.tap('Restore');
+  assert.equal(line(), LOST);
+  env.tap('Restore');
+  const [, response] = env.location.href.match(/^back#(.*)$/);
+  assert.deepEqual(JSON.parse(decodeURIComponent(response)), { Import: textOf({}) });
+});
+
+test('page: How to use Habitz is a closed row below Add, open apart from the habits', () => {
+  const env = fakePage(SEED_NAMES);
+  assert.deepEqual(seenRows(env), [...SEED_NAMES.filter(Boolean), 'How to use Habitz']);
+  const help = env.items.HelpHeading.$element[0].parentNode;
+  const below = help.parentNode.children;
+  assert.equal(below.indexOf(help), below.length - 1);
+  assert.equal(below[below.length - 2], env.items.AddNote.$element[0]);
+  env.openRow('Heading2');
+  env.openRow('HelpHeading');
+  assert.deepEqual(env.openRows(), ['Heading2', 'HelpHeading']);
+  assert.match(env.shownText('HelpText'), /Hold Select/);
+  env.openRow('HelpHeading');
+  assert.deepEqual(env.openRows(), ['Heading2']);
+});
+
+// Today counted from 0, on a Tuesday.
+for (const [listDays, starts, letters, today] of [['0', ['0', '5', '6'], 'WTFSSMT', 6], ['1', ['0'], 'MTWTFSS', 1],
+  ['1', ['5'], 'SSMTWTF', 3], ['1', ['6'], 'SMTWTFS', 2]]) {
+  test(`the example strip: ${letters}, with today at ${today}`, () => {
+    for (const start of starts) {
+      const days = weekStrip(start, listDays);
+      assert.equal(days.map((day) => day.letter).join(''), letters);
+      days.forEach((day, i) => {
+        if (i < today) assert.match(day.kind, /^(on|off)$/);
+        else assert.equal(day.kind, i === today ? 'today' : 'later');
+      });
+    }
+  });
+}
+
+test('page: the example strip follows the week settings at once', () => {
+  const env = fakePage(SEED_NAMES, '', undefined, {}, { WeekStart: '6', ListDays: '1' });
+  const strip = env.items.WeekStrip.$manipulatorTarget[0];
+  const drawn = () => [strip.textContent, strip.children.findIndex((day) => day.classList.contains('today')),
+    strip.children.filter((day) => day.classList.contains('later')).length, strip.getAttribute('aria-label')];
+  const LABEL = 'How the list shows the days on a Tuesday: ';
+  assert.equal(strip.getAttribute('role'), 'img');
+  assert.deepEqual(drawn(), ['SMTWTFS', 2, 4, `${LABEL}This week`]);
+  env.choose('WeekStart', '5');
+  assert.deepEqual(drawn(), ['SSMTWTF', 3, 3, `${LABEL}This week`]);
+  env.choose('ListDays', '0');
+  assert.deepEqual(drawn(), ['WTFSSMT', 6, 0, `${LABEL}Last 7 days`]);
+  const card = env.items.WeekStrip.$element[0].parentNode;
+  assert.equal(card.children[card.children.length - 1], env.items.WeekStrip.$element[0]); // no text under it
 });
 
 test('page: a pasted backup says what it lacks in the words above Copy', () => {
@@ -794,7 +911,7 @@ test('what is in a backup: its habits and days, what it lacks, and days after to
 
 test('the sources copied into the page survive Clay\'s String.replace', () => {
   const sources = [page.habitsPage, page.createHabitSlots, page.describeBackup, frame.createFrame,
-    frame.createChanges, readBackup, missingLines, PAGE_CSS].map(String);
+    frame.createChanges, frame.weekStrip, readBackup, missingLines, PAGE_CSS].map(String);
   for (const source of sources) {
     assert.doesNotMatch(source, /\$[$&`'"]/);
     assert.doesNotMatch(source, /<\/script/i);
@@ -812,6 +929,10 @@ function textOf({ name = 'Read', marks = '2001', unsaved = false, missing = [], 
   const habit = { slot: 0, name, color: 'purple', maxLevel: 2, start: first, first, marks,
     window: 20805 - 364, carry: 0, best: 0 };
   return writeBackup({ made: '2026-12-28 09:14', header: 'dots', weekStart: 0, listDays: 0, habits: habits || [habit], missing, unsaved });
+}
+
+function chosenTab(env) {
+  return env.tabs().find((tab) => tab.getAttribute('aria-selected') === 'true').textContent;
 }
 
 function openBackup(env) {

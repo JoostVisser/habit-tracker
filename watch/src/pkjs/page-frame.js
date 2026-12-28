@@ -1,6 +1,6 @@
 // What the settings page is built on, apart from what is in it: its tabs, its rows that open and its
-// Save bar, and what counts as an unsaved change. Copied into the page with toString(), so the rules at
-// the top of habits-page.js hold here too.
+// Save bar, what counts as an unsaved change, and the days of the example strip. Copied into the page
+// with toString(), so the rules at the top of habits-page.js hold here too.
 
 // Runs in the page: puts the elements that Clay made into two or more tabs, with a bar with the Save
 // button below them. tabs: [{title: 'Habits', elements: [...]}, ...]. Shows the first one.
@@ -149,10 +149,10 @@ function createFrame(document, form, tabs, saveElement) {
         setOpen(false);
       }
 
-      // Opens it with the focus on this field, at the top: the keyboard covers the bottom.
+      // Opens it at the top, as the keyboard covers the bottom. field: what gets the focus, if anything.
       function show(field) {
         open();
-        field.focus();
+        if (field) field.focus();
         middle.scrollTop += topOf(section) - topOf(middle);
       }
 
@@ -203,4 +203,19 @@ function createChanges(opened) {
   }
 }
 
-module.exports = { createFrame: createFrame, createChanges: createChanges };
+// The seven days that the list on the watch shows on a Tuesday, for these values of the settings "Week
+// starts on" and "Days in the list": per day {letter, kind}, kind 'on', 'off', 'today' or 'later'. Which
+// days are on is only an example.
+function weekStrip(weekStart, listDays) {
+  var TUESDAY = 1; // counted from Monday, as weekStart is
+  var today = listDays === '1' ? (TUESDAY - Number(weekStart) + 7) % 7 : 6;
+  return [0, 1, 2, 3, 4, 5, 6].map(function (column) {
+    var ago = today - column;
+    return {
+      letter: 'MTWTFSS'.charAt((TUESDAY - ago + 7) % 7),
+      kind: ago < 0 ? 'later' : ago === 0 ? 'today' : ago % 3 === 0 ? 'off' : 'on'
+    };
+  });
+}
+
+module.exports = { createFrame: createFrame, createChanges: createChanges, weekStrip: weekStrip };

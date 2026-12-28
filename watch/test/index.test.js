@@ -208,10 +208,11 @@ test('what the settings page needs of the phone survives the real Clay', () => {
   phone.openPage(shared.recordsAnswer);
   const { userData } = phone.meta();
   const { PAGE_CSS } = require('../src/pkjs/page-style');
-  const { createFrame, createChanges } = require('../src/pkjs/page-frame');
+  const { createFrame, createChanges, weekStrip } = require('../src/pkjs/page-frame');
   assert.equal(userData.css, PAGE_CSS);
   assert.equal(userData.createFrame.toString(), createFrame.toString());
   assert.equal(userData.createChanges.toString(), createChanges.toString());
+  assert.equal(userData.weekStrip.toString(), weekStrip.toString());
 });
 
 test('a Save that isn\'t delivered is sent again', () => {
