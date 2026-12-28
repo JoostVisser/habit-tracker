@@ -65,6 +65,11 @@ static void check_seeds_again(int32_t today, int days, int32_t build, const void
 
 static void check_writes(uint32_t first, uint32_t second, uint32_t third);
 
+time_t fake_time(time_t *tloc) {
+  (void)tloc; // persist_store.c passes none
+  return 1797580800;
+}
+
 int main(void) {
   check_format();
   check_storage_not_opened();

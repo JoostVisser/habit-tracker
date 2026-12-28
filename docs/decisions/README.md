@@ -25,6 +25,7 @@ rejected. They stay short and are not rewritten once accepted.
 
 - [0002](../../watch/docs/decisions/0002-alloy-on-pebble.md): Alloy on the Pebble. Superseded by 0012.
 - [0012](../../watch/docs/decisions/0012-c-for-the-watch.md): C on the Pebble, after a spike of both. Accepted.
+- [0014](../../watch/docs/decisions/0014-backup-is-readable-text.md): The watch's backup is readable text, made and read on the phone. Accepted.
 
 ### Display (`display/docs/decisions/`)
 

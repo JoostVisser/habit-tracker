@@ -96,6 +96,11 @@ static void message_while_a_habit_waits(void);
 static void another_habit_is_saved_while_a_removal_waits(void);
 static void largest_message(void);
 
+static void backup_read_during_a_celebration(void);
+static void backup_answer_fits(void);
+static void backup_answer_too_large(void);
+static void backup_read_with_a_busy_outbox(void);
+
 static void first_start(void);
 static void unwritable_habit(void);
 static void first_start_not_saved(void);
@@ -122,6 +127,8 @@ static void press_times(ButtonId button, int times);
 static void go_to_month(void);
 static void fill_all_but_journal(void);
 static void send_name(int slot, const char *name);
+static void ask_backup(int32_t at);
+static int32_t sent_number(uint32_t key);
 static void send_date_header(void);
 static void select_unsaved_read(void);
 static void check_saved(const char *buzz);
@@ -181,6 +188,11 @@ int main(void) {
   RUN_CLOSED(message_while_a_habit_waits, menu_has_no_text);
   RUN_CLOSED(another_habit_is_saved_while_a_removal_waits, menu_has_no_text);
   RUN(largest_message);
+
+  RUN(backup_read_during_a_celebration);
+  RUN(backup_answer_fits);
+  RUN(backup_answer_too_large);
+  RUN(backup_read_with_a_busy_outbox);
 
   RUN(first_start);
   RUN_WITH(unwritable_habit, first_start_not_saved);
@@ -1003,6 +1015,68 @@ static void largest_message(void) {
   CHECK_INT(stored_level(SLOTS - 1, december(18)), 1);
 }
 
+// The phone reads the habits for a backup.
+
+// An answer, and nothing else: the dots hop on, and only the next frame's timer draws.
+static void backup_read_during_a_celebration(void) {
+  fill_all_but_journal();
+  press(SELECT);
+  wait_ms(60);
+  CHECK(shown.hopping);
+  int frames = shown.frames, writes = s_writes;
+  ask_backup(0);
+  CHECK_INT(sent.count, 1);
+  CHECK_INT(sent_number(MESSAGE_KEY_BackupStep), 1);
+  CHECK_INT(sent_number(MESSAGE_KEY_BackupRun), 77);
+  CHECK_INT(sent_number(MESSAGE_KEY_BackupAt), 0);
+  CHECK_INT(sent_number(MESSAGE_KEY_BackupNext), 1);
+  CHECK_INT(sent_number(MESSAGE_KEY_BackupResult), 1);
+  CHECK(sent_field(MESSAGE_KEY_BackupState) != NULL);
+  CHECK_INT(shown.frames, frames);
+  CHECK_INT(s_writes, writes);
+  CHECK_STR(shown.notice, "");
+  wait_ms(40);
+  CHECK(shown.hopping);
+  CHECK_INT(sent.count, 1);
+}
+
+// Ten habits with the longest names: as many as fit, and no field is left out for lack of room.
+static void backup_answer_fits(void) {
+  largest_message();
+  int count = 0;
+  for (int32_t at = 1; at > 0; at = sent_number(MESSAGE_KEY_BackupNext)) {
+    ask_backup(at);
+    CHECK_INT(sent.count, ++count);
+    CHECK(sent.size <= 636);
+    const Tuple *data = sent_field(MESSAGE_KEY_BackupData);
+    CHECK(data && data->type == TUPLE_BYTE_ARRAY && data->length > 0);
+  }
+  CHECK_INT(count, 4); // three habits of 154 bytes in each
+  ask_backup(-1);
+  CHECK_INT(sent_number(MESSAGE_KEY_BackupResult), 3);
+  CHECK(sent_field(MESSAGE_KEY_BackupData) == NULL);
+}
+
+// Records that don't fit aren't sent as if all is well.
+static void backup_answer_too_large(void) {
+  app_message_open(700, 400);
+  ask_backup(1);
+  CHECK(sent_field(MESSAGE_KEY_BackupData) == NULL);
+  CHECK(sent_field(MESSAGE_KEY_BackupResult) == NULL);
+  ask_backup(0);
+  CHECK_INT(sent_number(MESSAGE_KEY_BackupResult), 1);
+}
+
+// No answer: the phone asks again.
+static void backup_read_with_a_busy_outbox(void) {
+  sent.busy = true;
+  ask_backup(0);
+  CHECK_INT(sent.count, 0);
+  sent.busy = false;
+  ask_backup(0);
+  CHECK_INT(sent.count, 1);
+}
+
 // Start and close.
 
 static void first_start(void) {
@@ -1175,6 +1249,19 @@ static void send_name(int slot, const char *name) {
   add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1);
   add_text((uint32_t)(MESSAGE_KEY_Name + slot), name);
   send_message();
+}
+
+static void ask_backup(int32_t at) {
+  add_number(MESSAGE_KEY_BackupStep, TUPLE_INT, 4, 1);
+  add_number(MESSAGE_KEY_BackupRun, TUPLE_INT, 4, 77);
+  add_number(MESSAGE_KEY_BackupAt, TUPLE_INT, 4, at);
+  send_message();
+}
+
+static int32_t sent_number(uint32_t key) {
+  const Tuple *field = sent_field(key);
+  CHECK(field && field->type == TUPLE_INT && field->length == 4);
+  return field ? field->value->int32 : 0;
 }
 
 static void send_date_header(void) {

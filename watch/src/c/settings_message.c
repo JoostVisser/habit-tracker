@@ -2,12 +2,11 @@
 
 static const char *read_text(DictionaryIterator *message, uint32_t key);
 static bool read_max_level(DictionaryIterator *message, uint32_t key, int32_t *value);
-static bool read_int(DictionaryIterator *message, uint32_t key, int32_t *value);
 
 SettingsMessage settings_read(DictionaryIterator *message) {
   SettingsMessage settings = {0};
-  settings.has_format = read_int(message, MESSAGE_KEY_Format, &settings.format);
-  settings.has_header = read_int(message, MESSAGE_KEY_Header, &settings.header);
+  settings.has_format = message_int(message, MESSAGE_KEY_Format, &settings.format);
+  settings.has_header = message_int(message, MESSAGE_KEY_Header, &settings.header);
   for (int i = 0; i < SLOTS; i++) {
     SlotSettings *slot = &settings.slots[i];
     slot->name = read_text(message, MESSAGE_KEY_Name + i);
@@ -27,13 +26,12 @@ static const char *read_text(DictionaryIterator *message, uint32_t key) {
 // A number, or a digit string.
 static bool read_max_level(DictionaryIterator *message, uint32_t key, int32_t *value) {
   const char *text = read_text(message, key);
-  if (!text) return read_int(message, key, value);
+  if (!text) return message_int(message, key, value);
   *value = parse_max_level(text);
   return true;
 }
 
-// Integers of any width.
-static bool read_int(DictionaryIterator *message, uint32_t key, int32_t *value) {
+bool message_int(DictionaryIterator *message, uint32_t key, int32_t *value) {
   const Tuple *tuple = dict_find(message, key);
   if (!tuple || (tuple->type != TUPLE_INT && tuple->type != TUPLE_UINT)) return false;
   bool is_signed = tuple->type == TUPLE_INT;

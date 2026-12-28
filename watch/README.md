@@ -53,7 +53,10 @@ src/c/                         The watch app (its modules: docs/architecture.md,
 src/pkjs/index.js              PebbleKit JS (phone-side): wiring for the settings page
 src/pkjs/settings.js           Settings message and its sender (retries, pending resend)
 src/pkjs/clay-config.js        The Clay settings page
-src/pkjs/habits-page.js        Script inside that page: add and remove habits
+src/pkjs/habits-page.js        Script inside that page: add and remove habits, copy the backup
+src/pkjs/backup-link.js        Asks the watch for its habits, a message at a time
+src/pkjs/backup-records.js     Turns the watch's records into habits and days
+src/pkjs/backup-text.js        Writes and reads the backup's text
 demo/                          Demo habits, only in a demo build
 resources/fonts/               The title font, its licence and source (README.md)
 test/*.test.*                  Node tests: phone side, tools and message keys
@@ -64,7 +67,7 @@ tools/emu-own                  Runs a command on this checkout's own emulator, w
 tools/emu-lock                 Runs a command under the shared emulator lock
 tools/emu-s1                   Plays press sequence S1 on the emulator and summarises it
 tools/host-tests               Builds and runs the C tests
-tools/gen-cases.mjs            Turns the streak cases into a C header for them
+tools/gen-cases.mjs            Turns the fixtures into C headers for them
 tools/hz-summary.mjs           Summarises the HZ1 timing lines of a log
 package.json                   Project metadata (UUID, platforms, message keys, resources)
 wscript                        Build rules, with the two developer options and the demo build

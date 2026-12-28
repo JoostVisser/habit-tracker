@@ -18,9 +18,10 @@ static bool s_load_failed;
 // The slots where the load found no record, and nothing is written yet. A lookup that failed looks
 // the same.
 static uint16_t s_not_seen;
-// The habits as storage holds them: the days that leave a window are in here and not in the habit
-// to write.
+// The habits and the header as storage holds them: the days that leave a window are in here and not in
+// the habit to write.
 static Store s_saved;
+static int32_t s_state; // persist_state
 // The slots whose habit was removed while storage still has some of it.
 static uint16_t s_removed;
 
@@ -33,7 +34,6 @@ static bool save_slot(const Store *store, int slot);
 static bool free_to_write(int slot);
 static bool remove_slot(int slot);
 static bool archive_leaving_days(const Habit *next, int slot);
-static ArchiveRead read_archive_twice(int slot, int32_t block, uint8_t days[DAYS_BYTES]);
 static bool no_block(int slot, uint32_t key);
 static bool block_there(uint32_t key, int size);
 static uint32_t archive_key(int slot, int32_t block);
@@ -51,8 +51,12 @@ LoadResult persist_load(Store *store, int32_t today) {
   s_not_seen = (uint16_t)~stored;
   s_saved = *store;
   s_removed = 0;
+  // Also another one than before when this run loads again within a second.
+  int32_t now = (int32_t)time(NULL);
+  s_state = now > s_state ? now : s_state + 1;
   if (persist_exists(KEY_META)) {
     store->header = read_meta();
+    s_saved.header = store->header;
     return LOADED;
   }
   if (meta_unknown()) {
@@ -158,6 +162,7 @@ static bool save_slot(const Store *store, int slot) {
   int size = encode_habit(habit, bytes);
   if (!write_key(KEY_HABIT + (uint32_t)slot, bytes, size)) return false;
   s_not_seen &= (uint16_t)~bit;
+  if (!store_has(&s_saved, slot)) s_state++;
   s_saved.habits[slot] = *habit;
   s_saved.mask |= bit;
   return true;
@@ -183,6 +188,7 @@ static bool remove_slot(int slot) {
     first = habit_since(&s_saved.habits[slot]) / BLOCK_DAYS;
     last = s_saved.habits[slot].anchor / BLOCK_DAYS;
   }
+  s_state++; // also when it fails halfway: some days are gone then
   for (int32_t block = first; block <= last; block++) {
     if (!delete_key(archive_key(slot, block))) return false;
   }
@@ -204,7 +210,7 @@ static bool archive_leaving_days(const Habit *next, int slot) {
   if (span.last < span.first) return true; // most saves: nothing is read
   for (int32_t block = span.first / BLOCK_DAYS; block <= span.last / BLOCK_DAYS; block++) {
     uint8_t days[DAYS_BYTES];
-    ArchiveRead read = read_archive_twice(slot, block, days);
+    ArchiveRead read = persist_read_block(slot, block, days);
     if (read == ARCHIVE_UNKNOWN) return false;
     if (read == ARCHIVE_UNREADABLE) continue;
     if (!archive_days(days, block, stored, span)) continue;
@@ -217,7 +223,7 @@ static bool archive_leaving_days(const Habit *next, int slot) {
 
 // A read that failed once can go well the next time. A block that was there and then isn't found is
 // not gone.
-static ArchiveRead read_archive_twice(int slot, int32_t block, uint8_t days[DAYS_BYTES]) {
+ArchiveRead persist_read_block(int slot, int32_t block, uint8_t days[DAYS_BYTES]) {
   ArchiveRead read = persist_read_archive(slot, block, days);
   if (read != ARCHIVE_UNREADABLE) return read;
   read = persist_read_archive(slot, block, days);
@@ -257,7 +263,10 @@ static uint32_t archive_key(int slot, int32_t block) {
 static bool write_meta(const Store *store) {
   uint8_t bytes[META_BYTES];
   encode_meta(store->header, bytes);
-  return write_key(KEY_META, bytes, META_BYTES);
+  if (!write_key(KEY_META, bytes, META_BYTES)) return false;
+  if (store->header != s_saved.header) s_state++;
+  s_saved.header = store->header;
+  return true;
 }
 
 static bool write_key(uint32_t key, const void *data, int size) {
@@ -272,6 +281,27 @@ static bool delete_key(uint32_t key) {
   if (status >= 0 || status == E_DOES_NOT_EXIST) return true;
   APP_LOG(APP_LOG_LEVEL_ERROR, "HZ1 error store key=%d code=%d", (int)key, (int)status);
   return false;
+}
+
+const Store *persist_saved(void) {
+  return &s_saved;
+}
+
+int32_t persist_state(void) {
+  return s_state;
+}
+
+uint16_t persist_unreadable(void) {
+  uint16_t slots = s_saved.unreadable;
+  for (int i = 0; i < SLOTS; i++) {
+    uint16_t bit = (uint16_t)(1u << i);
+    if ((s_not_seen & bit) && persist_exists(KEY_HABIT + i)) slots |= bit;
+  }
+  return slots;
+}
+
+uint32_t persist_id(void) {
+  return 0;
 }
 
 int persist_bytes(const Store *store) {

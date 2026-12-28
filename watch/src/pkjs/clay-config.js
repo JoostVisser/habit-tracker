@@ -1,6 +1,7 @@
-// The Clay settings page: one section per slot, "Add habit", the header's choice, then Save. Defaults are the seed
-// habits; after the first save Clay shows the last saved values instead. habits-page.js hides
-// the empty slots and handles the buttons, which it finds by their ids.
+// The Clay settings page: one section per slot, "Add habit", the header's choice, Save, then
+// the backup. Defaults are the seed habits; after the first save Clay shows the last saved values
+// instead. habits-page.js hides the empty slots, shows the backup's text and handles the buttons,
+// which it finds by their ids.
 
 function buildConfig(seed, palette, nameMax) {
   var config = seed.map(function (habit, i) {
@@ -58,6 +59,23 @@ function buildConfig(seed, palette, nameMax) {
     ]
   });
   config.push({ type: 'submit', defaultValue: 'Save' });
+  // Below Save, as it isn't a setting. Without message keys: Clay would send and store the text.
+  config.push({
+    type: 'section',
+    items: [
+      { type: 'heading', id: 'BackupHeading', defaultValue: 'Backup' },
+      {
+        type: 'text',
+        id: 'BackupAbout',
+        defaultValue: 'All habits with all their days, as the watch has them now. Copy this text ' +
+          'and keep it somewhere safe, such as a note or an e-mail to yourself.'
+      },
+      { type: 'text', id: 'BackupText', defaultValue: '' },
+      { type: 'text', id: 'BackupMissing', defaultValue: '' },
+      { type: 'button', id: 'CopyBackup', defaultValue: 'Copy backup' },
+      { type: 'text', id: 'BackupNote', defaultValue: '' }
+    ]
+  });
   return config;
 }
 

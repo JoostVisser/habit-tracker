@@ -5,6 +5,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
 const { execFileSync } = require('node:child_process');
+const { readBackup } = require('../src/pkjs/backup-text');
+const { messageKeys } = require('../package.json').pebble;
+const shared = require('./fixtures/backup-records.json');
 
 test('a fresh install: its first save, not yet acknowledged, leaves slots 7 to 10 free', () => {
   const phone = loadPhone();
@@ -83,6 +86,113 @@ test('opening the page of a fresh install stores nothing', () => {
   assert.deepEqual(phone.stored(), null);
 });
 
+test('the page opens once, when the watch has sent its habits', () => {
+  const phone = loadPhone();
+  phone.show();
+  assert.equal(phone.opened(), 0);
+  phone.answer(shared.headAnswer, 1);
+  assert.equal(phone.opened(), 0);
+  phone.answer(shared.recordsAnswer);
+  assert.equal(phone.opened(), 1);
+  assert.deepEqual(phone.backup().habits.map(({ name }) => name), shared.habits.map(({ name }) => name));
+  phone.wait(20000);
+  assert.equal(phone.opened(), 1);
+});
+
+test('the page gets a line for each thing that its backup lacks, and none for a whole one', () => {
+  const phone = loadPhone({}, realClay);
+  assert.deepEqual(phone.openPage(shared.recordsAnswer).backupMissing, []);
+
+  const head = Buffer.from(shared.headAnswer, 'hex');
+  head.writeUInt16LE(1 << 2, 6); // habit 3 can't be read
+  const records = Buffer.from(shared.recordsAnswer, 'hex');
+  records[3 + 11] = 255; // four days of the first habit
+  phone.show();
+  phone.answer(head.toString('hex'), 1);
+  phone.answer(records.toString('hex') + '030200', -2); // and a change that wasn't saved
+  assert.deepEqual(phone.page().backupMissing, [
+    'Habit 3 can\'t be read and isn\'t in this backup.',
+    '4 days can\'t be read and are empty in this backup.',
+    'The last changes couldn\'t be saved and may be missing from this backup.'
+  ]);
+});
+
+test('without a watch the page opens after 6 s, without a backup, and a late answer changes nothing', () => {
+  const phone = loadPhone();
+  phone.show();
+  phone.wait(5999);
+  assert.equal(phone.opened(), 0);
+  phone.wait(1);
+  assert.equal(phone.opened(), 1);
+  assert.equal(phone.userData().backup, '');
+  assert.deepEqual(phone.userData().backupMissing, []);
+  phone.answer(shared.headAnswer);
+  phone.wait(20000);
+  assert.equal(phone.opened(), 1);
+  assert.equal(phone.asked.length, 2); // at 0 s and 3 s, and none after the page is there
+});
+
+test('when no message can be delivered the page opens without a backup', () => {
+  const phone = loadPhone();
+  phone.show();
+  for (let i = 0; i < 3; i++) {
+    assert.equal(phone.opened(), 0);
+    phone.nack();
+    phone.wait(1000);
+  }
+  assert.equal(phone.opened(), 1);
+  assert.equal(phone.userData().backup, '');
+  assert.equal(phone.asked.length, 3);
+  phone.wait(20000);
+  assert.equal(phone.opened(), 1);
+});
+
+test('a second tap on Settings while the watch is still sending opens one page', () => {
+  const phone = loadPhone();
+  phone.show();
+  phone.answer(shared.headAnswer, 1);
+  phone.wait(4000);
+  phone.show();
+  phone.wait(2500); // past the first one's 6 s
+  assert.equal(phone.opened(), 0);
+  phone.answer(shared.headAnswer, 1);
+  phone.answer(shared.recordsAnswer);
+  assert.equal(phone.opened(), 1);
+  phone.wait(20000);
+  assert.equal(phone.opened(), 1);
+});
+
+test('a backup comes through the real Clay as it is, whatever a habit\'s name', () => {
+  const name = "$'</script>";
+  const phone = loadPhone({}, realClay);
+  const page = phone.openPage(habitRecord(name));
+  assert.equal(readBackup(decodeURIComponent(page.backup)).backup.habits[0].name, name);
+  assert.equal(page.scriptEnds, loadPhone({}, realClay).openPage().scriptEnds);
+});
+
+test('a Save after a backup sends and stores what it did before', () => {
+  const plain = loadPhone({}, realClay);
+  plain.show();
+  plain.wait(6000);
+  plain.close(names(['Read']));
+  const phone = loadPhone({}, realClay); // the two share their globals: one after the other
+  phone.openPage(shared.recordsAnswer);
+  phone.close(names(['Read']));
+  assert.deepEqual(phone.sent, plain.sent);
+  assert.deepEqual(phone.stored(), plain.stored());
+  assert.ok(Object.keys(phone.stored()).every((key) => /^(Name|Color|MaxLevel)\[\d+\]$|^Header$/.test(key)));
+});
+
+test('a Save that isn\'t delivered is sent again', () => {
+  const phone = loadPhone();
+  phone.open();
+  phone.close(names(['Read']));
+  phone.nack();
+  phone.wait(60000);
+  assert.ok(phone.sent.length > 1);
+  assert.deepEqual(phone.sent[1], phone.sent[0]);
+});
+
 function pageOf(list) {
   const stored = Object.fromEntries(list.map((name, i) => [`Name[${i}]`, name]));
   return loadPhone({ 'clay-settings': JSON.stringify(stored) }, realClay).openPage();
@@ -103,15 +213,36 @@ function names(list) {
   return Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`Name[${i}]`, { value: list[i] || '' }]));
 }
 
-// open() shows the settings page and returns what it gets; close(values) saves it. The watch
-// never acknowledges. After failPage(), making the page throws. openPage(), with the real Clay, runs the page's first script and returns the
-// settings it holds.
+// The head of a watch with habits in these slots, in hex.
+function headOf(slots) {
+  const head = Buffer.from(shared.headAnswer, 'hex');
+  head.writeUInt16LE(slots.reduce((mask, slot) => mask | (1 << slot), 0), 4);
+  return head.toString('hex');
+}
+
+// The records of one habit with this name, in hex: the fixture's first habit, renamed.
+function habitRecord(name) {
+  const NAME_AT = 103;
+  const bytes = Buffer.concat([Buffer.from(shared.habits[0].record, 'hex').subarray(0, NAME_AT), Buffer.from(name)]);
+  return Buffer.concat([Buffer.from([1, 0, bytes.length]), bytes]).toString('hex');
+}
+
+// open() shows the settings page, on a watch without habits, and returns what it gets; close(values)
+// saves it. The watch never acknowledges a Save; nack() says that the last message didn't arrive.
+// After failPage(), making the page throws. openPage(records), with the real Clay, runs the page's
+// first script and returns the settings and the backup it holds; page() does that for the last one opened.
+// show() only taps Settings: answer(data, next) is then the watch's answer to the last question
+// (asked: all of them), and wait(ms) runs the timers.
 function loadPhone(stored = {}, loadClay = null) {
   const store = new Map(Object.entries(stored));
   const listeners = {};
   const sent = [];
+  const asked = [];
+  const opened = [];
+  let timers = [];
+  let time = 0;
+  let nackLast;
   let clay;
-  let url;
 
   class FakeClay {
     constructor() {
@@ -135,19 +266,24 @@ function loadPhone(stored = {}, loadClay = null) {
   const globals = {
     Pebble: {
       addEventListener: (type, handler) => { listeners[type] = handler; },
-      openURL: (opened) => { url = opened; },
-      sendAppMessage: (msg) => sent.push(msg)
+      openURL: (url) => opened.push(url),
+      sendAppMessage: (msg, onAck, onNack) => {
+        (messageKeys.BackupStep in msg ? asked : sent).push(msg);
+        nackLast = onNack;
+      }
     },
     localStorage: {
       getItem: (k) => (store.has(k) ? store.get(k) : null),
       setItem: (k, v) => store.set(k, String(v)),
       removeItem: (k) => store.delete(k)
+    },
+    // As a browser's: it only runs as a plain function.
+    setTimeout: function (run, ms) {
+      if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+      timers.push({ run, due: time + ms });
     }
   };
-  const stubs = {
-    '@rebble/clay': FakeClay,
-    message_keys: require('../package.json').pebble.messageKeys
-  };
+  const stubs = { '@rebble/clay': FakeClay, message_keys: messageKeys };
   const load = Module._load;
   Module._load = (request, ...rest) => stubs[request] || load(request, ...rest);
   Object.assign(globalThis, globals);
@@ -162,19 +298,71 @@ function loadPhone(stored = {}, loadClay = null) {
     Module._load = load;
   }
 
+  const show = () => listeners.showConfiguration();
+
+  function answer(data, next = -1) {
+    const payload = {
+      ...asked.at(-1),
+      [messageKeys.BackupNext]: next,
+      [messageKeys.BackupState]: 7,
+      [messageKeys.BackupResult]: 1
+    };
+    if (data) payload[messageKeys.BackupData] = [...Buffer.from(data, 'hex')];
+    listeners.appmessage({ payload });
+  }
+
+  function showAnswered(records) {
+    show();
+    if (!records) return answer(headOf([]));
+    const slots = [];
+    for (let at = 0; at < records.length; at += 2 * (3 + parseInt(records.slice(at + 4, at + 6), 16))) {
+      if (records.slice(at, at + 2) === '01') slots.push(parseInt(records.slice(at + 2, at + 4), 16));
+    }
+    answer(headOf(slots), 1);
+    answer(records);
+  }
+
+  function page() {
+    const html = decodeURIComponent(opened.at(-1).replace(/^data:text\/html;charset=utf-8,/, ''));
+    const window = {};
+    new Function('window', html.match(/<script>([^]*?)<\/script>/)[1])(window);
+    return {
+      settings: window.claySettings,
+      backup: window.clayMeta.userData.backup,
+      backupMissing: window.clayMeta.userData.backupMissing,
+      scriptEnds: html.split('</script>').length
+    };
+  }
+
   return {
     sent,
+    asked,
+    show,
+    answer,
+    opened: () => opened.length,
+    userData: () => clay.meta.userData,
+    backup: () => readBackup(decodeURIComponent(clay.meta.userData.backup)).backup,
+    nack: () => nackLast(),
+    wait(ms) {
+      const end = time + ms;
+      for (;;) {
+        timers.sort((a, b) => a.due - b.due);
+        if (timers.length === 0 || timers[0].due > end) break;
+        const timer = timers.shift();
+        time = timer.due;
+        timer.run();
+      }
+      time = end;
+    },
     open() {
-      listeners.showConfiguration();
+      showAnswered();
       return clay.meta.userData;
     },
-    openPage() {
-      listeners.showConfiguration();
-      const html = decodeURIComponent(url.replace(/^data:text\/html;charset=utf-8,/, ''));
-      const window = {};
-      new Function('window', html.match(/<script>([^]*?)<\/script>/)[1])(window);
-      return { settings: window.claySettings, scriptEnds: html.split('</script>').length };
+    openPage(records) {
+      showAnswered(records);
+      return page();
     },
+    page,
     failPage() {
       clay.generateUrl = () => { throw new Error('no page'); };
     },

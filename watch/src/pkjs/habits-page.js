@@ -1,8 +1,8 @@
 // The settings page's own script: shows only the slots that hold a habit, with "Add habit" and
-// "Remove habit". Both functions are copied into the page with toString() (habitsPage as Clay's
-// custom function, createHabitSlots through clay.meta.userData), so neither may use anything
-// from outside itself. ES5, and no "$" followed by "$", "&", "`" or a quote: Clay inserts the
-// source with String.replace.
+// "Remove habit", and the backup's text. Both functions are copied into the page with toString()
+// (habitsPage as Clay's custom function, createHabitSlots through clay.meta.userData), so neither may
+// use anything from outside itself. ES5, and no "$" followed by "$", "&", "`" or a quote: Clay inserts
+// the source with String.replace.
 
 // Runs in the page, with the ClayConfig as `this`.
 function habitsPage() {
@@ -16,8 +16,16 @@ function habitsPage() {
     saveFirst: 'To add another habit, save first: the place of a removed habit is free once ' +
       'the watch has the change.'
   };
+  var ABOUT_INCOMPLETE = 'The habits and days that the watch could read and save. Copy this text ' +
+    'and keep it somewhere safe, such as a note or an e-mail to yourself.';
+  var NO_BACKUP = 'The watch didn\'t send its habits. Close this page and open it again.';
 
   clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function () {
+    showHabits();
+    showBackup(decodeURIComponent(clayConfig.meta.userData.backup), clayConfig.meta.userData.backupMissing);
+  });
+
+  function showHabits() {
     var userData = clayConfig.meta.userData;
     var sections = findSections(userData.usedSlots.length);
     sections.forEach(function (section) {
@@ -107,7 +115,58 @@ function habitsPage() {
         'years. After Save this can\'t be undone.';
       section.removeNote.show();
     }
-  });
+  }
+
+  // text: '' when the watch didn't send its habits. missingLines: what the text lacks.
+  function showBackup(text, missingLines) {
+    var missing = clayConfig.getItemById('BackupMissing');
+    var copyButton = clayConfig.getItemById('CopyBackup');
+    var note = clayConfig.getItemById('BackupNote');
+    // The page ends here, and without this the section touches the screen's edge.
+    note.$element[0].parentNode.parentNode.style.paddingBottom = '.7rem';
+    if (text === '') {
+      clayConfig.getItemById('BackupAbout').hide();
+      clayConfig.getItemById('BackupText').hide();
+      missing.hide();
+      copyButton.hide();
+      note.set(NO_BACKUP);
+      return;
+    }
+    var area = document.createElement('textarea'); // Clay has none
+    area.readOnly = true;
+    area.rows = 12;
+    area.wrap = 'off';
+    // A month's line fits the width of a phone.
+    area.style.cssText = 'display: block; width: 100%; box-sizing: border-box; padding: 8px; ' +
+      'resize: none; border: 0; border-radius: 4px; background: #333; color: #fff; ' +
+      'font: 11px/1.5 monospace; -webkit-user-select: text; user-select: text;';
+    area.value = text;
+    clayConfig.getItemById('BackupText').$manipulatorTarget[0].appendChild(area);
+    note.hide();
+    if (missingLines.length === 0) missing.hide();
+    else clayConfig.getItemById('BackupAbout').set(ABOUT_INCOMPLETE);
+    missingLines.forEach(function (text, i) {
+      var line = document.createElement('div');
+      line.textContent = text;
+      if (i > 0) line.style.marginTop = '.5rem'; // most take two lines on a phone
+      missing.$manipulatorTarget[0].appendChild(line);
+    });
+
+    copyButton.on('click', function () {
+      area.focus();
+      area.setSelectionRange(0, text.length);
+      note.set(copySelection() ? 'Copied' : 'Hold the text to copy it.');
+      note.show();
+    });
+  }
+
+  function copySelection() {
+    try {
+      return document.execCommand('copy');
+    } catch (e) {
+      return false;
+    }
+  }
 
   // The other half of settings.js, escapeName.
   function unescapeName(name) {

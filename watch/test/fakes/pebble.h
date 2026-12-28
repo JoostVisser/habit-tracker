@@ -126,13 +126,20 @@ void vibes_cancel(void);
 void vibes_enqueue_custom_pattern(VibePattern pattern);
 bool quiet_time_is_active(void);
 
-// Messages from the phone. The numbers are package.json's.
+// Messages from and to the phone. The numbers are package.json's.
 enum {
   MESSAGE_KEY_Name = 10100,
   MESSAGE_KEY_Color = 10116,
   MESSAGE_KEY_MaxLevel = 10132,
   MESSAGE_KEY_Format = 10148,
-  MESSAGE_KEY_Header = 10149
+  MESSAGE_KEY_Header = 10149,
+  MESSAGE_KEY_BackupStep = 10151,
+  MESSAGE_KEY_BackupRun = 10152,
+  MESSAGE_KEY_BackupAt = 10153,
+  MESSAGE_KEY_BackupNext = 10154,
+  MESSAGE_KEY_BackupState = 10155,
+  MESSAGE_KEY_BackupResult = 10156,
+  MESSAGE_KEY_BackupData = 10157
 };
 
 typedef enum {
@@ -159,10 +166,17 @@ typedef struct __attribute__((__packed__)) {
 } Tuple;
 
 typedef struct DictionaryIterator DictionaryIterator;
-typedef enum { APP_MSG_OK = 0 } AppMessageResult;
+typedef enum { APP_MSG_OK = 0, APP_MSG_BUSY = 1 << 6 } AppMessageResult;
+typedef enum { DICT_OK = 0, DICT_NOT_ENOUGH_STORAGE = 1 << 1 } DictionaryResult;
 typedef void (*AppMessageInboxReceived)(DictionaryIterator *iterator, void *context);
 
 Tuple *dict_find(const DictionaryIterator *iter, const uint32_t key);
+DictionaryResult dict_write_int32(DictionaryIterator *iter, const uint32_t key,
+                                  const int32_t value);
+DictionaryResult dict_write_data(DictionaryIterator *iter, const uint32_t key,
+                                 const uint8_t *const data, const uint16_t size);
+AppMessageResult app_message_outbox_begin(DictionaryIterator **iterator);
+AppMessageResult app_message_outbox_send(void);
 AppMessageResult app_message_open(const uint32_t size_inbound, const uint32_t size_outbound);
 AppMessageInboxReceived app_message_register_inbox_received(
     AppMessageInboxReceived received_callback);
