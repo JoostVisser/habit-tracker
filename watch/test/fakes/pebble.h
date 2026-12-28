@@ -26,15 +26,18 @@ int persist_read_data(uint32_t key, void *buffer, size_t size);
 int persist_write_data(uint32_t key, const void *data, size_t size);
 int32_t persist_delete(uint32_t key);
 
-// The clock. The test sets it, and local time is UTC.
+// The clock. The test sets it, in local time, which is always this far ahead of UTC.
+#define UTC_OFFSET_S (2 * 3600)
+
 typedef enum { TODAY = 0 } WeekDay;
 typedef enum { MINUTE_UNIT = 1 << 1 } TimeUnits;
 typedef void (*TickHandler)(struct tm *tick_time, TimeUnits units_changed);
 
 #define time(t) fake_time(t)
-#define localtime(t) gmtime(t)
+#define localtime(t) fake_localtime(t)
 
 time_t fake_time(time_t *tloc);
+struct tm *fake_localtime(const time_t *time);
 uint16_t time_ms(time_t *tloc, uint16_t *out_ms);
 time_t clock_to_timestamp(WeekDay day, int hour, int minute);
 void tick_timer_service_subscribe(TimeUnits tick_units, TickHandler handler);

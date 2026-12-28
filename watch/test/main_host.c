@@ -49,6 +49,7 @@ static void holding_select_opens_the_month(void);
 static void another_habit_under_select(void);
 static void another_day_under_select(void);
 static void removed_habit_under_select(void);
+static void buttons_without_habits(void);
 
 static void failed_write_is_told(void);
 static void notice_starts_again(void);
@@ -84,8 +85,12 @@ static void message_with_the_month_open(void);
 static void message_numbers(void);
 static void ignored_messages(void);
 static void message_not_saved(void);
+static void header_not_saved(void);
+static void largest_message(void);
 
 static void first_start(void);
+static void unwritable_habit(void);
+static void first_start_not_saved(void);
 static void one_damaged_record(void);
 static void one_unreadable_habit(void);
 static void two_damaged_records(void);
@@ -118,6 +123,7 @@ int main(void) {
   RUN(another_habit_under_select);
   RUN(another_day_under_select);
   RUN(removed_habit_under_select);
+  RUN(buttons_without_habits);
 
   RUN(failed_write_is_told);
   RUN(notice_starts_again);
@@ -150,8 +156,11 @@ int main(void) {
   RUN(message_numbers);
   RUN(ignored_messages);
   RUN(message_not_saved);
+  RUN(header_not_saved);
+  RUN(largest_message);
 
   RUN(first_start);
+  RUN_WITH(unwritable_habit, first_start_not_saved);
   RUN_WITH(one_damaged_record, one_unreadable_habit);
   RUN_WITH(two_damaged_records, two_unreadable_habits);
   run((Test){"unreadable_storage", unreadable_storage, NULL, error_screen_only});
@@ -328,6 +337,24 @@ static void removed_habit_under_select(void) {
 }
 
 // Not saved, or refused.
+
+static void buttons_without_habits(void) {
+  add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1);
+  for (int i = 0; i < SAMPLE_HABITS; i++) add_text(MESSAGE_KEY_Name + i, "");
+  send_message();
+  CHECK_INT(shown.overview.count, 0);
+  int writes = s_writes;
+  const ButtonId buttons[] = {SELECT, UP, DOWN};
+  for (int i = 0; i < 3; i++) {
+    press(buttons[i]);
+    hold(buttons[i], 1000);
+    wait_ms(1000);
+    CHECK_INT(shown.view, LIST);
+  }
+  CHECK_INT(s_writes, writes);
+  CHECK_INT(buzzed.started, 0);
+  CHECK_STR(shown.notice, "");
+}
 
 static void failed_write_is_told(void) {
   s_failing_write = KEY_HABITS + READ;
@@ -814,6 +841,44 @@ static void message_not_saved(void) {
   CHECK_INT(buzzed.started, 0);
 }
 
+// The habits are written, the header isn't.
+static void header_not_saved(void) {
+  s_failing_write = KEY_HEADER;
+  add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1);
+  add_text(MESSAGE_KEY_Name + READ, "Books");
+  add_number(MESSAGE_KEY_Header, TUPLE_INT, 4, 1);
+  int writes = s_writes;
+  send_message();
+  CHECK_INT(s_writes, writes + 1);
+  CHECK(shown.list.date);
+  CHECK_STR(shown.notice, "Not saved");
+  CHECK_INT(buzzed.started, 0);
+}
+
+// All ten habits, with the longest names and colours: 833 bytes.
+static void largest_message(void) {
+  char names[SLOTS][NAME_BYTES + 1];
+  add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1);
+  for (int i = 0; i < SLOTS; i++) {
+    snprintf(names[i], sizeof(names[i]), "%0*d", NAME_BYTES, i);
+    add_text((uint32_t)(MESSAGE_KEY_Name + i), names[i]);
+    add_text((uint32_t)(MESSAGE_KEY_Color + i), "purple");
+    add_number((uint32_t)(MESSAGE_KEY_MaxLevel + i), TUPLE_INT, 4, 1 + i % 2);
+  }
+  add_number(MESSAGE_KEY_Header, TUPLE_INT, 4, 1);
+  send_message();
+  CHECK_INT(shown.overview.count, SLOTS);
+  for (int i = 0; i < SLOTS; i++) {
+    CHECK_STR(shown.overview.habits[i].name, names[i]);
+    CHECK_STR(shown.overview.habits[i].color, "purple");
+    CHECK_INT(shown.overview.habits[i].max_level, 1 + i % 2);
+  }
+  CHECK(shown.list.date);
+  press_times(DOWN, SLOTS - 1);
+  press(SELECT);
+  CHECK_INT(stored_level(SLOTS - 1, december(18)), 1);
+}
+
 // Start and close.
 
 static void first_start(void) {
@@ -824,6 +889,16 @@ static void first_start(void) {
   CHECK_INT(shown.row, READ);
   CHECK_INT(shown.overview.count, SAMPLE_HABITS);
   CHECK_STR(shown.notice, "");
+}
+
+static void unwritable_habit(void) {
+  s_failing_write = KEY_HABITS + READ;
+}
+
+static void first_start_not_saved(void) {
+  CHECK_INT(shown.overview.count, SAMPLE_HABITS);
+  CHECK_STR(shown.notice, "Not saved");
+  CHECK_INT(buzzed.started, 0);
 }
 
 static void one_damaged_record(void) {
@@ -873,7 +948,7 @@ static void menu_has_the_count(void) {
   CHECK_INT(app_menu.updates, 1);
   CHECK_INT(app_menu.count, 2);
   CHECK_STR(app_menu.texts[0].text, "3 of 6");
-  CHECK_INT(app_menu.texts[0].expires, december(19) * 86400L + 4 * 3600);
+  CHECK_INT(app_menu.texts[0].expires, december(19) * 86400L + 4 * 3600 - UTC_OFFSET_S);
   CHECK_STR(app_menu.texts[1].text, "0 of 6");
   CHECK_INT(app_menu.texts[1].expires, 0);
 }

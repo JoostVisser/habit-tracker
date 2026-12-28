@@ -10,6 +10,7 @@
 #define DAY_S 86400
 #define TIMERS 2000
 #define STALE_BYTE 0xAA
+#define MESSAGE_HEADER_BYTES 1 // the count of its fields
 
 typedef struct {
   ClickHandler click;
@@ -30,7 +31,7 @@ struct AppTimer {
 };
 
 struct DictionaryIterator {
-  size_t size;
+  size_t size; // of its fields
   uint8_t bytes[2048];
 };
 
@@ -65,7 +66,7 @@ static ClickConfigProvider s_configure;
 static Button s_buttons[NUM_BUTTONS];
 
 static uint64_t s_uptime;  // in ms; timers and buttons count in it
-static int64_t s_clock_ms; // since 1970
+static int64_t s_clock_ms; // since 1970, in UTC
 static TickHandler s_on_tick;
 static AppTimer s_timers[TIMERS]; // one for each time a timer started: a handle is never reused
 static int s_timer_count;
@@ -243,7 +244,7 @@ void layer_set_update_proc(Layer *layer, LayerUpdateProc update_proc) {
 }
 
 void layer_mark_dirty(Layer *layer) {
-  (void)layer;
+  if (!layer) stop_test("a layer that doesn't exist is marked dirty");
   s_dirty = true;
 }
 
@@ -331,14 +332,15 @@ void wait_ms(uint32_t ms) {
 }
 
 void set_clock(int32_t date, int hour, int minute, int second) {
-  s_clock_ms = ((int64_t)date * DAY_S + hour * 3600 + minute * 60 + second) * 1000;
+  int64_t local = (int64_t)date * DAY_S + hour * 3600 + minute * 60 + second;
+  s_clock_ms = (local - UTC_OFFSET_S) * 1000;
   tick();
   draw();
 }
 
 static void tick(void) {
   time_t now = fake_time(NULL);
-  if (s_on_tick) s_on_tick(gmtime(&now), MINUTE_UNIT);
+  if (s_on_tick) s_on_tick(fake_localtime(&now), MINUTE_UNIT);
 }
 
 void tick_timer_service_subscribe(TimeUnits tick_units, TickHandler handler) {
@@ -356,6 +358,11 @@ time_t fake_time(time_t *tloc) {
   return now;
 }
 
+struct tm *fake_localtime(const time_t *time) {
+  time_t local = *time + UTC_OFFSET_S;
+  return gmtime(&local);
+}
+
 uint16_t time_ms(time_t *tloc, uint16_t *out_ms) {
   uint16_t ms = (uint16_t)(s_clock_ms % 1000);
   fake_time(tloc);
@@ -366,9 +373,9 @@ uint16_t time_ms(time_t *tloc, uint16_t *out_ms) {
 // The next time that it is this late.
 time_t clock_to_timestamp(WeekDay day, int hour, int minute) {
   (void)day;
-  time_t now = fake_time(NULL);
+  time_t now = fake_time(NULL) + UTC_OFFSET_S;
   time_t then = now - now % DAY_S + hour * 3600 + minute * 60;
-  return then > now ? then : then + DAY_S;
+  return (then > now ? then : then + DAY_S) - UTC_OFFSET_S;
 }
 
 AppTimer *app_timer_register(uint32_t timeout_ms, AppTimerCallback callback, void *callback_data) {
@@ -378,6 +385,8 @@ AppTimer *app_timer_register(uint32_t timeout_ms, AppTimerCallback callback, voi
   return timer;
 }
 
+// Stricter than the SDK, on purpose: that only says that an elapsed timer needs no cancelling. Here
+// it ends the test, as the app must forget a handle once its timer has run.
 void app_timer_cancel(AppTimer *timer_handle) {
   if (!timer_handle->runs) stop_test("a timer is cancelled that doesn't run");
   timer_handle->runs = false;
@@ -443,7 +452,7 @@ void add_field(uint32_t key, TupleType type, const void *value, size_t length) {
 // One that doesn't fit in the inbox is dropped. A message is gone once the app has handled it: a
 // text it kept by its pointer shows as garbage.
 void send_message(void) {
-  if (s_message.size <= s_inbox_size) s_on_message(&s_message, NULL);
+  if (MESSAGE_HEADER_BYTES + s_message.size <= s_inbox_size) s_on_message(&s_message, NULL);
   memset(s_message.bytes, STALE_BYTE, sizeof(s_message.bytes));
   s_message.size = 0;
   draw();
