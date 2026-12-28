@@ -1,7 +1,7 @@
-// The Clay settings page: one section per slot, "Add habit", the header's choice, Save, then
-// the backup. Defaults are the seed habits; after the first save Clay shows the last saved values
-// instead. habits-page.js hides the empty slots, shows the backup's text and handles the buttons,
-// which it finds by their ids.
+// The Clay settings page: one section per slot, "Add habit", the header's choice, Save, then the
+// backup and the field to put one back. Defaults are the seed habits; after the first save Clay shows
+// the last saved values instead. habits-page.js hides the empty slots, fills in the backup's parts and
+// handles the buttons, which it finds by their ids.
 
 function buildConfig(seed, palette, nameMax) {
   var config = seed.map(function (habit, i) {
@@ -41,6 +41,8 @@ function buildConfig(seed, palette, nameMax) {
       ]
     };
   });
+  // For the page as a whole: a restore that failed, or one that is going on.
+  config.unshift({ type: 'text', id: 'TopNote', defaultValue: '' });
   config.push({ type: 'button', id: 'AddHabit', defaultValue: 'Add habit' });
   config.push({ type: 'text', id: 'AddNote', defaultValue: '' });
   config.push({
@@ -73,6 +75,20 @@ function buildConfig(seed, palette, nameMax) {
       { type: 'text', id: 'BackupText', defaultValue: '' },
       { type: 'button', id: 'CopyBackup', defaultValue: 'Copy backup' },
       { type: 'text', id: 'BackupNote', defaultValue: '' }
+    ]
+  });
+  config.push({
+    type: 'section',
+    items: [
+      { type: 'heading', id: 'RestoreHeading', defaultValue: 'Restore a backup' },
+      {
+        type: 'text',
+        id: 'RestoreAbout',
+        defaultValue: 'Paste the text of a backup here. It replaces every habit and day on the watch.'
+      },
+      { type: 'text', id: 'RestoreText', defaultValue: '' },
+      { type: 'text', id: 'RestoreNote', defaultValue: '' },
+      { type: 'button', id: 'Restore', defaultValue: 'Check backup' }
     ]
   });
   return config;

@@ -174,6 +174,101 @@ test('a Save that isn\'t delivered is sent again', () => {
   assert.deepEqual(phone.sent[1], phone.sent[0]);
 });
 
+test('a restore goes to the watch, and through the real Clay leaves no text in its settings', () => {
+  for (const encode of [(text) => text, encodeURIComponent]) { // the phone, the emulator
+    const phone = loadPhone({}, realClay);
+    phone.openPage(shared.recordsAnswer);
+    phone.asked.length = 0;
+    phone.closeWith(encode(JSON.stringify({ Import: phone.text() })));
+    assert.deepEqual(phone.stored(), null);
+    phone.answerAll();
+    assert.deepEqual(phone.steps(), [2, 3, 4]);
+    assert.deepEqual(phone.sent, []);
+    assert.deepEqual(Object.keys(phone.stored()).length, 31);
+    const page = phone.openPage(shared.recordsAnswer);
+    assert.equal(page.settings['Name[3]'], shared.habits[1].name);
+    assert.equal(page.settings['Name[1]'], '');
+    assert.deepEqual(phone.userData().usedSlots, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => i === 0 || i === 3));
+  }
+});
+
+test('a page opened during a restore only says so, and a Save from it sends nothing', () => {
+  const phone = loadPhone();
+  phone.openPage(shared.recordsAnswer);
+  phone.closeWith(JSON.stringify({ Import: phone.text() }));
+  const asked = phone.asked.length;
+  phone.show();
+  assert.equal(phone.opened(), 2); // without a wait
+  assert.equal(phone.asked.length, asked); // nor a question
+  assert.equal(phone.userData().restoring, true);
+  const stored = phone.stored();
+  phone.close(names(['Read']));
+  phone.answerAll();
+  phone.show(); // it is done: an ordinary page
+  assert.equal(phone.asked.at(-1)[messageKeys.BackupStep], 1);
+  assert.deepEqual([phone.sent, stored], [[], null]);
+
+  // Also when it was done before that Save.
+  const later = loadPhone();
+  later.openPage(shared.recordsAnswer);
+  later.closeWith(JSON.stringify({ Import: later.text() }));
+  later.show();
+  later.answerAll();
+  later.close(names(['Old']));
+  assert.deepEqual(later.sent, []);
+  assert.equal(later.stored()['Name[0]'], 'Read');
+});
+
+test('at the start a restore that was cut off goes on, and a Save that waits stays', () => {
+  const phone = loadPhone({ ...waitingImport(), 'habitz-pending': '{"10100":"Renamed"}' });
+  phone.ready();
+  assert.deepEqual([phone.steps(), phone.sent], [[1], []]);
+  phone.answer(headOf([]));
+  phone.answerAll();
+  assert.deepEqual([phone.steps(), phone.sent], [[1, 2, 3, 4], []]);
+  const plain = loadPhone({ 'habitz-pending': '{"10100":"Renamed"}' });
+  plain.ready();
+  assert.deepEqual([plain.steps(), plain.sent], [[], [{ 10100: 'Renamed' }]]);
+});
+
+test('a page opened while a restore waits for the watch asks for it again', () => {
+  const phone = loadPhone(waitingImport());
+  phone.show();
+  assert.deepEqual([phone.steps(), phone.userData().restoring], [[1], true]);
+  phone.show();
+  assert.deepEqual(phone.steps(), [1]); // already asked
+});
+
+test('a restore that failed is told on the next page, once', () => {
+  const phone = loadPhone(waitingImport(11 * 60000));
+  phone.ready();
+  phone.answer(headOf([]));
+  assert.deepEqual([phone.open().restoreFailed, phone.open().restoreFailed], ['late', '']);
+});
+
+test('a second page that still waits for its backup doesn\'t stop a restore', () => {
+  const phone = loadPhone();
+  phone.openPage(shared.recordsAnswer);
+  phone.asked.length = 0;
+  phone.show();
+  phone.closeWith(JSON.stringify({ Import: phone.text() })); // from the first one
+  phone.answer('', 0);
+  phone.wait(2999);
+  phone.answer('', 1);
+  phone.wait(2999);
+  phone.wait(2); // past the second one's 6 s
+  assert.equal(phone.userData().restoring, true);
+  phone.answerAll();
+  assert.equal(phone.stored()['Name[0]'], 'Read');
+});
+
+// A restore that a run before this one stored and didn't finish, that long ago.
+function waitingImport(age = 1000) {
+  const phone = loadPhone();
+  phone.openPage(shared.recordsAnswer);
+  return { 'habitz-import': JSON.stringify({ id: 9, time: Date.now() - age, text: phone.text() }) };
+}
+
 function pageOf(list) {
   const stored = Object.fromEntries(list.map((name, i) => [`Name[${i}]`, name]));
   return loadPhone({ 'clay-settings': JSON.stringify(stored) }, realClay).openPage();
@@ -212,6 +307,8 @@ function habitRecord(name) {
 // saves it. The watch never acknowledges a Save; nack() says that the last message didn't arrive.
 // After failPage(), making the page throws. openPage(records), with the real Clay, runs the page's
 // first script and returns the settings and the backup it holds.
+// ready() starts the app, closeWith(response) closes the page with this answer, answerAll() is the watch
+// that takes every message of a restore, steps() what the asked messages are, text() the page's backup.
 // show() only taps Settings: answer(data, next) is then the watch's answer to the last question
 // (asked: all of them), and wait(ms) runs the timers.
 function loadPhone(stored = {}, loadClay = null) {
@@ -329,6 +426,7 @@ function loadPhone(stored = {}, loadClay = null) {
     },
     openPage(records) {
       showAnswered(records);
+      if (!loadClay) return null;
       const html = decodeURIComponent(opened.at(-1).replace(/^data:text\/html;charset=utf-8,/, ''));
       const window = {};
       new Function('window', html.match(/<script>([^]*?)<\/script>/)[1])(window);
@@ -341,6 +439,16 @@ function loadPhone(stored = {}, loadClay = null) {
     failPage() {
       clay.generateUrl = () => { throw new Error('no page'); };
     },
+    ready: () => listeners.ready(),
+    steps: () => asked.map((message) => message[messageKeys.BackupStep]),
+    text: () => decodeURIComponent(clay.meta.userData.backup),
+    answerAll() {
+      for (let count = 0; count !== asked.length;) {
+        count = asked.length;
+        answer('', 0);
+      }
+    },
+    closeWith: (response) => listeners.webviewclosed({ response }),
     stored: () => JSON.parse(store.get('clay-settings') || 'null'),
     close: (values) => listeners.webviewclosed({ response: JSON.stringify(values) })
   };
