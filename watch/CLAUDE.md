@@ -17,7 +17,8 @@ both installs build first) and `just watch emu-s1 <outdir>` (press sequence S1 o
 timing build, then `tools/hz-summary.mjs` on its log). `just watch emulator-demo [days]` replaces the
 emulator's habits with demo habits; agents never run `phone-demo`, which deletes every habit and day
 on the watch. `just watch test` needs only Node, a C
-compiler and `unzip`; its first run fetches the npm packages. For a screenshot halfway through a
+compiler and `unzip`; its first run fetches the npm packages. It runs `main.c` on a fake of the SDK:
+a new SDK call there needs its fake in `test/fakes`. For a screenshot halfway through a
 tween, build with `TWEEN_MS=12000`; end with a plain `pebble build`. The project layout is in
 `README.md`.
 
