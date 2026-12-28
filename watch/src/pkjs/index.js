@@ -98,6 +98,7 @@ function openPage(backup, missing) {
     backup: encodeURIComponent(backup), // Clay's String.replace and a "</script>" would break it
     backupMissing: missing,
     readBackup: readBackup,
+    missingLines: missingLines,
     describeBackup: page.describeBackup,
     restoring: !hasForm,
     restoreFailed: hasForm ? restore.takeFailure() : ''

@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const page = require('../src/pkjs/habits-page');
-const { readBackup, writeBackup } = require('../src/pkjs/backup-text');
+const { readBackup, writeBackup, missingLines } = require('../src/pkjs/backup-text');
 const { SEED, toMessage, escapeName } = require('../src/pkjs/settings');
 const { messageKeys } = require('../package.json').pebble;
 
@@ -305,23 +305,59 @@ test('page: a restore that failed is told above the habits', () => {
   assert.equal(refused.items.TopNote.get(), 'The last restore failed. Nothing was changed.');
 });
 
-test('what is in a backup: its habits and days, and what is wrong with it', () => {
-  const told = (fields, today = 20805) => describeBackup(readBackup(textOf(fields)).backup, today); // 18 December
+test('page: a pasted backup says what it lacks in the words above Copy', () => {
+  for (const [fields, lines] of [
+    [{ missing: [2] }, ['Habit 3 can\'t be read and isn\'t in this backup.']],
+    [{ missing: [2, 5] }, ['Habits 3 and 6 can\'t be read and aren\'t in this backup.']],
+    [{ marks: '?1' }, ['1 day can\'t be read and is empty in this backup.']],
+    [{ marks: '?2?1' }, ['2 days can\'t be read and are empty in this backup.']],
+    [{ unsaved: true }, ['The last changes couldn\'t be saved and may be missing from this backup.']],
+    [{ marks: '?1', unsaved: true, missing: [2] }, [
+      'Habit 3 can\'t be read and isn\'t in this backup.',
+      '1 day can\'t be read and is empty in this backup.',
+      'The last changes couldn\'t be saved and may be missing from this backup.'
+    ]],
+    [{}, []]
+  ]) {
+    const text = textOf(fields);
+    const env = fakePage(SEED_NAMES, text, undefined, { backupMissing: missingLines(readBackup(text).backup) });
+    env.paste(text);
+    env.tap('Restore');
+    const [summary, ...lacks] = env.restoreNote().split('\n');
+    assert.match(summary, /^Backup of 28 December 2026: 1 habit, /);
+    assert.deepEqual(lacks, lines);
+    assert.deepEqual(env.items.BackupMissing.$manipulatorTarget[0].children.map((line) => line.textContent), lines);
+    assert.equal(env.items.Restore.get(), 'Replace everything on the watch');
+  }
+});
+
+test('page: a pasted backup is told by what it lacks itself, not by what the watch\'s lacks', () => {
+  const told = (watch, pasted) => {
+    const env = fakePage(SEED_NAMES, watch, undefined, { backupMissing: missingLines(readBackup(watch).backup) });
+    env.paste(pasted);
+    env.tap('Restore');
+    return env.restoreNote().split('\n').slice(1);
+  };
+  const lacking = textOf({ missing: [2] });
+  assert.deepEqual(told(textOf({}), lacking), ['Habit 3 can\'t be read and isn\'t in this backup.']);
+  assert.deepEqual(told(lacking, textOf({})), []);
+});
+
+test('what is in a backup: its habits and days, what it lacks, and days after today', () => {
+  const told = (fields, today = 20805, lacks = []) => // 18 December
+    describeBackup(readBackup(textOf(fields)).backup, lacks, today);
   assert.deepEqual(told({ marks: '0' }), ['Backup of 28 December 2026: 1 habit, no days done.']);
   assert.deepEqual(told({ marks: '1' }), ['Backup of 28 December 2026: 1 habit, 1 day done, the last on 18 December 2026.']);
-  assert.deepEqual(told({ marks: '?2?1', unsaved: true, missing: [2, 5] }), [
+  assert.deepEqual(told({ marks: '?2?1' }, 20804, ['No habit 3.', 'No 2 days.']), [
     'Backup of 28 December 2026: 1 habit, 2 days done, the last on 18 December 2026.',
-    'The watch hadn\'t saved its last changes in this backup.',
-    '2 days can\'t be read and will be empty.',
-    'Habit 3 is missing from it.',
-    'Habit 6 is missing from it.'
+    'No habit 3.',
+    'No 2 days.',
+    'It has days after today.'
   ]);
-  assert.deepEqual(told({}, 20804).slice(1), ['It has days after today.']);
-  assert.deepEqual(told({ marks: '?1' }).slice(1), ['1 day can\'t be read and will be empty.']);
 });
 
 test('the sources copied into the page survive Clay\'s String.replace', () => {
-  for (const fn of [page.habitsPage, page.createHabitSlots, page.describeBackup, readBackup]) {
+  for (const fn of [page.habitsPage, page.createHabitSlots, page.describeBackup, readBackup, missingLines]) {
     assert.doesNotMatch(fn.toString(), /\$[$&`'"]/);
   }
 });
@@ -387,7 +423,7 @@ function fakePage(names, backup = '', copy = () => true, userData = {}) {
   const clayConfig = {
     EVENTS: { AFTER_BUILD: 'AFTER_BUILD' },
     meta: { userData: { createHabitSlots, usedSlots: names.map((name) => name !== ''),
-      backup: encodeURIComponent(backup), backupMissing: [], readBackup, describeBackup,
+      backup: encodeURIComponent(backup), backupMissing: [], readBackup, missingLines, describeBackup,
       restoring: false, restoreFailed: '', ...userData } },
     getItemById: (id) => items[id],
     getItemByMessageKey: (key) => items[key],

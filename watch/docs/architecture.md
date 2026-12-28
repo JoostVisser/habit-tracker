@@ -239,9 +239,9 @@ backup before installing the demo.
 **On the page**, which can't be opened again to tell what is wrong, so it checks the text itself:
 
 - "Check backup" gives the first mistake with its line, or says what is in the text: "Backup of 28 December
-  2026: 6 habits, 412 days done, the last on 28 December 2026." and, when it applies, that the watch hadn't
-  saved its last changes, how many days can't be read, which habits are missing, and that it has days after
-  today. A text without habits is refused.
+  2026: 6 habits, 412 days done, the last on 28 December 2026." and, when it applies, what it lacks, in the
+  same `missingLines` as above **Copy backup**, and that it has days after today. A text without habits is
+  refused.
 - The button is then "Replace everything on the watch", and asks once more. The page closes with the text as
   its answer, `{"Import": text}`, which goes past Clay: that would store it with the settings.
 

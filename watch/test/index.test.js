@@ -110,11 +110,15 @@ test('the page gets a line for each thing that its backup lacks, and none for a 
   phone.show();
   phone.answer(head.toString('hex'), 1);
   phone.answer(records.toString('hex') + '030200', -2); // and a change that wasn't saved
-  assert.deepEqual(phone.page().backupMissing, [
+  const page = phone.page();
+  assert.deepEqual(page.backupMissing, [
     'Habit 3 can\'t be read and isn\'t in this backup.',
     '4 days can\'t be read and are empty in this backup.',
     'The last changes couldn\'t be saved and may be missing from this backup.'
   ]);
+  // The page itself says the same of that text when it is pasted.
+  const pasted = page.readBackup(decodeURIComponent(page.backup)).backup;
+  assert.deepEqual(page.missingLines(pasted), page.backupMissing);
 });
 
 test('without a watch the page opens after 6 s, without a backup, and a late answer changes nothing', () => {
@@ -220,6 +224,7 @@ test('a page opened during a restore only says so, and a Save from it sends noth
   assert.equal(phone.opened(), 2); // without a wait
   assert.equal(phone.asked.length, asked); // nor a question
   assert.equal(phone.userData().restoring, true);
+  assert.deepEqual([phone.userData().backup, phone.userData().backupMissing], ['', []]);
   const stored = phone.stored();
   phone.close(names(['Read']));
   phone.answerAll();
@@ -427,6 +432,8 @@ function loadPhone(stored = {}, loadClay = null) {
       settings: window.claySettings,
       backup: window.clayMeta.userData.backup,
       backupMissing: window.clayMeta.userData.backupMissing,
+      readBackup: window.clayMeta.userData.readBackup,
+      missingLines: window.clayMeta.userData.missingLines,
       scriptEnds: html.split('</script>').length
     };
   }

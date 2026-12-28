@@ -213,10 +213,13 @@ function habitsPage() {
     function check() {
       var text = area.value;
       var read = userData.readBackup(text);
-      var lines = read.backup ? userData.describeBackup(read.backup, today()) : [];
+      var lines = [];
       if (read.error) lines = [(read.line ? 'Line ' + read.line + ': ' : '') + read.error];
       else if (read.backup.habits.length === 0) lines = ['This backup has no habits.'];
-      else checked = text;
+      else {
+        lines = userData.describeBackup(read.backup, userData.missingLines(read.backup), today());
+        checked = text;
+      }
       // Not set(), which writes HTML: an error can hold what the text has.
       note.$manipulatorTarget[0].textContent = lines.join('\n');
       note.show();
@@ -282,14 +285,12 @@ function habitsPage() {
 }
 
 // What is in a backup, for the user to check before it replaces everything: a line for each thing.
-// backup: what readBackup gives, with a habit in it. today: a day's number.
-function describeBackup(backup, today) {
+// backup: what readBackup gives, with a habit in it. missingLines: what it lacks. today: a day's number.
+function describeBackup(backup, missingLines, today) {
   var done = 0;
-  var unread = 0;
   var last = -1;
   backup.habits.forEach(function (habit) {
     habit.marks.split('').forEach(function (mark, i) {
-      if (mark === '?') unread++;
       if (mark !== '1' && mark !== '2') return;
       done++;
       last = Math.max(last, habit.first + i);
@@ -298,11 +299,7 @@ function describeBackup(backup, today) {
   var lines = ['Backup of ' + dateOf(Date.parse(backup.made.slice(0, 10) + 'T00:00:00Z') / 86400000) +
     ': ' + many(backup.habits.length, 'habit') + ', ' +
     (done === 0 ? 'no days done.' : many(done, 'day') + ' done, the last on ' + dateOf(last) + '.')];
-  if (backup.unsaved) lines.push('The watch hadn\'t saved its last changes in this backup.');
-  if (unread > 0) lines.push(many(unread, 'day') + ' can\'t be read and will be empty.');
-  backup.missing.forEach(function (slot) {
-    lines.push('Habit ' + (slot + 1) + ' is missing from it.');
-  });
+  lines = lines.concat(missingLines);
   if (last > today) lines.push('It has days after today.');
   return lines;
 
