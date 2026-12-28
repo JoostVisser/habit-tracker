@@ -6,6 +6,7 @@ typedef enum { SLOT_SAME, SLOT_ADDED, SLOT_REMOVED, SLOT_CHANGED } SlotChange;
 
 static SlotChange apply_slot(Store *store, int slot, const SlotSettings *settings, int32_t today);
 static bool apply_header(Store *store, const SettingsMessage *message);
+static bool apply_week_start(Store *store, const SettingsMessage *message);
 static void clean_name(const char *in, char out[NAME_BYTES + 1]);
 static bool is_space(char c);
 static uint8_t clamp_max_level(int32_t level);
@@ -24,7 +25,9 @@ SettingsResult settings_apply(Store *store, const SettingsMessage *message, int3
     result.removed += change == SLOT_REMOVED;
     result.changed += change == SLOT_CHANGED;
   }
-  result.header_changed = apply_header(store, message);
+  bool header_changed = apply_header(store, message);
+  bool week_start_changed = apply_week_start(store, message);
+  result.meta_changed = header_changed || week_start_changed;
   return result;
 }
 
@@ -65,6 +68,13 @@ static bool apply_header(Store *store, const SettingsMessage *message) {
   if (!message->has_header || message->header < 0 || message->header >= HEADER_VALUES) return false;
   if (message->header == store->header) return false;
   store->header = (uint8_t)message->header;
+  return true;
+}
+
+static bool apply_week_start(Store *store, const SettingsMessage *message) {
+  if (!message->has_week_start || !is_week_start(message->week_start)) return false;
+  if (message->week_start == store->week_start) return false;
+  store->week_start = (uint8_t)message->week_start;
   return true;
 }
 

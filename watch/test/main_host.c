@@ -91,6 +91,9 @@ static void new_day_while_editing(void);
 static void clock_set_back(void);
 
 static void message_with_the_month_open(void);
+static void week_start_with_the_month_open(void);
+static void other_week_starts_change_nothing(void);
+static void week_start_not_saved(void);
 static void message_numbers(void);
 static void ignored_messages(void);
 static void message_not_saved(void);
@@ -136,6 +139,8 @@ static void menu_has_no_text(void);
 
 static int32_t december(int day);
 static int stored_level(int slot, int32_t day);
+static int stored_week_start(void);
+static void send_week_start(int week_start);
 static void store_habit(int slot, const Habit *habit);
 static void store_samples(void);
 static void press_times(ButtonId button, int times);
@@ -198,6 +203,9 @@ int main(void) {
   RUN(clock_set_back);
 
   RUN(message_with_the_month_open);
+  RUN(week_start_with_the_month_open);
+  RUN(other_week_starts_change_nothing);
+  RUN(week_start_not_saved);
   RUN(message_numbers);
   RUN(ignored_messages);
   RUN(message_not_saved);
@@ -919,6 +927,46 @@ static void message_with_the_month_open(void) {
   CHECK_INT(stored_level(STRETCH, december(18)), 1);
 }
 
+// December 2026 starts on a Tuesday.
+static void week_start_with_the_month_open(void) {
+  go_to_month();
+  CHECK_INT(shown.month.lead, 1);
+  CHECK_STR(shown.month.letters[0], "M");
+  send_week_start(WEEK_FROM_SUNDAY);
+  CHECK_INT(shown.view, MONTH);
+  CHECK_INT(shown.month.lead, 2);
+  CHECK_STR(shown.month.letters[0], "S");
+  CHECK_STR(shown.month.letters[1], "M");
+  CHECK_INT(stored_week_start(), WEEK_FROM_SUNDAY);
+  CHECK_STR(shown.notice, "");
+  send_week_start(WEEK_FROM_SATURDAY);
+  CHECK_INT(shown.month.lead, 3);
+}
+
+static void other_week_starts_change_nothing(void) {
+  send_week_start(WEEK_FROM_SUNDAY);
+  int writes = s_writes;
+  const int others[] = {3, -1, 7};
+  for (int i = 0; i < 3; i++) send_week_start(others[i]);
+  add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1); // without the key
+  send_message();
+  CHECK_INT(s_writes, writes);
+  CHECK_INT(stored_week_start(), WEEK_FROM_SUNDAY);
+  go_to_month();
+  CHECK_INT(shown.month.lead, 2);
+}
+
+// The next save of anything writes it.
+static void week_start_not_saved(void) {
+  s_failing_write = KEY_HEADER;
+  send_week_start(WEEK_FROM_SATURDAY);
+  CHECK_STR(shown.notice, "Not saved");
+  CHECK_INT(stored_week_start(), WEEK_FROM_MONDAY);
+  s_failing_write = -1;
+  press(SELECT);
+  CHECK_INT(stored_week_start(), WEEK_FROM_SATURDAY);
+}
+
 // Each number that is read too wide takes in bytes of the field after it.
 static void message_numbers(void) {
   add_number(MESSAGE_KEY_Format, TUPLE_UINT, 1, 1);
@@ -1019,7 +1067,7 @@ static void another_habit_is_saved_while_a_removal_waits(void) {
   CHECK_INT(stored_level(STRETCH, december(18)), 0);
 }
 
-// All ten habits, with the longest names and colours: 833 bytes.
+// All ten habits, with the longest names and colours: 844 bytes.
 static void largest_message(void) {
   char names[SLOTS][NAME_BYTES + 1];
   add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1);
@@ -1030,7 +1078,9 @@ static void largest_message(void) {
     add_number((uint32_t)(MESSAGE_KEY_MaxLevel + i), TUPLE_INT, 4, 1 + i % 2);
   }
   add_number(MESSAGE_KEY_Header, TUPLE_INT, 4, 1);
+  add_number(MESSAGE_KEY_WeekStart, TUPLE_INT, 4, WEEK_FROM_SUNDAY);
   send_message();
+  CHECK_INT(stored_week_start(), WEEK_FROM_SUNDAY);
   CHECK_INT(shown.overview.count, SLOTS);
   for (int i = 0; i < SLOTS; i++) {
     CHECK_STR(shown.overview.habits[i].name, names[i]);
@@ -1134,6 +1184,7 @@ static void restored_from_an_open_month(void) {
   CHECK_INT(shown.row, 0);
   press(SELECT);
   CHECK_INT(stored_level(SECOND_SIDE + STRETCH, december(18)), 2);
+  CHECK_INT(stored_week_start(), WEEK_FROM_SUNDAY);
   check_saved("180");
   go_to_month();
   CHECK_INT(shown.row, 0);
@@ -1418,6 +1469,13 @@ static int stored_level(int slot, int32_t day) {
   return habit_level(&habit, day);
 }
 
+// The same for the week start.
+static int stored_week_start(void) {
+  Meta meta;
+  if (!decode_meta(&meta, s_keys[KEY_HEADER].bytes, s_keys[KEY_HEADER].size)) return -1;
+  return meta.week_start;
+}
+
 static void store_habit(int slot, const Habit *habit) {
   uint8_t bytes[HABIT_BYTES_MAX], header[META_BYTES];
   put((uint32_t)(KEY_HABITS + slot), bytes, encode_habit(habit, bytes));
@@ -1491,7 +1549,7 @@ static void restore_two(void) {
   }
   send_import(2, 0, NULL, 0);
   send_import(3, 0, data, size);
-  send_import(4, 1, (const uint8_t[]){HEADER_DOTS, 1 << STRETCH | 1 << WATER, 0, 2, 0}, 5);
+  send_import(4, 1, (const uint8_t[]){HEADER_DOTS, 1 << STRETCH | 1 << WATER, 0, 2, 0, WEEK_FROM_SUNDAY}, 6);
 }
 
 static void send_import(int step, int32_t at, const void *data, int size) {
@@ -1506,6 +1564,12 @@ static int32_t sent_number(uint32_t key) {
   const Tuple *field = sent_field(key);
   CHECK(field && field->type == TUPLE_INT && field->length == 4);
   return field ? field->value->int32 : 0;
+}
+
+static void send_week_start(int week_start) {
+  add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1);
+  add_number(MESSAGE_KEY_WeekStart, TUPLE_INT, 4, week_start);
+  send_message();
 }
 
 static void send_date_header(void) {

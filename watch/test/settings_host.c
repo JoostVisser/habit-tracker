@@ -149,7 +149,7 @@ int main(void) {
   r = settings_apply(&store, &m, TODAY);
   CHECK_INT(r.added, 2);
   CHECK_INT(r.touched, 0x300);
-  CHECK(r.header_changed);
+  CHECK(r.meta_changed);
   CHECK_INT(store.header, HEADER_DATE);
   CHECK_INT(store.habits[8].color, color_index("purple"));
   CHECK_INT(store.habits[9].color, color_index("teal"));
@@ -158,7 +158,7 @@ int main(void) {
   for (int i = 0; i < 8; i++) m.slots[i] = (SlotSettings){.name = i == 0 ? "Read more" : ""};
   r = settings_apply(&store, &m, TODAY);
   CHECK_INT(r.touched, 0x3f); // slots 7 and 8 were empty
-  CHECK(!r.header_changed);
+  CHECK(!r.meta_changed);
   CHECK(same_habit(&store, &ten, 8) && same_habit(&store, &ten, 9));
   CHECK_INT(store.header, HEADER_DATE);
 
@@ -168,12 +168,33 @@ int main(void) {
     m = message();
     m.has_header = true;
     m.header = headers[i];
-    CHECK(!settings_apply(&store, &m, TODAY).header_changed);
+    CHECK(!settings_apply(&store, &m, TODAY).meta_changed);
     CHECK_INT(store.header, HEADER_DATE);
   }
   m.header = HEADER_DOTS;
-  CHECK(settings_apply(&store, &m, TODAY).header_changed);
+  CHECK(settings_apply(&store, &m, TODAY).meta_changed);
   CHECK_INT(store.header, HEADER_DOTS);
+
+  // The week start in the same way; without it the stored one stays.
+  const int32_t starts[] = {WEEK_FROM_SUNDAY, WEEK_FROM_SATURDAY, WEEK_FROM_MONDAY, WEEK_FROM_SUNDAY};
+  for (int i = 0; i < 4; i++) {
+    m = message();
+    m.has_week_start = true;
+    m.week_start = starts[i];
+    r = settings_apply(&store, &m, TODAY);
+    CHECK(r.meta_changed);
+    CHECK_INT(r.touched, 0);
+    CHECK_INT(store.week_start, starts[i]);
+  }
+  const int32_t others[] = {3, -1, 7, 256, 256 + WEEK_FROM_SATURDAY, WEEK_FROM_SUNDAY};
+  for (int i = 0; i < 6; i++) {
+    m.week_start = others[i];
+    CHECK(!settings_apply(&store, &m, TODAY).meta_changed);
+    CHECK_INT(store.week_start, WEEK_FROM_SUNDAY);
+  }
+  m = message();
+  CHECK(!settings_apply(&store, &m, TODAY).meta_changed);
+  CHECK_INT(store.week_start, WEEK_FROM_SUNDAY);
 
   // Names are cut to 48 bytes without splitting a character: 47 bytes, then a two-byte é.
   store = seed;

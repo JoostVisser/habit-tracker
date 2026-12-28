@@ -19,7 +19,8 @@ typedef struct {
 
 typedef struct {
   int8_t count;                  // its days
-  int8_t lead;                   // empty places before the first one; a week starts on Monday
+  int8_t lead;                   // empty places before the first one, in a week from the chosen day
+  char letters[WEEK_DAYS][2];    // each column's weekday, as text
   int8_t today;                  // today's index in `levels`, or NO_DAY
   int8_t edited;                 // the edited day's
   int8_t levels[MONTH_DAYS_MAX]; // capped, or DAY_AHEAD or DAY_BEFORE
@@ -44,5 +45,5 @@ bool month_move(MonthView *view, const Habit *habit, int32_t today, int step);
 void month_limit(MonthView *view, const Habit *habit, int32_t today);
 // Days before the window come from the archive of `slot`: it is read once or twice for a month with
 // such days, and otherwise not at all.
-void month_build(Month *month, const Habit *habit, const MonthView *view, int32_t today, int slot,
-                 ArchiveReader *read);
+void month_build(Month *month, const Habit *habit, const MonthView *view, int32_t today,
+                 int week_start, int slot, ArchiveReader *read);

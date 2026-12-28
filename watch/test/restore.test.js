@@ -20,6 +20,7 @@ const NOW = Date.parse('2026-12-28T09:14:00Z');
 const BACKUP = `Habitz backup 1
 Made: 2026-12-20 09:14
 Header: date
+Week starts on: Sunday
 
 Habit 2: Read $' more
 Colour: green
@@ -38,7 +39,7 @@ Added: 2024-12-18
 2026-12 ..... ..... ..... ..1.. ..... ..... .
 
 Missing: habit 3
-End of backup, 2 habits, 18 lines`;
+End of backup, 2 habits, 19 lines`;
 
 test('a restore sends begin, the parts from 0 and the end, and the page then has the backup\'s habits', () => {
   const phone = start({ 'habitz-used-slots': JSON.stringify(Array(10).fill(true)), 'clay-settings': '{"Name[0]":"Old"}' });
@@ -48,6 +49,7 @@ test('a restore sends begin, the parts from 0 and the end, and the page then has
   assert.ok(phone.asked.every(({ BackupData = [] }) => BackupData.length <= 560));
   assert.deepEqual(phone.watch.records, bytesOf(BACKUP));
   assert.equal(phone.watch.header, 1);
+  assert.equal(phone.watch.weekStart, 6);
 
   assert.deepEqual(phone.used(), [1, 8]);
   const page = phone.stored('clay-settings');
@@ -55,10 +57,19 @@ test('a restore sends begin, the parts from 0 and the end, and the page then has
   assert.deepEqual([page['Name[8]'], page['Color[8]'], page['MaxLevel[8]']], ['Swim', SEED[8].color, '1']);
   assert.deepEqual([page['Name[0]'], page['Color[0]'], page['MaxLevel[0]']], ['', SEED[0].color, String(SEED[0].maxLevel)]);
   assert.equal(page['Name[2]'], ''); // the missing one
-  assert.equal(Object.keys(page).length, 31);
+  assert.equal(Object.keys(page).length, 32);
   assert.equal(page.Header, '1');
+  assert.equal(page.WeekStart, '6');
   assert.equal(phone.storage.getItem('habitz-import'), null);
   assert.equal(phone.restore.takeFailure(), '');
+});
+
+test('a text from before there was a week start gives Monday, on the watch and on the page', () => {
+  const phone = start({ 'clay-settings': '{"WeekStart":"6"}' });
+  phone.watch.weekStart = 6;
+  phone.restore.start(BACKUP.replace('Week starts on: Sunday\n', '').replace('19 lines', '18 lines'));
+  assert.equal(phone.watch.weekStart, 0);
+  assert.equal(phone.stored('clay-settings').WeekStart, '0');
 });
 
 test('the backup is stored before its first message', () => {
@@ -317,7 +328,7 @@ test('the page\'s answer with a backup, decoded or not, and no other', () => {
 function start(stored = {}, before = null) {
   const names = Object.fromEntries(Object.entries(messageKeys).map(([name, number]) => [number, name]));
   const store = before ? before.store : new Map(Object.entries(stored));
-  const watch = before ? before.watch : { id: 77, records: ['old'], header: 0, notices: [] };
+  const watch = before ? before.watch : { id: 77, records: ['old'], header: 0, weekStart: 0, notices: [] };
   const saves = before ? before.saves : [];
   const asked = [];
   let time = before ? before.time : NOW;
@@ -406,7 +417,7 @@ function answerOf(watch, message) {
   const answer = (result, next = -1, bytes) => ({ BackupStep: step, BackupRun: run, BackupAt: at,
     BackupNext: next, BackupState: 1, BackupResult: result, ...(bytes && { BackupData: bytes }) });
   if (step === READ) {
-    return answer(1, 1, [1, watch.header, 0, 0, 0, 0, 0, 0, ...[0, 8, 16, 24].map((n) => (watch.id >> n) & 255), 0]);
+    return answer(1, 1, [2, watch.header, 0, 0, 0, 0, 0, 0, ...[0, 8, 16, 24].map((n) => (watch.id >> n) & 255), 0, watch.weekStart]);
   }
   if (step !== PART && run === watch.id) return answer(2);
   if (step === GIVE_UP) {
@@ -437,7 +448,7 @@ function answerOf(watch, message) {
   const { bytes } = watch.import;
   for (let i = 0; i < bytes.length; i += 3 + bytes[i + 2], count++) slots |= 1 << bytes[i + 1];
   if (data[1] + 256 * data[2] !== slots || data[3] + 256 * data[4] !== count) return answer(3);
-  Object.assign(watch, { id: run, records: bytes, header: data[0], import: null });
+  Object.assign(watch, { id: run, records: bytes, header: data[0], weekStart: data[5], import: null });
   return answer(1);
 }
 

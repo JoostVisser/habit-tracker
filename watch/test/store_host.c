@@ -171,37 +171,50 @@ static void check_cycle(void) {
   CHECK_INT(habit.anchor, DAY + 1);
 }
 
+static void check_meta(const Meta *meta, int header, int side, uint32_t id, int week_start) {
+  CHECK_INT(meta->header, header);
+  CHECK_INT(meta->side, side);
+  CHECK_INT(meta->id, id);
+  CHECK_INT(meta->week_start, week_start);
+}
+
 static void check_meta_codec(void) {
   uint8_t bytes[META_BYTES + 1] = {0};
-  encode_meta(&(Meta){.header = HEADER_DATE, .side = 1, .id = 0x7a1b2c3d}, bytes);
-  const uint8_t expected[META_BYTES] = {3, 1, 1, 0x3d, 0x2c, 0x1b, 0x7a};
-  CHECK(memcmp(bytes, expected, META_BYTES) == 0);
+  encode_meta(&(Meta){.header = HEADER_DATE, .side = 1, .id = 0x7a1b2c3d, .week_start = WEEK_FROM_SUNDAY},
+              bytes);
+  // The first seven are those of an earlier build's meta, which reads them from this one too.
+  const uint8_t expected[] = {3, 1, 1, 0x3d, 0x2c, 0x1b, 0x7a, 6};
+  CHECK_INT(META_BYTES, sizeof(expected));
+  CHECK(memcmp(bytes, expected, sizeof(expected)) == 0);
   Meta meta;
   // Also with bytes after it, which a later build adds.
   for (int size = META_BYTES; size <= META_BYTES + 1; size++) {
     CHECK(decode_meta(&meta, bytes, size));
-    CHECK_INT(meta.header, HEADER_DATE);
-    CHECK_INT(meta.side, 1);
-    CHECK_INT(meta.id, 0x7a1b2c3d);
+    check_meta(&meta, HEADER_DATE, 1, 0x7a1b2c3d, WEEK_FROM_SUNDAY);
   }
 
-  // An earlier build's two bytes: the first place, without an id.
-  CHECK(decode_meta(&meta, (const uint8_t[]){3, 1}, 2));
-  CHECK_INT(meta.header, HEADER_DATE);
-  CHECK_INT(meta.side, 0);
-  CHECK_INT(meta.id, 0);
+  // Earlier builds' seven bytes, without a week start, and two: the first place, without an id.
+  CHECK(decode_meta(&meta, bytes, 7));
+  check_meta(&meta, HEADER_DATE, 1, 0x7a1b2c3d, WEEK_FROM_MONDAY);
+  CHECK(decode_meta(&meta, (const uint8_t[]){3, 1, 1, 1, 1, 1, 1, 6}, 2));
+  check_meta(&meta, HEADER_DATE, 0, 0, WEEK_FROM_MONDAY);
 
-  // An unknown header gives the dots, and still tells where the habits are.
-  CHECK(decode_meta(&meta, (const uint8_t[]){3, HEADER_VALUES, 1, 5, 0, 0, 0}, META_BYTES));
-  CHECK_INT(meta.header, HEADER_DOTS);
-  CHECK_INT(meta.side, 1);
+  // An unknown header gives the dots, an unknown week start Monday, and the rest stays.
+  CHECK(decode_meta(&meta, (const uint8_t[]){3, HEADER_VALUES, 1, 5, 0, 0, 0, 5}, META_BYTES));
+  check_meta(&meta, HEADER_DOTS, 1, 5, WEEK_FROM_SATURDAY);
+  const uint8_t unknown[] = {1, 4, 7, 200};
+  for (int i = 0; i < 4; i++) {
+    bytes[7] = unknown[i];
+    CHECK(decode_meta(&meta, bytes, META_BYTES));
+    check_meta(&meta, HEADER_DATE, 1, 0x7a1b2c3d, WEEK_FROM_MONDAY);
+  }
 
-  for (int size = -9; size < META_BYTES; size++) {
+  for (int size = -9; size < 7; size++) {
     if (size != 2) CHECK(!decode_meta(&meta, bytes, size));
   }
   CHECK(!decode_meta(&meta, (const uint8_t[]){2, 1}, 2));
-  CHECK(!decode_meta(&meta, (const uint8_t[]){4, 1, 0, 5, 0, 0, 0}, META_BYTES));
-  CHECK(!decode_meta(&meta, (const uint8_t[]){3, 1, 2, 5, 0, 0, 0}, META_BYTES));
+  CHECK(!decode_meta(&meta, (const uint8_t[]){4, 1, 0, 5, 0, 0, 0, 0}, META_BYTES));
+  CHECK(!decode_meta(&meta, (const uint8_t[]){3, 1, 2, 5, 0, 0, 0, 0}, META_BYTES));
 }
 
 static void check_habit_codec(void) {

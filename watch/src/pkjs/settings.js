@@ -23,6 +23,7 @@ var SLOTS = SEED.length;
 var NAME_MAX = 24; // characters, on the page and in the message
 var NAME_MAX_BYTES = 48; // UTF-8, as the watch stores it
 var FORMAT = 1;
+var WEEK_STARTS = ['0', '5', '6']; // Monday, Saturday and Sunday, as the watch numbers them
 var PENDING_KEY = 'habitz-pending';
 var USED_KEY = 'habitz-used-slots';
 var CLAY_KEY = 'clay-settings'; // where Clay keeps the last saved values
@@ -31,7 +32,7 @@ var RETRY_MS = 1000;
 
 // values: Clay's getSettings(response, false), {"Name[0]": {value: "Read"}, ...}.
 // keys: the build's message_keys, {Name: 10100, Color: 10116, ...}. used: usedSlots.
-// Returns {10100: "Read", ..., 10148: 1, 10149: 0}.
+// Returns {10100: "Read", ..., 10148: 1, 10149: 0, 10158: 0}.
 // A slot is all or nothing: without its Name[i] its three keys are left out, so the watch
 // keeps the slot as it is. So is an empty slot that isn't in use as far as the phone knows: "" would
 // delete a habit there that the page didn't show. And so is a name of which nothing can be sent.
@@ -48,6 +49,8 @@ function toMessage(values, keys, used) {
   }
   var header = String(valueOf(values, 'Header'));
   if (header === '0' || header === '1') msg[keys.Header] = Number(header);
+  var weekStart = String(valueOf(values, 'WeekStart'));
+  if (WEEK_STARTS.indexOf(weekStart) >= 0) msg[keys.WeekStart] = Number(weekStart);
   msg[keys.Format] = FORMAT;
   return msg;
 }
@@ -115,10 +118,10 @@ function setUsedSlots(storage, slots) {
   storage.setItem(USED_KEY, JSON.stringify(SEED.map(function (habit, i) { return slots.indexOf(i) >= 0; })));
 }
 
-// A backup's habits and header (backup-text.js) as the page's values, all of them, for clay.setSettings.
-// A grey habit gets its slot's own colour: the page has no grey.
+// A backup's habits, header and week start (backup-text.js) as the page's values, all of them, for
+// clay.setSettings. A grey habit gets its slot's own colour: the page has no grey.
 function pageValues(backup) {
-  var values = { Header: backup.header === 'date' ? '1' : '0' };
+  var values = { Header: backup.header === 'date' ? '1' : '0', WeekStart: String(backup.weekStart) };
   SEED.forEach(function (seed, i) {
     var habit = backup.habits.filter(function (read) { return read.slot === i; })[0];
     values['Name[' + i + ']'] = habit ? habit.name : '';
