@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Builds and runs the C host tests: the app's pure modules (src/c, no Pebble SDK) with
-# test/*_host.c, one program per test file. persist_store.c, and backup.c which reads from it, run on a fake
-# of the SDK's storage calls, and main_host.c runs the whole app, main.c included, on a fake of all SDK calls it makes;
-# only drawing, the timing log and the storage error screen are left out (test/fakes).
+# test/*_host.c, one program per test file. persist_store.c, and backup.c which reads from it, run on
+# a fake of the SDK's storage calls, and main_host.c runs the whole app, main.c included, on a fake of
+# all SDK calls it makes; only drawing, the timing log and the storage error screen are left out
+# (test/fakes).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out=build/host

@@ -18,7 +18,9 @@ have such texts.
   e-mail, without a server or an account.
 - **Days can be added or put right by hand,** also on a phone's keyboard.
 - **A mistake is found where it is:** each line can be checked by itself, and a month has as many marks as
-  days. The last line shows whether the text is whole.
+  days. The last line counts the habits and the lines, so a line that got lost on the way shows, and its
+  days aren't taken for days without a mark. Someone who adds or removes a line by hand changes the
+  number too.
 - **Only the phone knows the text,** so the watch's storage can change without it, and a later backend can
   read the same text by itself.
 
