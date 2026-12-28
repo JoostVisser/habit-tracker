@@ -1,10 +1,11 @@
 // The settings page's own script: puts Clay's items in the tabs "Habits" and "Settings", a row per
-// habit, with only the slots that hold one, "Add habit" and "Remove habit", tells of unsaved changes,
-// shows an example of the week settings, the backup's text, and the field to put one back. The
-// functions are copied into the page with toString() (habitsPage as Clay's custom function, the
+// habit, with only the slots that hold one, "Add habit" and "Remove habit", tells of unsaved
+// changes, shows an example of the week settings, the backup's text, and the field to put one back.
+// The functions are copied into the page with toString() (habitsPage as Clay's custom function, the
 // others, page-frame.js's and backup-text.js's readBackup and missingLines through
-// clay.meta.userData), so none may use anything from outside itself. ES5, and no "$" followed by "$",
-// "&", "`" or a quote: Clay inserts the source with String.replace. Clay's own set() gives no event: call update() after it.
+// clay.meta.userData), so none may use anything from outside itself. ES5, and no "$" followed by
+// "$", "&", "`" or a quote: Clay inserts the source with String.replace. Clay's own set() gives no
+// event: call update() after it.
 
 // Runs in the page, with the ClayConfig as `this`.
 function habitsPage() {

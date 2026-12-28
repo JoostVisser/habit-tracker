@@ -821,7 +821,7 @@ test('page: How to use Habitz is a closed row below Add, open apart from the hab
   assert.deepEqual(env.openRows(), ['Heading2']);
 });
 
-test('How to use Habitz says what each button does, as in "Buttons" in docs/architecture.md', () => {
+test('How to use Habitz says what each button does', () => {
   const lines = defaultOf('HelpText').split(/<\/?(?:h5|dl|dt|dd)>/).filter(Boolean);
   assert.deepEqual(lines, ['In the list', 'Up, Down', 'Choose a habit', 'Select', 'Mark today',
     'Hold Select', 'Open the habit\'s month',
@@ -865,6 +865,7 @@ test('page: the example strip follows the week settings at once', () => {
   const LABEL = 'How the list shows the days on a Tuesday: ';
   assert.equal(strip.getAttribute('role'), 'img');
   assert.deepEqual(drawn(), ['SMTWTFS', 2, 4, `${LABEL}This week`]);
+  assert.ok(strip.children.every((day) => day.querySelectorAll('b').length === 1)); // its circle
   env.choose('WeekStart', '5');
   assert.deepEqual(drawn(), ['SSMTWTF', 3, 3, `${LABEL}This week`]);
   env.choose('ListDays', '0');

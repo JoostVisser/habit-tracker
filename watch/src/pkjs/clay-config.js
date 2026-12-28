@@ -1,8 +1,8 @@
 // The Clay settings page: every value on it, and the texts and buttons around them. One section per
 // slot, "Add habit", how to use the app, the choices for the whole app, the backup, the field to put
 // one back, and Save. Defaults are the seed habits; after the first save Clay shows the last saved
-// values instead. habits-page.js puts it all in tabs and rows, hides the empty slots, fills in the backup's parts and
-// handles the buttons. It finds them by their ids.
+// values instead. habits-page.js puts it all in tabs and rows, hides the empty slots, fills in the
+// backup's parts and handles the buttons. It finds them by their ids.
 
 function buildConfig(seed, palette, nameMax) {
   var config = seed.map(function (habit, i) {
@@ -50,7 +50,7 @@ function buildConfig(seed, palette, nameMax) {
       ]
     };
   });
-  // For the page as a whole: a restore that failed, or one that is going on.
+  // A restore that is going on, alone on the page, or one that failed, at the top of the restore row.
   config.unshift({ type: 'text', id: 'TopNote', defaultValue: '' });
   config.push({ type: 'button', id: 'AddHabit', defaultValue: 'Add habit' });
   config.push({ type: 'text', id: 'AddNote', defaultValue: '' });
