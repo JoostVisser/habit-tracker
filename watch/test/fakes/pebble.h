@@ -1,4 +1,4 @@
-// The SDK calls that main.c and persist_store.c make, for the host tests. storage.h fakes the
+// The SDK calls that the app makes without its drawing, for the host tests. storage.h fakes the
 // storage, app.c the rest. Signatures, values and the tuple's layout are the SDK's (pebble.h of
 // SDK 4.44); what the app doesn't use is left out.
 #pragma once

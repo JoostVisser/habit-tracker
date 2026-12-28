@@ -230,7 +230,11 @@ static void held_down_stops_at_the_end(void) {
   CHECK_INT(shown.row, READ);
   CHECK_INT(shown.frames, frames);
 
-  hold(DOWN, 600); // steps at 0, 400 and 550 ms
+  hold(DOWN, 549); // steps at 0, 400 and 550 ms
+  wait_ms(300);
+  CHECK_INT(shown.row, STRETCH);
+  press_times(UP, 2);
+  hold(DOWN, 550);
   wait_ms(300);
   CHECK_INT(shown.row, JOURNAL);
   hold(DOWN, 2000);
@@ -272,8 +276,10 @@ static void holding_select_opens_the_month(void) {
   int writes = s_writes;
   hold(SELECT, 501);
   CHECK_INT(shown.view, OPENING);
+  CHECK_INT(shown.progress, 0);
   wait_ms(300); // of 320
   CHECK_INT(shown.view, OPENING);
+  CHECK(shown.progress > PROGRESS_ONE / 2);
   wait_ms(60);
   CHECK_INT(shown.view, MONTH);
   CHECK_STR(shown.month.title, "December");
@@ -562,6 +568,10 @@ static void months_slide(void) {
   press(BACK);
   CHECK_INT(shown.view, OPENING);
   CHECK_STR(shown.month.title, "December");
+  CHECK(shown.progress > PROGRESS_ONE / 2);
+  wait_ms(240);
+  CHECK_INT(shown.view, OPENING);
+  CHECK(shown.progress < PROGRESS_ONE / 2);
   wait_ms(1000);
   CHECK_INT(shown.view, LIST);
 
@@ -599,7 +609,13 @@ static void held_up_steps_days(void) {
   press(SELECT);
   press_times(UP, 2);
   CHECK_STR(shown.month.title, "Wed 16 Dec");
-  hold(UP, 650); // steps at 0, 400, 500 and 600 ms
+  button_down(UP); // steps at 0, 400, 500 and 600 ms
+  wait_ms(499);
+  CHECK_STR(shown.month.title, "Mon 14 Dec");
+  wait_ms(1);
+  CHECK_STR(shown.month.title, "Sun 13 Dec");
+  wait_ms(150);
+  button_up(UP);
   CHECK_STR(shown.month.title, "Sat 12 Dec");
 
   press(BACK);
@@ -613,7 +629,11 @@ static void held_up_steps_days(void) {
 
 static void held_up_steps_months(void) {
   go_to_month();
-  hold(UP, 700); // steps at 0, 400 and 700 ms
+  button_down(UP); // steps at 0, 400 and 700 ms
+  wait_ms(699);
+  CHECK_STR(shown.month.title, "October");
+  wait_ms(1);
+  button_up(UP);
   CHECK_STR(shown.month.title, "September");
   wait_ms(1000);
   press(SELECT);

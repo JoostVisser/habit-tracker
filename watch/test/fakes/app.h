@@ -48,6 +48,7 @@ typedef struct {
   Month month;   // not in LIST
   Month month_before; // in MONTH: the one that slides away, or slid away last
   bool earlier; // in MONTH: that slide goes to an earlier month
+  int progress; // of PROGRESS_ONE: from the list to the month in OPENING, of the slide in MONTH
 } Shown;
 extern Shown shown;
 

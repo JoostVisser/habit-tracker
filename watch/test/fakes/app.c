@@ -39,6 +39,7 @@ struct Window {
 };
 
 struct Layer {
+  Layer *parent;
   LayerUpdateProc update;
 };
 
@@ -72,6 +73,7 @@ static uint64_t s_buzz_end;
 
 static AppMessageInboxReceived s_on_message;
 static DictionaryIterator s_message;
+static uint32_t s_inbox_size; // 0 until the inbox is opened
 
 static void subscribe_buttons(void);
 static void hold_buttons(void);
@@ -200,7 +202,7 @@ ButtonId click_recognizer_get_button_id(ClickRecognizerRef recognizer) {
   return (ButtonId)((Button *)recognizer - s_buttons);
 }
 
-// The screen: a frame is drawn only after layer_mark_dirty.
+// The screen: a frame is drawn only after layer_mark_dirty, and of a layer in the window.
 
 Window *window_create(void) {
   return &s_window;
@@ -233,7 +235,7 @@ GRect layer_get_bounds(const Layer *layer) {
 }
 
 void layer_add_child(Layer *parent, Layer *child) {
-  (void)parent, (void)child;
+  child->parent = parent;
 }
 
 void layer_set_update_proc(Layer *layer, LayerUpdateProc update_proc) {
@@ -246,7 +248,7 @@ void layer_mark_dirty(Layer *layer) {
 }
 
 static void draw(void) {
-  if (!s_dirty) return;
+  if (!s_dirty || s_layer.parent != &s_root) return;
   s_dirty = false;
   s_layer.update(&s_layer, NULL);
 }
@@ -274,8 +276,9 @@ void draw_frame(GContext *ctx, const Frame *frame, const char *notice) {
 
 void draw_month(GContext *ctx, int row, const Month *from, const Month *to, bool earlier,
                 int32_t progress, const char *notice) {
-  (void)ctx, (void)progress;
+  (void)ctx;
   show(MONTH, notice);
+  shown.progress = progress;
   shown.row = row;
   shown.month = *to;
   shown.month_before = *from;
@@ -284,8 +287,9 @@ void draw_month(GContext *ctx, int row, const Month *from, const Month *to, bool
 
 void draw_opening(GContext *ctx, const Frame *list, int row, const Month *month, int32_t progress,
                   const char *notice) {
-  (void)ctx, (void)progress;
+  (void)ctx;
   show(OPENING, notice);
+  shown.progress = progress;
   shown.row = row;
   shown.list = *list;
   shown.month = *month;
@@ -436,9 +440,10 @@ void add_field(uint32_t key, TupleType type, const void *value, size_t length) {
   s_message.size += sizeof(Tuple) + length;
 }
 
-// The message is gone once the app has handled it: a text it kept by its pointer shows as garbage.
+// One that doesn't fit in the inbox is dropped. A message is gone once the app has handled it: a
+// text it kept by its pointer shows as garbage.
 void send_message(void) {
-  s_on_message(&s_message, NULL);
+  if (s_message.size <= s_inbox_size) s_on_message(&s_message, NULL);
   memset(s_message.bytes, STALE_BYTE, sizeof(s_message.bytes));
   s_message.size = 0;
   draw();
@@ -462,7 +467,8 @@ AppMessageInboxReceived app_message_register_inbox_received(
 }
 
 AppMessageResult app_message_open(const uint32_t size_inbound, const uint32_t size_outbound) {
-  (void)size_inbound, (void)size_outbound;
+  (void)size_outbound;
+  s_inbox_size = size_inbound;
   return APP_MSG_OK;
 }
 
