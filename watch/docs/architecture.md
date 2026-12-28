@@ -461,7 +461,8 @@ what was saved, shown and felt. Drawing isn't part of that.
 
 | Module in `src/c/` | What | Pure |
 |---|---|---|
-| `main.c` | The window and its buttons; wires the other modules together | no |
+| `main.c` | The window, its buttons and motion; wires the other modules together | no |
+| `state` | What the app shows, and what a press changes in it | yes |
 | `draw` | Draws a frame: shapes straight into the frame buffer, then the text | no |
 | `layout` | Positions: the layout at rest for a selection, and any frame between two | yes |
 | `month` | One habit's month: how far back it goes and what shows of it | yes |
@@ -474,6 +475,7 @@ what was saved, shown and felt. Drawing isn't part of that.
 | `streaks` | The streak rule, pinned by the shared streak cases | yes |
 | `days` | Day numbers and the habit date (04:00 rollover) | yes |
 | `settings` | Applies a settings message to the store | yes |
+| `settings_message` | Reads a settings message | no |
 | `storage_error` | The fixed screen when the storage can't be read | no |
 | `stopwatch` | Milliseconds since a press, for the tween | yes |
 | `hzlog` | The frame timer; empty in a normal build (see Measuring frames) | no |

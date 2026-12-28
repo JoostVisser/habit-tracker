@@ -9,6 +9,8 @@
 #include "persist_store.h"
 #include "progress.h"
 #include "settings.h"
+#include "settings_message.h"
+#include "state.h"
 #include "stopwatch.h"
 #include "storage_error.h"
 #ifdef HABITZ_DEMO_DAYS // a demo build (wscript)
@@ -38,20 +40,11 @@ _Static_assert(HABITZ_DEMO_DAYS >= 60 && HABITZ_DEMO_DAYS <= 1500, "60 to 1500 d
 static Window *s_window;
 static Layer *s_screen;
 
-static Store s_store;
-static Overview s_overview;
-static int32_t s_today;
-static bool s_stored; // storage holds the habits the screen shows
+static State s_state;
 
-static int s_selected;
 static Layout s_from; // equal to s_to unless a tween runs
 static Layout s_to;
 
-static int s_pressed_slot = -1; // the habit and the day on screen when Select went down in the list
-static int32_t s_pressed_day;
-
-static bool s_in_month; // the selected habit's month covers the list
-static MonthView s_view;
 static Month s_month;
 static Month s_month_from; // the one that slides away for it
 static bool s_earlier;     // it slides to an earlier month
@@ -77,23 +70,12 @@ static void configure_buttons(void *context);
 static void on_select_down(ClickRecognizerRef recognizer, void *context);
 static void on_select(ClickRecognizerRef recognizer, void *context);
 static void on_select_held(ClickRecognizerRef recognizer, void *context);
-static bool is_as_pressed(void);
 static void on_up_or_down(ClickRecognizerRef recognizer, void *context);
 static void on_back(ClickRecognizerRef recognizer, void *context);
 static void stop_celebrating(void);
-static bool is_editing(void);
-static void open_month(Stopwatch pressed);
-static void close_month(Stopwatch pressed);
-static void edit_month(void);
-static void stop_editing(void);
-static void move_month(int step, Stopwatch pressed);
+static void carry_out(Press press, int step, Stopwatch pressed);
 static void show_month(void);
-static const Habit *selected_habit(void);
-static int selected_slot(void);
-static void move_selection(int step, Stopwatch pressed);
-static void step_level(int32_t day, Stopwatch pressed);
-static bool finishes_day(void);
-static void show_too_early(const Habit *habit);
+static void set_buttons(void);
 static void play_buzz(Buzz buzz);
 
 static void begin_tween(Motion motion, TweenKind kind, Stopwatch pressed);
@@ -104,21 +86,17 @@ static void draw_view(GContext *ctx, int32_t elapsed, int32_t duration);
 static void next_frame(void *data);
 static Stopwatch start_now(void);
 static uint32_t since_press(void);
-static void show_at_rest(void);
 static void rebuild(void);
+static void show_at_rest(void);
 
 static void on_minute(struct tm *local, TimeUnits changed);
 static void on_message(DictionaryIterator *message, void *context);
-static SettingsMessage read_message(DictionaryIterator *message);
-static const char *read_text(DictionaryIterator *message, uint32_t key);
-static bool read_max_level(DictionaryIterator *message, uint32_t key, int32_t *value);
-static bool read_int(DictionaryIterator *message, uint32_t key, int32_t *value);
 static void check_saved(bool saved);
 static void show_notice(const char *text);
 static void clear_notice(void *data);
 
 int main(void) {
-  s_today = local_habit_day();
+  state_start(&s_state, local_habit_day());
   if (load_store()) {
     init();
     app_event_loop();
@@ -148,7 +126,7 @@ static void init(void) {
 
   hz_start();
   hz_day();
-  hz_store(persist_bytes(&s_store));
+  hz_store(persist_bytes(&s_state.store));
 }
 
 static void deinit(void) {
@@ -170,8 +148,8 @@ typedef struct {
 static void update_glance(void) {
   GlanceUpdate update;
   update.expires = clock_to_timestamp(TODAY, ROLLOVER_HOUR, 0);
-  overview_build(&s_overview, &s_store, local_habit_day());
-  update.has_texts = glance_texts(&s_overview, s_stored, &update.texts);
+  overview_build(&s_state.overview, &s_state.store, local_habit_day());
+  update.has_texts = glance_texts(&s_state.overview, s_state.stored, &update.texts);
   app_glance_reload(add_slices, &update);
 }
 
@@ -197,21 +175,21 @@ static void add_slice(AppGlanceReloadSession *session, const char *text, time_t 
 static bool load_store(void) {
   bool demo_saved = true;
 #ifdef HABITZ_DEMO_DAYS
-  demo_saved = demo_seed(s_today, HABITZ_DEMO_DAYS, HABITZ_DEMO_BUILD);
+  demo_saved = demo_seed(s_state.today, HABITZ_DEMO_DAYS, HABITZ_DEMO_BUILD);
 #endif
-  LoadResult result = persist_load(&s_store, s_today);
-  s_stored = result == LOADED;
+  LoadResult result = persist_load(&s_state.store, s_state.today);
+  s_state.stored = result == LOADED;
   if (result == LOAD_FAILED) return false;
   if (!demo_saved) show_notice("Demo not saved");
-  check_saved(s_stored);
-  if (s_store.unreadable) show_unreadable();
+  check_saved(s_state.stored);
+  if (s_state.store.unreadable) show_unreadable();
   return true;
 }
 
 static void show_unreadable(void) {
   static char text[32];
   int count = 0;
-  for (int i = 0; i < SLOTS; i++) count += (s_store.unreadable >> i) & 1;
+  for (int i = 0; i < SLOTS; i++) count += (s_state.store.unreadable >> i) & 1;
   snprintf(text, sizeof(text), "%d habit%s can't be read", count, count == 1 ? "" : "s");
   show_notice(text);
 }
@@ -222,16 +200,15 @@ static int32_t local_habit_day(void) {
   return habit_day(local->tm_year + 1900, local->tm_mon + 1, local->tm_mday, local->tm_hour);
 }
 
-// Set again when the month opens or closes and when editing starts or stops, which also makes the
-// firmware forget a button that is still down. The buttons act on the press itself, and a held Up
-// or Down goes on to the end. Only Select in the list waits for its release: until then it can
-// still become a hold.
+// The buttons act on the press itself. Only Select in the list waits for its release: until then it
+// can still become a hold.
 static void configure_buttons(void *context) {
-  uint16_t repeat_ms = !s_in_month ? HOLD_ROW_MS : is_editing() ? HOLD_DAY_MS : HOLD_MONTH_MS;
+  uint16_t month_repeat_ms = state_editing(&s_state) ? HOLD_DAY_MS : HOLD_MONTH_MS;
+  uint16_t repeat_ms = s_state.in_month ? month_repeat_ms : HOLD_ROW_MS;
   window_single_repeating_click_subscribe(BUTTON_ID_UP, repeat_ms, on_up_or_down);
   window_single_repeating_click_subscribe(BUTTON_ID_DOWN, repeat_ms, on_up_or_down);
   window_single_click_subscribe(BUTTON_ID_SELECT, on_select);
-  if (!s_in_month) {
+  if (!s_state.in_month) {
     window_raw_click_subscribe(BUTTON_ID_SELECT, on_select_down, NULL, NULL);
     window_long_click_subscribe(BUTTON_ID_SELECT, HOLD_OPEN_MS, on_select_held, NULL);
   }
@@ -241,51 +218,31 @@ static void configure_buttons(void *context) {
 
 static void on_select_down(ClickRecognizerRef recognizer, void *context) {
   stop_celebrating();
-  s_pressed_slot = selected_slot();
-  s_pressed_day = s_today;
+  state_select_down(&s_state);
 }
 
 static void on_select(ClickRecognizerRef recognizer, void *context) {
-  if (is_editing()) {
-    step_level(s_view.edited, start_now());
-  } else if (s_in_month) {
-    edit_month();
-  } else if (is_as_pressed()) {
-    step_level(s_today, start_now());
-  }
+  static const Saver SAVER = {.settle = persist_settle, .save = persist_save};
+  Stopwatch pressed = start_now();
+  carry_out(state_select(&s_state, &SAVER), 0, pressed);
 }
 
 static void on_select_held(ClickRecognizerRef recognizer, void *context) {
-  if (is_as_pressed()) open_month(start_now());
-}
-
-// While Select is down in the list, another button, 04:00 or a settings message can put another
-// habit or day under it. It then does nothing.
-static bool is_as_pressed(void) {
-  return s_overview.count > 0 && selected_slot() == s_pressed_slot && s_today == s_pressed_day;
+  Stopwatch pressed = start_now();
+  carry_out(state_hold_select(&s_state), 0, pressed);
 }
 
 static void on_up_or_down(ClickRecognizerRef recognizer, void *context) {
   Stopwatch pressed = start_now();
   stop_celebrating();
   int step = click_recognizer_get_button_id(recognizer) == BUTTON_ID_DOWN ? 1 : -1;
-  if (s_in_month) {
-    move_month(step, pressed);
-  } else {
-    move_selection(step, pressed);
-  }
+  carry_out(state_up_or_down(&s_state, step), step, pressed);
 }
 
-// Undoes one thing: editing, then the month, then the app.
 static void on_back(ClickRecognizerRef recognizer, void *context) {
+  Stopwatch pressed = start_now();
   stop_celebrating();
-  if (is_editing()) {
-    stop_editing();
-  } else if (s_in_month) {
-    close_month(start_now());
-  } else {
-    window_stack_pop(true);
-  }
+  carry_out(state_back(&s_state), 0, pressed);
 }
 
 // Any button ends it on the press: also one with nowhere to go, and Select before its release.
@@ -295,115 +252,65 @@ static void stop_celebrating(void) {
   layer_mark_dirty(s_screen);
 }
 
-static bool is_editing(void) {
-  return s_in_month && s_view.edited != NO_DAY;
-}
-
-static void open_month(Stopwatch pressed) {
-  end_tween(true);
-  s_in_month = true;
-  s_view = month_view(s_today);
-  show_month();
-  window_set_click_config_provider(s_window, configure_buttons);
-  begin_tween(OPENING, TWEEN_OPEN, pressed);
-}
-
-// Always from today's month, the one that has the row's days.
-static void close_month(Stopwatch pressed) {
-  end_tween(true);
-  s_view = month_view(s_today);
-  show_month();
-  s_in_month = false;
-  window_set_click_config_provider(s_window, configure_buttons);
-  begin_tween(CLOSING, TWEEN_CLOSE, pressed);
-}
-
-static void edit_month(void) {
-  if (!month_edit(&s_view, selected_habit(), s_today)) {
-    show_too_early(selected_habit());
-    return;
+// `step`: -1 after Up, 1 after Down, else 0. The save is already done; the buzz comes last.
+static void carry_out(Press press, int step, Stopwatch pressed) {
+  if (press.result != PRESS_NOTHING && press.result != PRESS_LEAVE) end_tween(true);
+  if (press.notice) show_notice(press.notice);
+  switch (press.result) {
+    case PRESS_NOTHING:
+      break;
+    case PRESS_SELECTED:
+      s_to = layout_at_rest(s_state.overview.count, s_state.selected, s_state.store.header);
+      begin_tween(MOVING, step > 0 ? TWEEN_DOWN : TWEEN_UP, pressed);
+      break;
+    case PRESS_LEVEL:
+      show_at_rest();
+      begin_tween(LEVEL_CHANGE, TWEEN_SELECT, pressed);
+      break;
+    case PRESS_FINISHED:
+      show_at_rest();
+      begin_tween(CELEBRATING, TWEEN_HOP, pressed);
+      break;
+    case PRESS_OPENED:
+      show_month();
+      set_buttons();
+      begin_tween(OPENING, TWEEN_OPEN, pressed);
+      break;
+    case PRESS_CLOSED:
+      show_month();
+      set_buttons();
+      begin_tween(CLOSING, TWEEN_CLOSE, pressed);
+      break;
+    case PRESS_EDITING:
+      show_month();
+      set_buttons();
+      break;
+    case PRESS_DAY:
+      show_month();
+      break;
+    case PRESS_MONTH:
+      s_month_from = s_month;
+      s_earlier = step < 0;
+      show_month();
+      begin_tween(MONTH_CHANGE, TWEEN_MONTH, pressed);
+      break;
+    case PRESS_LEAVE:
+      window_stack_pop(true);
+      break;
   }
-  end_tween(true);
-  show_month();
-  window_set_click_config_provider(s_window, configure_buttons);
-}
-
-static void stop_editing(void) {
-  end_tween(true);
-  s_view.edited = NO_DAY;
-  month_limit(&s_view, selected_habit(), s_today);
-  show_month();
-  window_set_click_config_provider(s_window, configure_buttons);
-}
-
-// While editing it moves a day, which only sometimes leads to another month.
-static void move_month(int step, Stopwatch pressed) {
-  int32_t first = s_view.first;
-  if (!month_move(&s_view, selected_habit(), s_today, step)) return;
-  end_tween(true);
-  s_month_from = s_month;
-  s_earlier = step < 0;
-  show_month();
-  if (s_view.first == first) return;
-  begin_tween(MONTH_CHANGE, TWEEN_MONTH, pressed);
+  if (press.has_buzz) play_buzz(press.buzz);
 }
 
 static void show_month(void) {
-  month_build(&s_month, selected_habit(), &s_view, s_today, selected_slot(), persist_read_archive);
+  month_build(&s_month, state_habit(&s_state), &s_state.view, s_state.today, state_slot(&s_state),
+              persist_read_archive);
   layer_mark_dirty(s_screen);
 }
 
-static const Habit *selected_habit(void) {
-  return &s_store.habits[selected_slot()];
-}
-
-// -1 without habits.
-static int selected_slot(void) {
-  return s_overview.count > 0 ? s_overview.habits[s_selected].id : -1;
-}
-
-static void move_selection(int step, Stopwatch pressed) {
-  int selected = s_selected + step;
-  if (selected < 0 || selected >= s_overview.count) return;
-  end_tween(true);
-  s_selected = selected;
-  s_to = layout_at_rest(s_overview.count, selected, s_store.header);
-  begin_tween(MOVING, step > 0 ? TWEEN_DOWN : TWEEN_UP, pressed);
-}
-
-static void step_level(int32_t day, Stopwatch pressed) {
-  int slot = selected_slot();
-  Habit *habit = &s_store.habits[slot];
-  if (day > habit->anchor && !persist_settle(&s_store, slot)) {
-    check_saved(false);
-    play_buzz(BUZZ_NOT_SAVED);
-    return;
-  }
-  if (!habit_cycle_level(habit, day)) {
-    show_too_early(habit);
-    return;
-  }
-  end_tween(true);
-  check_saved(persist_save(&s_store, (uint16_t)(1u << slot)));
-  rebuild();
-  if (finishes_day()) {
-    begin_tween(CELEBRATING, TWEEN_HOP, pressed);
-  } else {
-    begin_tween(LEVEL_CHANGE, TWEEN_SELECT, pressed);
-  }
-  play_buzz(buzz_for_level(habit_level(habit, day), habit->max_level, s_stored));
-}
-
-// The press just filled today's last habit, with the header's dots on screen to show it.
-static bool finishes_day(void) {
-  return !s_in_month && s_store.header == HEADER_DOTS && s_stored && all_full(&s_overview);
-}
-
-// For a day before the window. Today itself is one only when a level was set, or the habit added,
-// while the clock was far ahead.
-static void show_too_early(const Habit *habit) {
-  show_notice(s_today < window_first_day(habit) ? "Wrong date? Not saved" : "Too old to change");
-  play_buzz(BUZZ_NOT_SAVED);
+// Only when the month opens or closes and when editing starts or stops: it also makes the firmware
+// forget a button that is still down, while a held Up or Down must go on to the end.
+static void set_buttons(void) {
+  window_set_click_config_provider(s_window, configure_buttons);
 }
 
 // Tells the new level, or that nothing was changed or saved, without looking. The firmware ignores a
@@ -468,15 +375,15 @@ static void draw_view(GContext *ctx, int32_t elapsed, int32_t duration) {
   static Frame frame;
   int32_t progress = ease_in_out(elapsed, duration);
   if (progress < PROGRESS_ONE && (s_motion == OPENING || s_motion == CLOSING)) {
-    layout_frame(&frame, &s_to, &s_to, PROGRESS_ONE, s_store.header);
-    layout_specks(&frame, &s_overview);
+    layout_frame(&frame, &s_to, &s_to, PROGRESS_ONE, s_state.store.header);
+    layout_specks(&frame, &s_state.overview);
     int32_t opened = s_motion == OPENING ? progress : PROGRESS_ONE - progress;
-    draw_opening(ctx, &frame, s_selected, &s_month, opened, s_notice);
-  } else if (s_in_month) {
-    draw_month(ctx, s_selected, &s_month_from, &s_month, s_earlier, progress, s_notice);
+    draw_opening(ctx, &frame, s_state.selected, &s_month, opened, s_notice);
+  } else if (s_state.in_month) {
+    draw_month(ctx, s_state.selected, &s_month_from, &s_month, s_earlier, progress, s_notice);
   } else {
-    layout_frame(&frame, &s_from, &s_to, progress, s_store.header);
-    layout_specks(&frame, &s_overview);
+    layout_frame(&frame, &s_from, &s_to, progress, s_state.store.header);
+    layout_specks(&frame, &s_state.overview);
     if (s_motion == CELEBRATING) layout_celebrate(&frame, elapsed, duration);
     draw_frame(ctx, &frame, s_notice);
   }
@@ -501,44 +408,34 @@ static void next_frame(void *data) {
   layer_mark_dirty(s_screen);
 }
 
-static void show_at_rest(void) {
-  s_to = layout_at_rest(s_overview.count, s_selected, s_store.header);
-  s_from = s_to;
-  layer_mark_dirty(s_screen);
+// After every change to the store or the day, with no tween running.
+static void rebuild(void) {
+  bool closed_month = state_refresh(&s_state);
+  show_at_rest();
+  if (closed_month) set_buttons();
 }
 
-// After every change to the store or the day, with no tween running. The selection stays on its
-// habit, or moves to the one after it when that habit is gone, which also closes its month.
-static void rebuild(void) {
-  int slot = selected_slot();
-  overview_build(&s_overview, &s_store, s_today);
-  s_selected = 0;
-  while (s_selected < s_overview.count - 1 && s_overview.habits[s_selected].id < slot) s_selected++;
-  draw_set_overview(&s_overview);
-  show_at_rest();
-  if (!s_in_month) return;
-  if (selected_slot() == slot) {
-    month_limit(&s_view, selected_habit(), s_today);
-    show_month();
-  } else {
-    s_in_month = false;
-    window_set_click_config_provider(s_window, configure_buttons);
-  }
+static void show_at_rest(void) {
+  draw_set_overview(&s_state.overview);
+  s_to = layout_at_rest(s_state.overview.count, s_state.selected, s_state.store.header);
+  s_from = s_to;
+  layer_mark_dirty(s_screen);
+  if (s_state.in_month) show_month();
 }
 
 // Nothing is saved when the day changes: a habit's record moves to today with its next level.
 static void on_minute(struct tm *local, TimeUnits changed) {
   int32_t today = local_habit_day();
-  if (today == s_today) return;
+  if (today == s_state.today) return;
   end_tween(true);
-  s_today = today;
+  s_state.today = today;
   rebuild();
   hz_day();
 }
 
 static void on_message(DictionaryIterator *message, void *context) {
-  SettingsMessage settings = read_message(message);
-  SettingsResult result = settings_apply(&s_store, &settings, s_today);
+  SettingsMessage settings = settings_read(message);
+  SettingsResult result = settings_apply(&s_state.store, &settings, s_state.today);
   if (result.ignored) {
     if (settings.has_format) {
       APP_LOG(APP_LOG_LEVEL_WARNING, "HZ1 settings ignored format=%d", (int)settings.format);
@@ -549,63 +446,19 @@ static void on_message(DictionaryIterator *message, void *context) {
   }
   end_tween(true);
   // Each also tries again what an earlier save couldn't write, so the last one tells.
-  bool saved = persist_save(&s_store, result.touched);
-  if (result.header_changed) saved = persist_save_meta(&s_store);
+  bool saved = persist_save(&s_state.store, result.touched);
+  if (result.header_changed) saved = persist_save_meta(&s_state.store);
   check_saved(saved);
   rebuild();
   APP_LOG(APP_LOG_LEVEL_INFO, "HZ1 settings applied added=%d removed=%d changed=%d", result.added,
           result.removed, result.changed);
-  hz_store(persist_bytes(&s_store));
-}
-
-// The texts point into the message: use them before the handler returns.
-static SettingsMessage read_message(DictionaryIterator *message) {
-  SettingsMessage settings = {0};
-  settings.has_format = read_int(message, MESSAGE_KEY_Format, &settings.format);
-  settings.has_header = read_int(message, MESSAGE_KEY_Header, &settings.header);
-  for (int i = 0; i < SLOTS; i++) {
-    SlotSettings *slot = &settings.slots[i];
-    slot->name = read_text(message, MESSAGE_KEY_Name + i);
-    slot->color = read_text(message, MESSAGE_KEY_Color + i);
-    slot->has_max_level = read_max_level(message, MESSAGE_KEY_MaxLevel + i, &slot->max_level);
-  }
-  return settings;
-}
-
-static const char *read_text(DictionaryIterator *message, uint32_t key) {
-  const Tuple *tuple = dict_find(message, key);
-  if (!tuple || tuple->type != TUPLE_CSTRING || tuple->length == 0) return NULL;
-  const char *text = tuple->value->cstring;
-  return text[tuple->length - 1] == '\0' ? text : NULL;
-}
-
-// A number, or a digit string.
-static bool read_max_level(DictionaryIterator *message, uint32_t key, int32_t *value) {
-  const char *text = read_text(message, key);
-  if (!text) return read_int(message, key, value);
-  *value = parse_max_level(text);
-  return true;
-}
-
-// Integers of any width.
-static bool read_int(DictionaryIterator *message, uint32_t key, int32_t *value) {
-  const Tuple *tuple = dict_find(message, key);
-  if (!tuple || (tuple->type != TUPLE_INT && tuple->type != TUPLE_UINT)) return false;
-  bool is_signed = tuple->type == TUPLE_INT;
-  if (tuple->length == 1) {
-    *value = is_signed ? tuple->value->int8 : tuple->value->uint8;
-  } else if (tuple->length == 2) {
-    *value = is_signed ? tuple->value->int16 : tuple->value->uint16;
-  } else {
-    *value = tuple->value->int32;
-  }
-  return true;
+  hz_store(persist_bytes(&s_state.store));
 }
 
 // The change stays in memory either way.
 static void check_saved(bool saved) {
-  s_stored = saved;
-  if (!saved) show_notice("Not saved");
+  s_state.stored = saved;
+  if (!saved) show_notice(NOTICE_NOT_SAVED);
 }
 
 static void show_notice(const char *text) {

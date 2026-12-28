@@ -1,0 +1,137 @@
+#include "state.h"
+
+#include <string.h>
+
+static bool is_as_pressed(const State *state);
+static Press step_level(State *state, int32_t day, const Saver *saver);
+static bool finishes_day(const State *state);
+static Press start_editing(State *state);
+static Press too_early(const State *state);
+static Press refused(const char *notice);
+
+void state_start(State *state, int32_t today) {
+  memset(state, 0, sizeof(*state));
+  state->today = today;
+  state->view = month_view(today);
+  state->pressed_slot = -1;
+}
+
+bool state_refresh(State *state) {
+  int slot = state_slot(state);
+  const Overview *overview = &state->overview;
+  overview_build(&state->overview, &state->store, state->today);
+  state->selected = 0;
+  while (state->selected < overview->count - 1 && overview->habits[state->selected].id < slot) {
+    state->selected++;
+  }
+  if (!state->in_month) return false;
+  if (state_slot(state) == slot) {
+    month_limit(&state->view, state_habit(state), state->today);
+    return false;
+  }
+  state->in_month = false;
+  return true;
+}
+
+void state_select_down(State *state) {
+  state->pressed_slot = state_slot(state);
+  state->pressed_day = state->today;
+}
+
+Press state_select(State *state, const Saver *saver) {
+  if (state_editing(state)) return step_level(state, state->view.edited, saver);
+  if (state->in_month) return start_editing(state);
+  if (is_as_pressed(state)) return step_level(state, state->today, saver);
+  return (Press){.result = PRESS_NOTHING};
+}
+
+Press state_hold_select(State *state) {
+  if (!is_as_pressed(state)) return (Press){.result = PRESS_NOTHING};
+  state->in_month = true;
+  state->view = month_view(state->today);
+  return (Press){.result = PRESS_OPENED};
+}
+
+static bool is_as_pressed(const State *state) {
+  return state->overview.count > 0 && state_slot(state) == state->pressed_slot &&
+         state->today == state->pressed_day;
+}
+
+static Press step_level(State *state, int32_t day, const Saver *saver) {
+  int slot = state_slot(state);
+  Habit *habit = &state->store.habits[slot];
+  if (day > habit->anchor && !saver->settle(&state->store, slot)) {
+    state->stored = false;
+    return refused(NOTICE_NOT_SAVED);
+  }
+  if (!habit_cycle_level(habit, day)) return too_early(state);
+  // The change stays in memory either way.
+  state->stored = saver->save(&state->store, (uint16_t)(1u << slot));
+  state_refresh(state);
+  return (Press){
+      .result = finishes_day(state) ? PRESS_FINISHED : PRESS_LEVEL,
+      .notice = state->stored ? NULL : NOTICE_NOT_SAVED,
+      .has_buzz = true,
+      .buzz = buzz_for_level(habit_level(habit, day), habit->max_level, state->stored),
+  };
+}
+
+static bool finishes_day(const State *state) {
+  return !state->in_month && state->store.header == HEADER_DOTS && state->stored &&
+         all_full(&state->overview);
+}
+
+static Press start_editing(State *state) {
+  if (!month_edit(&state->view, state_habit(state), state->today)) return too_early(state);
+  return (Press){.result = PRESS_EDITING};
+}
+
+// For a day before the window. Today itself is one only when a level was set, or the habit added,
+// while the clock was far ahead.
+static Press too_early(const State *state) {
+  bool wrong_date = state->today < window_first_day(state_habit(state));
+  return refused(wrong_date ? "Wrong date? Not saved" : "Too old to change");
+}
+
+static Press refused(const char *notice) {
+  return (Press){
+      .result = PRESS_NOTHING, .notice = notice, .has_buzz = true, .buzz = BUZZ_NOT_SAVED};
+}
+
+Press state_up_or_down(State *state, int step) {
+  if (state->in_month) {
+    int32_t first = state->view.first;
+    bool moved = month_move(&state->view, state_habit(state), state->today, step);
+    if (!moved) return (Press){.result = PRESS_NOTHING};
+    return (Press){.result = state->view.first == first ? PRESS_DAY : PRESS_MONTH};
+  }
+  int selected = state->selected + step;
+  if (selected < 0 || selected >= state->overview.count) return (Press){.result = PRESS_NOTHING};
+  state->selected = selected;
+  return (Press){.result = PRESS_SELECTED};
+}
+
+Press state_back(State *state) {
+  if (state_editing(state)) {
+    state->view.edited = NO_DAY;
+    month_limit(&state->view, state_habit(state), state->today);
+    return (Press){.result = PRESS_EDITING};
+  }
+  if (!state->in_month) return (Press){.result = PRESS_LEAVE};
+  // Always from today's month, the one that has the row's days.
+  state->view = month_view(state->today);
+  state->in_month = false;
+  return (Press){.result = PRESS_CLOSED};
+}
+
+bool state_editing(const State *state) {
+  return state->in_month && state->view.edited != NO_DAY;
+}
+
+int state_slot(const State *state) {
+  return state->overview.count > 0 ? state->overview.habits[state->selected].id : -1;
+}
+
+const Habit *state_habit(const State *state) {
+  return &state->store.habits[state_slot(state)];
+}
