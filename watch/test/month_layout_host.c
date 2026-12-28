@@ -293,7 +293,26 @@ static void check_opening_frame(const OpeningFrame *f) {
   if (f->summary) CHECK(text_in_color(f, WIDEST_TEXT, MONTH_SUMMARY_BASELINE));
 }
 
-static void check_every_opening(int week_start) {
+static uint32_t hash_marker(uint32_t hash, const Marker *m) {
+  hash = hash_number(hash, m->shown);
+  if (!m->shown) return hash;
+  const int numbers[] = {m->left, m->top, m->size};
+  for (int i = 0; i < 3; i++) hash = hash_number(hash, numbers[i]);
+  return hash;
+}
+
+static uint32_t hash_opening(uint32_t hash, const OpeningFrame *f) {
+  const int numbers[] = {f->top, f->bottom, f->radius, f->name_x, f->name_baseline,
+                         f->title, f->letters, f->summary};
+  for (int i = 0; i < 8; i++) hash = hash_number(hash, numbers[i]);
+  for (int k = 0; k < WEEK_DAYS; k++) hash = hash_marker(hash, &f->week[k]);
+  for (int i = 0; i < MONTH_DAYS_MAX; i++) hash = hash_marker(hash, &f->days[i]);
+  return hash;
+}
+
+// From "Last 7 days" every frame is as the build before "This week" (0a27336) gave it.
+static void check_every_opening(int week_start, uint32_t expected) {
+  uint32_t hash = HASH_START;
   const int32_t todays[] = {TODAY, day_number(2027, 1, 2), day_number(2026, 11, 30),
                             day_number(2026, 8, 31), day_number(2027, 2, 28)};
   for (int t = 0; t < 5; t++) {
@@ -306,11 +325,13 @@ static void check_every_opening(int week_start) {
             OpeningFrame f;
             opening_frame(&f, &row, &month, MONTH_NAME_WIDTH, progress);
             check_opening_frame(&f);
+            hash = hash_opening(hash, &f);
           }
         }
       }
     }
   }
+  CHECK_INT(hash, expected);
 }
 
 static void check_first_day(const OpeningFrame *f, const RowFrame *row, const Marker *days,
@@ -391,6 +412,7 @@ static void check_months_slide(void) {
 }
 
 int main(void) {
+  static const uint32_t OPENINGS[] = {3091617144, 2958196976, 1452025367};
   check_places();
   check_place_of_today();
   check_days_after_today();
@@ -401,7 +423,7 @@ int main(void) {
   check_opening_in_new_month();
   check_opening_of_new_habit();
   check_opening_today_before_start();
-  for (int w = 0; w < 3; w++) check_every_opening(WEEK_STARTS[w]);
+  for (int w = 0; w < 3; w++) check_every_opening(WEEK_STARTS[w], OPENINGS[w]);
   check_opening_on_the_first();
   check_new_habit_on_the_first();
   check_months_slide();

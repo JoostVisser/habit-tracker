@@ -658,7 +658,49 @@ static void check_specks(void) {
   check_sizes(&f.rows[0], (int[]){4, 4, 4, 4, 4, 4, 14});
 }
 
+static uint32_t hash_marker(uint32_t hash, const Marker *m) {
+  hash = hash_number(hash, m->shown);
+  if (!m->shown) return hash;
+  const int numbers[] = {m->letter, m->left, m->top, m->size};
+  for (int i = 0; i < 4; i++) hash = hash_number(hash, numbers[i]);
+  return hash;
+}
+
+static uint32_t hash_row(uint32_t hash, const RowFrame *row) {
+  hash = hash_number(hash, row->shown);
+  if (!row->shown) return hash;
+  const int numbers[] = {row->filled, row->streak, row->bar, row->top, row->bottom, row->name_x,
+                         row->name_right, row->name_baseline, row->letters_baseline, row->bar_y};
+  for (int i = 0; i < 10; i++) hash = hash_number(hash, numbers[i]);
+  for (int k = 0; k < WEEK_DAYS; k++) hash = hash_marker(hash, &row->markers[k]);
+  return hash;
+}
+
+// The rows of every frame of every move, as the build before "This week" (0a27336) placed them.
+static void check_last_7_days(void) {
+  uint32_t hash = HASH_START;
+  for (int header = 0; header < HEADER_VALUES; header++) {
+    for (int count = 1; count <= SLOTS; count++) {
+      Overview overview = new_habits(count);
+      for (int a = 0; a < count; a++) {
+        for (int b = a - 1; b <= a + 1; b++) {
+          if (b < 0 || b >= count) continue;
+          Layout from = layout_at_rest(count, a, header), to = layout_at_rest(count, b, header);
+          for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
+            Frame frame;
+            layout_frame(&frame, &from, &to, progress, header);
+            layout_specks(&frame, &overview);
+            for (int i = 0; i < count; i++) hash = hash_row(hash, &frame.rows[i]);
+          }
+        }
+      }
+    }
+  }
+  CHECK_INT(hash, 3618082433);
+}
+
 int main(void) {
+  check_last_7_days();
   check_edge();
   for (int header = 0; header < HEADER_VALUES; header++) {
     for (int count = 1; count <= SLOTS; count++) check_moves(count, (Header)header);
