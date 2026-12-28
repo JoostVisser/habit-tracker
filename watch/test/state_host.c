@@ -15,6 +15,7 @@ static bool s_saves;
 static int s_settled;
 static int s_saved;
 static uint16_t s_saved_slots; // the last call's
+static int s_saved_level;      // today's level of the selected habit in it
 
 static State s_state;
 
@@ -30,6 +31,7 @@ static void check_no_habits(void);
 static void check_finishes_day(void);
 static void check_selection_ends(void);
 static void check_hold_opens_todays_month(void);
+static void check_hold_starts_afresh(void);
 static void check_editing_steps(void);
 static void check_back(void);
 static void check_back_after_clearing_first_day(void);
@@ -65,6 +67,7 @@ int main(void) {
   check_finishes_day();
   check_selection_ends();
   check_hold_opens_todays_month();
+  check_hold_starts_afresh();
   check_editing_steps();
   check_back();
   check_back_after_clearing_first_day();
@@ -83,6 +86,7 @@ static void check_select_saves(void) {
   CHECK(!press.notice);
   CHECK_INT(s_saved, 1);
   CHECK_INT(s_saved_slots, 1 << READ);
+  CHECK_INT(s_saved_level, 2);
   CHECK_INT(level_of(READ, december(18)), 2);
   CHECK_INT(s_state.overview.habits[READ].level, 2);
 
@@ -248,6 +252,23 @@ static void check_hold_opens_todays_month(void) {
   CHECK_INT(s_state.view.first, day_number(2026, 11, 1));
 }
 
+// Not in the month of when the app opened, nor editing as in a month that a message closed.
+static void check_hold_starts_afresh(void) {
+  start();
+  new_day(day_number(2027, 1, 1));
+  CHECK_INT(hold_select().result, PRESS_OPENED);
+  CHECK_INT(s_state.view.first, day_number(2027, 1, 1));
+
+  start();
+  open_month(READ);
+  press_select();
+  CHECK(state_editing(&s_state));
+  remove_habit(READ);
+  CHECK(!s_state.in_month);
+  CHECK_INT(hold_select().result, PRESS_OPENED);
+  CHECK(!state_editing(&s_state));
+}
+
 static void check_editing_steps(void) {
   start();
   open_month(READ);
@@ -383,6 +404,11 @@ static Press release_select(void) {
   return state_select(&s_state, &(Saver){.settle = settle, .save = save});
 }
 
+static Press hold_select(void) {
+  state_select_down(&s_state);
+  return state_hold_select(&s_state);
+}
+
 static bool settle(const Store *store, int slot) {
   CHECK(store == &s_state.store);
   CHECK_INT(slot, state_slot(&s_state));
@@ -394,12 +420,8 @@ static bool save(const Store *store, uint16_t slots) {
   CHECK(store == &s_state.store);
   s_saved++;
   s_saved_slots = slots;
+  s_saved_level = habit_level(&store->habits[state_slot(&s_state)], s_state.today);
   return s_saves;
-}
-
-static Press hold_select(void) {
-  state_select_down(&s_state);
-  return state_hold_select(&s_state);
 }
 
 static int level_of(int slot, int32_t day) {

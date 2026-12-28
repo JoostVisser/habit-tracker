@@ -308,7 +308,7 @@ static void show_month(void) {
 }
 
 // Only when the month opens or closes and when editing starts or stops: it also makes the firmware
-// forget a button that is still down, and a held Up or Down goes on to the end.
+// forget a button that is still down, while a held Up or Down must go on to the end.
 static void set_buttons(void) {
   window_set_click_config_provider(s_window, configure_buttons);
 }
