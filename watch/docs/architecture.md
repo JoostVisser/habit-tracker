@@ -79,6 +79,11 @@ The page is still Clay's. Clay keeps the stored values, fills the fields and giv
 page of our own would mean writing the storage and the answer again, for the same look. These functions run
 inside the page, copied by their source text, so they are ES5 and use nothing from outside themselves.
 
+Rows, tabs, choices and buttons show no press effect and no tap highlight: a phone holds those a moment
+longer than the tap, so a row that opens would get its colour in two steps. Save has one, as Save itself
+doesn't change. The tab bar and the Save bar have the page's own colour, with a thin line towards what
+scrolls between them.
+
 Save sends the slots in one AppMessage, without the empty ones the phone counts as unused: an
 empty name deletes the watch's habit, and the page didn't show one there. A name is cut on the phone to 24 characters and 48
 UTF-8 bytes, at a character boundary, so the page and the watch show the same name.

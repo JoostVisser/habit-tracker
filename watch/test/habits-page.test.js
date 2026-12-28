@@ -792,6 +792,28 @@ test('what is in a backup: its habits and days, what it lacks, and days after to
   ]);
 });
 
+test('the look: what is tapped goes straight to its new state; only Save shows that it is pressed', () => {
+  const pressed = cssRules().filter((rule) => rule.selector.includes(':active'));
+  assert.deepEqual(pressed.map((rule) => [rule.selector, rule.style]), [
+    ['#main-form label:active', { background: 'none' }], // undoes Clay's
+    ['#main-form .save-bar button:active', { opacity: '.8' }]
+  ]);
+  // Clay's own rules for these are grey, and red for Save.
+  for (const selector of ['#main-form', '#main-form button', '#main-form label']) {
+    assert.equal(styleOf(selector)['-webkit-tap-highlight-color'], 'transparent', selector);
+  }
+  assert.doesNotMatch(PAGE_CSS, /transition|animation/);
+});
+
+test('the look: the tab bar and the Save bar have the page\'s colour, and a line towards what scrolls', () => {
+  assert.equal(styleOf('body').background, '#1d1d1d');
+  for (const [bar, line] of [['.tabs', '0 -1px #4a4a4a'], ['.save-bar', '0 1px #4a4a4a']]) {
+    const style = styleOf(`#main-form ${bar}`);
+    assert.equal(style.background, undefined, bar); // the body's shows
+    assert.equal(style['box-shadow'], `inset ${line}`);
+  }
+});
+
 test('the sources copied into the page survive Clay\'s String.replace', () => {
   const sources = [page.habitsPage, page.createHabitSlots, page.describeBackup, frame.createFrame,
     frame.createChanges, readBackup, missingLines, PAGE_CSS].map(String);
@@ -800,6 +822,19 @@ test('the sources copied into the page survive Clay\'s String.replace', () => {
     assert.doesNotMatch(source, /<\/script/i);
   }
 });
+
+// Every rule of the page's look, a selector at a time: {selector, style: {property: value}}.
+function cssRules() {
+  return [...PAGE_CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, selectors, declarations]) => {
+    const style = Object.fromEntries(declarations.split(';').filter((one) => one.trim())
+      .map((one) => [one.slice(0, one.indexOf(':')).trim(), one.slice(one.indexOf(':') + 1).trim()]));
+    return selectors.split(',').map((selector) => ({ selector: selector.trim(), style }));
+  });
+}
+
+function styleOf(selector) {
+  return Object.assign({}, ...cssRules().filter((rule) => rule.selector === selector).map((rule) => rule.style));
+}
 
 // The page opened on names the watch has too.
 function open(names) {
