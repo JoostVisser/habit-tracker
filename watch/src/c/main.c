@@ -32,6 +32,9 @@ _Static_assert(HABITZ_DEMO_DAYS >= 60 && HABITZ_DEMO_DAYS <= 1500, "60 to 1500 d
 #define HOLD_DAY_MS 100 // while editing
 #define HOLD_MONTH_MS 300
 #define NOTICE_MS 3000
+// Without a message from the phone during a restore. Longer than it can still be trying: 33 s after one
+// that came (backup-link.js).
+#define QUIET_MS 35000
 // The buzz after Select. All three were felt on a real Round 2.
 #define BUZZ_HALF_MS 60
 #define BUZZ_FULL_MS 180
@@ -58,6 +61,7 @@ static AppTimer *s_frame_timer;
 
 static const char *s_notice;
 static AppTimer *s_notice_timer;
+static AppTimer *s_quiet_timer; // only during a restore
 
 static void init(void);
 static void deinit(void);
@@ -94,6 +98,9 @@ static void show_at_rest(void);
 static void on_minute(struct tm *local, TimeUnits changed);
 static void on_message(DictionaryIterator *message, void *context);
 static bool answer_backup(DictionaryIterator *message);
+static void wait_for_next(void);
+static void on_quiet(void *data);
+static void show_restored(void);
 static void check_all_saved(void);
 static void show_notice(const char *text);
 static void clear_notice(void *data);
@@ -460,14 +467,41 @@ static void on_message(DictionaryIterator *message, void *context) {
   hz_store(persist_bytes(&s_state.store));
 }
 
-// False for any other message. Nothing changes on the screen, and a running tween goes on.
+// False for any other message. Until the last one of a restore nothing changes on the screen, and a
+// running tween goes on.
 static bool answer_backup(DictionaryIterator *message) {
   static BackupAnswer answer; // too large for the stack
   BackupRequest request;
   if (!backup_read(message, &request)) return false;
-  backup_answer(&request, &s_state.store, s_state.today, &answer);
+  BackupEvent event = backup_answer(&request, &s_state.store, s_state.today, &answer);
   backup_send(&answer);
+  if (event == BACKUP_RESTORED) show_restored();
+  if (event == BACKUP_NOT_RESTORED) show_notice("Not restored, try again");
+  wait_for_next();
   return true;
+}
+
+// After each message, as the watch only answers: a phone that stops halfway is noticed by nothing else.
+static void wait_for_next(void) {
+  if (s_quiet_timer) app_timer_cancel(s_quiet_timer);
+  s_quiet_timer = backup_importing() ? app_timer_register(QUIET_MS, on_quiet, NULL) : NULL;
+}
+
+// At the next start, or when the settings are opened, the phone goes on or gives it up.
+static void on_quiet(void *data) {
+  s_quiet_timer = NULL;
+  show_notice("Reopen app to restore"); // no longer: a month's last line is 160 px wide
+}
+
+// The habits that are stored now, as at a start: the list, on its first habit.
+static void show_restored(void) {
+  end_tween(true);
+  state_start(&s_state, s_state.today);
+  show_notice("Backup restored"); // a notice of the load goes before it
+  if (!load_store()) show_notice("Close and reopen the app");
+  set_buttons();
+  rebuild();
+  hz_store(persist_bytes(&s_state.store));
 }
 
 // The change stays in memory either way.

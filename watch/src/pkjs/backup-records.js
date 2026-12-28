@@ -1,10 +1,13 @@
-// Turns the bytes of the watch's answers into a backup (backup-text.js). The bytes are those of the
-// watch's storage (src/c/store.h, src/c/backup.h); test/fixtures/backup-records.json holds them to it.
+// Turns the bytes of the watch's answers into a backup (backup-text.js), and a backup into the bytes to
+// put back. The bytes are those of the watch's storage (src/c/store.h, src/c/backup.h);
+// test/fixtures/backup-records.json holds them to it.
 
 var HABIT = 1;
 var BLOCK = 2;
 var NO_HABIT = 3;
 var NO_BLOCK = 4;
+
+var PART_BYTES = 560; // the most that a message holds
 
 var HEAD_VERSION = 1;
 var HEAD_BYTES = 13;
@@ -14,15 +17,18 @@ var DAYS_AT = 11;
 var RING_DAYS = 368; // days in a block and places in a habit's days: day d is in place d % 368
 var WINDOW_DAYS = 365;
 var COLOR_UNKNOWN = 'grey';
+var COLOR_UNKNOWN_BYTE = 255;
+var COUNT_MAX = 65535; // of days in a streak, in two bytes
 
 // The first answer: the header above the watch's list, which slots have a habit (a bit each) and which
-// can't be read, and whether something isn't saved. Throws when it can't be right.
+// can't be read, the id of what is stored, and whether something isn't saved. Throws when it can't be right.
 function readHead(head) {
   if (head.length !== HEAD_BYTES || head[0] !== HEAD_VERSION) throw new Error('unknown head');
   return {
     header: head[1] === 1 ? 'date' : 'dots',
     habits: u16(head, 4),
     missing: u16(head, 6),
+    id: u16(head, 8) + 65536 * u16(head, 10),
     unsaved: head[12] !== 0
   };
 }
@@ -119,6 +125,108 @@ function levelIn(ring, day) {
   return level === 3 ? '?' : level;
 }
 
+// What readBackup gives, as records to import: a habit before its blocks. A day that can't be read isn't
+// done, and neither is one without a mark.
+function toRecords(backup, palette) {
+  return [].concat.apply([], backup.habits.map(function (habit) { return habitRecords(habit, palette); }));
+}
+
+// The records as the bytes of an import's messages, in the same order: as many in each as fit.
+function toParts(records) {
+  var parts = [];
+  records.forEach(function (record) {
+    var bytes = [record.kind, record.slot, record.bytes.length].concat(record.bytes);
+    var last = parts.length - 1;
+    if (last >= 0 && parts[last].length + bytes.length <= PART_BYTES) parts[last] = parts[last].concat(bytes);
+    else parts.push(bytes);
+  });
+  return parts;
+}
+
+// The bytes of its last message, by which the watch checks what came: the header, the slots and the number
+// of records.
+function toEnd(header, records) {
+  var slots = records.reduce(function (mask, record) { return mask | (1 << record.slot); }, 0);
+  return [header === 'date' ? 1 : 0].concat(bytesOf(slots), bytesOf(records.length));
+}
+
+// As if the watch had set these days itself (store.c, habit_set_level): the last one, or the end of the
+// window that the text gives, ends the habit's window, and the days before that window go to blocks.
+function habitRecords(habit, palette) {
+  var done = doneDays(habit);
+  var anchor = Math.max(habit.start, done.length > 0 ? done[done.length - 1].day : 0);
+  if ('window' in habit) anchor = Math.max(anchor, habit.window + WINDOW_DAYS - 1);
+  var window = anchor - WINDOW_DAYS + 1;
+  var days = emptyRing();
+  var blocks = {};
+  done.forEach(function (read) {
+    var number = Math.floor(read.day / RING_DAYS);
+    if (read.day < window && !blocks[number]) blocks[number] = emptyRing();
+    setLevel(read.day < window ? blocks[number] : days, read.day, read.level);
+  });
+  // A done day before the start becomes it when it leaves the window.
+  var start = done.length > 0 && done[0].day < window ? Math.min(habit.start, done[0].day) : habit.start;
+  var streak = streakBefore(window, habit, done);
+  var color = palette.indexOf(habit.color);
+  var bytes = [HABIT_VERSION, color < 0 ? COLOR_UNKNOWN_BYTE : color, habit.maxLevel].concat(
+    bytesOf(anchor), bytesOf(start), bytesOf(streak.carry), bytesOf(streak.best), days, utf8(habit.name));
+  return [{ kind: HABIT, slot: habit.slot, bytes: bytes }].concat(
+    Object.keys(blocks).map(Number).sort(function (a, b) { return a - b; }).map(function (number) {
+      return { kind: BLOCK, slot: habit.slot, bytes: [number].concat(blocks[number]) };
+    }));
+}
+
+// Oldest first: [{day, level}, ...].
+function doneDays(habit) {
+  var done = [];
+  for (var i = 0; i < habit.marks.length; i++) {
+    var level = Number(habit.marks.charAt(i)); // NaN for a mark that isn't a level
+    if (level > 0) done.push({ day: habit.first + i, level: level });
+  }
+  return done;
+}
+
+// The run that ends just before the window, and the longest one up to there. The text's own numbers count
+// at their date, where the days have to be longer to win: the text can lack older days.
+function streakBefore(window, habit, done) {
+  var isDone = {};
+  done.forEach(function (read) { isDone[read.day] = true; });
+  var carry = 0;
+  var best = 0;
+  var day = 'window' in habit ? Math.min(habit.first, habit.window) : habit.first;
+  for (; day <= window; day++) {
+    if (day === habit.window) {
+      carry = Math.max(carry, habit.carry);
+      best = Math.max(best, carry, habit.best);
+    }
+    if (day === window) break;
+    carry = isDone[day] ? Math.min(carry + 1, COUNT_MAX) : 0;
+    best = Math.max(best, carry);
+  }
+  return { carry: carry, best: best };
+}
+
+function emptyRing() {
+  var ring = [];
+  while (ring.length < NAME_AT - DAYS_AT) ring.push(0);
+  return ring;
+}
+
+function setLevel(ring, day, level) {
+  var place = day % RING_DAYS;
+  ring[place >> 2] |= level << (2 * (place & 3));
+}
+
+function bytesOf(number) {
+  return [number & 255, number >> 8];
+}
+
+function utf8(text) {
+  return encodeURIComponent(text).match(/%..|[^]/g).map(function (part) {
+    return part.length === 3 ? parseInt(part.slice(1), 16) : part.charCodeAt(0);
+  });
+}
+
 function u16(bytes, at) {
   return bytes[at] | (bytes[at + 1] << 8);
 }
@@ -138,5 +246,8 @@ module.exports = {
   readHead: readHead,
   readRecords: readRecords,
   toHabits: toHabits,
-  matchesHead: matchesHead
+  matchesHead: matchesHead,
+  toRecords: toRecords,
+  toParts: toParts,
+  toEnd: toEnd
 };

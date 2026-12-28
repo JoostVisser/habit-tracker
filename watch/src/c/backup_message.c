@@ -10,6 +10,11 @@ bool backup_read(DictionaryIterator *message, BackupRequest *request) {
   if (!message_int(message, MESSAGE_KEY_BackupStep, &request->step)) return false;
   message_int(message, MESSAGE_KEY_BackupRun, &request->run);
   message_int(message, MESSAGE_KEY_BackupAt, &request->at);
+  const Tuple *data = dict_find(message, MESSAGE_KEY_BackupData);
+  if (data && data->type == TUPLE_BYTE_ARRAY) {
+    request->data = data->value->data;
+    request->size = data->length;
+  }
   return true;
 }
 

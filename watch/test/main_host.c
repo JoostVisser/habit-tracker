@@ -21,6 +21,9 @@
 #define KEY_HEADER 3
 #define KEY_HABITS 40
 #define KEY_ARCHIVE 20000
+#define QUIET_MS 35000
+#define INTERRUPTED "Reopen app to restore"
+#define SECOND_SIDE 10 // from a habit's key to the one that an import gives it
 #define THREE_BUZZES "100 100 100 100 100"
 #define FAR_BACK_MS 8000 // Up held this long in the month view gets to the end
 
@@ -100,6 +103,18 @@ static void backup_read_during_a_celebration(void);
 static void backup_answer_fits(void);
 static void backup_answer_too_large(void);
 static void backup_read_with_a_busy_outbox(void);
+static void restored_from_an_open_month(void);
+static void restored_from_the_month_of_a_kept_slot(void);
+static void restored_during_a_celebration(void);
+static void restore_not_saved(void);
+static void restored_with_a_damaged_habit(void);
+static void restored_but_not_loaded(void);
+static void restored_and_closed(void);
+static void menu_has_the_backups_count(void);
+static void restore_given_up(void);
+static void restore_goes_quiet(void);
+static void restore_that_ends_leaves_no_timer(void);
+static void restore_goes_quiet_in_a_month(void);
 
 static void first_start(void);
 static void unwritable_habit(void);
@@ -128,6 +143,8 @@ static void go_to_month(void);
 static void fill_all_but_journal(void);
 static void send_name(int slot, const char *name);
 static void ask_backup(int32_t at);
+static void send_import(int step, int32_t at, const void *data, int size);
+static void restore_two(void);
 static int32_t sent_number(uint32_t key);
 static void send_date_header(void);
 static void select_unsaved_read(void);
@@ -193,6 +210,17 @@ int main(void) {
   RUN(backup_answer_fits);
   RUN(backup_answer_too_large);
   RUN(backup_read_with_a_busy_outbox);
+  RUN(restored_from_an_open_month);
+  RUN(restored_from_the_month_of_a_kept_slot);
+  RUN(restored_during_a_celebration);
+  RUN(restore_not_saved);
+  RUN(restored_with_a_damaged_habit);
+  RUN(restored_but_not_loaded);
+  RUN_CLOSED(restored_and_closed, menu_has_the_backups_count);
+  RUN(restore_given_up);
+  RUN(restore_goes_quiet);
+  RUN(restore_that_ends_leaves_no_timer);
+  RUN(restore_goes_quiet_in_a_month);
 
   RUN(first_start);
   RUN_WITH(unwritable_habit, first_start_not_saved);
@@ -1077,6 +1105,191 @@ static void backup_read_with_a_busy_outbox(void) {
   CHECK_INT(sent.count, 1);
 }
 
+// The phone puts a backup back.
+
+// The list, on its first habit, and every button works there.
+static void restored_from_an_open_month(void) {
+  press(DOWN);
+  go_to_month();
+  CHECK_INT(shown.row, MEDITATE);
+  restore_two();
+  CHECK_INT(sent.count, 3);
+  CHECK_INT(sent_number(MESSAGE_KEY_BackupStep), 4);
+  CHECK_INT(sent_number(MESSAGE_KEY_BackupResult), 1);
+  CHECK_INT(shown.view, LIST);
+  CHECK_INT(shown.row, 0);
+  CHECK_INT(shown.overview.count, 2);
+  CHECK_STR(shown.overview.habits[0].name, "Swim");
+  CHECK_STR(shown.overview.habits[1].name, "Row");
+  CHECK_STR(shown.notice, "Backup restored");
+  CHECK_INT(buzzed.started, 0);
+  wait_ms(3100);
+  CHECK_STR(shown.notice, "");
+
+  press(DOWN);
+  wait_ms(400);
+  CHECK_INT(shown.row, 1);
+  press(UP);
+  wait_ms(400);
+  CHECK_INT(shown.row, 0);
+  press(SELECT);
+  CHECK_INT(stored_level(SECOND_SIDE + STRETCH, december(18)), 2);
+  check_saved("180");
+  go_to_month();
+  CHECK_INT(shown.row, 0);
+  press(BACK);
+  wait_ms(1000);
+  CHECK_INT(shown.view, LIST);
+  press(BACK);
+  CHECK(!app_open);
+}
+
+// Also when that habit is in the backup too.
+static void restored_from_the_month_of_a_kept_slot(void) {
+  press(DOWN);
+  press(DOWN);
+  go_to_month();
+  CHECK_INT(shown.row, STRETCH);
+  restore_two();
+  CHECK_INT(shown.view, LIST);
+  CHECK_INT(shown.row, 0);
+}
+
+static void restored_during_a_celebration(void) {
+  fill_all_but_journal();
+  press(SELECT);
+  wait_ms(60);
+  CHECK(shown.hopping);
+  restore_two();
+  CHECK(!shown.hopping);
+  CHECK_INT(shown.overview.count, 2);
+  CHECK_STR(shown.notice, "Backup restored");
+  int frames = shown.frames;
+  wait_ms(1000);
+  CHECK_INT(shown.frames, frames);
+}
+
+static void restore_not_saved(void) {
+  press(DOWN);
+  go_to_month();
+  s_failing_write = KEY_HEADER;
+  restore_two();
+  CHECK_INT(sent_number(MESSAGE_KEY_BackupResult), 4);
+  CHECK_STR(shown.notice, "Not restored, try again");
+  CHECK_INT(shown.view, MONTH);
+  CHECK_INT(shown.row, MEDITATE);
+  CHECK_INT(shown.overview.count, SAMPLE_HABITS);
+  s_failing_write = -1;
+  press(BACK);
+  wait_ms(1000);
+  CHECK_INT(shown.view, LIST);
+  CHECK_INT(shown.row, MEDITATE);
+  press(SELECT);
+  CHECK(stored_level(MEDITATE, december(18)) >= 0);
+  CHECK_INT(s_keys[KEY_HEADER].bytes[2], 0);
+}
+
+// What the load has to tell goes before the good news.
+static void restored_with_a_damaged_habit(void) {
+  s_failing_read = KEY_HABITS + SECOND_SIDE + WATER;
+  restore_two();
+  CHECK_INT(shown.overview.count, 1);
+  CHECK_STR(shown.notice, "1 habit can't be read");
+}
+
+static void restored_but_not_loaded(void) {
+  s_missed = KEY_HEADER;
+  restore_two();
+  CHECK_INT(sent_number(MESSAGE_KEY_BackupResult), 1);
+  CHECK_STR(shown.notice, "Close and reopen the app");
+  CHECK_INT(shown.overview.count, 0);
+  s_missed = -1;
+  int writes = s_writes;
+  press(SELECT);
+  send_name(READ, "Books");
+  CHECK_STR(shown.notice, "Not saved");
+  CHECK_INT(s_writes, writes);
+}
+
+static void restored_and_closed(void) {
+  restore_two();
+  press(SELECT);
+  press(DOWN);
+  press(SELECT);
+  press(BACK);
+  CHECK(!app_open);
+}
+
+static void menu_has_the_backups_count(void) {
+  CHECK_INT(app_menu.updates, 1);
+  CHECK_INT(app_menu.count, 2);
+  CHECK_STR(app_menu.texts[0].text, "2 of 2");
+  CHECK_STR(app_menu.texts[1].text, "0 of 2");
+}
+
+// The phone drops one that is too old, which the watch can have forgotten.
+static void restore_given_up(void) {
+  int writes = s_writes;
+  send_import(5, 0, NULL, 0);
+  CHECK_INT(sent_number(MESSAGE_KEY_BackupResult), 1);
+  CHECK_STR(shown.notice, "Not restored, try again");
+  CHECK_INT(shown.overview.count, SAMPLE_HABITS);
+  CHECK_INT(s_writes, writes);
+  wait_ms(3100);
+  CHECK_STR(shown.notice, "");
+}
+
+static void restore_goes_quiet(void) {
+  send_import(2, 0, NULL, 0);
+  wait_ms(QUIET_MS - 1000);
+  send_import(2, 0, NULL, 0); // the same again: the wait starts again too
+  wait_ms(QUIET_MS - 1000);
+  ask_backup(0); // so does it after a question
+  wait_ms(QUIET_MS - 100);
+  CHECK_STR(shown.notice, "");
+  wait_ms(200);
+  CHECK_STR(shown.notice, INTERRUPTED);
+  CHECK_INT(shown.overview.count, SAMPLE_HABITS);
+  wait_ms(3000);
+  CHECK_STR(shown.notice, "");
+  wait_ms(2 * QUIET_MS); // told once
+  CHECK_STR(shown.notice, "");
+  restore_two(); // the phone goes on after all
+  CHECK_STR(shown.notice, "Backup restored");
+}
+
+// Not saved, refused, given up or done.
+static void restore_that_ends_leaves_no_timer(void) {
+  for (int end = 0; end < 4; end++) {
+    if (end == 1 || end == 2) {
+      send_import(2, 0, NULL, 0);
+      send_import(end == 1 ? 3 : 5, 0, NULL, 0); // a part without data is refused
+    } else {
+      s_failing_write = end == 0 ? KEY_HEADER : -1;
+      restore_two();
+    }
+    CHECK_STR(shown.notice, end == 3 ? "Backup restored" : "Not restored, try again");
+    s_failing_write = -1;
+    wait_ms(3100);
+    int frames = shown.frames;
+    wait_ms(2 * QUIET_MS);
+    CHECK_STR(shown.notice, "");
+    CHECK_INT(shown.frames, frames);
+  }
+  ask_backup(0); // nor does a backup that is only read start one
+  int frames = shown.frames;
+  wait_ms(2 * QUIET_MS);
+  CHECK_INT(shown.frames, frames);
+}
+
+static void restore_goes_quiet_in_a_month(void) {
+  go_to_month();
+  send_import(2, 0, NULL, 0);
+  wait_ms(QUIET_MS + 100);
+  CHECK_INT(shown.view, MONTH);
+  CHECK_STR(shown.notice, INTERRUPTED);
+}
+
 // Start and close.
 
 static void first_start(void) {
@@ -1208,7 +1421,7 @@ static int stored_level(int slot, int32_t day) {
 static void store_habit(int slot, const Habit *habit) {
   uint8_t bytes[HABIT_BYTES_MAX], header[META_BYTES];
   put((uint32_t)(KEY_HABITS + slot), bytes, encode_habit(habit, bytes));
-  encode_meta(HEADER_DOTS, header);
+  encode_meta(&(Meta){.header = HEADER_DOTS}, header);
   put(KEY_HEADER, header, sizeof(header));
 }
 
@@ -1255,6 +1468,37 @@ static void ask_backup(int32_t at) {
   add_number(MESSAGE_KEY_BackupStep, TUPLE_INT, 4, 1);
   add_number(MESSAGE_KEY_BackupRun, TUPLE_INT, 4, 77);
   add_number(MESSAGE_KEY_BackupAt, TUPLE_INT, 4, at);
+  send_message();
+}
+
+// A whole import: Swim in slot 2 and Row in slot 5, both at the first of two levels today.
+static void restore_two(void) {
+  static const char *const names[] = {"Swim", "Row"};
+  const int slots[] = {STRETCH, WATER};
+  uint8_t data[2 * (3 + HABIT_BYTES_MAX)];
+  int size = 0;
+  for (int i = 0; i < 2; i++) {
+    Habit habit;
+    store_default_habit(&habit, 1, december(1));
+    strcpy(habit.name, names[i]);
+    habit.max_level = 2;
+    habit_set_level(&habit, december(18), 1);
+    int bytes = encode_habit(&habit, data + size + 3);
+    data[size] = 1;
+    data[size + 1] = (uint8_t)slots[i];
+    data[size + 2] = (uint8_t)bytes;
+    size += 3 + bytes;
+  }
+  send_import(2, 0, NULL, 0);
+  send_import(3, 0, data, size);
+  send_import(4, 1, (const uint8_t[]){HEADER_DOTS, 1 << STRETCH | 1 << WATER, 0, 2, 0}, 5);
+}
+
+static void send_import(int step, int32_t at, const void *data, int size) {
+  add_number(MESSAGE_KEY_BackupStep, TUPLE_INT, 4, step);
+  add_number(MESSAGE_KEY_BackupRun, TUPLE_INT, 4, 5000);
+  add_number(MESSAGE_KEY_BackupAt, TUPLE_INT, 4, at);
+  if (size > 0) add_field(MESSAGE_KEY_BackupData, TUPLE_BYTE_ARRAY, data, (size_t)size);
   send_message();
 }
 

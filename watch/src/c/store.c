@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#define SHORT_META_BYTES 2 // an earlier build's
+
 const char *const PALETTE[PALETTE_COUNT] = {"red",  "orange", "yellow", "green",
                                             "teal", "blue",   "purple", "pink"};
 
@@ -29,6 +31,7 @@ static const SeedHabit SEED[SLOTS] = {
 static bool before_window(const Habit *habit, int32_t day);
 static void move_window(Habit *habit, int32_t to);
 static void fold_into_carry(Habit *habit, bool done);
+
 static void put_u16(uint8_t *out, uint16_t value);
 static uint16_t get_u16(const uint8_t *in);
 
@@ -143,14 +146,22 @@ void ring_set_level(uint8_t days[DAYS_BYTES], int32_t day, int level) {
   *byte = (uint8_t)((*byte & ~(3 << shift)) | ((level & 3) << shift));
 }
 
-void encode_meta(uint8_t header, uint8_t out[META_BYTES]) {
+void encode_meta(const Meta *meta, uint8_t out[META_BYTES]) {
   out[0] = STORE_VERSION;
-  out[1] = header;
+  out[1] = meta->header;
+  out[2] = meta->side;
+  put_u16(out + 3, (uint16_t)meta->id);
+  put_u16(out + 5, (uint16_t)(meta->id >> 16));
 }
 
-Header decode_meta(const uint8_t *in, int size) {
-  if (size != META_BYTES || in[0] != STORE_VERSION || in[1] >= HEADER_VALUES) return HEADER_DOTS;
-  return (Header)in[1];
+bool decode_meta(Meta *meta, const uint8_t *in, int size) {
+  bool with_side = size >= META_BYTES;
+  if ((size != SHORT_META_BYTES && !with_side) || in[0] != STORE_VERSION) return false;
+  if (with_side && in[2] > 1) return false;
+  meta->header = in[1] < HEADER_VALUES ? in[1] : HEADER_DOTS;
+  meta->side = with_side ? in[2] : 0;
+  meta->id = with_side ? get_u16(in + 3) | (uint32_t)get_u16(in + 5) << 16 : 0;
+  return true;
 }
 
 int encode_habit(const Habit *habit, uint8_t out[HABIT_BYTES_MAX]) {

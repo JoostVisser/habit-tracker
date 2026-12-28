@@ -1,7 +1,7 @@
 // The habits and their last year of check-ins, in memory and as the bytes written to storage. Pure.
 //
 // Records, little-endian:
-//   meta      2 B: u8 version, u8 header
+//   meta      7 B: u8 version, u8 header, u8 side in use, u32 id of what is stored there
 //   habit   103 + n B: u8 version, u8 colour, u8 max level, u16 anchor day, u16 start day,
 //             u16 carry, u16 longest before, 92 B days, name (UTF-8, n bytes)
 //   days     368 two-bit levels; day d sits in place d % 368
@@ -26,12 +26,19 @@
 
 #define DAYS_BYTES (RING_SLOTS / 4)
 #define STORE_VERSION 3
-#define META_BYTES 2
+#define META_BYTES 7
 #define HABIT_FIXED_BYTES (11 + DAYS_BYTES)
 #define HABIT_BYTES_MAX (HABIT_FIXED_BYTES + NAME_BYTES)
 
 // What stands above the list: a dot per habit with today's level, or the date.
 typedef enum { HEADER_DOTS, HEADER_DATE, HEADER_VALUES } Header;
+
+// What storage keeps besides the habits.
+typedef struct {
+  uint8_t header; // a Header
+  uint8_t side;   // the place in storage that is in use, 0 or 1
+  uint32_t id;    // tells one set of stored habits from another; 0 for one from before there were ids
+} Meta;
 
 typedef struct {
   char name[NAME_BYTES + 1];
@@ -85,9 +92,10 @@ bool habit_set_level(Habit *habit, int32_t day, int level);
 // Steps a day's level: 0, 1 ... max level, 0. False when the day is before the window.
 bool habit_cycle_level(Habit *habit, int32_t day);
 
-void encode_meta(uint8_t header, uint8_t out[META_BYTES]);
-// HEADER_DOTS for what can't be read.
-Header decode_meta(const uint8_t *in, int size);
+void encode_meta(const Meta *meta, uint8_t out[META_BYTES]);
+// False for another version, size or side. An earlier build's two bytes, version and header, are side
+// 0 with id 0. An unknown header becomes HEADER_DOTS, and bytes after the last one are a later build's.
+bool decode_meta(Meta *meta, const uint8_t *in, int size);
 // Returns the number of bytes written.
 int encode_habit(const Habit *habit, uint8_t out[HABIT_BYTES_MAX]);
 // False for another version, a size that can't be right, or no name. An unknown colour becomes

@@ -71,9 +71,9 @@ Clay pastes its stored values into the page's script with `String.replace`, wher
 `</script>` in a name would break the page. So while Clay makes the page, such a name is stored
 escaped (`escapeName` in `settings.js`), and `habits-page.js` undoes that when the page opens.
 
-Below **Save** is the [backup](#backup): the text and a button that copies it. The page can't get anything
-from the watch once it is open, so the phone makes the backup first, and the page opens when that is
-done, or after 6 s without one.
+Below **Save** is the [backup](#backup): the text and a button that copies it, then a field to
+[put one back](#putting-a-backup-back). The page can't get anything from the watch once it is open, so the
+phone makes the backup first, and the page opens when that is done, or after 6 s without one.
 
 When the backup lacks something, a line above **Copy backup** says what, and the introduction no longer
 promises all habits with all their days: the habits that can't be read, by their places; the number of
@@ -125,15 +125,19 @@ key a 7-byte header and its value. Ten names of 48 bytes plus the terminating ze
 The phone keeps the message in its localStorage (`habitz-pending`) from the save until the
 watch acknowledges it, and tries to send it up to 3 times, 1 s apart. A message still there
 is resent on the next `ready` (the next time the app starts with the phone connected), also
-when the app stopped during the tries. A newer save replaces it. A run that couldn't read the
-[storage](#storage) acknowledges nothing, so a save made then arrives at the next start that can.
+when the app stopped during the tries. A newer save replaces it, and so does a
+[restored backup](#putting-a-backup-back). A run that couldn't read the
+[storage](#storage) at its start acknowledges nothing, so a save made then arrives at the next start that
+can. Known: after a restore whose habits can't be loaded ("Close and reopen the app") messages are still
+acknowledged, so a save made before reopening is lost, with "Not saved" on the watch. A backup made then has
+no habits and says that the last changes aren't saved.
 
 ## Backup
 
 The settings page shows all habits with all their days as text, to copy and keep outside the watch
-([0014](decisions/0014-backup-is-readable-text.md)). The watch sends its records and the phone turns them
-into the text (`src/pkjs/backup-link.js`, `backup-records.js`, `backup-text.js`). Reading such a text back
-is written and tested (`readBackup`), but nothing in the app uses it yet: a backup can't be put back.
+([0014](decisions/0014-backup-is-readable-text.md)), and puts such a text back in place of everything on
+the watch. The watch sends and takes its records, and the phone turns them into the text and back
+(`src/pkjs/backup-link.js`, `backup-records.js`, `backup-text.js`, `restore.js`).
 
 ### The text
 
@@ -177,29 +181,34 @@ The reader takes any line ends, empty lines, and extra spaces around a line or b
 and their lines in any order. `Streak before` may be left out. Anything else it doesn't know is refused
 with the line's number: an unknown line, a line that is there twice, a month with too few marks. A first
 line that is something else and a last line that isn't there have their own message. When the last line's
-numbers aren't the text's, the message gives both.
+numbers aren't the text's, the message gives both. What the watch can't hold is refused with its line too: a
+name over 48 bytes or with a NUL character, and a done or added day outside 1970-01-01 to 2149-06-06, which
+are all the days that two bytes hold. A watch whose clock is wrong can write any of those, and its own text
+has to be readable.
 
 ### Messages
 
-The phone asks and the watch only answers, so all timers and tries are on the phone.
+The phone asks and the watch only answers, so all timers and tries are on the phone. Here is how a backup
+is read; [below](#putting-a-backup-back) is how one is put back.
 
 | Key | Number | Type | Value |
 |---|---|---|---|
-| `BackupStep` | 10151 | int | 1 read; 2, 3 and 4 are set aside for putting a backup back |
-| `BackupRun` | 10152 | int | the phone's number for this read |
-| `BackupAt` | 10153 | int | the cursor: 0, then each answer's `BackupNext` |
-| `BackupNext` | 10154 | int | the next cursor; at the end −1, or −2 when something isn't saved |
+| `BackupStep` | 10151 | int | 1 read, 2 begin, 3 part, 4 end, 5 give up |
+| `BackupRun` | 10152 | int | the phone's number for this read, or the import's id |
+| `BackupAt` | 10153 | int | the cursor: 0, then each answer's `BackupNext`; or the part's number |
+| `BackupNext` | 10154 | int | the next cursor or part; at the end −1, or −2 when something isn't saved |
 | `BackupState` | 10155 | int | another number once the stored habits aren't the same ones |
-| `BackupResult` | 10156 | int | 1 good, 3 refused (an unknown step or cursor); 2 and 4 are set aside |
+| `BackupResult` | 10156 | int | 1 good, 2 done before, 3 refused, 4 not saved |
 | `BackupData` | 10157 | bytes | up to 560 B; left out when there is none |
 
-A question has the first three, and the answer repeats them. The largest answer is 634 B, of the watch's
+A question has the first three, and an import's part and end have data too. The answer repeats the
+three. The largest answer is 634 B, of the watch's
 636-byte outbox: a 1-byte count, seven 7-byte headers, six int32 values and the 560 B. An answer that
 doesn't fit goes without its `BackupResult`, and the phone gives up.
 
 - **Cursor 0 is the head,** 13 B: version (1), header, today (2 B), the slots with a habit (2 B, a bit
   each), the slots that can't be read (2 B, also a habit that the start didn't see and that is there), the
-  store's number (4 B, 0 for now), and 1 when something isn't saved. It first tries again what isn't saved.
+  id of what is stored (4 B, see [Storage](#storage)), and 1 when something isn't saved. It first tries again what isn't saved.
 - **Other cursors give records,** as many as fit: kind, slot, length, then its bytes. Kind 1 is a habit's
   record as stored, 2 a block's number and its days, 3 a habit that can't be read, 4 the number of a block
   that can't be read or isn't known to be there. A block without a done day isn't sent. A cursor is
@@ -220,6 +229,87 @@ doesn't fit goes without its `BackupResult`, and the phone gives up.
   Bluetooth still has to be measured on a phone; in the emulator, without Bluetooth, it is about 2 ms.
 
 When the storage can't be read, AppMessage stays closed and the page opens without a backup.
+
+### Putting a backup back
+
+A restore replaces every habit, every day and the header, never only a part
+([0015](decisions/0015-restore-on-a-second-place.md)). It is also how demo data goes away again: copy a
+backup before installing the demo.
+
+**On the page**, which can't be opened again to tell what is wrong, so it checks the text itself:
+
+- A restore can't be undone. The page says so above the field, before anything is pasted, and says to copy
+  the current backup first and to keep it somewhere: a later copy takes its place on the clipboard. Without a
+  current backup it doesn't point at one.
+- "Check backup" gives the first mistake with its line, or says what is in the text: "Backup of 28 December
+  2026: 6 habits, 412 days done, the last on 28 December 2026." and, when it applies, what it lacks, in the
+  same `missingLines` as above **Copy backup**, and that it has days after today. A text without habits is
+  refused.
+- The button is then "Replace everything on the watch", and asks once more, with "This can't be
+  undone." below it. The page closes with the text as
+  its answer, `{"Import": text}`, which goes past Clay: that would store it with the settings.
+
+**From text to records** (`toRecords`). The watch gets what it would have stored itself:
+
+- A habit's window ends on the last of its done days, the day it was added, and the end of the window that
+  `Streak before` gives. A done day before that window goes to a block, and becomes the start when it is
+  before the day the habit was added.
+- `carry` and `longest_before` come from the days before the window. At the date of `Streak before`, its
+  numbers count when they are larger, as the text may lack older days. Known: so clearing an old day by hand
+  doesn't make the streak shorter, unless that line is taken out too.
+- A day that can't be read (`?`) counts as not done.
+
+**The messages:** begin, with a new id; the parts from 0, each with as many records as fit in 560 B, a habit
+before its blocks; then the end, with the header, the slots (2 B) and the number of records (2 B).
+
+- The watch checks each record as it stores it, and at the end whether all came. Anything that can't be in
+  a backup ends the import: "Not restored, try again", and the habits from before stay.
+- Each message is tried three times, like a question, with 8 s for an answer to the end. One that comes
+  again isn't done twice: the part before the expected one is just answered, and begin or end with the id
+  that is stored gets result 2.
+- **When the phone stops halfway,** nothing else tells the watch, so it counts: 35 s after the last message
+  of an import that isn't finished it says "Reopen app to restore". The phone can still be trying for 33 s:
+  9 s in which a part's answer may come, then the three tries of the end, of 8 s each.
+- **Give up** (step 5, with the import's id) says that the phone won't go on. The watch forgets the import, if
+  it still had it, and says "Not restored, try again". It writes nothing. While another import goes on it
+  refuses, and with the stored id the answer is 2.
+- The watch forgets an import when the app closes. It works as usual meanwhile, but what is pressed then is
+  replaced with the rest. After the end it shows the list from the first habit and "Backup restored". From
+  that last write until the new habits are loaded nothing is saved.
+
+**The phone keeps the text** (`habitz-import`) from before the first message until its last step, as the app
+can close at any moment (`src/pkjs/restore.js`). At the next `ready`, and when the settings are opened while
+it waits, it asks for the watch's head first:
+
+- The import's id is stored: it arrived, and only the answer got lost.
+- Another id, and the import is less than 2 minutes old: it starts again from begin.
+- Another id, and older: it is dropped, since it would replace newer days.
+- No answer: it stays, for a next time.
+
+Whenever the phone drops a restore, also after the watch refused or couldn't save it, it sends give up, three
+times at most, so that the restore ends with a notice on the watch. A page opened meanwhile doesn't stop that:
+its export comes after it. The next page says it too, once, also when that message didn't arrive, and says to
+paste the backup again: the phone has no text any more.
+
+The watch shows nothing in three cases:
+
+- Begin never arrives: the restore still waits on the phone, for the next `ready` or page.
+- None of the three tries of give up arrives, or the app closes before one does. If the app is still open it
+  can then say "Reopen app to restore", with nothing left to restore. The page tells it.
+- The stored text can't be read any more, which takes damaged storage on the phone: it is dropped, and the
+  page doesn't tell it either.
+
+The 2 minutes count from the start of the restore, and only when it has to start again: one that is going on
+isn't cut off. Without a lost message it takes seconds. If every message gets through only on its last moment,
+6 habits with three years before their window take up to 87 s, ten with three years up to 123 s, and ten with
+five years up to 159 s. So only a large restore over a very bad connection, cut off after those 2 minutes, is
+dropped even when the app opens again at once.
+
+Once it has arrived the phone drops a save that still waits, notes that exactly the backup's slots are in
+use, gives the page the backup's names, colours, steps and header, and removes the text. Each step can be
+done again, so a stop halfway ends the same. A grey habit gets its slot's own colour on the page, which has
+no grey, and a next Save sends that. A save waits as long as the text is there, and is sent after all when
+the restore failed. A page opened meanwhile says only that a backup is being restored.
 
 ## Measuring frames
 
@@ -304,6 +394,9 @@ level back to where it started, for max level 1 or 2.
 `just watch emulator-demo [days]` and `just watch phone-demo <ip> [days]` install the app with six
 demo habits and 60 to 1500 days of history, 120 by default. **They delete every habit and day on
 the watch**, archives included, without asking. Over 365 days fills the archive too.
+
+To get your own habits back afterwards, copy a [backup](#backup) from the settings page first. Then install
+the normal app again and [put the backup back](#putting-a-backup-back).
 
 The code is in `demo/`, outside `src/`, and only a build with `HABITZ_DEMO_DAYS` compiles it. Both
 commands build it into `build/demo.pbw` and leave the normal app in `build/watch.pbw`.
@@ -602,16 +695,20 @@ a version with a backend needs that from elsewhere.
 
 ### Storage
 
-The records, in `persist_*` keys, little-endian; 666 B for the six sample habits (the `HZ1 store` log
+The records, in `persist_*` keys, little-endian; 671 B for the six sample habits (the `HZ1 store` log
 line, which doesn't count the archive):
 
 | Key | Record | Bytes | Holds |
 |---|---|---|---|
-| 3 | meta | 2 | version (3), header (0 dots, 1 date) |
-| 40 + i | habit i | 103 + name | version (3), colour, max level, anchor day (2 B), start day (2 B), `carry` (2 B), `longest_before` (2 B), days (92 B), name (UTF-8, 1–48 B) |
-| 20000 + 1000 × i + b | block b of habit i's archive | 93 | version (1, the archive's own), days (92 B) |
+| 3 | meta | 7 | version (3), header (0 dots, 1 date), side (0 or 1), id (4 B) |
+| 40 + i, or 50 + i | habit i | 103 + name | version (3), colour, max level, anchor day (2 B), start day (2 B), `carry` (2 B), `longest_before` (2 B), days (92 B), name (UTF-8, 1–48 B) |
+| 20000 + 1000 × i + b, or 500 more | block b of habit i's archive | 93 | version (1, the archive's own), days (92 B) |
 
-Keys 40–49 are for the ten slots, and 20000–29178 for their archives. Keys 1, 2, 10–17, 20–27, 30–39
+**Every habit has two places,** or sides, and meta says which side is in use: side 0 is 40 + i with its
+archive from 20000, side 1 is 50 + i with its archive from 20500. An import fills the other one (see
+[An import](#an-import), below). b is at most 178, so the two never meet.
+
+Keys 40–59 are for the ten slots, and 20000–29678 for their archives. Keys 1, 2, 10–17, 20–27, 30–39
 and 1000–9200 are never used again: earlier builds kept their records there, which the app doesn't
 read, count as data or delete. Key 60 is never used for anything else either: a demo build keeps its
 number there (see [Demo data](#demo-data)), and a normal build never reads, writes or deletes it. The
@@ -696,8 +793,13 @@ yet". It is worked out each time, so clearing an earlier day needs nothing undon
 **What can't be read is never overwritten.** A habit's record with another version, an impossible
 size or a failed read is left out, and at the start a notice says "1 habit can't be read". The record
 stays until the habit is removed on the settings page. A meta that can't be read gives the dots; only
-choosing a header writes it again. An unknown colour is drawn grey, a max level outside 1–2 is
+choosing a header or an import writes it again. An unknown colour is drawn grey, a max level outside 1–2 is
 clamped, and a start day after the anchor reads as the anchor.
+
+**Which side counts without meta,** or with one that can't be read twice in a row: the one that has habits.
+When both have some, nothing tells which is right, and the storage counts as unreadable. Nothing is deleted
+in either case. Two bytes of meta, of a build from before there were sides, read as side 0 with id 0, and
+bytes after the seventh are left for a later build.
 
 **"Not found" isn't proof that nothing is there:** a lookup that fails looks the same.
 
@@ -733,3 +835,33 @@ settings message tells it, though every save tries it again. When Stretch is rem
 its delete keeps failing, later presses feel normal and Stretch is back at the next start. A sample
 habit that can't be written on a first launch is told at that start, and later only when it is pressed
 or by a settings message.
+
+#### An import
+
+A [restored backup](#putting-a-backup-back) replaces all of this, and one write decides it:
+
+1. **Begin** empties the side that isn't in use: per habit its blocks and then its record, as a removal does.
+   When meta can't be read it is written first: without it, an import cut off halfway would leave habits on
+   both sides. So it is after an import whose last write failed: that can have arrived all the same, and meta
+   then names the side that is emptied here. Any failure means no import.
+2. **The parts** go to that side, a habit before its blocks, so a record always tells which blocks there are.
+3. **The end** writes meta, with that side, the backup's header and the import's id. Then the app loads again.
+
+Until that write a start finds the habits from before, whatever was cut off or failed, and after it nothing
+more has to go well. When the write itself fails, it can have arrived all the same. So meta is written again
+at once for the side in use, and when that fails too, by the next save or the next import. Known: if the app
+closes before one of these went well, the next start can still find the import, though the watch and the
+phone said that it wasn't restored.
+
+- What is on the other side is deleted at every start whose meta was read well: an import that was cut off,
+  or the habits it replaced. When that fails, the next start tries again.
+- **The id** tells one set of stored habits from another: the import's, or the time of the first start. The
+  phone sees by it that an import arrived.
+- An import isn't taken while a first launch still has something to save.
+- Known: when meta gets lost while both sides hold habits, which takes a failed clearing too, the storage
+  can't be read any more, and there is no app to restore a backup with. Reinstalling is what is left.
+- Known: a build from before there were sides reads only side 0. After an import to side 1 it shows an empty
+  list and the dots, whatever the header was. Back on this build the restored habits are there again, but not
+  what was added in between. It is the other way round once that build wrote meta: that has no side, so side 0
+  counts, and the first start of this build deletes the restored habits. Every Save sends the header, so with
+  the date as header any Save there does it, and it also fills side 0 with the page's habits, without their days.

@@ -1,8 +1,8 @@
 // The settings page's own script: shows only the slots that hold a habit, with "Add habit" and
-// "Remove habit", and the backup's text. Both functions are copied into the page with toString()
-// (habitsPage as Clay's custom function, createHabitSlots through clay.meta.userData), so neither may
-// use anything from outside itself. ES5, and no "$" followed by "$", "&", "`" or a quote: Clay inserts
-// the source with String.replace.
+// "Remove habit", the backup's text, and the field to put one back. The functions are copied into the page
+// with toString() (habitsPage as Clay's custom function, the others and backup-text.js's readBackup and
+// missingLines through clay.meta.userData), so none may use anything from outside itself. ES5, and no "$"
+// followed by "$", "&", "`" or a quote: Clay inserts the source with String.replace.
 
 // Runs in the page, with the ClayConfig as `this`.
 function habitsPage() {
@@ -19,11 +19,39 @@ function habitsPage() {
   var ABOUT_INCOMPLETE = 'The habits and days that the watch could read and save. Copy this text ' +
     'and keep it somewhere safe, such as a note or an e-mail to yourself.';
   var NO_BACKUP = 'The watch didn\'t send its habits. Close this page and open it again.';
+  var RESTORING = 'A backup is being restored. Close this page and open it again in a moment.';
+  var RESTORE_FAILED = {
+    late: 'The last restore didn\'t reach the watch. Nothing was changed. Paste the backup again to retry.',
+    refused: 'The last restore failed. Nothing was changed. Paste the backup again to retry.'
+  };
+  var ABOUT_RESTORE_ONLY = 'Paste the text of a backup here. It replaces every habit and day on the ' +
+    'watch. This can\'t be undone.'; // without a current backup to copy first
+  var CHECK = 'Check backup';
+  var REPLACE = 'Replace everything on the watch';
+  var REPLACE_ASK = 'Replace all habits and days?';
 
   clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function () {
+    var userData = clayConfig.meta.userData;
+    if (userData.restoring) return showOnly(clayConfig.getItemById('TopNote'), RESTORING);
+    showTopNote(RESTORE_FAILED[userData.restoreFailed]);
     showHabits();
-    showBackup(decodeURIComponent(clayConfig.meta.userData.backup), clayConfig.meta.userData.backupMissing);
+    showBackup(decodeURIComponent(userData.backup), userData.backupMissing);
+    showRestore();
   });
+
+  function showOnly(item, text) {
+    var element = item.$element[0];
+    [].forEach.call(element.parentNode.children, function (child) {
+      child.classList.toggle('hide', child !== element);
+    });
+    item.set(text);
+  }
+
+  function showTopNote(text) {
+    var note = clayConfig.getItemById('TopNote');
+    if (text) note.set(text);
+    else note.hide();
+  }
 
   function showHabits() {
     var userData = clayConfig.meta.userData;
@@ -122,8 +150,6 @@ function habitsPage() {
     var missing = clayConfig.getItemById('BackupMissing');
     var copyButton = clayConfig.getItemById('CopyBackup');
     var note = clayConfig.getItemById('BackupNote');
-    // The page ends here, and without this the section touches the screen's edge.
-    note.$element[0].parentNode.parentNode.style.paddingBottom = '.7rem';
     if (text === '') {
       clayConfig.getItemById('BackupAbout').hide();
       clayConfig.getItemById('BackupText').hide();
@@ -132,25 +158,13 @@ function habitsPage() {
       note.set(NO_BACKUP);
       return;
     }
-    var area = document.createElement('textarea'); // Clay has none
+    var area = addTextArea('BackupText');
     area.readOnly = true;
-    area.rows = 12;
-    area.wrap = 'off';
-    // A month's line fits the width of a phone.
-    area.style.cssText = 'display: block; width: 100%; box-sizing: border-box; padding: 8px; ' +
-      'resize: none; border: 0; border-radius: 4px; background: #333; color: #fff; ' +
-      'font: 11px/1.5 monospace; -webkit-user-select: text; user-select: text;';
     area.value = text;
-    clayConfig.getItemById('BackupText').$manipulatorTarget[0].appendChild(area);
     note.hide();
     if (missingLines.length === 0) missing.hide();
     else clayConfig.getItemById('BackupAbout').set(ABOUT_INCOMPLETE);
-    missingLines.forEach(function (text, i) {
-      var line = document.createElement('div');
-      line.textContent = text;
-      if (i > 0) line.style.marginTop = '.5rem'; // most take two lines on a phone
-      missing.$manipulatorTarget[0].appendChild(line);
-    });
+    showLines(missing, missingLines);
 
     copyButton.on('click', function () {
       area.focus();
@@ -158,6 +172,100 @@ function habitsPage() {
       note.set(copySelection() ? 'Copied' : 'Hold the text to copy it.');
       note.show();
     });
+  }
+
+  // The page can't be opened again to tell what is wrong with a text, so it checks it itself.
+  function showRestore() {
+    var userData = clayConfig.meta.userData;
+    var area = addTextArea('RestoreText');
+    var note = clayConfig.getItemById('RestoreNote');
+    var button = clayConfig.getItemById('Restore');
+    var askNote = clayConfig.getItemById('RestoreAskNote');
+    var checked = null; // the text, once it is one that can be put back
+    var asking = false; // for the second tap
+    // The page ends here, and without this the section touches the screen's edge.
+    button.$element[0].parentNode.parentNode.style.paddingBottom = '.7rem';
+    note.hide();
+    if (userData.backup === '') clayConfig.getItemById('RestoreAbout').set(ABOUT_RESTORE_ONLY);
+
+    area.addEventListener('input', function () {
+      checked = null;
+      asking = false;
+      note.hide();
+      render();
+    });
+    button.on('click', function () {
+      if (checked === null) check();
+      else if (asking) return sendBack(checked);
+      else asking = true;
+      render();
+      if (asking) askNote.$element[0].scrollIntoView({ block: 'nearest' });
+    });
+    // As for Remove: a tap anywhere else takes the question back.
+    document.addEventListener('click', function (event) {
+      if (!asking || button.$element[0].contains(event.target)) return;
+      asking = false;
+      render();
+    }, true);
+    render();
+
+    function check() {
+      var text = area.value;
+      var read = userData.readBackup(text);
+      var lines = [];
+      if (read.line) lines = ['Line ' + read.line + ': ' + read.error, 'Correct it, or paste another backup.'];
+      else if (read.error) lines = [read.error];
+      else if (read.backup.habits.length === 0) lines = ['This backup has no habits. Paste another one.'];
+      else {
+        lines = userData.describeBackup(read.backup, userData.missingLines(read.backup), today());
+        checked = text;
+      }
+      showLines(note, lines);
+      note.show();
+    }
+
+    function render() {
+      button.set(checked === null ? CHECK : asking ? REPLACE_ASK : REPLACE);
+      button.$manipulatorTarget[0].classList.toggle('primary', asking);
+      if (asking) askNote.show();
+      else askNote.hide();
+    }
+  }
+
+  // In place of what the item showed. Not set(), which writes HTML: a line can hold what a pasted text has.
+  function showLines(item, lines) {
+    var target = item.$manipulatorTarget[0];
+    target.textContent = '';
+    lines.forEach(function (text, i) {
+      var line = document.createElement('div');
+      line.textContent = text;
+      if (i > 0) line.style.marginTop = '.5rem'; // most take two lines on a phone
+      target.appendChild(line);
+    });
+  }
+
+  // Closes the page with the text as its answer, as Clay's Save does with the settings.
+  function sendBack(text) {
+    window.location.href = (window.returnTo || 'pebblejs://close#') +
+      encodeURIComponent(JSON.stringify({ Import: text }));
+  }
+
+  // The day's number, on this phone.
+  function today() {
+    var now = new Date();
+    return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000;
+  }
+
+  // Clay has none. A month's line fits the width of a phone.
+  function addTextArea(id) {
+    var area = document.createElement('textarea');
+    area.rows = 12;
+    area.wrap = 'off';
+    area.style.cssText = 'display: block; width: 100%; box-sizing: border-box; padding: 8px; ' +
+      'resize: none; border: 0; border-radius: 4px; background: #333; color: #fff; ' +
+      'font: 11px/1.5 monospace; -webkit-user-select: text; user-select: text;';
+    clayConfig.getItemById(id).$manipulatorTarget[0].appendChild(area);
+    return area;
   }
 
   function copySelection() {
@@ -186,6 +294,37 @@ function habitsPage() {
       });
     }
     return sections;
+  }
+}
+
+// What is in a backup, for the user to check before it replaces everything: a line for each thing.
+// backup: what readBackup gives, with a habit in it. missingLines: what it lacks. today: a day's number.
+function describeBackup(backup, missingLines, today) {
+  var done = 0;
+  var last = -1;
+  backup.habits.forEach(function (habit) {
+    habit.marks.split('').forEach(function (mark, i) {
+      if (mark !== '1' && mark !== '2') return;
+      done++;
+      last = Math.max(last, habit.first + i);
+    });
+  });
+  var lines = ['Backup of ' + dateOf(Date.parse(backup.made.slice(0, 10) + 'T00:00:00Z') / 86400000) +
+    ': ' + many(backup.habits.length, 'habit') + ', ' +
+    (done === 0 ? 'no days done.' : many(done, 'day') + ' done, the last on ' + dateOf(last) + '.')];
+  lines = lines.concat(missingLines);
+  if (last > today) lines.push('It has days after today.');
+  return lines;
+
+  function many(count, thing) {
+    return count + ' ' + thing + (count === 1 ? '' : 's');
+  }
+
+  function dateOf(day) {
+    var date = new Date(day * 86400000);
+    var months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
+      'October', 'November', 'December'];
+    return date.getUTCDate() + ' ' + months[date.getUTCMonth()] + ' ' + date.getUTCFullYear();
   }
 }
 
@@ -254,4 +393,8 @@ function createHabitSlots(savedNames, usedSlots) {
   };
 }
 
-module.exports = { habitsPage: habitsPage, createHabitSlots: createHabitSlots };
+module.exports = {
+  habitsPage: habitsPage,
+  createHabitSlots: createHabitSlots,
+  describeBackup: describeBackup
+};

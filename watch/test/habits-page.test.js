@@ -3,10 +3,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const page = require('../src/pkjs/habits-page');
-const { SEED, toMessage, escapeName } = require('../src/pkjs/settings');
+const { readBackup, writeBackup, missingLines } = require('../src/pkjs/backup-text');
+const { buildConfig } = require('../src/pkjs/clay-config');
+const { SEED, PALETTE, toMessage, escapeName } = require('../src/pkjs/settings');
 const { messageKeys } = require('../package.json').pebble;
 
 const createHabitSlots = new Function(`return ${page.createHabitSlots.toString()}`)();
+const describeBackup = new Function(`return ${page.describeBackup.toString()}`)();
 const SEED_NAMES = SEED.map((habit) => habit.name);
 const TEN = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
 
@@ -198,10 +201,10 @@ test('page: the backup\'s text is shown to read, and Copy copies all of it', () 
 
 test('page: what a backup lacks stands above Copy, a line each, and it isn\'t called whole', () => {
   const lines = ['Habit 3 can\'t be read.', '2 days can\'t be read.'];
-  const env = fakePage(SEED_NAMES, 'text', () => true, lines);
+  const env = fakePage(SEED_NAMES, 'text', undefined, { backupMissing: lines });
   const missing = env.items.BackupMissing;
   assert.equal(missing.hidden, false);
-  assert.deepEqual(missing.$manipulatorTarget[0].children.map((line) => line.textContent), lines);
+  assert.deepEqual(linesOf(missing), lines);
   assert.doesNotMatch(env.items.BackupAbout.get(), /\ball\b/i);
   assert.match(env.items.BackupAbout.get(), /Copy this text and keep it somewhere safe/);
   env.tap('CopyBackup');
@@ -232,8 +235,164 @@ test('page: without a backup it says so, and there is nothing to copy', () => {
   assert.equal(env.area(), undefined);
 });
 
+test('page: a text that isn\'t a backup is refused, with its line when it has one', () => {
+  const env = fakePage(SEED_NAMES);
+  assert.equal(env.items.RestoreNote.hidden, true);
+  assert.equal(env.items.Restore.get(), 'Check backup');
+  env.tap('Restore');
+  assert.equal(env.restoreNote(), 'This isn\'t a Habitz backup. Paste a text from "Copy backup".');
+  env.paste(textOf({}).replace('.2', '.3'));
+  assert.equal(env.items.RestoreNote.hidden, true); // until it is checked
+  env.tap('Restore');
+  assert.equal(env.restoreNote(), 'Line 10: A day is 0, 1, 2, . or ?.\nCorrect it, or paste another backup.');
+  assert.equal(env.items.Restore.get(), 'Check backup');
+  env.paste(textOf({ habits: [] }));
+  env.tap('Restore');
+  assert.equal(env.restoreNote(), 'This backup has no habits. Paste another one.');
+  env.tap('Restore');
+  env.tap('Restore');
+  assert.equal(env.location.href, 'page');
+});
+
+test('page: before a paste it says that a restore can\'t be undone, and to keep the current backup first', () => {
+  const env = fakePage(SEED_NAMES, textOf({}));
+  assert.equal(env.items.RestoreAbout.get(), aboutRestore());
+  assert.match(aboutRestore(), /can't be undone, so first copy the current backup above, and keep it in a note/);
+});
+
+test('page: without a current backup it doesn\'t point at one', () => {
+  const about = fakePage(SEED_NAMES, '').items.RestoreAbout.get();
+  assert.equal(about, 'Paste the text of a backup here. It replaces every habit and day on the watch. ' +
+    'This can\'t be undone.');
+});
+
+test('page: the second tap says that it can\'t be undone, below the button', () => {
+  const env = fakePage(SEED_NAMES);
+  const undone = () => (env.items.RestoreAskNote.hidden ? '' : env.items.RestoreAskNote.get());
+  env.paste(textOf({}));
+  env.tap('Restore');
+  assert.equal(undone(), '');
+  assert.deepEqual(env.scrolled, []);
+  env.tap('Restore');
+  assert.equal(undone(), 'This can\'t be undone.');
+  assert.deepEqual(env.scrolled, ['RestoreAskNote']); // the page may end above it
+  env.tap('AddHabit');
+  assert.equal(undone(), '');
+  env.tap('Restore');
+  env.paste(textOf({}));
+  assert.equal(undone(), '');
+});
+
+test('page: a backup is told, and replaces everything after a second tap', () => {
+  const env = fakePage(SEED_NAMES);
+  const text = textOf({ name: "100% $' é" });
+  env.paste(text);
+  env.tap('Restore');
+  assert.equal(env.restoreNote(), 'Backup of 28 December 2026: 1 habit, 2 days done, the last on 18 December 2026.');
+  assert.equal(env.items.Restore.get(), 'Replace everything on the watch');
+  env.tap('Restore');
+  assert.equal(env.items.Restore.get(), 'Replace all habits and days?');
+  assert.equal(env.location.href, 'page');
+  env.tap('Restore');
+  const [, response] = env.location.href.match(/^back#(.*)$/);
+  assert.deepEqual(JSON.parse(decodeURIComponent(response)), { Import: text });
+});
+
+test('page: a tap elsewhere takes the question back, and another text has to be checked again', () => {
+  const env = fakePage(SEED_NAMES);
+  env.paste(textOf({}));
+  env.tap('Restore');
+  env.tap('Restore');
+  env.tap('AddHabit');
+  assert.equal(env.items.Restore.get(), 'Replace everything on the watch');
+  env.tap('Restore');
+  env.paste('Habitz backup 1');
+  assert.equal(env.items.Restore.get(), 'Check backup');
+  env.tap('Restore');
+  assert.equal(env.restoreNote(), 'This text isn\'t complete. Copy all of it.');
+  assert.equal(env.location.href, 'page');
+});
+
+test('page: a backup can be put back when the watch didn\'t send its habits', () => {
+  const env = fakePage(SEED_NAMES, '');
+  env.paste(textOf({}));
+  env.tap('Restore');
+  assert.equal(env.items.Restore.get(), 'Replace everything on the watch');
+});
+
+test('page: while a backup is being restored there is only that message', () => {
+  const env = fakePage(SEED_NAMES, '', undefined, { restoring: true });
+  assert.equal(env.items.TopNote.get(), 'A backup is being restored. Close this page and open it again in a moment.');
+  assert.deepEqual(env.form.map((element) => element.classes.has('hide')), [false, true, true]);
+});
+
+test('page: a restore that failed is told above the habits', () => {
+  assert.equal(fakePage(SEED_NAMES).items.TopNote.hidden, true);
+  const late = fakePage(SEED_NAMES, '', undefined, { restoreFailed: 'late' });
+  assert.equal(late.items.TopNote.get(), 'The last restore didn\'t reach the watch. Nothing was changed. ' +
+    'Paste the backup again to retry.');
+  assert.equal(late.items.TopNote.hidden, false);
+  const refused = fakePage(SEED_NAMES, '', undefined, { restoreFailed: 'refused' });
+  assert.equal(refused.items.TopNote.get(), 'The last restore failed. Nothing was changed. ' +
+    'Paste the backup again to retry.');
+});
+
+test('page: a pasted backup says what it lacks in the words above Copy', () => {
+  for (const [fields, lines] of [
+    [{ missing: [2] }, ['Habit 3 can\'t be read and isn\'t in this backup.']],
+    [{ missing: [2, 5] }, ['Habits 3 and 6 can\'t be read and aren\'t in this backup.']],
+    [{ marks: '?1' }, ['1 day can\'t be read and is empty in this backup.']],
+    [{ marks: '?2?1' }, ['2 days can\'t be read and are empty in this backup.']],
+    [{ unsaved: true }, ['The last changes couldn\'t be saved and may be missing from this backup.']],
+    [{ marks: '?1', unsaved: true, missing: [2] }, [
+      'Habit 3 can\'t be read and isn\'t in this backup.',
+      '1 day can\'t be read and is empty in this backup.',
+      'The last changes couldn\'t be saved and may be missing from this backup.'
+    ]],
+    [{}, []]
+  ]) {
+    const text = textOf(fields);
+    const env = fakePage(SEED_NAMES, text, undefined, { backupMissing: missingLines(readBackup(text).backup) });
+    env.paste(text);
+    env.tap('Restore');
+    const [summary, ...lacks] = env.restoreNote().split('\n');
+    assert.match(summary, /^Backup of 28 December 2026: 1 habit, /);
+    assert.deepEqual(lacks, lines);
+    assert.deepEqual(linesOf(env.items.BackupMissing), lines);
+    const gaps = (id) => env.items[id].$manipulatorTarget[0].children.map((line) => line.style.marginTop || '');
+    assert.deepEqual(gaps('RestoreNote'), ['', ...lines.map(() => '.5rem')]);
+    assert.deepEqual(gaps('BackupMissing'), lines.map((_, i) => (i > 0 ? '.5rem' : '')));
+    assert.equal(env.items.Restore.get(), 'Replace everything on the watch');
+  }
+});
+
+test('page: a pasted backup is told by what it lacks itself, not by what the watch\'s lacks', () => {
+  const told = (watch, pasted) => {
+    const env = fakePage(SEED_NAMES, watch, undefined, { backupMissing: missingLines(readBackup(watch).backup) });
+    env.paste(pasted);
+    env.tap('Restore');
+    return env.restoreNote().split('\n').slice(1);
+  };
+  const lacking = textOf({ missing: [2] });
+  assert.deepEqual(told(textOf({}), lacking), ['Habit 3 can\'t be read and isn\'t in this backup.']);
+  assert.deepEqual(told(lacking, textOf({})), []);
+});
+
+test('what is in a backup: its habits and days, what it lacks, and days after today', () => {
+  const told = (fields, today = 20805, lacks = []) => // 18 December
+    describeBackup(readBackup(textOf(fields)).backup, lacks, today);
+  assert.deepEqual(told({ marks: '0' }), ['Backup of 28 December 2026: 1 habit, no days done.']);
+  assert.deepEqual(told({ marks: '1' }), ['Backup of 28 December 2026: 1 habit, 1 day done, the last on 18 December 2026.']);
+  assert.deepEqual(told({ marks: '?2?1' }, 20804, ['No habit 3.', 'No 2 days.']), [
+    'Backup of 28 December 2026: 1 habit, 2 days done, the last on 18 December 2026.',
+    'No habit 3.',
+    'No 2 days.',
+    'It has days after today.'
+  ]);
+});
+
 test('the sources copied into the page survive Clay\'s String.replace', () => {
-  for (const fn of [page.habitsPage, page.createHabitSlots]) {
+  for (const fn of [page.habitsPage, page.createHabitSlots, page.describeBackup, readBackup, missingLines]) {
     assert.doesNotMatch(fn.toString(), /\$[$&`'"]/);
   }
 });
@@ -243,10 +402,19 @@ function open(names) {
   return createHabitSlots(names, names.map((name) => name !== ''));
 }
 
+// A backup of one habit, unless `habits` says otherwise, whose last day is 18 December 2026.
+function textOf({ name = 'Read', marks = '2001', unsaved = false, missing = [], habits }) {
+  const first = 20805 - marks.length + 1;
+  const habit = { slot: 0, name, color: 'purple', maxLevel: 2, start: first, first, marks,
+    window: 20805 - 364, carry: 0, best: 0 };
+  return writeBackup({ made: '2026-12-28 09:14', header: 'dots', habits: habits || [habit], missing, unsaved });
+}
+
 // habitsPage run from its source on stand-ins for Clay's items and the document. tap() calls the
 // document's capture handlers, then the item's own. copied: what the page copied, unless copy() says
-// that it can't; area(): the backup's text field. backupMissing: the lines on what the backup lacks.
-function fakePage(names, backup = '', copy = () => true, backupMissing = []) {
+// that it can't; area(): the backup's text field; paste(text) fills the one to put a backup back. location is
+// the window's. userData: what else the phone gave the page, such as backupMissing.
+function fakePage(names, backup = '', copy = () => true, userData = {}) {
   const items = {};
   const scrolled = [];
   const copied = [];
@@ -265,10 +433,19 @@ function fakePage(names, backup = '', copy = () => true, backupMissing = []) {
   for (const id of ['BackupAbout', 'BackupText', 'BackupMissing', 'CopyBackup', 'BackupNote']) {
     items[id] = fakeItem(id === 'BackupAbout' ? 'About' : '', { parentNode: { style: {} } });
   }
+  const restoreSection = { style: {} };
+  for (const id of ['RestoreAbout', 'RestoreText', 'RestoreNote', 'Restore', 'RestoreAskNote']) {
+    items[id] = fakeItem(defaultOf(id), { parentNode: restoreSection });
+  }
+  items.RestoreAskNote.$element[0].scrollIntoView = () => scrolled.push('RestoreAskNote');
+  const form = [];
+  items.TopNote = fakeItem('', { children: form });
+  form.push(items.TopNote.$element[0], fakeElement(), fakeElement());
+  const window = { returnTo: 'back#', location: { href: 'page' } };
   const document = {
     createElement(tag) {
       assert.ok(['textarea', 'div'].includes(tag));
-      const area = fakeElement();
+      const area = Object.assign(fakeElement(), { value: '' });
       area.setSelectionRange = (from, to) => { selected = area.value.slice(from, to); };
       return area;
     },
@@ -284,17 +461,27 @@ function fakePage(names, backup = '', copy = () => true, backupMissing = []) {
   const clayConfig = {
     EVENTS: { AFTER_BUILD: 'AFTER_BUILD' },
     meta: { userData: { createHabitSlots, usedSlots: names.map((name) => name !== ''),
-      backup: encodeURIComponent(backup), backupMissing } },
+      backup: encodeURIComponent(backup), backupMissing: [], readBackup, missingLines, describeBackup,
+      restoring: false, restoreFailed: '', ...userData } },
     getItemById: (id) => items[id],
     getItemByMessageKey: (key) => items[key],
     on: (event, handler) => handler()
   };
-  new Function('document', `return ${page.habitsPage.toString()}`)(document).call(clayConfig);
+  new Function('document', 'window', `return ${page.habitsPage.toString()}`)(document, window).call(clayConfig);
   return {
     items,
     scrolled,
     copied,
+    form,
+    location: window.location,
     area: () => items.BackupText.$element[0].children[0],
+    paste(text) {
+      const area = items.RestoreText.$element[0].children[0];
+      area.value = text;
+      area.listeners.input();
+    },
+    // The lines under the pasted text, '' when they are hidden.
+    restoreNote: () => (items.RestoreNote.hidden ? '' : linesOf(items.RestoreNote).join('\n')),
     tap(id) {
       documentHandlers.click.forEach((handler) => handler({ target: items[id].$element[0] }));
       items[id].handlers.forEach((handler) => handler());
@@ -312,6 +499,21 @@ function fakePage(names, backup = '', copy = () => true, backupMissing = []) {
     },
     isHidden: (i) => sections[i].classes.has('hide')
   };
+}
+
+function aboutRestore() {
+  return defaultOf('RestoreAbout');
+}
+
+// What clay-config.js gives an item to start with.
+function defaultOf(id) {
+  const items = buildConfig(SEED, PALETTE).flatMap((part) => part.items || [part]);
+  return items.find((item) => item.id === id).defaultValue;
+}
+
+// The lines that the page's showLines put in an item.
+function linesOf(item) {
+  return item.$manipulatorTarget[0].children.map((line) => line.textContent);
 }
 
 function fakeItem(value, parentNode) {
@@ -332,7 +534,13 @@ function fakeItem(value, parentNode) {
 
 function fakeElement(parentNode) {
   const classes = new Set();
+  let text = '';
   const element = {
+    get textContent() { return text; },
+    set textContent(value) { // takes the children away, as the browser does
+      text = value;
+      element.children.length = 0;
+    },
     parentNode,
     style: {},
     classes,

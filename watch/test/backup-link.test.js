@@ -4,6 +4,8 @@
 // (fixtures/backup-records.json).
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
 const { createLink } = require('../src/pkjs/backup-link');
 const { readBackup } = require('../src/pkjs/backup-text');
 const { messageKeys } = require('../package.json').pebble;
@@ -219,6 +221,65 @@ test('a level that can\'t be is a day that can\'t be read', () => {
   assert.equal(readBackup(early).backup.habits[0].first, FIRST_DAY + 5);
 });
 
+// The watch then says that the restore was interrupted (main.c, on_quiet).
+test('the watch waits longer for the next message of a restore than the phone can still be trying', () => {
+  const main = readFileSync(join(__dirname, '../src/c/main.c'), 'utf8');
+  const quiet = Number(main.match(/#define QUIET_MS (\d+)/)[1]);
+  const { link, asked, now, wait } = start();
+  let end;
+  link.importAll(5000, readBackup(exported(habit(0))).backup, () => { end = now(); });
+  link.received(answer(asked.at(-1), { next: 0 }));
+  const part = now(); // comes at once, but its answer only just in time, and then nothing gets through
+  assert.equal(asked.at(-1).BackupStep, 3);
+  wait(8999);
+  link.received(answer(asked.at(-1), { next: 1 }));
+  assert.equal(asked.at(-1).BackupStep, 4);
+  wait(60000);
+  assert.equal(end - part, 32999);
+  assert.ok(quiet > end - part, `${quiet}`);
+});
+
+test('an import that is given up is told to the watch, three times at most', () => {
+  const { link, asked, wait } = start();
+  const count = asked.length;
+  link.giveUp(5000);
+  assert.deepEqual(asked.at(-1), { BackupStep: 5, BackupRun: 5000, BackupAt: 0 });
+  wait(60000);
+  assert.equal(asked.length, count + 3);
+  link.giveUp(5000);
+  link.received(answer(asked.at(-1), {}));
+  wait(60000);
+  assert.equal(asked.length, count + 4);
+});
+
+test('a page that opens before the watch answered a give up: that goes on, and the habits come after it', () => {
+  const givingUp = () => {
+    const phone = start();
+    phone.link.stop(); // the export that start() began
+    phone.asked.length = 0;
+    phone.link.giveUp(5000);
+    const steps = () => phone.asked.map(({ BackupStep }) => BackupStep);
+    return { ...phone, steps, exported: phone.link.exportAll((error) => phone.results.push(error)) };
+  };
+
+  const answered = givingUp();
+  answered.wait(3000);
+  assert.deepEqual(answered.steps(), [5, 5]);
+  answered.link.received(answer(answered.asked.at(-1), {}));
+  assert.deepEqual(answered.steps(), [5, 5, 1]);
+
+  const silent = givingUp();
+  silent.wait(9000);
+  assert.deepEqual(silent.steps(), [5, 5, 5, 1]);
+
+  // The page doesn't wait that long: it opens without a backup, and stops only the export.
+  const stopped = givingUp();
+  stopped.link.stop();
+  stopped.wait(60000);
+  assert.deepEqual(stopped.steps(), [5, 5, 5]);
+  assert.deepEqual(stopped.results, []);
+});
+
 // exportAll has asked for the head. asked: the messages sent, by name; nack(i): the ith wasn't
 // delivered; results: what exportAll gave; wait(ms) runs the timers.
 function start() {
@@ -251,7 +312,7 @@ function start() {
     }
     time = end;
   }
-  return { link, asked, results, wait, nack: (i) => nacks[i]() };
+  return { link, asked, results, wait, now: () => time, nack: (i) => nacks[i]() };
 }
 
 function exported(records, stored) {

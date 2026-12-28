@@ -7,6 +7,7 @@
 
 #define HEAD_VERSION 1
 #define HEAD_BYTES 13
+#define END_BYTES 5 // the header, the slots and the number of records
 // A cursor after the head is 1 + 256 * slot + part: part 0 is the habit's record, 1 + b its block b.
 #define PARTS 256
 #define LAST_CURSOR (PARTS * SLOTS)
@@ -15,6 +16,16 @@
 
 _Static_assert(1 + LAST_BLOCK < PARTS, "every block has a part");
 
+// The import that is going on: what storage doesn't tell. An app that closes forgets it.
+static struct {
+  int32_t id;   // 0: none
+  int32_t next; // the part
+  uint16_t slots;
+  int records;
+} s_import;
+
+static void answer_read(const BackupRequest *request, const Store *store, int32_t today,
+                        BackupAnswer *answer);
 static void add_head(BackupAnswer *answer, int32_t today);
 static int32_t add_records(BackupAnswer *answer, int32_t cursor);
 static int add_slot(BackupAnswer *answer, int slot, int part, bool unreadable);
@@ -23,13 +34,39 @@ static bool add_block(BackupAnswer *answer, int slot, int32_t block);
 static uint8_t *add_record(BackupAnswer *answer, BackupRecord kind, int slot, int size);
 static void put_u16(uint8_t *out, uint16_t value);
 
-void backup_answer(const BackupRequest *request, const Store *store, int32_t today,
-                   BackupAnswer *answer) {
-  bool known = request->step == BACKUP_READ && request->at >= 0 && request->at <= LAST_CURSOR;
+static BackupEvent answer_import(const BackupRequest *request, BackupAnswer *answer);
+static BackupEvent give_up(int32_t id, BackupAnswer *answer);
+static ImportResult do_step(const BackupRequest *request);
+static ImportResult begin(int32_t id);
+static ImportResult store_part(const uint8_t *data, int size);
+static ImportResult store_record(BackupRecord kind, int slot, const uint8_t *bytes, int size);
+static ImportResult finish(const uint8_t *data, int size);
+static uint16_t get_u16(const uint8_t *in);
+
+BackupEvent backup_answer(const BackupRequest *request, const Store *store, int32_t today,
+                          BackupAnswer *answer) {
+  BackupEvent event = BACKUP_NO_EVENT;
   answer->request = *request;
-  answer->result = known ? BACKUP_OK : BACKUP_REFUSED;
+  answer->result = BACKUP_REFUSED;
   answer->next = BACKUP_NO_NEXT;
   answer->size = 0;
+  if (request->step == BACKUP_READ) {
+    answer_read(request, store, today, answer);
+  } else if (request->step >= BACKUP_BEGIN && request->step <= BACKUP_GIVE_UP && request->run > 0) {
+    event = answer_import(request, answer);
+  }
+  answer->state = persist_state();
+  return event;
+}
+
+bool backup_importing(void) {
+  return s_import.id != 0;
+}
+
+static void answer_read(const BackupRequest *request, const Store *store, int32_t today,
+                        BackupAnswer *answer) {
+  bool known = request->at >= 0 && request->at <= LAST_CURSOR;
+  if (known) answer->result = BACKUP_OK;
   if (known && request->at == 0) {
     persist_save(store, 0); // tries again what isn't saved
     add_head(answer, today);
@@ -38,7 +75,6 @@ void backup_answer(const BackupRequest *request, const Store *store, int32_t tod
     answer->next = add_records(answer, request->at);
     if (answer->next == BACKUP_NO_NEXT && !persist_all_saved()) answer->next = BACKUP_NO_NEXT_UNSAVED;
   }
-  answer->state = persist_state();
 }
 
 static void add_head(BackupAnswer *answer, int32_t today) {
@@ -125,4 +161,90 @@ static uint8_t *add_record(BackupAnswer *answer, BackupRecord kind, int slot, in
 static void put_u16(uint8_t *out, uint16_t value) {
   out[0] = (uint8_t)(value & 0xff);
   out[1] = (uint8_t)(value >> 8);
+}
+
+// A message comes again when its answer got lost: what it asks was done then, and isn't done twice.
+static BackupEvent answer_import(const BackupRequest *request, BackupAnswer *answer) {
+  bool part = request->step == BACKUP_PART;
+  if (!part && (uint32_t)request->run == persist_id()) {
+    answer->result = BACKUP_DONE_BEFORE;
+    return BACKUP_NO_EVENT;
+  }
+  if (request->step == BACKUP_GIVE_UP) return give_up(request->run, answer);
+  if (request->step != BACKUP_BEGIN) {
+    if (request->run != s_import.id) return BACKUP_NO_EVENT;
+    answer->next = s_import.next;
+    if (part && request->at >= 0 && request->at == s_import.next - 1) answer->result = BACKUP_OK;
+    if (request->at != s_import.next) return BACKUP_NO_EVENT;
+  }
+
+  ImportResult result = do_step(request);
+  if (result != IMPORT_DONE) {
+    s_import.id = 0;
+    answer->result = result == IMPORT_REFUSED ? BACKUP_REFUSED : BACKUP_NOT_SAVED;
+    answer->next = BACKUP_NO_NEXT;
+    return BACKUP_NOT_RESTORED;
+  }
+  answer->result = BACKUP_OK;
+  answer->next = s_import.id ? s_import.next : BACKUP_NO_NEXT;
+  return s_import.id ? BACKUP_NO_EVENT : BACKUP_RESTORED;
+}
+
+// Touches no storage: what came of it stays on the side that isn't in use, which is cleared later.
+static BackupEvent give_up(int32_t id, BackupAnswer *answer) {
+  if (s_import.id != 0 && s_import.id != id) return BACKUP_NO_EVENT; // another one goes on
+  s_import.id = 0;
+  answer->result = BACKUP_OK;
+  return BACKUP_NOT_RESTORED;
+}
+
+static ImportResult do_step(const BackupRequest *request) {
+  if (request->step == BACKUP_BEGIN) return begin(request->run);
+  if (request->step == BACKUP_PART) return store_part(request->data, request->size);
+  return finish(request->data, request->size);
+}
+
+static ImportResult begin(int32_t id) {
+  memset(&s_import, 0, sizeof(s_import));
+  s_import.id = id;
+  return persist_import_begin();
+}
+
+static ImportResult store_part(const uint8_t *data, int size) {
+  if (size == 0) return IMPORT_REFUSED;
+  while (size > 0) {
+    int record = size < RECORD_HEADER_BYTES ? size + 1 : RECORD_HEADER_BYTES + data[2];
+    if (record > size) return IMPORT_REFUSED; // cut short
+    ImportResult result = store_record((BackupRecord)data[0], data[1], data + RECORD_HEADER_BYTES, data[2]);
+    if (result != IMPORT_DONE) return result;
+    s_import.records++;
+    data += record;
+    size -= record;
+  }
+  s_import.next++;
+  return IMPORT_DONE;
+}
+
+static ImportResult store_record(BackupRecord kind, int slot, const uint8_t *bytes, int size) {
+  if (kind == RECORD_BLOCK && size == 1 + DAYS_BYTES) {
+    return persist_import_block(slot, bytes[0], bytes + 1);
+  }
+  if (kind != RECORD_HABIT || slot >= SLOTS || ((s_import.slots >> slot) & 1)) return IMPORT_REFUSED;
+  s_import.slots |= (uint16_t)(1u << slot);
+  return persist_import_habit(slot, bytes, size);
+}
+
+// What the phone says that it sent has to be what came.
+static ImportResult finish(const uint8_t *data, int size) {
+  if (size != END_BYTES || s_import.slots == 0 || get_u16(data + 1) != s_import.slots ||
+      get_u16(data + 3) != s_import.records) {
+    return IMPORT_REFUSED;
+  }
+  ImportResult result = persist_import_finish(data[0], (uint32_t)s_import.id);
+  if (result == IMPORT_DONE) s_import.id = 0;
+  return result;
+}
+
+static uint16_t get_u16(const uint8_t *in) {
+  return (uint16_t)(in[0] | in[1] << 8);
 }
