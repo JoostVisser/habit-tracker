@@ -23,6 +23,7 @@ typedef struct {
 } Record;
 
 static BackupAnswer s_answer;
+static BackupEvent s_event;
 static Store s_store;
 
 static void check_shared_records(void);
@@ -38,7 +39,19 @@ static void check_unsaved(void);
 static void check_unsaved_on_the_way(void);
 static void check_refused(void);
 static void check_no_habits(void);
+static void check_export_restored(void);
+static void check_parts_in_order(void);
+static void check_import_refused(void);
+static void check_end_twice(void);
+static void check_restarted_import(void);
+static void check_import_not_saved(void);
 
+static void tell(BackupStep step, int32_t run, int32_t at, const void *data, int size);
+static void check_answer(int result, int32_t next, BackupEvent event);
+static int add_habit(uint8_t *data, int size, int slot, const char *name);
+static int add_block(uint8_t *data, int size, int slot, int block);
+static void end_import(int32_t run, int32_t at, uint16_t slots, int records);
+static void check_old_habits(void);
 static void ask(int32_t step, int32_t at);
 static Record record(int index);
 static int count_records(void);
@@ -68,6 +81,12 @@ int main(void) {
   check_unsaved_on_the_way();
   check_refused();
   check_no_habits();
+  check_export_restored();
+  check_parts_in_order();
+  check_import_refused();
+  check_end_twice();
+  check_restarted_import();
+  check_import_not_saved();
   return checks_done("backup");
 }
 
@@ -113,7 +132,8 @@ static void check_head(void) {
   CHECK_INT(s_answer.request.run, 77);
   CHECK_INT(s_answer.request.at, 0);
   CHECK_INT(s_answer.next, 1);
-  const uint8_t head[] = {1, HEADER_DATE, TODAY & 0xff, TODAY >> 8, 0x3f, 0, 0, 0, 0, 0, 0, 0, 0};
+  const uint8_t head[] = {1, HEADER_DATE, TODAY & 0xff, TODAY >> 8, 0x3f, 0, 0, 0,
+                          0x00, 0xe8, 0x24, 0x6b, 0}; // the id: the time of the first start
   CHECK_INT(s_answer.size, sizeof(head));
   CHECK(memcmp(s_answer.data, head, sizeof(head)) == 0);
 }
@@ -300,8 +320,8 @@ static void check_unsaved_on_the_way(void) {
 
 static void check_refused(void) {
   start();
-  const BackupRequest refused[] = {{BACKUP_READ, 77, -1}, {BACKUP_READ, 77, 1 + 256 * SLOTS},
-                                   {BACKUP_READ, 77, INT32_MAX}, {9, 77, 0}, {0, 77, 0}};
+  const struct { int32_t step, at; } refused[] = {{BACKUP_READ, -1}, {BACKUP_READ, 1 + 256 * SLOTS},
+                                                  {BACKUP_READ, INT32_MAX}, {9, 0}, {0, 0}};
   s_writes = 0;
   for (int i = 0; i < (int)ARRAY_LENGTH(refused); i++) {
     ask(refused[i].step, refused[i].at);
@@ -328,12 +348,276 @@ static void check_no_habits(void) {
   CHECK_INT(s_answer.next, BACKUP_NO_NEXT);
 }
 
+// The phone puts a backup back.
+
+#define IMPORT 5000
+#define PARTS_MAX 20
+
+typedef struct {
+  uint8_t data[PARTS_MAX][BACKUP_DATA_BYTES];
+  int sizes[PARTS_MAX];
+  int count;
+  int records;
+  uint8_t head[13];
+} Export;
+
+static void export(Export *out) {
+  memset(out, 0, sizeof(*out));
+  ask(BACKUP_READ, 0);
+  memcpy(out->head, s_answer.data, sizeof(out->head));
+  for (int32_t at = 1; at > 0 && out->count < PARTS_MAX; at = s_answer.next) {
+    ask(BACKUP_READ, at);
+    memcpy(out->data[out->count], s_answer.data, (size_t)s_answer.size);
+    out->sizes[out->count++] = s_answer.size;
+    out->records += count_records();
+  }
+  CHECK_INT(s_answer.next, BACKUP_NO_NEXT);
+}
+
+// What an export gave, put back on a watch with other habits, exports the same.
+static void check_export_restored(void) {
+  static Export before, after;
+  start();
+  add_long_habit(LONG, true);
+  s_store.habits[1].carry = 40;
+  s_store.habits[1].longest_before = 300;
+  settings(9, "Swim", "blue");
+  settings(4, "", NULL);
+  settings(-1, NULL, NULL);
+  export(&before);
+  CHECK(before.count > 1);
+
+  start();
+  add_long_habit(0, true);
+  tell(BACKUP_BEGIN, IMPORT, 0, NULL, 0);
+  check_answer(BACKUP_OK, 0, BACKUP_NO_EVENT);
+  for (int i = 0; i < before.count; i++) {
+    tell(BACKUP_PART, IMPORT, i, before.data[i], before.sizes[i]);
+    check_answer(BACKUP_OK, i + 1, BACKUP_NO_EVENT);
+  }
+  const uint8_t end[] = {before.head[1], before.head[4], before.head[5], (uint8_t)before.records, 0};
+  tell(BACKUP_END, IMPORT, before.count, end, sizeof(end));
+  check_answer(BACKUP_OK, BACKUP_NO_NEXT, BACKUP_RESTORED);
+  CHECK_INT(persist_load(&s_store, TODAY), LOADED);
+  export(&after);
+  CHECK(memcmp(before.head, after.head, 8) == 0);
+  CHECK_INT(after.head[8] | after.head[9] << 8, IMPORT);
+  CHECK_INT(after.records, before.records);
+  CHECK(memcmp(before.data, after.data, sizeof(before.data)) == 0);
+}
+
+static void check_parts_in_order(void) {
+  start();
+  uint8_t first[BACKUP_DATA_BYTES], second[BACKUP_DATA_BYTES];
+  int first_size = add_habit(first, 0, 0, "Read"), second_size = add_block(second, 0, 0, 53);
+  tell(BACKUP_BEGIN, IMPORT, 0, NULL, 0);
+  tell(BACKUP_PART, IMPORT, 0, first, first_size);
+  check_answer(BACKUP_OK, 1, BACKUP_NO_EVENT);
+
+  // The same part again: its answer got lost.
+  s_writes = 0;
+  tell(BACKUP_PART, IMPORT, 1, second, second_size);
+  check_answer(BACKUP_OK, 2, BACKUP_NO_EVENT);
+  tell(BACKUP_PART, IMPORT, 1, second, second_size);
+  check_answer(BACKUP_OK, 2, BACKUP_NO_EVENT);
+  CHECK_INT(s_writes, 1);
+
+  // One that isn't next, and one of another import. The import itself goes on.
+  tell(BACKUP_PART, IMPORT, 3, second, second_size);
+  check_answer(BACKUP_REFUSED, 2, BACKUP_NO_EVENT);
+  tell(BACKUP_PART, IMPORT, 0, first, first_size);
+  check_answer(BACKUP_REFUSED, 2, BACKUP_NO_EVENT);
+  tell(BACKUP_PART, IMPORT, -1, first, first_size);
+  check_answer(BACKUP_REFUSED, 2, BACKUP_NO_EVENT);
+  tell(BACKUP_PART, IMPORT + 1, 2, second, second_size);
+  check_answer(BACKUP_REFUSED, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
+  end_import(IMPORT + 1, 2, 1, 2);
+  check_answer(BACKUP_REFUSED, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
+  end_import(IMPORT, 1, 1, 2);
+  check_answer(BACKUP_REFUSED, 2, BACKUP_NO_EVENT);
+  CHECK_INT(s_writes, 1);
+  end_import(IMPORT, 2, 1, 2);
+  check_answer(BACKUP_OK, BACKUP_NO_NEXT, BACKUP_RESTORED);
+  CHECK_INT(persist_load(&s_store, TODAY), LOADED);
+  CHECK_INT(s_store.mask, 1);
+}
+
+// Each ends the import: the phone doesn't know which records of the part were written.
+static void check_import_refused(void) {
+  enum { LONG_NAME, SLOT_10, TWICE, TWICE_LATER, NO_HABIT, OTHER_BLOCK, CUT_SHORT, NO_LENGTH, SHORT_BLOCK,
+         LONG_BLOCK, UNREADABLE, NOTHING, TOO_MANY, OTHER_SLOTS, OTHER_HEADER, SHORT_END, PROBLEMS };
+  for (int problem = 0; problem < PROBLEMS; problem++) {
+    start();
+    uint8_t data[2 * BACKUP_DATA_BYTES];
+    int size = add_habit(data, 0, 0, "Read");
+    tell(BACKUP_BEGIN, IMPORT, 0, NULL, 0);
+    if (problem == TWICE_LATER || problem >= TOO_MANY) {
+      tell(BACKUP_PART, IMPORT, 0, data, size);
+      check_answer(BACKUP_OK, 1, BACKUP_NO_EVENT);
+    }
+    if (problem == LONG_NAME) {
+      data[2]++;
+      memset(data + 3 + 103, 'x', 49);
+      data[2] = 103 + 49;
+      size = 3 + 103 + 49;
+    }
+    if (problem == SLOT_10) data[1] = 10;
+    if (problem == TWICE) size = add_habit(data, size, 0, "Read");
+    if (problem == NO_HABIT) size = add_block(data, 0, 0, 53), size = add_habit(data, size, 0, "Read");
+    if (problem == OTHER_BLOCK) size = add_block(data, size, 0, 57); // its window starts in 55
+    if (problem == CUT_SHORT) size--;
+    if (problem == NO_LENGTH) data[size] = 1, data[size + 1] = 1, size += 2;
+    if (problem == SHORT_BLOCK) size = add_block(data, size, 0, 53) - 1, data[size - 93] = 92;
+    if (problem == LONG_BLOCK) size = add_block(data, size, 0, 53) + 1, data[size - 95] = 94;
+    if (problem == UNREADABLE) data[size] = RECORD_NO_HABIT, data[size + 1] = 1, data[size + 2] = 0, size += 3;
+    if (problem == NOTHING) size = 0;
+    if (problem == TOO_MANY) end_import(IMPORT, 1, 1, 2);
+    else if (problem == OTHER_SLOTS) end_import(IMPORT, 1, 3, 1);
+    else if (problem == OTHER_HEADER) tell(BACKUP_END, IMPORT, 1, (uint8_t[]){HEADER_VALUES, 1, 0, 1, 0}, 5);
+    else if (problem == SHORT_END) tell(BACKUP_END, IMPORT, 1, (uint8_t[]){0, 1, 0, 1}, 4);
+    else tell(BACKUP_PART, IMPORT, problem == TWICE_LATER, data, size);
+    check_answer(BACKUP_REFUSED, BACKUP_NO_NEXT, BACKUP_NOT_RESTORED);
+    end_import(IMPORT, 1, 1, 1);
+    check_answer(BACKUP_REFUSED, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
+    check_old_habits();
+  }
+
+  // No habits at all, and numbers that aren't an import's.
+  start();
+  tell(BACKUP_BEGIN, IMPORT, 0, NULL, 0);
+  end_import(IMPORT, 0, 0, 0);
+  check_answer(BACKUP_REFUSED, BACKUP_NO_NEXT, BACKUP_NOT_RESTORED);
+  for (int32_t id = -1; id <= 0; id++) {
+    tell(BACKUP_BEGIN, id, 0, NULL, 0);
+    check_answer(BACKUP_REFUSED, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
+    tell(BACKUP_PART, id, 0, NULL, 0);
+    check_answer(BACKUP_REFUSED, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
+  }
+  check_old_habits();
+}
+
+// The answer to `end` got lost: the import arrived, and it isn't done a second time.
+static void check_end_twice(void) {
+  start();
+  uint8_t data[BACKUP_DATA_BYTES];
+  int size = add_habit(data, 0, 3, "Read");
+  tell(BACKUP_BEGIN, IMPORT, 0, NULL, 0);
+  tell(BACKUP_PART, IMPORT, 0, data, size);
+  end_import(IMPORT, 1, 8, 1);
+  check_answer(BACKUP_OK, BACKUP_NO_NEXT, BACKUP_RESTORED);
+  end_import(IMPORT, 1, 8, 1); // also before the load
+  check_answer(BACKUP_DONE_BEFORE, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
+  CHECK_INT(persist_load(&s_store, TODAY), LOADED);
+  s_writes = 0;
+  end_import(IMPORT, 1, 8, 1);
+  check_answer(BACKUP_DONE_BEFORE, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
+  tell(BACKUP_BEGIN, IMPORT, 0, NULL, 0);
+  check_answer(BACKUP_DONE_BEFORE, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
+  CHECK_INT(s_writes, 0);
+  CHECK_INT(s_store.mask, 8);
+}
+
+// `begin` again, or for another import, starts from nothing.
+static void check_restarted_import(void) {
+  for (int32_t id = IMPORT; id <= IMPORT + 1; id++) {
+    start();
+    uint8_t data[BACKUP_DATA_BYTES];
+    int size = add_habit(data, 0, 0, "Read");
+    size = add_habit(data, size, 7, "Swim");
+    tell(BACKUP_BEGIN, IMPORT, 0, NULL, 0);
+    tell(BACKUP_PART, IMPORT, 0, data, size);
+    tell(BACKUP_BEGIN, id, 0, NULL, 0);
+    check_answer(BACKUP_OK, 0, BACKUP_NO_EVENT);
+    CHECK(!persist_exists(50) && !persist_exists(57));
+    size = add_habit(data, 0, 7, "Run");
+    tell(BACKUP_PART, id, 0, data, size);
+    check_answer(BACKUP_OK, 1, BACKUP_NO_EVENT);
+    end_import(id, 1, 0x80, 1);
+    check_answer(BACKUP_OK, BACKUP_NO_NEXT, BACKUP_RESTORED);
+    CHECK_INT(persist_load(&s_store, TODAY), LOADED);
+    CHECK_INT(s_store.mask, 0x80);
+    CHECK_STR(s_store.habits[7].name, "Run");
+  }
+}
+
+static void check_import_not_saved(void) {
+  const int failing[] = {50, 20553, 3, 57};
+  for (int i = 0; i < 4; i++) {
+    start();
+    uint8_t data[BACKUP_DATA_BYTES];
+    int size = add_block(data, add_habit(data, 0, 0, "Read"), 0, 53);
+    if (i == 3) put(57, "\x04", 1); // in the way, and it can't be deleted
+    s_failing_write = failing[i];
+    tell(BACKUP_BEGIN, IMPORT, 0, NULL, 0);
+    if (i < 3) tell(BACKUP_PART, IMPORT, 0, data, size);
+    if (i == 2) end_import(IMPORT, 1, 1, 2);
+    check_answer(BACKUP_NOT_SAVED, BACKUP_NO_NEXT, BACKUP_NOT_RESTORED);
+    s_failing_write = -1;
+    end_import(IMPORT, 1, 1, 2);
+    check_answer(BACKUP_REFUSED, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
+    check_old_habits();
+  }
+}
+
 // What the tests share.
 
-static void ask(int32_t step, int32_t at) {
-  BackupRequest request = {step, 77, at};
+static void tell(BackupStep step, int32_t run, int32_t at, const void *data, int size) {
+  BackupRequest request = {.step = step, .run = run, .at = at, .data = data, .size = size};
   memset(&s_answer, 0xAA, sizeof(s_answer));
-  backup_answer(&request, &s_store, TODAY, &s_answer);
+  s_event = backup_answer(&request, &s_store, TODAY, &s_answer);
+  CHECK_INT(s_answer.request.step, step);
+  CHECK_INT(s_answer.request.run, run);
+  CHECK_INT(s_answer.request.at, at);
+  CHECK_INT(s_answer.size, 0);
+}
+
+static void check_answer(int result, int32_t next, BackupEvent event) {
+  CHECK_INT(s_answer.result, result);
+  CHECK_INT(s_answer.next, next);
+  CHECK_INT(s_event, event);
+}
+
+// Adds a habit since 2024-05-01, done on the first and the last day. Returns the new size.
+static int add_habit(uint8_t *data, int size, int slot, const char *name) {
+  Habit habit;
+  store_default_habit(&habit, slot, 19844);
+  strcpy(habit.name, name);
+  habit_set_level(&habit, TODAY, 1);
+  int bytes = encode_habit(&habit, data + size + 3);
+  data[size] = RECORD_HABIT;
+  data[size + 1] = (uint8_t)slot;
+  data[size + 2] = (uint8_t)bytes;
+  return size + 3 + bytes;
+}
+
+static int add_block(uint8_t *data, int size, int slot, int block) {
+  data[size] = RECORD_BLOCK;
+  data[size + 1] = (uint8_t)slot;
+  data[size + 2] = 1 + DAYS_BYTES;
+  data[size + 3] = (uint8_t)block;
+  memset(data + size + 4, 0x55, DAYS_BYTES);
+  return size + 4 + DAYS_BYTES;
+}
+
+static void end_import(int32_t run, int32_t at, uint16_t slots, int records) {
+  const uint8_t end[] = {HEADER_DATE, (uint8_t)(slots & 0xff), (uint8_t)(slots >> 8), (uint8_t)records, 0};
+  tell(BACKUP_END, run, at, end, sizeof(end));
+}
+
+// The sample habits are still what is stored.
+static void check_old_habits(void) {
+  Store samples;
+  store_seed(&samples, TODAY);
+  samples.header = HEADER_DOTS;
+  CHECK_INT(persist_load(&s_store, TODAY), LOADED);
+  CHECK(memcmp(&s_store, &samples, sizeof(samples)) == 0);
+}
+
+static void ask(int32_t step, int32_t at) {
+  BackupRequest request = {.step = step, .run = 77, .at = at};
+  memset(&s_answer, 0xAA, sizeof(s_answer));
+  s_event = backup_answer(&request, &s_store, TODAY, &s_answer);
+  CHECK_INT(s_event, BACKUP_NO_EVENT);
   CHECK(s_answer.size >= 0 && s_answer.size <= BACKUP_DATA_BYTES);
 }
 
