@@ -407,6 +407,7 @@ its frames only read it.
     A habit that can't be read doesn't count.
   - It doesn't play with the date as header, for a level set in the month view (today's too), for one
     that isn't saved, or when a settings message, a removal, 04:00 or a start leaves only full habits.
+    Another habit that isn't saved doesn't stop it: every dot on screen is full.
   - Any button going down, 04:00 and an applied settings message end it at once. A notice doesn't.
 
 ### Buttons
@@ -439,8 +440,8 @@ its frames only read it.
 
 Under the app's name the watch's app menu shows how many habits are full today, "3 of 6", and "0 of
 6" from the next 04:00, also when the app isn't opened for days. Half doesn't count, nor does a habit
-that can't be read. Without habits, or when storage doesn't hold what the app showed (a change that
-isn't saved, storage that can't be read), there is no text.
+that can't be read. Without habits, or when storage doesn't hold what the app showed (any change that
+isn't saved, also of another habit or the header, or storage that can't be read), there is no text.
 
 The app sets the text (its app glance) once, on closing: the firmware drops, without telling, a
 second update in the same second. It hands over both texts, the count with an expiry at 04:00.
@@ -611,8 +612,11 @@ nothing and takes no settings: AppMessage stays closed, so the phone keeps a sav
 **The first start** is one without meta. When no slot has a record it starts with the sample habits;
 otherwise the slots keep what they have. It writes the habits first and meta last, so a first launch
 cut off before its first write starts over, and one cut off later keeps only the sample habits it
-wrote. When meta got lost later, the habits stay and the header is the dots again.
+wrote. While a sample habit can't be written, meta waits for it, and so does a header chosen
+meanwhile. Known: that header is lost when the app closes first. Once meta is written, it waits for no
+habit. When meta got lost later, the habits stay and the header is the dots again.
 
 **A failed write** shows "Not saved". The change stays in memory, and the next save of anything
-tries it again. While one habit can't be saved, the notice comes with every change, also of habits that
-are.
+tries it again. Select tells it only for its own habit, so the others keep their buzz and the
+celebration. A start and a settings message tell it while anything isn't saved, also when the same
+settings come again. The header doesn't wait for a habit, except on a first launch (above).

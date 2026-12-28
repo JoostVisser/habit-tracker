@@ -60,25 +60,21 @@ static bool is_as_pressed(const State *state) {
 static Press step_level(State *state, int32_t day, const Saver *saver) {
   int slot = state_slot(state);
   Habit *habit = &state->store.habits[slot];
-  if (day > habit->anchor && !saver->settle(&state->store, slot)) {
-    state->stored = false;
-    return refused(NOTICE_NOT_SAVED);
-  }
+  if (day > habit->anchor && !saver->settle(&state->store, slot)) return refused(NOTICE_NOT_SAVED);
   if (!habit_cycle_level(habit, day)) return too_early(state);
   // The change stays in memory either way.
-  state->stored = saver->save(&state->store, (uint16_t)(1u << slot));
+  bool saved = saver->save(&state->store, (uint16_t)(1u << slot));
   state_refresh(state);
   return (Press){
-      .result = finishes_day(state) ? PRESS_FINISHED : PRESS_LEVEL,
-      .notice = state->stored ? NULL : NOTICE_NOT_SAVED,
+      .result = saved && finishes_day(state) ? PRESS_FINISHED : PRESS_LEVEL,
+      .notice = saved ? NULL : NOTICE_NOT_SAVED,
       .has_buzz = true,
-      .buzz = buzz_for_level(habit_level(habit, day), habit->max_level, state->stored),
+      .buzz = buzz_for_level(habit_level(habit, day), habit->max_level, saved),
   };
 }
 
 static bool finishes_day(const State *state) {
-  return !state->in_month && state->store.header == HEADER_DOTS && state->stored &&
-         all_full(&state->overview);
+  return !state->in_month && state->store.header == HEADER_DOTS && all_full(&state->overview);
 }
 
 static Press start_editing(State *state) {

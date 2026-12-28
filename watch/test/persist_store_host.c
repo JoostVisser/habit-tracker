@@ -27,10 +27,15 @@ static void check_meta_lost(void);
 static void check_first_launch(void);
 static void check_first_launch_cut_off(void);
 static void check_first_launch_with_failing_write(void);
+static void check_first_launch_without_storage(void);
+static void check_first_launch_without_meta(void);
+static void check_first_launch_all_removed(void);
 static void check_old_records(void);
 static void put_trial_records(void);
 static void put_version_2_records(void);
 static void check_failed_writes(void);
+static void check_one_unsaved_habit(void);
+static void check_unsaved_header(void);
 static void check_ten_after_restart(void);
 static void check_first_archived_day(void);
 static void check_undone_day_leaves(void);
@@ -58,6 +63,8 @@ static void check_demo_once(void);
 static void check_demo_cut_off(void);
 static void check_seeds_again(int32_t today, int days, int32_t build, const void *expected);
 
+static void check_writes(uint32_t first, uint32_t second, uint32_t third);
+
 int main(void) {
   check_format();
   check_storage_not_opened();
@@ -71,8 +78,13 @@ int main(void) {
   check_first_launch();
   check_first_launch_cut_off();
   check_first_launch_with_failing_write();
+  check_first_launch_without_storage();
+  check_first_launch_without_meta();
+  check_first_launch_all_removed();
   check_old_records();
   check_failed_writes();
+  check_one_unsaved_habit();
+  check_unsaved_header();
   check_ten_after_restart();
   check_first_archived_day();
   check_undone_day_leaves();
@@ -227,7 +239,8 @@ static void check_missed_record(void) {
   s_unopened = true;
   CHECK(!persist_save(&store, settings_apply(&store, &message, TODAY).touched));
   s_unopened = false;
-  CHECK(!persist_save(&store, 1)); // a Select on another habit
+  CHECK(persist_save(&store, 1)); // a Select on another habit
+  CHECK(!persist_all_saved());
   CHECK(same_keys(before, 0, KEYS - 1));
 
   // Nor when the second look misses it once more (it asks twice), or misses it and the write fails.
@@ -240,7 +253,8 @@ static void check_missed_record(void) {
     CHECK(!persist_save(&store, settings_apply(&store, &message, TODAY).touched));
     s_failing_write = -1;
     CHECK_INT(s_misses, 0);
-    CHECK(!persist_save(&store, 1));
+    CHECK(persist_save(&store, 1));
+    CHECK(!persist_all_saved());
     CHECK(same_keys(before, 0, KEYS - 1));
   }
 
@@ -410,7 +424,9 @@ static void check_meta_lost(void) {
   s_misses = 1;
   CHECK_INT(persist_load(&store, TODAY), LOAD_FAILED);
   CHECK_INT(s_writes, 0);
+  CHECK(!persist_all_saved());
   CHECK_INT(persist_load(&store, TODAY), LOADED);
+  CHECK(persist_all_saved());
   check_habits(&store, 0x3e);
   CHECK_INT(store.header, HEADER_DATE);
 
@@ -493,19 +509,84 @@ static void check_first_launch_cut_off(void) {
   }
 }
 
-// One habit can't be written: meta waits for it, and the next save completes the first launch.
+// One habit can't be written: meta waits for it, with a header chosen meanwhile, and the next save of
+// anything completes the first launch. From then on meta waits for no habit.
 static void check_first_launch_with_failing_write(void) {
   empty_storage();
-  static Store store;
+  static Store store, read;
   s_failing_write = 42;
   CHECK_INT(persist_load(&store, TODAY), LOAD_NOT_SAVED);
-  CHECK(!persist_exists(3));
-  CHECK(!persist_save(&store, 1)); // still failing
+  CHECK_INT(s_writes, 5);
+  store.header = HEADER_DATE;
+  CHECK(!persist_save_meta(&store));
+  CHECK(persist_save(&store, 1));
+  CHECK(!persist_save(&store, 4));
+  CHECK(!persist_all_saved());
   CHECK(!persist_exists(3));
   s_failing_write = -1;
+  s_writes = 0;
   CHECK(persist_save(&store, 1));
-  CHECK(persist_exists(42));
+  check_writes(40, 42, 3);
+  CHECK(persist_all_saved());
+
+  s_failing_write = 40;
+  CHECK(!persist_save(&store, 1));
+  store.header = HEADER_DOTS;
+  s_writes = 0;
+  CHECK(persist_save_meta(&store));
+  check_writes(3, 0, 0);
+  CHECK_INT(persist_load(&read, TODAY), LOADED);
+  CHECK_INT(read.mask, 0x3f);
+  CHECK_INT(read.header, HEADER_DOTS);
+}
+
+// Nothing can be written: the next start is a first launch again, with its own day.
+static void check_first_launch_without_storage(void) {
+  empty_storage();
+  static Store store, seed;
+  s_writes_left = 0;
+  CHECK_INT(persist_load(&store, TODAY), LOAD_NOT_SAVED);
+  store.header = HEADER_DATE;
+  CHECK(!persist_save_meta(&store));
+  habit_set_level(&store.habits[0], TODAY, 2);
+  CHECK(!persist_save(&store, 1));
+  s_writes_left = NO_LIMIT;
+  store_seed(&seed, TODAY + 1);
+  CHECK_INT(persist_load(&store, TODAY + 1), LOADED);
+  CHECK(memcmp(&store, &seed, sizeof(store)) == 0);
+}
+
+// Only meta can't be written. The next start finds the habits, so its meta waits for none of them.
+static void check_first_launch_without_meta(void) {
+  empty_storage();
+  static Store store;
+  s_failing_write = 3;
+  CHECK_INT(persist_load(&store, TODAY), LOAD_NOT_SAVED);
+  CHECK(persist_save(&store, 1));
+  CHECK_INT(persist_load(&store, TODAY), LOAD_NOT_SAVED);
+  CHECK_INT(store.mask, 0x3f);
+  s_failing_write = 40;
+  CHECK(!persist_save(&store, 1));
   CHECK(persist_exists(3));
+}
+
+// Every sample habit is removed before anything could be written: meta then waits for storage only,
+// and the next start has the empty list.
+static void check_first_launch_all_removed(void) {
+  empty_storage();
+  static Store store;
+  s_writes_left = 0;
+  CHECK_INT(persist_load(&store, TODAY), LOAD_NOT_SAVED);
+  store.mask = 0;
+  CHECK(persist_save(&store, 0x3f));
+  CHECK(!persist_all_saved());
+  CHECK(!persist_exists(3));
+  s_writes_left = NO_LIMIT;
+  persist_save(&store, 0);
+  CHECK(persist_all_saved());
+  check_writes(3, 0, 0);
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  CHECK_INT(store.mask, 0);
 }
 
 // Records of earlier builds don't count as data, and stay: the trial build's (keys 1, 10-17 and
@@ -583,6 +664,48 @@ static void check_failed_writes(void) {
   CHECK_INT(read.header, HEADER_DATE);
 }
 
+// A save answers for the habits it was asked for, and one that can't be saved holds back nothing else.
+static void check_one_unsaved_habit(void) {
+  empty_storage();
+  static Store store, read;
+  persist_load(&store, TODAY);
+  s_failing_write = 40;
+  habit_set_level(&store.habits[0], TODAY, 2);
+  CHECK(!persist_save(&store, 1));
+  habit_set_level(&store.habits[1], TODAY, 1);
+  s_writes = 0;
+  CHECK(persist_save(&store, 2));
+  check_writes(41, 0, 0);
+  CHECK(!persist_save(&store, 3));
+  CHECK(!persist_all_saved());
+
+  store.header = HEADER_DATE;
+  s_writes = 0;
+  CHECK(persist_save_meta(&store));
+  check_writes(3, 0, 0);
+  CHECK(!persist_all_saved());
+  CHECK_INT(persist_load(&read, TODAY), LOADED);
+  CHECK_INT(read.header, HEADER_DATE);
+  CHECK_INT(habit_level(&read.habits[0], TODAY), 1);
+  CHECK_INT(habit_level(&read.habits[1], TODAY), 1);
+}
+
+static void check_unsaved_header(void) {
+  empty_storage();
+  static Store store;
+  persist_load(&store, TODAY);
+  s_failing_write = 3;
+  store.header = HEADER_DATE;
+  CHECK(!persist_save_meta(&store));
+  CHECK(persist_save(&store, 1));
+  CHECK(!persist_all_saved());
+  s_failing_write = -1;
+  s_writes = 0;
+  CHECK(persist_save(&store, 0)); // asked for no habit, there is none that isn't saved
+  check_writes(3, 0, 0);
+  CHECK(persist_all_saved());
+}
+
 // A settings message with a ninth and a tenth habit and the date header, then a restart.
 static void check_ten_after_restart(void) {
   memset(s_keys, 0, sizeof(s_keys));
@@ -603,11 +726,14 @@ static void check_ten_after_restart(void) {
   s_failing_write = 3;
   store.header = HEADER_DOTS;
   CHECK(!persist_save_meta(&store));
-  CHECK(!persist_save(&store, 0));
+  CHECK(persist_save(&store, 0));
+  CHECK(!persist_all_saved());
   s_failing_write = -1;
-  CHECK(persist_save(&store, 0));
+  persist_save(&store, 0);
+  CHECK(persist_all_saved());
   s_writes = 0;
-  CHECK(persist_save(&store, 0));
+  persist_save(&store, 0);
+  CHECK(persist_all_saved());
   CHECK_INT(s_writes, 0);
   CHECK_INT(persist_load(&read, TODAY), LOADED);
   CHECK_INT(read.header, HEADER_DOTS);
@@ -959,7 +1085,8 @@ static void check_archive_write_fails(void) {
   s_failing_write = 20056;
   CHECK(!press(&store, 0, TODAY + 365));
   s_writes = 0;
-  CHECK(!press(&store, 1, TODAY + 365));
+  CHECK(press(&store, 1, TODAY + 365));
+  CHECK(!persist_all_saved());
   check_writes(41, 0, 0);
   s_failing_write = -1;
 }
@@ -1060,7 +1187,8 @@ static void check_archive_missed(void) {
     uint8_t days[DAYS_BYTES];
     if (misses == 4) CHECK_INT(persist_read_archive(0, 56, days), ARCHIVE_UNKNOWN); // the month view
     s_missed = -1;
-    CHECK(persist_save(&store, 0));
+    persist_save(&store, 0);
+    CHECK(persist_all_saved());
     check_levels(&store, TODAY, TODAY + 366, 1);
     check_streaks(&store, TODAY + 366, 367, 367);
   }
@@ -1079,7 +1207,8 @@ static void check_archive_not_opened(void) {
   uint8_t days[DAYS_BYTES];
   CHECK_INT(persist_read_archive(0, 56, days), ARCHIVE_UNKNOWN);
   s_unopened = false;
-  CHECK(persist_save(&store, 0));
+  persist_save(&store, 0);
+  CHECK(persist_all_saved());
   CHECK_INT(persist_load(&store, TODAY + 366), LOADED);
   check_levels(&store, TODAY, TODAY + 366, 1);
   check_streaks(&store, TODAY + 366, 367, 367);
@@ -1099,7 +1228,8 @@ static void check_archive_unreadable_then_missed(void) {
   CHECK_INT(s_lookups_first, 0);
   CHECK(same_keys(before, 0, KEYS - 1));
   s_failing_read = s_missed = -1;
-  CHECK(persist_save(&store, 0));
+  persist_save(&store, 0);
+  CHECK(persist_all_saved());
   check_levels(&store, TODAY, TODAY + 366, 1);
   check_streaks(&store, TODAY + 366, 367, 367);
 }
@@ -1155,7 +1285,8 @@ static void check_remove_fails(void) {
   CHECK(!press(&store, 0, TODAY + 366));
   CHECK(same_keys(before, 0, KEYS - 1));
   s_failing_write = -1;
-  CHECK(persist_save(&store, 0));
+  persist_save(&store, 0);
+  CHECK(persist_all_saved());
   CHECK_INT(archive_records(0), 0);
   CHECK_INT(persist_load(&store, TODAY + 365), LOADED);
   CHECK_STR(store.habits[0].name, "Run");
@@ -1192,7 +1323,8 @@ static void check_remove_unreadable_with_archive(void) {
   CHECK(!rename_slot(&store, 2, "", TODAY));
   CHECK(persist_exists(42));
   s_failing_write = -1;
-  CHECK(persist_save(&store, 0));
+  persist_save(&store, 0);
+  CHECK(persist_all_saved());
   CHECK_INT(archive_records(2), 0);
   CHECK(!persist_exists(42));
   CHECK(persist_exists(40));

@@ -11,6 +11,8 @@
 // What a save still has to write or delete: a bit per slot, and meta.
 static uint16_t s_unsaved;
 static bool s_meta_unsaved;
+// From a first launch until meta is written: it then waits for every habit.
+static bool s_first_launch;
 // The load couldn't tell what is stored: nothing is written until the next start.
 static bool s_load_failed;
 // The slots where the load found no record, and nothing is written yet. A lookup that failed looks
@@ -25,7 +27,7 @@ static uint16_t s_removed;
 static uint16_t read_habits(Store *store);
 static Header read_meta(void);
 static bool meta_unknown(void);
-static bool save_unsaved(const Store *store);
+static void save_unsaved(const Store *store);
 static bool save_unsaved_slot(const Store *store, int slot);
 static bool save_slot(const Store *store, int slot);
 static bool free_to_write(int slot);
@@ -43,6 +45,7 @@ LoadResult persist_load(Store *store, int32_t today) {
   memset(store, 0, sizeof(*store));
   s_unsaved = 0;
   s_meta_unsaved = false;
+  s_first_launch = false;
   s_load_failed = false;
   uint16_t stored = read_habits(store);
   s_not_seen = (uint16_t)~stored;
@@ -59,9 +62,11 @@ LoadResult persist_load(Store *store, int32_t today) {
   if (!stored) {
     store_seed(store, today);
     s_unsaved = store->mask;
+    s_first_launch = true;
   }
   s_meta_unsaved = true;
-  return save_unsaved(store) ? LOADED : LOAD_NOT_SAVED;
+  save_unsaved(store);
+  return persist_all_saved() ? LOADED : LOAD_NOT_SAVED;
 }
 
 // The slots that have a record, readable or not.
@@ -97,26 +102,33 @@ static bool meta_unknown(void) {
 bool persist_save(const Store *store, uint16_t slots) {
   s_unsaved |= slots & ALL_SLOTS;
   s_removed |= slots & ALL_SLOTS & (uint16_t)~(store->mask | store->unreadable);
-  return save_unsaved(store);
+  save_unsaved(store);
+  return !(s_unsaved & slots);
 }
 
 bool persist_save_meta(const Store *store) {
   s_meta_unsaved = true;
-  return save_unsaved(store);
+  save_unsaved(store);
+  return !s_meta_unsaved;
+}
+
+bool persist_all_saved(void) {
+  return !s_load_failed && !s_unsaved && !s_meta_unsaved;
 }
 
 bool persist_settle(const Store *store, int slot) {
   return !s_load_failed && save_unsaved_slot(store, slot);
 }
 
-// Meta comes last: a first launch that wrote nothing starts over at the next start.
-static bool save_unsaved(const Store *store) {
-  if (s_load_failed) return false;
-  bool saved = true;
-  for (int i = 0; i < SLOTS; i++) saved &= save_unsaved_slot(store, i);
-  if (!saved) return false;
-  if (s_meta_unsaved) s_meta_unsaved = !write_meta(store);
-  return !s_meta_unsaved;
+// Meta comes last. On a first launch it waits for every habit: it marks that the app ran before,
+// and a launch that wrote nothing starts over at the next start.
+static void save_unsaved(const Store *store) {
+  if (s_load_failed) return;
+  for (int i = 0; i < SLOTS; i++) save_unsaved_slot(store, i);
+  if (!s_meta_unsaved || (s_first_launch && s_unsaved)) return;
+  if (!write_meta(store)) return;
+  s_meta_unsaved = false;
+  s_first_launch = false;
 }
 
 static bool save_unsaved_slot(const Store *store, int slot) {
