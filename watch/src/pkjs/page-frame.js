@@ -117,7 +117,7 @@ function createFrame(document, form, tabs, saveElement) {
       section.classList.remove('section');
       section.classList.add('row');
 
-      var row = { element: section, button: button, title: title, open: open, close: close, show: show };
+      var row = { button: button, title: title, close: close, show: show };
       var isOpen = false;
       rows.push(row);
       button.addEventListener('click', tap);

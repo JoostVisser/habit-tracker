@@ -504,6 +504,17 @@ test('page: the bar and a dot on the tab tell of unsaved changes, and stop when 
   assert.deepEqual(told(), NONE);
 });
 
+test('page: the bar\'s text is written only when it changes, as a screen reader says it each time', () => {
+  const env = fakePage(SEED_NAMES);
+  const bar = env.document.body.querySelector('.status');
+  const before = bar.writes;
+  env.type(0, 'Readi');
+  env.type(0, 'Readin');
+  env.type(0, 'Reading');
+  assert.equal(env.status(), 'Unsaved changes');
+  assert.equal(bar.writes, before + 1);
+});
+
 test('what counts as a change: a habit without a name and a removed one do, a space around a name doesn\'t', () => {
   const read = { name: 'Read', color: 'purple', steps: '2' };
   const settings = { Header: '0', WeekStart: '0', ListDays: '0' };
@@ -718,11 +729,11 @@ test('page: a restore that failed is told above the habits', () => {
   assert.equal(fakePage(SEED_NAMES).items.TopNote.hidden, true);
   const late = fakePage(SEED_NAMES, '', undefined, { restoreFailed: 'late' });
   assert.equal(late.items.TopNote.get(), 'The last restore didn\'t reach the watch. Nothing was changed. ' +
-    'Paste the backup again to retry.');
+    'To retry, paste the backup again under Settings, Restore a backup.');
   assert.equal(late.items.TopNote.hidden, false);
   const refused = fakePage(SEED_NAMES, '', undefined, { restoreFailed: 'refused' });
   assert.equal(refused.items.TopNote.get(), 'The last restore failed. Nothing was changed. ' +
-    'Paste the backup again to retry.');
+    'To retry, paste the backup again under Settings, Restore a backup.');
 });
 
 test('page: a pasted backup says what it lacks in the words above Copy', () => {

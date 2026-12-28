@@ -197,8 +197,12 @@ function fakeDocument(copyText) {
 
 class FakeElement {
   constructor(document, tag) {
-    Object.assign(this, { document, tagName: tag.toUpperCase(), parentNode: null, children: [], listeners: [],
-      attributes: {}, style: {}, value: '', checked: false, scrollTop: 0, text: '' });
+    // Hidden: a failing assert prints the element, and with these the whole page many times over.
+    for (const [key, value] of Object.entries({ document, parentNode: null, listeners: [] })) {
+      Object.defineProperty(this, key, { value, writable: true });
+    }
+    Object.assign(this, { tagName: tag.toUpperCase(), children: [], attributes: {}, style: {}, value: '',
+      checked: false, scrollTop: 0, text: '', writes: 0 }); // writes: how often its text was set, which a screen reader can say each time
     const names = () => (this.attributes.class || '').split(' ').filter(Boolean);
     const put = (list) => { this.attributes.class = list.join(' '); };
     this.classList = {
@@ -219,6 +223,7 @@ class FakeElement {
   set textContent(value) { // takes the children away, as the browser does
     [...this.children].forEach((child) => child.remove());
     this.text = String(value);
+    this.writes += 1;
   }
 
   setAttribute(name, value) { this.attributes[name] = String(value); }
@@ -271,7 +276,11 @@ class FakeElement {
     return event;
   }
 
-  focus() { if (isSeen(this)) this.document.activeElement = this; }
+  // As a browser: only what shows and is a field, a button or has a tabindex.
+  focus() {
+    const canFocus = ['INPUT', 'TEXTAREA', 'BUTTON'].includes(this.tagName) || 'tabindex' in this.attributes;
+    if (canFocus && isSeen(this)) this.document.activeElement = this;
+  }
   blur() { if (this.document.activeElement === this) this.document.activeElement = this.document.body; }
   setSelectionRange(from, to) { this.document.selected = this.value.slice(from, to); }
   scrollIntoView() {}

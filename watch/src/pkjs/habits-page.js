@@ -29,8 +29,10 @@ function habitsPage() {
   var NO_BACKUP = 'The watch didn\'t send its habits. Close this page and open it again.';
   var RESTORING = 'A backup is being restored. Close this page and open it again in a moment.';
   var RESTORE_FAILED = {
-    late: 'The last restore didn\'t reach the watch. Nothing was changed. Paste the backup again to retry.',
-    refused: 'The last restore failed. Nothing was changed. Paste the backup again to retry.'
+    late: 'The last restore didn\'t reach the watch. Nothing was changed. To retry, paste the ' +
+      'backup again under Settings, Restore a backup.',
+    refused: 'The last restore failed. Nothing was changed. To retry, paste the backup again ' +
+      'under Settings, Restore a backup.'
   };
   var ABOUT_RESTORE_ONLY = 'Paste the text of a backup here. It replaces every habit and day on the ' +
     'watch. This can\'t be undone.'; // without a current backup to copy first
