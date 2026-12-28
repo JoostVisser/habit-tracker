@@ -927,7 +927,6 @@ static void message_with_the_month_open(void) {
   CHECK_INT(stored_level(STRETCH, december(18)), 1);
 }
 
-// Each number that is read too wide takes in bytes of the field after it.
 // December 2026 starts on a Tuesday.
 static void week_start_with_the_month_open(void) {
   go_to_month();
@@ -967,6 +966,7 @@ static void week_start_not_saved(void) {
   CHECK_INT(stored_week_start(), WEEK_FROM_SATURDAY);
 }
 
+// Each number that is read too wide takes in bytes of the field after it.
 static void message_numbers(void) {
   add_number(MESSAGE_KEY_Format, TUPLE_UINT, 1, 1);
   for (int i = 0; i < SAMPLE_HABITS; i++) {
@@ -1183,6 +1183,7 @@ static void restored_from_an_open_month(void) {
   CHECK_INT(shown.row, 0);
   press(SELECT);
   CHECK_INT(stored_level(SECOND_SIDE + STRETCH, december(18)), 2);
+  CHECK_INT(stored_week_start(), WEEK_FROM_SUNDAY);
   check_saved("180");
   go_to_month();
   CHECK_INT(shown.row, 0);

@@ -53,9 +53,9 @@ Underneath are ten fixed slots, in the watch's order; the page hides the empty o
     sample habit again, and Save doesn't remove that one; adding a habit in its place and
     removing it does.
   - The phone's localStorage is lost (the Pebble app reinstalled): the page starts from the
-    sample habits and the dots, so slots 7 to 10 count as empty. Save renames habits 1 to 6 to
-    the sample names, with their days kept, and sets the header to dots; it leaves 7 to 10
-    alone. A habit added there inherits the history of one the watch still holds.
+    sample habits, the dots and Monday, so slots 7 to 10 count as empty. Save renames habits 1 to 6 to
+    the sample names, with their days kept, and sets the header to dots and the week start
+    to Monday; it leaves 7 to 10 alone. A habit added there inherits the history of one the watch still holds.
   - An earlier build's page, with eight slots, was saved in between: the ninth and tenth habit stay
     on the watch, but this page no longer shows them, and a habit added there inherits their history.
   - The watch couldn't delete a removed habit ("Not saved") and the app stopped before a later save
@@ -184,14 +184,14 @@ the store: until then the format may still change under number 1.
 - A line that starts with `#` is for people, such as those above a month that say which days can't be
   read. No line of ours is over 72 characters, so that mail doesn't wrap it.
 
-The reader takes any line ends, empty lines, and extra spaces around a line or between marks, and habits
-and their lines in any order. `Streak before` and `Week starts on` may be left out. Anything else it doesn't know is refused
-with the line's number: an unknown line, a line that is there twice, a month with too few marks. A first
-line that is something else and a last line that isn't there have their own message. When the last line's
-numbers aren't the text's, the message gives both. What the watch can't hold is refused with its line too: a
-name over 48 bytes or with a NUL character, and a done or added day outside 1970-01-01 to 2149-06-06, which
-are all the days that two bytes hold. A watch whose clock is wrong can write any of those, and its own text
-has to be readable.
+The reader takes any line ends, empty lines, and extra spaces around a line or between marks, and habits and
+their lines in any order. `Streak before` and `Week starts on` may be left out. Anything else it doesn't
+know is refused with the line's number: an unknown line, a line that is there twice, a month with too few
+marks. A first line that is something else and a last line that isn't there have their own message. When the
+last line's numbers aren't the text's, the message gives both. What the watch can't hold is refused with its
+line too: a name over 48 bytes or with a NUL character, and a done or added day outside 1970-01-01 to
+2149-06-06, which are all the days that two bytes hold. A watch whose clock is wrong can write any of those,
+and its own text has to be readable.
 
 ### Messages
 
@@ -215,7 +215,8 @@ doesn't fit goes without its `BackupResult`, and the phone gives up.
 
 - **Cursor 0 is the head,** 14 B: version (2), header, today (2 B), the slots with a habit (2 B, a bit
   each), the slots that can't be read (2 B, also a habit that the start didn't see and that is there), the
-  id of what is stored (4 B, see [Storage](#storage)), 1 when something isn't saved, and the week start. It first tries again what isn't saved.
+  id of what is stored (4 B, see [Storage](#storage)), 1 when something isn't saved, and the week start. It
+  first tries again what isn't saved.
 - **Other cursors give records,** as many as fit: kind, slot, length, then its bytes. Kind 1 is a habit's
   record as stored, 2 a block's number and its days, 3 a habit that can't be read, 4 the number of a block
   that can't be read or isn't known to be there. A block without a done day isn't sent. A cursor is
@@ -226,8 +227,9 @@ doesn't fit goes without its `BackupResult`, and the phone gives up.
   a Select on the way is in the backup only when that habit's record is still to come.
 - **A habit's record goes before its blocks.** A day that leaves the window between two messages is then in
   both, and the record counts.
-- When a habit is added or removed or the header or the week start changes on the way, `BackupState` does too, and the phone
-  starts over, three runs at most. It also does when the records aren't those of the head's slots.
+- When a habit is added or removed or the header or the week start changes on the way, `BackupState` does
+  too, and the phone starts over, three runs at most. It also does when the records aren't those of the
+  head's slots.
 - A question without an answer is sent again after 3 s, or 1 s after one that wasn't delivered, three times
   in all. The page opens after 6 s, and that ends the export: a watch that doesn't answer at all gets two.
   An answer to another question than the last one is ignored.
@@ -799,11 +801,11 @@ yet". It is worked out each time, so clearing an earlier day needs nothing undon
   there, also once that day is cleared. A habit added while the clock is behind also keeps a start that
   is too early.
 
-**What can't be read is never overwritten.** A habit's record with another version, an impossible
-size or a failed read is left out, and at the start a notice says "1 habit can't be read". The record
-stays until the habit is removed on the settings page. A meta that can't be read gives the dots and
-Monday; only choosing a header or a week start, or an import, writes it again. An unknown week start is Monday. An unknown colour is drawn grey, a max level outside 1–2 is
-clamped, and a start day after the anchor reads as the anchor.
+**What can't be read is never overwritten.** A habit's record with another version, an impossible size or a
+failed read is left out, and at the start a notice says "1 habit can't be read". The record stays until the
+habit is removed on the settings page. A meta that can't be read gives the dots and Monday; only choosing a
+header or a week start, or an import, writes it again. An unknown week start is Monday. An unknown colour is
+drawn grey, a max level outside 1–2 is clamped, and a start day after the anchor reads as the anchor.
 
 **Which side counts without meta,** or with one that can't be read twice in a row: the one that has habits.
 When both have some, nothing tells which is right, and the storage counts as unreadable. Nothing is deleted
@@ -857,7 +859,8 @@ A [restored backup](#putting-a-backup-back) replaces all of this, and one write 
    both sides. So it is after an import whose last write failed: that can have arrived all the same, and meta
    then names the side that is emptied here. Any failure means no import.
 2. **The parts** go to that side, a habit before its blocks, so a record always tells which blocks there are.
-3. **The end** writes meta, with that side, the backup's header and week start, and the import's id. Then the app loads again.
+3. **The end** writes meta, with that side, the backup's header and week start, and the import's id. Then
+   the app loads again.
 
 Until that write a start finds the habits from before, whatever was cut off or failed, and after it nothing
 more has to go well. When the write itself fails, it can have arrived all the same. So meta is written again

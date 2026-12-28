@@ -144,7 +144,7 @@ function readBackup(text) {
   }
   if (!backup.made) return { error: 'The backup has no "Made" line.', line: lines[0].number };
   if (!backup.header) return { error: 'The backup has no "Header" line.', line: lines[0].number };
-  if (!('weekStart' in backup)) backup.weekStart = WEEK_STARTS.Monday; // a text from before there was a choice
+  if (!('weekStart' in backup)) backup.weekStart = WEEK_STARTS.Monday; // an older text
   for (var k = 0; k < backup.habits.length; k++) {
     var lacking = lacks(backup.habits[k]);
     if (lacking) return { error: 'This habit has no "' + lacking + '" line.', line: backup.habits[k].line };

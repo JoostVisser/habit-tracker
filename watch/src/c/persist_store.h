@@ -28,8 +28,8 @@ LoadResult persist_load(Store *store, int32_t today);
 // unreadable slot is left alone. False when one of these isn't saved. What an earlier save couldn't
 // write is tried again too, but doesn't count here.
 bool persist_save(const Store *store, uint16_t slots);
-// The header and the week start, with the side in use and its id. Also over a meta that can't be read: the id is 0 then.
-// False when it isn't saved: on a first launch it also waits for every habit.
+// The header and the week start, with the side in use and its id. Also over a meta that can't be
+// read: the id is 0 then. False when it isn't saved: on a first launch it also waits for every habit.
 bool persist_save_meta(const Store *store);
 // Storage holds all of the store, the header and the week start too.
 bool persist_all_saved(void);
@@ -54,7 +54,8 @@ uint16_t persist_unreadable(void);
 uint32_t persist_id(void);
 
 // An import replaces every habit, the archives, the header and the week start. It is built on the
-// side that isn't in use: until persist_import_finish is done, which is one write, storage loads as if there were none.
+// side that isn't in use: until persist_import_finish is done, which is one write, storage loads
+// as if there were none.
 typedef enum {
   IMPORT_DONE,
   IMPORT_REFUSED, // it can't be part of a backup; nothing was written

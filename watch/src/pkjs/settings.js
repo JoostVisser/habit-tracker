@@ -118,8 +118,8 @@ function setUsedSlots(storage, slots) {
   storage.setItem(USED_KEY, JSON.stringify(SEED.map(function (habit, i) { return slots.indexOf(i) >= 0; })));
 }
 
-// A backup's habits, header and week start (backup-text.js) as the page's values, all of them, for clay.setSettings.
-// A grey habit gets its slot's own colour: the page has no grey.
+// A backup's habits, header and week start (backup-text.js) as the page's values, all of them, for
+// clay.setSettings. A grey habit gets its slot's own colour: the page has no grey.
 function pageValues(backup) {
   var values = { Header: backup.header === 'date' ? '1' : '0', WeekStart: String(backup.weekStart) };
   SEED.forEach(function (seed, i) {
