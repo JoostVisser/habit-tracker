@@ -71,6 +71,10 @@ Clay pastes its stored values into the page's script with `String.replace`, wher
 `</script>` in a name would break the page. So while Clay makes the page, such a name is stored
 escaped (`escapeName` in `settings.js`), and `habits-page.js` undoes that when the page opens.
 
+Below **Save** is the [backup](#backup): the text and a button that copies it. The page can't get anything
+from the watch once it is open, so the phone makes the backup first, and the page opens when that is
+done, or after 6 s without one.
+
 ### Message keys
 
 | Key | Number | Type | Value |
@@ -80,10 +84,11 @@ escaped (`escapeName` in `settings.js`), and `habits-page.js` undoes that when t
 | `MaxLevel[0..9]` | 10132–10141 | int | 1 or 2 |
 | `Format` | 10148 | int | 1; a message without it is ignored |
 | `Header` | 10149 | int | 0 dots, 1 date |
+| `BackupStep` … `BackupData` | 10151–10157 | | see [Backup](#messages) |
 
 A field with a value per slot has 16 numbers set aside, and slot i has the field's first number
 plus i, so the slots can grow without moving a key. From here on the numbers are append-only: one
-never moves and is never used again. Everything below 10100 is retired: earlier builds used numbers
+never moves and is never used again. 10150 is still free. Everything below 10100 is retired: earlier builds used numbers
 there. A save such a build left waiting on the phone changes nothing: the watch acknowledges it but
 finds no `Format` in it, and the phone then drops it.
 
@@ -117,6 +122,85 @@ is resent on the next `ready` (the next time the app starts with the phone conne
 when the app stopped during the tries. A newer save replaces it. A run that couldn't read the
 [storage](#storage) acknowledges nothing, so a save made then arrives at the next start that can.
 
+## Backup
+
+The settings page shows all habits with all their days as text, to copy and keep outside the watch
+([0014](decisions/0014-backup-is-readable-text.md)). The watch sends its records and the phone turns them
+into the text (`src/pkjs/backup-link.js`, `backup-records.js`, `backup-text.js`). Reading such a text back
+is written and tested (`readBackup`), but nothing in the app uses it yet: a backup can't be put back.
+
+### The text
+
+```
+Habitz backup 1
+Made: 2026-12-28 09:14
+Header: dots
+
+Habit 1: Read
+Colour: purple
+Steps: 2
+Added: 2026-12-12
+Streak before 2025-12-29: 0, best 0
+2026-12 ..... ..... .2122 02112 21202 221.. .
+
+Missing: habit 3
+# Habit 3 can't be read on the watch.
+End of backup, 1 habit
+```
+
+**The format is for good:** people keep these texts, so an app must go on reading version 1. A change that
+version 1's reader can't read gets another number in the first line.
+
+- **A month is a line** with a mark for each of its days, in fives: `0`, `1` or `2` for the stored level,
+  `.` for no day (before the habit's first one, or after its last), `?` for a day that can't be read. Every
+  month from the habit's first day to its anchor is there. A month that is left out has no days.
+- `Habit 1` is the watch's first slot. `Colour` is a hue name, or `grey` for one the watch doesn't know.
+- `Added` is the start day. `Streak before` gives the first day of the habit's window, then `carry` and
+  `longest_before` (see [Storage](#storage)).
+- `Missing` is a habit whose record can't be read. The last line's count is of the others.
+- A line that starts with `#` is for people. One above a month says which days can't be read.
+
+The reader takes any line ends, empty lines, and extra spaces around a line or between marks, and habits
+and their lines in any order. `Streak before` may be left out. Anything else it doesn't know is refused
+with the line's number: an unknown line, a line that is there twice, a month with too few marks. A first
+line that is something else, and a last line that isn't there or has another count, have their own message.
+
+### Messages
+
+The phone asks and the watch only answers, so all timers and tries are on the phone.
+
+| Key | Number | Type | Value |
+|---|---|---|---|
+| `BackupStep` | 10151 | int | 1 read; 2, 3 and 4 are set aside for putting a backup back |
+| `BackupRun` | 10152 | int | the phone's number for this read |
+| `BackupAt` | 10153 | int | the cursor: 0, then each answer's `BackupNext` |
+| `BackupNext` | 10154 | int | the next cursor, −1 at the end |
+| `BackupState` | 10155 | int | another number once the stored habits aren't the same ones |
+| `BackupResult` | 10156 | int | 1 good, 3 refused (an unknown step or cursor); 2 and 4 are set aside |
+| `BackupData` | 10157 | bytes | up to 560 B; left out when there is none |
+
+A question has the first three, and the answer repeats them. The largest answer is 634 B, of the watch's
+636-byte outbox: a 1-byte count, seven 7-byte headers, six int32 values and the 560 B. An answer that
+doesn't fit goes without its `BackupResult`, and the phone gives up.
+
+- **Cursor 0 is the head,** 13 B: version (1), header, today (2 B), the slots with a habit (2 B, a bit
+  each), the slots that can't be read (2 B), the store's number (4 B, 0 for now), and 1 when something isn't
+  saved. It first tries again what isn't saved.
+- **Other cursors give records,** as many as fit: kind, slot, length, then its bytes. Kind 1 is a habit's
+  record as stored, 2 a block's number and its days, 3 a habit that can't be read, 4 the number of a block
+  that can't be read. A block without a done day isn't sent. A cursor is 1 + 256 × slot, plus 1 + b for
+  block b.
+- **What is stored counts,** not what is on the screen: a change that isn't saved isn't in the backup.
+- **A habit's record goes before its blocks.** A day that leaves the window between two messages is then in
+  both, and the record counts.
+- When a habit is added or removed or the header changes on the way, `BackupState` does too, and the phone
+  starts over, three runs at most.
+- A question is sent up to three times, 3 s apart, or 1 s after one that wasn't delivered. An answer to
+  another question than the last one is ignored.
+- An export with 1,100 days of six habits is 6 questions.
+
+When the storage can't be read, AppMessage stays closed and the page opens without a backup.
+
 ## Measuring frames
 
 A developer tool, compiled in only on request: `HABITZ_TIMING=1 pebble build` logs the time of
@@ -145,6 +229,8 @@ A normal build logs only these:
 HZ1 settings applied added=<k> removed=<k> changed=<k> | HZ1 settings ignored format=<v|none>
 HZ1 error store key=<k> code=<n>
 HZ1 error glance code=<n>
+HZ1 error message code=<n>
+HZ1 error backup code=<n>
 ```
 
 - `n` counts tweens from 1 after each `start`; a Select is a tween of kind `select` with 1 frame,
@@ -477,6 +563,8 @@ what was saved, shown and felt. Drawing isn't part of that.
 | `days` | Day numbers and the habit date (04:00 rollover) | yes |
 | `settings` | Applies a settings message to the store | yes |
 | `settings_message` | Reads a settings message | no |
+| `backup` | The answer to the phone's question for a backup (see [Backup](#backup)) | yes |
+| `backup_message` | Reads that question and sends the answer | no |
 | `storage_error` | The fixed screen when the storage can't be read | no |
 | `stopwatch` | Milliseconds since a press, for the tween | yes |
 | `hzlog` | The frame timer; empty in a normal build (see Measuring frames) | no |
