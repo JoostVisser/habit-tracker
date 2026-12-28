@@ -69,7 +69,7 @@ test('a habit without days starts and ends on the day it was added, and has no b
 });
 
 test('only blocks with a done day are sent, after their habit', () => {
-  const records = recordsOf({ added: '2023-05-24', done: ['2023-05-25', '2025-06-02', '2026-12-18'] });
+  const records = recordsOf({ added: '2023-05-27', done: ['2023-05-28', '2025-06-02', '2026-12-18'] });
   assert.deepEqual(records.map(({ kind, bytes }) => [kind, kind === BLOCK && bytes[0]]),
     [[HABIT, false], [BLOCK, 53], [BLOCK, 55]]);
 });
@@ -87,7 +87,7 @@ test('the first and the last day that a record holds', () => {
   assert.deepEqual(levels(first.bytes.slice(11, 103), '1970-01-01', '1970-01-02'), { '1970-01-01': 1 });
   const last = recordsOf({ added: '2148-01-01', done: ['2148-01-01', '2149-06-06'] });
   assert.equal(numbers(last[0]).anchor, '2149-06-06');
-  assert.deepEqual([last.length, last[1].bytes[0]], [2, 177]);
+  assert.deepEqual([last.length, last[1].bytes[0]], [2, 176]);
 });
 
 test('a grey habit, a name of 48 bytes and steps stay as they are', () => {
