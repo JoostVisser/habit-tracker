@@ -162,12 +162,7 @@ function habitsPage() {
     note.hide();
     if (missingLines.length === 0) missing.hide();
     else clayConfig.getItemById('BackupAbout').set(ABOUT_INCOMPLETE);
-    missingLines.forEach(function (text, i) {
-      var line = document.createElement('div');
-      line.textContent = text;
-      if (i > 0) line.style.marginTop = '.5rem'; // most take two lines on a phone
-      missing.$manipulatorTarget[0].appendChild(line);
-    });
+    showLines(missing, missingLines);
 
     copyButton.on('click', function () {
       area.focus();
@@ -187,7 +182,6 @@ function habitsPage() {
     var asking = false; // for the second tap
     // The page ends here, and without this the section touches the screen's edge.
     button.$element[0].parentNode.parentNode.style.paddingBottom = '.7rem';
-    note.$manipulatorTarget[0].style.whiteSpace = 'pre-line'; // a line of its own for each
     note.hide();
 
     area.addEventListener('input', function () {
@@ -220,8 +214,7 @@ function habitsPage() {
         lines = userData.describeBackup(read.backup, userData.missingLines(read.backup), today());
         checked = text;
       }
-      // Not set(), which writes HTML: an error can hold what the text has.
-      note.$manipulatorTarget[0].textContent = lines.join('\n');
+      showLines(note, lines);
       note.show();
     }
 
@@ -229,6 +222,18 @@ function habitsPage() {
       button.set(checked === null ? CHECK : asking ? REPLACE_ASK : REPLACE);
       button.$manipulatorTarget[0].classList.toggle('primary', asking);
     }
+  }
+
+  // In place of what the item showed. Not set(), which writes HTML: a line can hold what a pasted text has.
+  function showLines(item, lines) {
+    var target = item.$manipulatorTarget[0];
+    target.textContent = '';
+    lines.forEach(function (text, i) {
+      var line = document.createElement('div');
+      line.textContent = text;
+      if (i > 0) line.style.marginTop = '.5rem'; // most take two lines on a phone
+      target.appendChild(line);
+    });
   }
 
   // Closes the page with the text as its answer, as Clay's Save does with the settings.

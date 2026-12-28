@@ -203,7 +203,7 @@ test('page: what a backup lacks stands above Copy, a line each, and it isn\'t ca
   const env = fakePage(SEED_NAMES, 'text', undefined, { backupMissing: lines });
   const missing = env.items.BackupMissing;
   assert.equal(missing.hidden, false);
-  assert.deepEqual(missing.$manipulatorTarget[0].children.map((line) => line.textContent), lines);
+  assert.deepEqual(linesOf(missing), lines);
   assert.doesNotMatch(env.items.BackupAbout.get(), /\ball\b/i);
   assert.match(env.items.BackupAbout.get(), /Copy this text and keep it somewhere safe/);
   env.tap('CopyBackup');
@@ -326,7 +326,10 @@ test('page: a pasted backup says what it lacks in the words above Copy', () => {
     const [summary, ...lacks] = env.restoreNote().split('\n');
     assert.match(summary, /^Backup of 28 December 2026: 1 habit, /);
     assert.deepEqual(lacks, lines);
-    assert.deepEqual(env.items.BackupMissing.$manipulatorTarget[0].children.map((line) => line.textContent), lines);
+    assert.deepEqual(linesOf(env.items.BackupMissing), lines);
+    const gaps = (id) => env.items[id].$manipulatorTarget[0].children.map((line) => line.style.marginTop || '');
+    assert.deepEqual(gaps('RestoreNote'), ['', ...lines.map(() => '.5rem')]);
+    assert.deepEqual(gaps('BackupMissing'), lines.map((_, i) => (i > 0 ? '.5rem' : '')));
     assert.equal(env.items.Restore.get(), 'Replace everything on the watch');
   }
 });
@@ -442,7 +445,8 @@ function fakePage(names, backup = '', copy = () => true, userData = {}) {
       area.value = text;
       area.listeners.input();
     },
-    restoreNote: () => (items.RestoreNote.hidden ? '' : items.RestoreNote.$manipulatorTarget[0].textContent),
+    // The lines under the pasted text, '' when they are hidden.
+    restoreNote: () => (items.RestoreNote.hidden ? '' : linesOf(items.RestoreNote).join('\n')),
     tap(id) {
       documentHandlers.click.forEach((handler) => handler({ target: items[id].$element[0] }));
       items[id].handlers.forEach((handler) => handler());
@@ -460,6 +464,11 @@ function fakePage(names, backup = '', copy = () => true, userData = {}) {
     },
     isHidden: (i) => sections[i].classes.has('hide')
   };
+}
+
+// The lines that the page's showLines put in an item.
+function linesOf(item) {
+  return item.$manipulatorTarget[0].children.map((line) => line.textContent);
 }
 
 function fakeItem(value, parentNode) {
@@ -480,7 +489,13 @@ function fakeItem(value, parentNode) {
 
 function fakeElement(parentNode) {
   const classes = new Set();
+  let text = '';
   const element = {
+    get textContent() { return text; },
+    set textContent(value) { // takes the children away, as the browser does
+      text = value;
+      element.children.length = 0;
+    },
     parentNode,
     style: {},
     classes,
