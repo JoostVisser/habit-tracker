@@ -121,7 +121,10 @@ watch acknowledges it, and tries to send it up to 3 times, 1 s apart. A message 
 is resent on the next `ready` (the next time the app starts with the phone connected), also
 when the app stopped during the tries. A newer save replaces it, and so does a
 [restored backup](#putting-a-backup-back). A run that couldn't read the
-[storage](#storage) acknowledges nothing, so a save made then arrives at the next start that can.
+[storage](#storage) at its start acknowledges nothing, so a save made then arrives at the next start that
+can. Known: after a restore whose habits can't be loaded ("Close and reopen the app") messages are still
+acknowledged, so a save made before reopening is lost, with "Not saved" on the watch. A backup made then has
+no habits and says that the last changes aren't saved.
 
 ## Backup
 
@@ -804,7 +807,8 @@ A [restored backup](#putting-a-backup-back) replaces all of this, and one write 
 
 1. **Begin** empties the side that isn't in use: per habit its blocks and then its record, as a removal does.
    When meta can't be read it is written first: without it, an import cut off halfway would leave habits on
-   both sides. Any failure means no import.
+   both sides. So it is after an import whose last write failed: that can have arrived all the same, and meta
+   then names the side that is emptied here. Any failure means no import.
 2. **The parts** go to that side, a habit before its blocks, so a record always tells which blocks there are.
 3. **The end** writes meta, with that side, the backup's header and the import's id. Then the app loads again.
 

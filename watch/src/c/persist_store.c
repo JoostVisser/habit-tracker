@@ -12,7 +12,7 @@
 // The place in storage that is in use, and the id of what is in it. An import goes to the other place.
 static uint8_t s_side;
 static uint32_t s_id;
-// Storage holds no meta that can be read, so it doesn't tell which side is in use.
+// Storage may not tell which side is in use: its meta can't be read, or an import's last write failed.
 static bool s_meta_doubtful;
 // What a save still has to write or delete: a bit per slot, and meta.
 static uint16_t s_unsaved;
@@ -325,8 +325,8 @@ static bool no_block(int slot, uint32_t key) {
 }
 
 // Meta has to tell the side in use before anything is on the other one: without it, an import that is
-// cut off would leave two sides with habits, and nothing to choose by. On a first launch meta still
-// waits for the sample habits.
+// cut off would leave two sides with habits, and nothing to choose by. And after a switch that failed
+// it may tell the side that is emptied here. On a first launch meta still waits for the sample habits.
 ImportResult persist_import_begin(void) {
   if (s_load_failed || s_first_launch) return IMPORT_NOT_SAVED;
   if (s_meta_doubtful && !write_meta(s_saved.header)) return IMPORT_NOT_SAVED;
@@ -363,7 +363,8 @@ ImportResult persist_import_finish(uint8_t header, uint32_t id) {
   uint8_t bytes[META_BYTES];
   encode_meta(&(Meta){.header = header, .side = !s_side, .id = id}, bytes);
   if (!write_key(KEY_META, bytes, META_BYTES)) {
-    s_meta_unsaved = true; // the next save writes the side in use again, whatever is stored now
+    // It can have arrived all the same: the next save, or the next import, writes the side in use again.
+    s_meta_unsaved = s_meta_doubtful = true;
     return IMPORT_NOT_SAVED;
   }
   s_id = id;

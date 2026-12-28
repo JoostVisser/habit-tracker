@@ -63,6 +63,7 @@ static void check_import(void);
 static void check_import_cut_off(void);
 static void check_import_write_fails(void);
 static void check_import_meta_fails(void);
+static void check_import_after_doubtful_switch(void);
 static void check_import_twice(void);
 static void check_second_side_in_use(void);
 static void check_meta_lost_on_second_side(void);
@@ -129,6 +130,7 @@ int main(void) {
   check_import_cut_off();
   check_import_write_fails();
   check_import_meta_fails();
+  check_import_after_doubtful_switch();
   check_import_twice();
   check_second_side_in_use();
   check_meta_lost_on_second_side();
@@ -1575,6 +1577,27 @@ static void check_import_meta_fails(void) {
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   CHECK_INT(store.mask, 0x3f);
   CHECK_INT(habit_level(&store.habits[0], TODAY), 2);
+}
+
+// The switch did arrive though its write failed, so storage names the other side. A next import may
+// only empty that one once meta names the side in use again.
+static void check_import_after_doubtful_switch(void) {
+  static Store store;
+  empty_storage();
+  put_records();
+  persist_load(&store, TODAY);
+  s_failing_write = 3;
+  CHECK_INT(import_backup(IMPORT_ID), IMPORT_NOT_SAVED);
+  put(3, (const uint8_t[]){3, 1, 1, 0x78, 0x56, 0x34, 0x12}, 7);
+  CHECK_INT(persist_import_begin(), IMPORT_NOT_SAVED);
+  CHECK_INT(side_records(0), 6);
+  CHECK_INT(side_records(1), 4);
+
+  s_failing_write = -1;
+  CHECK_INT(persist_import_begin(), IMPORT_DONE);
+  CHECK_INT(s_keys[3].bytes[2], 0);
+  CHECK_INT(persist_load(&store, TODAY), LOADED); // the app closed before the end
+  check_habits(&store, 0x3f);
 }
 
 // The second one goes back to the first place, over nothing of what was there before. What the first

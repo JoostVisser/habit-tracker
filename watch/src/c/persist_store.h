@@ -28,8 +28,8 @@ LoadResult persist_load(Store *store, int32_t today);
 // unreadable slot is left alone. False when one of these isn't saved. What an earlier save couldn't
 // write is tried again too, but doesn't count here.
 bool persist_save(const Store *store, uint16_t slots);
-// The header. Also over a meta that can't be read: it holds nothing else. False when it isn't saved:
-// on a first launch it also waits for every habit.
+// The header, with the side in use and its id. Also over a meta that can't be read: the id is 0 then.
+// False when it isn't saved: on a first launch it also waits for every habit.
 bool persist_save_meta(const Store *store);
 // Storage holds all of the store, the header too.
 bool persist_all_saved(void);
