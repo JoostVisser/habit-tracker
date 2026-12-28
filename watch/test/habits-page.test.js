@@ -198,6 +198,25 @@ test('page: the backup\'s text is shown to read, and Copy copies all of it', () 
   assert.deepEqual([env.items.BackupNote.hidden, env.items.BackupNote.get()], [false, 'Copied']);
 });
 
+test('page: what a backup lacks stands above Copy, a line each, and it isn\'t called whole', () => {
+  const lines = ['Habit 3 can\'t be read.', '2 days can\'t be read.'];
+  const env = fakePage(SEED_NAMES, 'text', undefined, { backupMissing: lines });
+  const missing = env.items.BackupMissing;
+  assert.equal(missing.hidden, false);
+  assert.deepEqual(missing.$manipulatorTarget[0].children.map((line) => line.textContent), lines);
+  assert.doesNotMatch(env.items.BackupAbout.get(), /\ball\b/i);
+  assert.match(env.items.BackupAbout.get(), /Copy this text and keep it somewhere safe/);
+  env.tap('CopyBackup');
+  assert.deepEqual([env.copied, env.items.BackupNote.get()], [['text'], 'Copied']);
+  assert.equal(missing.hidden, false);
+});
+
+test('page: a whole backup has no such lines, and its introduction stays', () => {
+  const env = fakePage(SEED_NAMES, 'text');
+  assert.equal(env.items.BackupMissing.hidden, true);
+  assert.equal(env.items.BackupAbout.get(), 'About');
+});
+
 test('page: when it can\'t copy, it says how to', () => {
   for (const copy of [() => false, () => { throw new Error('not allowed'); }]) {
     const env = fakePage(SEED_NAMES, 'text', copy);
@@ -208,7 +227,7 @@ test('page: when it can\'t copy, it says how to', () => {
 
 test('page: without a backup it says so, and there is nothing to copy', () => {
   const env = fakePage(SEED_NAMES, '');
-  for (const id of ['BackupAbout', 'BackupText', 'CopyBackup']) assert.equal(env.items[id].hidden, true);
+  for (const id of ['BackupAbout', 'BackupText', 'BackupMissing', 'CopyBackup']) assert.equal(env.items[id].hidden, true);
   assert.equal(env.items.BackupNote.hidden, false);
   assert.equal(env.items.BackupNote.get(),
     'The watch didn\'t send its habits. Close this page and open it again.');
@@ -323,7 +342,7 @@ function textOf({ name = 'Read', marks = '2001', unsaved = false, missing = [], 
 // habitsPage run from its source on stand-ins for Clay's items and the document. tap() calls the
 // document's capture handlers, then the item's own. copied: what the page copied, unless copy() says
 // that it can't; area(): the backup's text field; paste(text) fills the one to put a backup back. location is
-// the window's. userData: what else the phone gave the page.
+// the window's. userData: what else the phone gave the page, such as backupMissing.
 function fakePage(names, backup = '', copy = () => true, userData = {}) {
   const items = {};
   const scrolled = [];
@@ -340,8 +359,8 @@ function fakePage(names, backup = '', copy = () => true, userData = {}) {
   });
   items.AddHabit = fakeItem('Add habit');
   items.AddNote = fakeItem('');
-  for (const id of ['BackupAbout', 'BackupText', 'CopyBackup', 'BackupNote']) {
-    items[id] = fakeItem('', { parentNode: { style: {} } });
+  for (const id of ['BackupAbout', 'BackupText', 'BackupMissing', 'CopyBackup', 'BackupNote']) {
+    items[id] = fakeItem(id === 'BackupAbout' ? 'About' : '', { parentNode: { style: {} } });
   }
   const restoreSection = { style: {} };
   for (const id of ['RestoreText', 'RestoreNote', 'Restore']) items[id] = fakeItem('', { parentNode: restoreSection });
@@ -351,7 +370,7 @@ function fakePage(names, backup = '', copy = () => true, userData = {}) {
   const window = { returnTo: 'back#', location: { href: 'page' } };
   const document = {
     createElement(tag) {
-      assert.equal(tag, 'textarea');
+      assert.ok(['textarea', 'div'].includes(tag));
       const area = Object.assign(fakeElement(), { value: '' });
       area.setSelectionRange = (from, to) => { selected = area.value.slice(from, to); };
       return area;
@@ -368,8 +387,8 @@ function fakePage(names, backup = '', copy = () => true, userData = {}) {
   const clayConfig = {
     EVENTS: { AFTER_BUILD: 'AFTER_BUILD' },
     meta: { userData: { createHabitSlots, usedSlots: names.map((name) => name !== ''),
-      backup: encodeURIComponent(backup), readBackup, describeBackup, restoring: false, restoreFailed: '',
-      ...userData } },
+      backup: encodeURIComponent(backup), backupMissing: [], readBackup, describeBackup,
+      restoring: false, restoreFailed: '', ...userData } },
     getItemById: (id) => items[id],
     getItemByMessageKey: (key) => items[key],
     on: (event, handler) => handler()
@@ -427,9 +446,9 @@ function fakeElement(parentNode) {
   const classes = new Set();
   const element = {
     parentNode,
+    style: {},
     classes,
     children: [],
-    style: {},
     appendChild: (child) => element.children.push(child),
     listeners: {},
     classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)) },

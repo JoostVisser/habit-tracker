@@ -133,7 +133,7 @@ test('buildConfig: a line on top, ten habit sections with name, colour, steps, R
     ['AddHabit', 'AddNote', 'section', 'submit', 'section', 'section']);
   const backup = config[14].items;
   assert.deepEqual(backup.map((item) => item.id),
-    ['BackupHeading', 'BackupAbout', 'BackupText', 'CopyBackup', 'BackupNote']);
+    ['BackupHeading', 'BackupAbout', 'BackupText', 'BackupMissing', 'CopyBackup', 'BackupNote']);
   const restore = config[15].items;
   assert.deepEqual(restore.map((item) => item.id),
     ['RestoreHeading', 'RestoreAbout', 'RestoreText', 'RestoreNote', 'Restore']);

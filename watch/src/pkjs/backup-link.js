@@ -28,7 +28,7 @@ function createLink(deps) {
   var job = null;
   var lastRun = 0;
 
-  // done(error, text), once.
+  // done(error, text, backup), once; backup: what the text was made from.
   function exportAll(done) {
     job = { done: done, received: gotRecords, runs: 0 };
     startRun();
@@ -120,7 +120,7 @@ function createLink(deps) {
       return finish(e.message);
     }
     if (next >= 0) ask({ step: READ, run: job.run, at: next });
-    else if (backup.text) finish(null, backup.text);
+    else if (backup.text) finish(null, backup.text, backup);
     else startOver(); // a backup without some of the habits must not look like a whole one
   }
 
@@ -166,10 +166,10 @@ function createLink(deps) {
     return text.writeBackup(backup);
   }
 
-  function finish(error, result) {
+  function finish(error, result, backup) {
     var done = job.done;
     job = null;
-    done(error, result);
+    done(error, result, backup);
   }
 
   // By name or by number: phone apps differ in what they give.

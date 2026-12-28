@@ -2,7 +2,7 @@
 // right is refused with its line. The format is in docs/architecture.md, Backup.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { writeBackup, readBackup } = require('../src/pkjs/backup-text');
+const { writeBackup, readBackup, missingLines } = require('../src/pkjs/backup-text');
 
 const EXAMPLE = `Habitz backup 1
 Made: 2026-12-28 09:14
@@ -191,6 +191,42 @@ test('changes that the watch couldn\'t save are told, and read the same', () => 
   const text = writeBackup(backup);
   assert.ok(text.includes('\nHeader: dots\nLast changes: not saved\n# The watch couldn\'t save them, so they aren\'t in here.\n'));
   assert.deepEqual(readBackup(text), { backup });
+});
+
+test('a whole backup has nothing to warn about', () => {
+  assert.deepEqual(missingLines(backupOf([{}, { slot: 4, marks: '0120' }])), []);
+  assert.deepEqual(missingLines(backupOf([])), []);
+});
+
+test('habits that can\'t be read are named by their place', () => {
+  const lines = (missing) => missingLines(backupOf([{}], missing));
+  assert.deepEqual(lines([2]), ['Habit 3 can\'t be read and isn\'t in this backup.']);
+  assert.deepEqual(lines([2, 4]), ['Habits 3 and 5 can\'t be read and aren\'t in this backup.']);
+  assert.deepEqual(lines([2, 4, 9]), ['Habits 3, 5 and 10 can\'t be read and aren\'t in this backup.']);
+});
+
+test('days that can\'t be read are counted over all habits', () => {
+  const lines = (...marks) => missingLines(backupOf(marks.map((m, slot) => ({ slot, marks: m }))));
+  assert.deepEqual(lines('012', '1?0'), ['1 day can\'t be read and is empty in this backup.']);
+  assert.deepEqual(lines('?12?', '012', '1?0'), ['3 days can\'t be read and are empty in this backup.']);
+});
+
+test('changes that weren\'t saved may be missing', () => {
+  assert.deepEqual(missingLines({ ...backupOf([{}]), unsaved: true }),
+    ['The last changes couldn\'t be saved and may be missing from this backup.']);
+});
+
+test('all that is missing has a line each, the same for a text that is read back and in the page', () => {
+  const backup = { ...backupOf([{ marks: '1??' }], [2, 4]), unsaved: true };
+  const lines = [
+    'Habits 3 and 5 can\'t be read and aren\'t in this backup.',
+    '2 days can\'t be read and are empty in this backup.',
+    'The last changes couldn\'t be saved and may be missing from this backup.'
+  ];
+  assert.deepEqual(missingLines(backup), lines);
+  const inPage = new Function(`return ${missingLines.toString()}`)();
+  assert.deepEqual(inPage(readBackup(writeBackup(backup)).backup), lines);
+  assert.doesNotMatch(missingLines.toString(), /\$[$&`'"]/); // Clay's String.replace
 });
 
 // Mail that wraps would leave a line without its "#".

@@ -1,11 +1,13 @@
 // Phone-side wiring: the Clay settings page and its message to the watch.
-// The logic is in settings.js, clay-config.js, habits-page.js, backup-link.js and restore.js.
+// The logic is in settings.js, clay-config.js, habits-page.js, backup-link.js, backup-text.js and
+// restore.js.
 var Clay = require('@rebble/clay');
 var keys = require('message_keys');
 var settings = require('./settings');
 var buildConfig = require('./clay-config').buildConfig;
 var page = require('./habits-page');
 var readBackup = require('./backup-text').readBackup;
+var missingLines = require('./backup-text').missingLines;
 var createLink = require('./backup-link').createLink;
 var restoring = require('./restore');
 
@@ -69,31 +71,32 @@ Pebble.addEventListener('showConfiguration', function () {
   var own = ++opening;
   if (restore.isWaiting()) {
     if (!restore.isBusy()) restore.resume();
-    openPage('');
+    openPage('', []);
     return;
   }
   // Its `done` isn't called after stop(), or after a second exportAll().
-  link.exportAll(function (error, text) {
+  link.exportAll(function (error, text, backup) {
     if (error) console.log('No backup: ' + error);
     opening++; // ends the wait below
-    openPage(text || '');
+    openPage(text || '', backup ? missingLines(backup) : []);
   });
   schedule(function () {
     if (own !== opening) return;
     if (!restore.isBusy()) link.stop();
-    openPage('');
+    openPage('', []);
   }, PAGE_WAIT_MS);
 });
 
-// backup: its text, or '' without one. While a backup goes back to the watch the page only says so: what
-// it shows would be the habits from before.
-function openPage(backup) {
+// backup: its text, or '' without one. missing: a line for each thing it lacks. While a backup goes back
+// to the watch the page only says so: what it shows would be the habits from before.
+function openPage(backup, missing) {
   hasForm = !restore.isWaiting();
   // Set here, not as a Clay option: that is copied once, and usedSlots changes with each save.
   clay.meta.userData = {
     createHabitSlots: page.createHabitSlots,
     usedSlots: settings.usedSlots(localStorage),
     backup: encodeURIComponent(backup), // Clay's String.replace and a "</script>" would break it
+    backupMissing: missing,
     readBackup: readBackup,
     describeBackup: page.describeBackup,
     restoring: !hasForm,

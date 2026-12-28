@@ -73,6 +73,7 @@ function buildConfig(seed, palette, nameMax) {
           'and keep it somewhere safe, such as a note or an e-mail to yourself.'
       },
       { type: 'text', id: 'BackupText', defaultValue: '' },
+      { type: 'text', id: 'BackupMissing', defaultValue: '' },
       { type: 'button', id: 'CopyBackup', defaultValue: 'Copy backup' },
       { type: 'text', id: 'BackupNote', defaultValue: '' }
     ]

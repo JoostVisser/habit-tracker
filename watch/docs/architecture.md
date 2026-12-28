@@ -75,6 +75,12 @@ Below **Save** is the [backup](#backup): the text and a button that copies it, t
 [put one back](#putting-a-backup-back). The page can't get anything from the watch once it is open, so the
 phone makes the backup first, and the page opens when that is done, or after 6 s without one.
 
+When the backup lacks something, a line above **Copy backup** says what, and the introduction no longer
+promises all habits with all their days: the habits that can't be read, by their places; the number of
+days that can't be read, over all habits; and that the last changes couldn't be saved. `missingLines` in
+`backup-text.js` makes these lines, from a backup as it is written or as `readBackup` gives it. Copying
+works the same.
+
 ### Message keys
 
 | Key | Number | Type | Value |

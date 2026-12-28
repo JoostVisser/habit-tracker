@@ -16,6 +16,8 @@ function habitsPage() {
     saveFirst: 'To add another habit, save first: the place of a removed habit is free once ' +
       'the watch has the change.'
   };
+  var ABOUT_INCOMPLETE = 'The habits and days that the watch could read and save. Copy this text ' +
+    'and keep it somewhere safe, such as a note or an e-mail to yourself.';
   var NO_BACKUP = 'The watch didn\'t send its habits. Close this page and open it again.';
   var RESTORING = 'A backup is being restored. Close this page and open it again in a moment.';
   var RESTORE_FAILED = {
@@ -31,7 +33,7 @@ function habitsPage() {
     if (userData.restoring) return showOnly(clayConfig.getItemById('TopNote'), RESTORING);
     showTopNote(RESTORE_FAILED[userData.restoreFailed]);
     showHabits();
-    showBackup(decodeURIComponent(userData.backup));
+    showBackup(decodeURIComponent(userData.backup), userData.backupMissing);
     showRestore();
   });
 
@@ -141,13 +143,15 @@ function habitsPage() {
     }
   }
 
-  // text: '' when the watch didn't send its habits.
-  function showBackup(text) {
+  // text: '' when the watch didn't send its habits. missingLines: what the text lacks.
+  function showBackup(text, missingLines) {
+    var missing = clayConfig.getItemById('BackupMissing');
     var copyButton = clayConfig.getItemById('CopyBackup');
     var note = clayConfig.getItemById('BackupNote');
     if (text === '') {
       clayConfig.getItemById('BackupAbout').hide();
       clayConfig.getItemById('BackupText').hide();
+      missing.hide();
       copyButton.hide();
       note.set(NO_BACKUP);
       return;
@@ -156,6 +160,14 @@ function habitsPage() {
     area.readOnly = true;
     area.value = text;
     note.hide();
+    if (missingLines.length === 0) missing.hide();
+    else clayConfig.getItemById('BackupAbout').set(ABOUT_INCOMPLETE);
+    missingLines.forEach(function (text, i) {
+      var line = document.createElement('div');
+      line.textContent = text;
+      if (i > 0) line.style.marginTop = '.5rem'; // most take two lines on a phone
+      missing.$manipulatorTarget[0].appendChild(line);
+    });
 
     copyButton.on('click', function () {
       area.focus();
