@@ -128,9 +128,9 @@ test('copied into the page by its source, it reads the same', () => {
 test('days that can\'t be read are named above their first month, and read as missing', () => {
   const backup = backupOf([{ first: day('2026-10-30'), marks: '1????' + '0'.repeat(30) + '?' + '1' }]);
   const text = writeBackup(backup);
-  assert.ok(text.includes('\n# Can\'t be read: 2026-10-31 to 2026-11-03. Replace each ? with 0, 1 or 2.' +
+  assert.ok(text.includes('\n# Can\'t be read: 2026-10-31 to 2026-11-03.\n# Replace each ? with 0, 1 or 2.' +
     '\n2026-10 ..... ..... ..... ..... ..... ....1 ?\n2026-11 ???00 '));
-  assert.equal(text.match(/^#/gm).length, 2);
+  assert.equal(text.match(/^#/gm).length, 4);
   assert.deepEqual(readBackup(text), { backup });
 });
 
@@ -142,6 +142,20 @@ test('a month that isn\'t there has no days, and neither has a habit without mon
   const none = readBackup(LINES.toSpliced(8, 2).join('\n')).backup.habits[0];
   assert.deepEqual(none, { slot: 0, name: 'Read', color: 'purple', maxLevel: 2, start: day('2026-12-12'),
     first: day('2026-12-12'), marks: '' });
+});
+
+test('changes that the watch couldn\'t save are told, and read the same', () => {
+  const backup = backupOf([{}]);
+  const text = writeBackup({ ...backup, unsaved: true });
+  assert.ok(text.includes('\nHeader: dots\n# The watch couldn\'t save its last changes: they aren\'t in here.\n'));
+  assert.deepEqual(readBackup(text), { backup });
+});
+
+// Mail that wraps would leave a line without its "#".
+test('no line of a text is over 72 characters', () => {
+  const backup = backupOf([{ slot: 9, name: 'x'.repeat(24), carry: 65535, best: 65535, marks: '??1' }], [2]);
+  const lines = writeBackup({ ...backup, unsaved: true }).split('\n');
+  assert.ok(Math.max(...lines.map((line) => line.length)) <= 72);
 });
 
 function refused(line, what, lines) {

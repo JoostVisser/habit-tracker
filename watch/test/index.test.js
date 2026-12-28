@@ -113,6 +113,21 @@ test('without a watch the page opens after 6 s, without a backup, and a late ans
   assert.equal(phone.asked.length, 2); // at 0 s and 3 s, and none after the page is there
 });
 
+test('when no message can be delivered the page opens without a backup', () => {
+  const phone = loadPhone();
+  phone.show();
+  for (let i = 0; i < 3; i++) {
+    assert.equal(phone.opened(), 0);
+    phone.nack();
+    phone.wait(1000);
+  }
+  assert.equal(phone.opened(), 1);
+  assert.equal(phone.userData().backup, '');
+  assert.equal(phone.asked.length, 3);
+  phone.wait(20000);
+  assert.equal(phone.opened(), 1);
+});
+
 test('a second tap on Settings while the watch is still sending opens one page', () => {
   const phone = loadPhone();
   phone.show();
@@ -177,6 +192,13 @@ function realClay() {
 // The page's names: one per slot, the rest empty.
 function names(list) {
   return Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`Name[${i}]`, { value: list[i] || '' }]));
+}
+
+// The head of a watch with habits in these slots, in hex.
+function headOf(slots) {
+  const head = Buffer.from(shared.headAnswer, 'hex');
+  head.writeUInt16LE(slots.reduce((mask, slot) => mask | (1 << slot), 0), 4);
+  return head.toString('hex');
 }
 
 // The records of one habit with this name, in hex: the fixture's first habit, renamed.
@@ -272,8 +294,13 @@ function loadPhone(stored = {}, loadClay = null) {
 
   function showAnswered(records) {
     show();
-    answer(shared.headAnswer, records ? 1 : -1);
-    if (records) answer(records);
+    if (!records) return answer(headOf([]));
+    const slots = [];
+    for (let at = 0; at < records.length; at += 2 * (3 + parseInt(records.slice(at + 4, at + 6), 16))) {
+      if (records.slice(at, at + 2) === '01') slots.push(parseInt(records.slice(at + 2, at + 4), 16));
+    }
+    answer(headOf(slots), 1);
+    answer(records);
   }
 
   return {

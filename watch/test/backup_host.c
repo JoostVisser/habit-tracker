@@ -31,6 +31,7 @@ static void check_sample_habits(void);
 static void check_blocks_after_their_habit(void);
 static void check_damaged_block(void);
 static void check_damaged_habit(void);
+static void check_missed_habit(void);
 static void check_day_leaves_between_messages(void);
 static void check_state(void);
 static void check_unsaved(void);
@@ -59,6 +60,7 @@ int main(void) {
   check_blocks_after_their_habit();
   check_damaged_block();
   check_damaged_habit();
+  check_missed_habit();
   check_day_leaves_between_messages();
   check_state();
   check_unsaved();
@@ -180,6 +182,21 @@ static void check_damaged_habit(void) {
   check_record(3, RECORD_HABIT, 3);
 }
 
+// The load didn't see a habit that is there: it can't be read, instead of not being there.
+static void check_missed_habit(void) {
+  start();
+  s_missed = 42;
+  s_misses = 1;
+  CHECK_INT(persist_load(&s_store, TODAY), LOADED);
+  CHECK_INT(s_store.mask, 0x3b);
+  ask(BACKUP_READ, 0);
+  CHECK_INT(s_answer.data[4], 0x3b);
+  CHECK_INT(s_answer.data[6], 0x04);
+  ask(BACKUP_READ, 1);
+  check_record(2, RECORD_NO_HABIT, 2);
+  check_record(3, RECORD_HABIT, 3);
+}
+
 // The habit and its first block are in one message, the last block in the next. In between, Select on
 // the 19th takes 2025-12-19 out of the window: it was in the record, and is in the block.
 static void check_day_leaves_between_messages(void) {
@@ -220,6 +237,9 @@ static void check_state(void) {
   CHECK_INT(persist_state(), state);
   ask(BACKUP_READ, 1);
   CHECK_INT(s_answer.state, state);
+
+  CHECK_INT(persist_load(&s_store, TODAY), LOADED); // the app was started again
+  CHECK(persist_state() != state);
 
   // A removal that fails halfway has already taken days away.
   add_long_habit(0, true);

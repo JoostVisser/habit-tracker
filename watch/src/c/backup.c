@@ -17,7 +17,7 @@ _Static_assert(1 + LAST_BLOCK < PARTS, "every block has a part");
 
 static void add_head(BackupAnswer *answer, int32_t today);
 static int32_t add_records(BackupAnswer *answer, int32_t cursor);
-static int add_slot(BackupAnswer *answer, int slot, int part);
+static int add_slot(BackupAnswer *answer, int slot, int part, bool unreadable);
 static bool add_habit(BackupAnswer *answer, int slot);
 static bool add_block(BackupAnswer *answer, int slot, int32_t block);
 static uint8_t *add_record(BackupAnswer *answer, BackupRecord kind, int slot, int size);
@@ -49,7 +49,7 @@ static void add_head(BackupAnswer *answer, int32_t today) {
   head[1] = saved->header;
   put_u16(head + 2, (uint16_t)today);
   put_u16(head + 4, saved->mask);
-  put_u16(head + 6, saved->unreadable);
+  put_u16(head + 6, persist_unreadable());
   put_u16(head + 8, (uint16_t)id);
   put_u16(head + 10, (uint16_t)(id >> 16));
   head[12] = !persist_all_saved();
@@ -58,8 +58,9 @@ static void add_head(BackupAnswer *answer, int32_t today) {
 // Returns the cursor of the first record that didn't fit.
 static int32_t add_records(BackupAnswer *answer, int32_t cursor) {
   int part = (cursor - 1) % PARTS;
+  uint16_t unreadable = persist_unreadable();
   for (int slot = (cursor - 1) / PARTS; slot < SLOTS; slot++) {
-    part = add_slot(answer, slot, part);
+    part = add_slot(answer, slot, part, (unreadable >> slot) & 1);
     if (part != ALL_PARTS) return 1 + PARTS * slot + part;
     part = 0;
   }
@@ -68,9 +69,9 @@ static int32_t add_records(BackupAnswer *answer, int32_t cursor) {
 
 // The slot's records from this part on; returns the part that didn't fit, or ALL_PARTS. The habit goes
 // before its blocks: a day that leaves the window between two messages is then in both, not in neither.
-static int add_slot(BackupAnswer *answer, int slot, int part) {
+static int add_slot(BackupAnswer *answer, int slot, int part, bool unreadable) {
   const Store *saved = persist_saved();
-  if ((saved->unreadable >> slot) & 1) {
+  if (unreadable) {
     return part > 0 || add_record(answer, RECORD_NO_HABIT, slot, 0) ? ALL_PARTS : 0;
   }
   if (!store_has(saved, slot)) return ALL_PARTS;

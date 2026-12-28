@@ -33,7 +33,7 @@ function createLink(deps) {
     lastRun = Math.max(lastRun + 1, Math.floor(deps.now().getTime() / 1000));
     job.runs++;
     job.run = lastRun;
-    job.header = null;
+    job.head = null;
     job.records = [];
     ask(0);
   }
@@ -65,34 +65,37 @@ function createLink(deps) {
         field(payload, 'BackupAt') !== job.at) return;
     if (field(payload, 'BackupResult') !== OK) return finish('refused');
     var state = field(payload, 'BackupState');
-    if (job.at > 0 && state !== job.state) {
-      if (job.runs === RUNS) finish('changed');
-      else startRun();
-      return;
-    }
+    if (job.at > 0 && state !== job.state) return startOver();
     job.state = state;
     var next = field(payload, 'BackupNext');
     var backup = null;
     try {
       keep((field(payload, 'BackupData') || []).map(function (byte) { return byte & 255; }));
-      if (next < 0) backup = text.writeBackup(whole());
+      if (next < 0) backup = records.toHabits(job.records, PALETTE);
+      if (next < 0 && records.matchesHead(backup, job.head)) backup.text = toText(backup);
     } catch (e) {
       return finish(e.message);
     }
-    if (next < 0) finish(null, backup);
-    else ask(next);
+    if (next >= 0) ask(next);
+    else if (backup.text) finish(null, backup.text);
+    else startOver(); // a backup without some of the habits must not look like a whole one
+  }
+
+  function startOver() {
+    if (job.runs === RUNS) finish('changed');
+    else startRun();
   }
 
   function keep(data) {
-    if (job.at === 0) job.header = records.readHeader(data);
+    if (job.at === 0) job.head = records.readHead(data);
     else job.records = job.records.concat(records.readRecords(data));
   }
 
-  function whole() {
-    var backup = records.toHabits(job.records, PALETTE);
+  function toText(backup) {
     backup.made = localTime(deps.now());
-    backup.header = job.header;
-    return backup;
+    backup.header = job.head.header;
+    backup.unsaved = job.head.unsaved;
+    return text.writeBackup(backup);
   }
 
   function finish(error, backup) {

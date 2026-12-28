@@ -43,6 +43,8 @@ const Store *persist_saved(void);
 // Changes when a habit is added or removed in storage, for another header, and at a load; not for a
 // habit's days or settings.
 int32_t persist_state(void);
+// The slots with a record that can't be read, or that the load didn't see and that is there after all.
+uint16_t persist_unreadable(void);
 // Tells one set of stored habits from another: 0 for the one that every build so far keeps.
 uint32_t persist_id(void);
 // What meta and the habits take; the archive doesn't count.

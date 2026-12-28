@@ -2,7 +2,7 @@
 // The format is in docs/architecture.md, Backup; it can't change for texts that people have.
 //
 // A backup: {made: '2026-12-28 09:14', header: 'dots' or 'date', habits: [...], missing: [slots of the
-// habits that can't be read]}. A habit: {slot, name, color: a hue name or 'grey', maxLevel, start: the
+// habits that can't be read], unsaved: whether the watch has changes that aren't in here}. A habit: {slot, name, color: a hue name or 'grey', maxLevel, start: the
 // day it was added, first: the day of the first mark, marks: '0', '1', '2', '?' (can't be read) or '.'
 // (no day) per day, window: the first day of its last year, carry and best: the run that ends just
 // before that day, and the longest one up to there}. Days are day numbers.
@@ -11,6 +11,7 @@ var DAY_MS = 86400000;
 
 function writeBackup(backup) {
   var parts = [['Habitz backup 1', 'Made: ' + backup.made, 'Header: ' + backup.header]];
+  if (backup.unsaved) parts[0].push('# The watch couldn\'t save its last changes: they aren\'t in here.');
   backup.habits.forEach(function (habit) { parts.push(habitLines(habit)); });
   var end = [];
   backup.missing.forEach(function (slot) {
@@ -44,8 +45,8 @@ function monthLines(habit) {
     var marks = '';
     for (var day = month.first; day < next.first; day++) {
       if (markOn(habit, day) === '?' && markOn(habit, day - 1) !== '?') {
-        lines.push('# Can\'t be read: ' + isoDate(day) + ' to ' + isoDate(lastUnread(habit, day)) +
-          '. Replace each ? with 0, 1 or 2.');
+        lines.push('# Can\'t be read: ' + isoDate(day) + ' to ' + isoDate(lastUnread(habit, day)) + '.');
+        lines.push('# Replace each ? with 0, 1 or 2.');
       }
       marks += markOn(habit, day);
     }

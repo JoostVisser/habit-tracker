@@ -158,7 +158,9 @@ version 1's reader can't read gets another number in the first line.
 - `Added` is the start day. `Streak before` gives the first day of the habit's window, then `carry` and
   `longest_before` (see [Storage](#storage)).
 - `Missing` is a habit whose record can't be read. The last line's count is of the others.
-- A line that starts with `#` is for people. One above a month says which days can't be read.
+- A line that starts with `#` is for people. Those above a month say which days can't be read, and one
+  below `Header` says so when the watch couldn't save its last changes. No line of ours is over 72
+  characters, so that mail doesn't wrap it.
 
 The reader takes any line ends, empty lines, and extra spaces around a line or between marks, and habits
 and their lines in any order. `Streak before` may be left out. Anything else it doesn't know is refused
@@ -184,17 +186,17 @@ A question has the first three, and the answer repeats them. The largest answer 
 doesn't fit goes without its `BackupResult`, and the phone gives up.
 
 - **Cursor 0 is the head,** 13 B: version (1), header, today (2 B), the slots with a habit (2 B, a bit
-  each), the slots that can't be read (2 B), the store's number (4 B, 0 for now), and 1 when something isn't
+  each), the slots that can't be read (2 B, also a habit that the start didn't see and that is there), the store's number (4 B, 0 for now), and 1 when something isn't
   saved. It first tries again what isn't saved.
 - **Other cursors give records,** as many as fit: kind, slot, length, then its bytes. Kind 1 is a habit's
   record as stored, 2 a block's number and its days, 3 a habit that can't be read, 4 the number of a block
-  that can't be read. A block without a done day isn't sent. A cursor is 1 + 256 × slot, plus 1 + b for
-  block b.
+  that can't be read or isn't known to be there. A block without a done day isn't sent. A cursor is
+  1 + 256 × slot, plus 1 + b for block b.
 - **What is stored counts,** not what is on the screen: a change that isn't saved isn't in the backup.
 - **A habit's record goes before its blocks.** A day that leaves the window between two messages is then in
   both, and the record counts.
 - When a habit is added or removed or the header changes on the way, `BackupState` does too, and the phone
-  starts over, three runs at most.
+  starts over, three runs at most. It also does when the records aren't those of the head's slots.
 - A question is sent up to three times, 3 s apart, or 1 s after one that wasn't delivered. An answer to
   another question than the last one is ignored.
 - An export with 1,100 days of six habits is 6 questions.

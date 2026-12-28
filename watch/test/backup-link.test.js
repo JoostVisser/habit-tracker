@@ -117,7 +117,7 @@ test('a run that starts over keeps nothing of the first', () => {
   link.received(answer(asked[1], { data: habit(3), next: 1025, state: 5 }));
   link.received(answer(asked[2], { data: [], state: 6 }));
   assert.equal(asked[3].BackupAt, 0);
-  link.received(answer(asked[3], { data: head(), next: 1, state: 6 }));
+  link.received(answer(asked[3], { data: head({ slots: [1] }), next: 1, state: 6 }));
   link.received(answer(asked[4], { data: habit(1), state: 6 }));
   assert.deepEqual(readBackup(results[0].text).backup.habits.map(({ slot }) => slot), [1]);
 });
@@ -148,7 +148,7 @@ test('the days of a block that can\'t be read are named, and those of the next b
     4, 0, 1, 54,
     ...block(0, 55, { [day('2025-06-01')]: 2 })
   ]);
-  assert.ok(text.includes('\n# Can\'t be read: 2024-05-29 to 2025-05-31. Replace each ? with 0, 1 or 2.\n2024-05 '));
+  assert.ok(text.includes('\n# Can\'t be read: 2024-05-29 to 2025-05-31.\n# Replace each ? with 0, 1 or 2.\n2024-05 '));
   const read = readBackup(text).backup.habits[0];
   const marks = (from, to) => read.marks.slice(from - read.first, to - read.first + 1);
   assert.equal(marks(start2024, BLOCK_54 - 1), '1' + '0'.repeat(27));
@@ -181,9 +181,34 @@ test('a done day before the habit was added is its first', () => {
 });
 
 test('a habit that can\'t be read is missing', () => {
-  const { backup } = readBackup(exported([3, 2, 0, ...habit(4)]));
+  const { backup } = readBackup(exported([3, 2, 0, ...habit(4)], { slots: [4], missing: [2] }));
   assert.deepEqual(backup.missing, [2]);
   assert.deepEqual(backup.habits.map(({ slot }) => slot), [4]);
+});
+
+test('a backup without a habit that the watch has is never given: it starts over', () => {
+  for (const stored of [{ slots: [0, 1] }, { slots: [0], missing: [3] }, { slots: [] }]) {
+    const { link, asked, results } = start();
+    for (let run = 0; run < 3; run++) {
+      link.received(answer(asked.at(-1), { data: head(stored), next: 1 }));
+      link.received(answer(asked.at(-1), { data: habit(0) }));
+    }
+    assert.equal(asked.length, 6);
+    assert.deepEqual(results, [{ error: 'changed', text: undefined }]);
+  }
+});
+
+test('changes that the watch couldn\'t save are told in the text', () => {
+  assert.match(exported(habit(0), { unsaved: 1 }), /^# The watch couldn't save its last changes/m);
+  assert.doesNotMatch(exported(habit(0)), /^#/m);
+});
+
+test('a level that can\'t be is a day that can\'t be read', () => {
+  const start = FIRST_DAY - 1;
+  const text = exported([...habit(0, { start, days: { [FIRST_DAY + 1]: 3 } }), ...block(0, 55, { [start]: 3 })]);
+  assert.equal(readBackup(text).backup.habits[0].marks.slice(0, 4), '?0?0');
+  const early = exported(habit(0, { days: { [FIRST_DAY + 5]: 3 } }));
+  assert.equal(readBackup(early).backup.habits[0].first, FIRST_DAY + 5);
 });
 
 // exportAll has asked for the head. asked: the messages sent, by name; nack(i): the ith wasn't
@@ -221,9 +246,9 @@ function start() {
   return { link, asked, results, wait, nack: (i) => nacks[i]() };
 }
 
-function exported(records) {
+function exported(records, stored) {
   const { link, asked, results } = start();
-  link.received(answer(asked[0], { data: head(), next: 1 }));
+  link.received(answer(asked[0], { data: head(stored), next: 1 }));
   link.received(answer(asked[1], { data: records }));
   return results[0].text;
 }
@@ -233,8 +258,10 @@ function answer(message, { data, next = -1, state = 0, result = 1 }) {
   return data && data.length ? { ...payload, BackupData: data } : payload;
 }
 
-function head() {
-  return [1, 0, 69, 81, 1, 0, 0, 0, 0, 0, 0, 0, 0];
+function head({ slots = [0], missing = [], unsaved = 0 } = {}) {
+  const mask = (list) => list.reduce((bits, slot) => bits | (1 << slot), 0);
+  const u16 = (value) => [value & 255, value >> 8];
+  return [1, 0, 69, 81, ...u16(mask(slots)), ...u16(mask(missing)), 0, 0, 0, 0, unsaved];
 }
 
 // Its record, in a window that ends on 18 December 2026.

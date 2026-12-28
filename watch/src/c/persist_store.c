@@ -291,6 +291,15 @@ int32_t persist_state(void) {
   return s_state;
 }
 
+uint16_t persist_unreadable(void) {
+  uint16_t slots = s_saved.unreadable;
+  for (int i = 0; i < SLOTS; i++) {
+    uint16_t bit = (uint16_t)(1u << i);
+    if ((s_not_seen & bit) && persist_exists(KEY_HABIT + i)) slots |= bit;
+  }
+  return slots;
+}
+
 uint32_t persist_id(void) {
   return 0;
 }

@@ -15,10 +15,16 @@ var RING_DAYS = 368; // days in a block and places in a habit's days: day d is i
 var WINDOW_DAYS = 365;
 var COLOR_UNKNOWN = 'grey';
 
-// The header above the watch's list, from the first answer. Throws when it can't be right.
-function readHeader(head) {
+// The first answer: the header above the watch's list, which slots have a habit (a bit each) and which
+// can't be read, and whether something isn't saved. Throws when it can't be right.
+function readHead(head) {
   if (head.length !== HEAD_BYTES || head[0] !== HEAD_VERSION) throw new Error('unknown head');
-  return head[1] === 1 ? 'date' : 'dots';
+  return {
+    header: head[1] === 1 ? 'date' : 'dots',
+    habits: u16(head, 4),
+    missing: u16(head, 6),
+    unsaved: head[12] !== 0
+  };
 }
 
 // An answer's records: [{kind, slot, bytes}, ...]. Throws when one is cut off.
@@ -55,6 +61,15 @@ function toHabits(records, palette) {
   };
 }
 
+// Whether these are all the habits that the head names, and no others.
+function matchesHead(backup, head) {
+  function bits(slots) {
+    return slots.reduce(function (mask, slot) { return mask | (1 << slot); }, 0);
+  }
+  return bits(backup.habits.map(function (habit) { return habit.slot; })) === head.habits &&
+    bits(backup.missing) === head.missing;
+}
+
 function toHabit(record, blocks, palette) {
   var bytes = record.bytes;
   if (bytes[0] !== HABIT_VERSION || bytes.length <= NAME_AT) throw new Error('unknown habit');
@@ -85,7 +100,7 @@ function toHabit(record, blocks, palette) {
 // day it was added.
 function firstDay(days, window, start) {
   for (var day = window; day < start; day++) {
-    if (levelIn(days, day) > 0) return day;
+    if (levelIn(days, day) !== 0) return day;
   }
   return start;
 }
@@ -97,9 +112,11 @@ function archivedMark(blocks, day) {
   return blocks[number] ? levelIn(blocks[number], day) : '?';
 }
 
+// 0 to 2, or '?' for the 3 that only a damaged record has.
 function levelIn(ring, day) {
   var place = ((day % RING_DAYS) + RING_DAYS) % RING_DAYS;
-  return (ring[place >> 2] >> (2 * (place & 3))) & 3;
+  var level = (ring[place >> 2] >> (2 * (place & 3))) & 3;
+  return level === 3 ? '?' : level;
 }
 
 function u16(bytes, at) {
@@ -117,4 +134,9 @@ function textOf(bytes) {
   }
 }
 
-module.exports = { readHeader: readHeader, readRecords: readRecords, toHabits: toHabits };
+module.exports = {
+  readHead: readHead,
+  readRecords: readRecords,
+  toHabits: toHabits,
+  matchesHead: matchesHead
+};
