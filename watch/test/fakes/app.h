@@ -34,6 +34,16 @@ void add_number(uint32_t key, TupleType type, int bytes, int64_t value);
 void add_field(uint32_t key, TupleType type, const void *value, size_t length);
 void send_message(void);
 
+// What the app sent to the phone.
+typedef struct {
+  int count; // since the start
+  int size;  // of the last one, in bytes
+  bool busy; // set it: the last one is still on its way, so the next can't be made
+} Sent;
+extern Sent sent;
+// A field of the last one, or NULL.
+const Tuple *sent_field(uint32_t key);
+
 typedef enum { NOTHING, LIST, OPENING, MONTH, STORAGE_ERROR } View; // OPENING: closing too
 
 // The last frame that was drawn. A change that isn't followed by a redraw doesn't get here.

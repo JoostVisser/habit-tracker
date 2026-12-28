@@ -55,6 +55,7 @@ Shown shown = {.notice = ""};
 Buzzed buzzed;
 bool quiet_time;
 AppMenu app_menu;
+Sent sent;
 
 static Layer s_root;
 static Layer s_layer;
@@ -75,10 +76,16 @@ static uint64_t s_buzz_end;
 static AppMessageInboxReceived s_on_message;
 static DictionaryIterator s_message;
 static uint32_t s_inbox_size; // 0 until the inbox is opened
+static DictionaryIterator s_answer;
+static uint32_t s_outbox_size;
 
 static void subscribe_buttons(void);
 static void hold_buttons(void);
 static ClickRecognizerRef recognizer(ButtonId button);
+static void add_tuple(DictionaryIterator *message, uint32_t key, TupleType type, const void *value,
+                      size_t length);
+static DictionaryResult write_field(DictionaryIterator *iter, uint32_t key, TupleType type,
+                                    const void *value, size_t length);
 static void draw(void);
 static void show(View view, const char *notice);
 static bool is_hopping(const Frame *frame);
@@ -441,12 +448,17 @@ void add_field(uint32_t key, TupleType type, const void *value, size_t length) {
   if (s_message.size + sizeof(Tuple) + length > sizeof(s_message.bytes)) {
     stop_test("too long a message for the fake");
   }
-  Tuple *tuple = (Tuple *)(s_message.bytes + s_message.size);
+  add_tuple(&s_message, key, type, value, length);
+}
+
+static void add_tuple(DictionaryIterator *message, uint32_t key, TupleType type, const void *value,
+                      size_t length) {
+  Tuple *tuple = (Tuple *)(message->bytes + message->size);
   tuple->key = key;
   tuple->type = type;
   tuple->length = (uint16_t)length;
   memcpy(tuple->value->data, value, length);
-  s_message.size += sizeof(Tuple) + length;
+  message->size += sizeof(Tuple) + length;
 }
 
 // One that doesn't fit in the inbox is dropped. A message is gone once the app has handled it: a
@@ -476,9 +488,45 @@ AppMessageInboxReceived app_message_register_inbox_received(
 }
 
 AppMessageResult app_message_open(const uint32_t size_inbound, const uint32_t size_outbound) {
-  (void)size_outbound;
   s_inbox_size = size_inbound;
+  s_outbox_size = size_outbound;
   return APP_MSG_OK;
+}
+
+AppMessageResult app_message_outbox_begin(DictionaryIterator **iterator) {
+  if (sent.busy) return APP_MSG_BUSY;
+  s_answer.size = 0;
+  *iterator = &s_answer;
+  return APP_MSG_OK;
+}
+
+AppMessageResult app_message_outbox_send(void) {
+  sent.count++;
+  sent.size = MESSAGE_HEADER_BYTES + (int)s_answer.size;
+  return APP_MSG_OK;
+}
+
+DictionaryResult dict_write_int32(DictionaryIterator *iter, const uint32_t key,
+                                  const int32_t value) {
+  return write_field(iter, key, TUPLE_INT, &value, sizeof(value));
+}
+
+DictionaryResult dict_write_data(DictionaryIterator *iter, const uint32_t key,
+                                 const uint8_t *const data, const uint16_t size) {
+  return write_field(iter, key, TUPLE_BYTE_ARRAY, data, size);
+}
+
+// As in the SDK, a field that doesn't fit in the outbox is left out.
+static DictionaryResult write_field(DictionaryIterator *iter, uint32_t key, TupleType type,
+                                    const void *value, size_t length) {
+  size_t size = MESSAGE_HEADER_BYTES + iter->size + sizeof(Tuple) + length;
+  if (size > s_outbox_size) return DICT_NOT_ENOUGH_STORAGE;
+  add_tuple(iter, key, type, value, length);
+  return DICT_OK;
+}
+
+const Tuple *sent_field(uint32_t key) {
+  return sent.count > 0 ? dict_find(&s_answer, key) : NULL;
 }
 
 // The app menu.

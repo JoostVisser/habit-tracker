@@ -35,5 +35,15 @@ bool persist_settle(const Store *store, int slot);
 // Reads storage every time. ARCHIVE_NONE only when two looks find no block and the habit's record is
 // found: without that record it is ARCHIVE_UNKNOWN. ARCHIVE_UNREADABLE only when the block is found.
 ArchiveRead persist_read_archive(int slot, int32_t block, uint8_t days[DAYS_BYTES]);
+// The same after a second try when the block can't be read. A block that was found and then isn't is
+// ARCHIVE_UNKNOWN.
+ArchiveRead persist_read_block(int slot, int32_t block, uint8_t days[DAYS_BYTES]);
+// The habits and the header as storage holds them, without what isn't saved yet.
+const Store *persist_saved(void);
+// Changes when a habit is added or removed in storage, for another header, and at a load; not for a
+// habit's days or settings.
+int32_t persist_state(void);
+// Tells one set of stored habits from another: 0 for the one that every build so far keeps.
+uint32_t persist_id(void);
 // What meta and the habits take; the archive doesn't count.
 int persist_bytes(const Store *store);

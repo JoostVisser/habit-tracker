@@ -2,6 +2,8 @@
 // store, the screen, the settings message and the clock.
 #include <pebble.h>
 
+#include "backup.h"
+#include "backup_message.h"
 #include "draw.h"
 #include "hzlog.h"
 #include "layout.h"
@@ -35,7 +37,7 @@ _Static_assert(HABITZ_DEMO_DAYS >= 60 && HABITZ_DEMO_DAYS <= 1500, "60 to 1500 d
 #define BUZZ_FULL_MS 180
 #define BUZZ_NOT_SAVED_MS 100 // each of three buzzes, and the pauses between them
 #define INBOX_BYTES 1024 // the largest settings message is 833 B (docs/architecture.md)
-#define OUTBOX_BYTES 64  // nothing is sent
+#define OUTBOX_BYTES 636 // the largest answer to a backup message is 634 B; always available
 
 static Window *s_window;
 static Layer *s_screen;
@@ -91,6 +93,7 @@ static void show_at_rest(void);
 
 static void on_minute(struct tm *local, TimeUnits changed);
 static void on_message(DictionaryIterator *message, void *context);
+static bool answer_backup(DictionaryIterator *message);
 static void check_all_saved(void);
 static void show_notice(const char *text);
 static void clear_notice(void *data);
@@ -122,7 +125,8 @@ static void init(void) {
 
   tick_timer_service_subscribe(MINUTE_UNIT, on_minute);
   app_message_register_inbox_received(on_message);
-  app_message_open(INBOX_BYTES, OUTBOX_BYTES);
+  AppMessageResult opened = app_message_open(INBOX_BYTES, OUTBOX_BYTES);
+  if (opened != APP_MSG_OK) APP_LOG(APP_LOG_LEVEL_ERROR, "HZ1 error message code=%d", (int)opened);
 
   hz_start();
   hz_day();
@@ -433,6 +437,7 @@ static void on_minute(struct tm *local, TimeUnits changed) {
 }
 
 static void on_message(DictionaryIterator *message, void *context) {
+  if (answer_backup(message)) return;
   SettingsMessage settings = settings_read(message);
   SettingsResult result = settings_apply(&s_state.store, &settings, s_state.today);
   if (result.ignored) {
@@ -453,6 +458,16 @@ static void on_message(DictionaryIterator *message, void *context) {
   APP_LOG(APP_LOG_LEVEL_INFO, "HZ1 settings applied added=%d removed=%d changed=%d", result.added,
           result.removed, result.changed);
   hz_store(persist_bytes(&s_state.store));
+}
+
+// False for any other message. Nothing changes on the screen, and a running tween goes on.
+static bool answer_backup(DictionaryIterator *message) {
+  static BackupAnswer answer; // too large for the stack
+  BackupRequest request;
+  if (!backup_read(message, &request)) return false;
+  backup_answer(&request, &s_state.store, s_state.today, &answer);
+  backup_send(&answer);
+  return true;
 }
 
 // The change stays in memory either way.

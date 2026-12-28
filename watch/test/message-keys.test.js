@@ -12,7 +12,15 @@ const PER_FIELD = 16; // numbers set aside for a field with one value per slot
 const PER_SLOT = ['Name', 'Color', 'MaxLevel'];
 
 test('the numbers stay where they are', () => {
-  assert.deepEqual(messageKeys, { Name: 10100, Color: 10116, MaxLevel: 10132, Format: 10148, Header: 10149 });
+  assert.deepEqual(messageKeys, {
+    Name: 10100, Color: 10116, MaxLevel: 10132, Format: 10148, Header: 10149,
+    BackupStep: 10151, BackupRun: 10152, BackupAt: 10153, BackupNext: 10154,
+    BackupState: 10155, BackupResult: 10156, BackupData: 10157
+  });
+});
+
+test('10150 is free: it is set aside for another setting', () => {
+  assert.ok(!Object.values(messageKeys).includes(10150));
 });
 
 test('the watch and the settings page have the same slots, and they fit a field\'s numbers', () => {
