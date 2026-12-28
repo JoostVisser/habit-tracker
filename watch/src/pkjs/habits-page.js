@@ -1,8 +1,8 @@
 // The settings page's own script: shows only the slots that hold a habit, with "Add habit" and
 // "Remove habit", the backup's text, and the field to put one back. The functions are copied into the page
-// with toString() (habitsPage as Clay's custom function, the others and backup-text.js's readBackup through
-// clay.meta.userData), so none may use anything from outside itself. ES5, and no "$" followed by "$", "&", "`" or a quote: Clay inserts
-// the source with String.replace.
+// with toString() (habitsPage as Clay's custom function, the others and backup-text.js's readBackup and
+// missingLines through clay.meta.userData), so none may use anything from outside itself. ES5, and no "$"
+// followed by "$", "&", "`" or a quote: Clay inserts the source with String.replace.
 
 // Runs in the page, with the ClayConfig as `this`.
 function habitsPage() {

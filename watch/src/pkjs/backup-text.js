@@ -86,7 +86,8 @@ function isoDate(day) {
 }
 
 // What a backup lacks, for people: a line for each thing, none for a whole backup. Takes a backup as it is
-// written and as readBackup gives it. Like readBackup it can go into the settings page by toString().
+// written and as readBackup gives it. The settings page gets a copy by toString(), so readBackup's rules
+// hold here too.
 function missingLines(backup) {
   var lines = [];
   var habits = backup.missing.map(function (slot) { return slot + 1; });
