@@ -53,10 +53,11 @@ src/c/                         The watch app (its modules: docs/architecture.md,
 src/pkjs/index.js              PebbleKit JS (phone-side): wiring for the settings page
 src/pkjs/settings.js           Settings message and its sender (retries, pending resend)
 src/pkjs/clay-config.js        The Clay settings page
-src/pkjs/habits-page.js        Script inside that page: add and remove habits, copy the backup
-src/pkjs/backup-link.js        Asks the watch for its habits, a message at a time
-src/pkjs/backup-records.js     Turns the watch's records into habits and days
+src/pkjs/habits-page.js        Script inside that page: add and remove habits, copy a backup, check one to put back
+src/pkjs/backup-link.js        Asks the watch for its habits, or sends it a backup, a message at a time
+src/pkjs/backup-records.js     Turns the watch's records into habits and days, and back
 src/pkjs/backup-text.js        Writes and reads the backup's text
+src/pkjs/restore.js            Puts a backup back, also when the app closes halfway
 demo/                          Demo habits, only in a demo build
 resources/fonts/               The title font, its licence and source (README.md)
 test/*.test.*                  Node tests: phone side, tools and message keys
