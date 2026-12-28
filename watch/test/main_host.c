@@ -97,6 +97,7 @@ static void largest_message(void);
 
 static void backup_read_during_a_celebration(void);
 static void backup_answer_fits(void);
+static void backup_answer_too_large(void);
 static void backup_read_with_a_busy_outbox(void);
 
 static void first_start(void);
@@ -188,6 +189,7 @@ int main(void) {
 
   RUN(backup_read_during_a_celebration);
   RUN(backup_answer_fits);
+  RUN(backup_answer_too_large);
   RUN(backup_read_with_a_busy_outbox);
 
   RUN(first_start);
@@ -1034,6 +1036,16 @@ static void backup_answer_fits(void) {
   ask_backup(-1);
   CHECK_INT(sent_number(MESSAGE_KEY_BackupResult), 3);
   CHECK(sent_field(MESSAGE_KEY_BackupData) == NULL);
+}
+
+// Records that don't fit aren't sent as if all is well.
+static void backup_answer_too_large(void) {
+  app_message_open(700, 400);
+  ask_backup(1);
+  CHECK(sent_field(MESSAGE_KEY_BackupData) == NULL);
+  CHECK(sent_field(MESSAGE_KEY_BackupResult) == NULL);
+  ask_backup(0);
+  CHECK_INT(sent_number(MESSAGE_KEY_BackupResult), 1);
 }
 
 // No answer: the phone asks again.

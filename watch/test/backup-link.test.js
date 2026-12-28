@@ -126,6 +126,10 @@ test('a refusal or bytes that make no sense give no text', () => {
   const refusal = start();
   refusal.link.received(answer(refusal.asked[0], { result: 3 }));
   assert.equal(refusal.results[0].error, 'refused');
+  const noResult = start(); // the watch leaves it out when its records didn't fit
+  const { BackupResult, ...without } = answer(noResult.asked[0], { next: 1 });
+  noResult.link.received(without);
+  assert.equal(noResult.results[0].error, 'refused');
   const newer = start();
   newer.link.received(answer(newer.asked[0], { data: [2, 0], next: 1 }));
   assert.ok(newer.results[0].error);

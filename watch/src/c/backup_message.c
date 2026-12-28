@@ -32,9 +32,12 @@ static DictionaryResult write_answer(DictionaryIterator *message, const BackupAn
   written |= dict_write_int32(message, MESSAGE_KEY_BackupAt, answer->request.at);
   written |= dict_write_int32(message, MESSAGE_KEY_BackupNext, answer->next);
   written |= dict_write_int32(message, MESSAGE_KEY_BackupState, answer->state);
-  written |= dict_write_int32(message, MESSAGE_KEY_BackupResult, answer->result);
   if (answer->size > 0) {
     written |= dict_write_data(message, MESSAGE_KEY_BackupData, answer->data, (uint16_t)answer->size);
+  }
+  // Without it the phone gives up: records that didn't fit must not go unnoticed.
+  if (written == DICT_OK) {
+    written = dict_write_int32(message, MESSAGE_KEY_BackupResult, answer->result);
   }
   return (DictionaryResult)written;
 }

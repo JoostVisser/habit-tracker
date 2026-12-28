@@ -46,25 +46,21 @@ Pebble.addEventListener('appmessage', function (e) {
 
 // The page can't get anything once it is open, so the backup is made first. Of two taps on
 // Settings only the last one opens a page.
-var opening = 0;
+var opening = 0; // which wait counts
 
 Pebble.addEventListener('showConfiguration', function () {
   var own = ++opening;
+  // Its `done` isn't called after stop(), or after a second exportAll().
   link.exportAll(function (error, text) {
     if (error) console.log('No backup: ' + error);
-    openOnce(text || '');
+    opening++; // ends the wait below
+    openPage(text || '');
   });
   schedule(function () {
     if (own !== opening) return;
     link.stop();
-    openOnce('');
+    openPage('');
   }, PAGE_WAIT_MS);
-
-  function openOnce(backup) {
-    if (own !== opening) return;
-    opening++;
-    openPage(backup);
-  }
 });
 
 // backup: its text, or '' without one.
