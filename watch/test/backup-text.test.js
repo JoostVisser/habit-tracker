@@ -193,7 +193,6 @@ test('changes that the watch couldn\'t save are told, and read the same', () => 
   assert.deepEqual(readBackup(text), { backup });
 });
 
-// Mail that wraps would leave a line without its "#".
 test('a whole backup has nothing to warn about', () => {
   assert.deepEqual(missingLines(backupOf([{}, { slot: 4, marks: '0120' }])), []);
   assert.deepEqual(missingLines(backupOf([])), []);
@@ -230,6 +229,7 @@ test('all that is missing has a line each, the same for a text that is read back
   assert.doesNotMatch(missingLines.toString(), /\$[$&`'"]/); // Clay's String.replace
 });
 
+// Mail that wraps would leave a line without its "#".
 test('no line of a text is over 72 characters', () => {
   const backup = backupOf([{ slot: 9, name: 'x'.repeat(24), carry: 65535, best: 65535, marks: '??1' }], [2]);
   const lines = writeBackup({ ...backup, unsaved: true }).split('\n');
