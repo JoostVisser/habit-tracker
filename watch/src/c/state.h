@@ -8,7 +8,7 @@
 #include "progress.h"
 #include "store.h"
 
-#define NOT_SAVED "Not saved"
+#define NOTICE_NOT_SAVED "Not saved"
 
 typedef struct {
   Store store;

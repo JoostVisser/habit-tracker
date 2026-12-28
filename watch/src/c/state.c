@@ -62,7 +62,7 @@ static Press step_level(State *state, int32_t day, const Saver *saver) {
   Habit *habit = &state->store.habits[slot];
   if (day > habit->anchor && !saver->settle(&state->store, slot)) {
     state->stored = false;
-    return refused(NOT_SAVED);
+    return refused(NOTICE_NOT_SAVED);
   }
   if (!habit_cycle_level(habit, day)) return too_early(state);
   // The change stays in memory either way.
@@ -70,7 +70,7 @@ static Press step_level(State *state, int32_t day, const Saver *saver) {
   state_refresh(state);
   return (Press){
       .result = finishes_day(state) ? PRESS_FINISHED : PRESS_LEVEL,
-      .notice = state->stored ? NULL : NOT_SAVED,
+      .notice = state->stored ? NULL : NOTICE_NOT_SAVED,
       .has_buzz = true,
       .buzz = buzz_for_level(habit_level(habit, day), habit->max_level, state->stored),
   };
