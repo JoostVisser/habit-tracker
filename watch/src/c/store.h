@@ -34,7 +34,8 @@
 // What stands above the list: a dot per habit with today's level, or the date.
 typedef enum { HEADER_DOTS, HEADER_DATE, HEADER_VALUES } Header;
 
-// The weekday that weeks start on, in the month and in the list's "This week", as weekday() numbers them. Any other is none.
+// The weekday that weeks start on, in the month and in the list's "This week", as weekday() numbers
+// them. Any other is none.
 typedef enum { WEEK_FROM_MONDAY = 0, WEEK_FROM_SATURDAY = 5, WEEK_FROM_SUNDAY = 6 } WeekStart;
 
 // The days of the list's selected habit: the last seven, or the week that today is in.

@@ -114,6 +114,76 @@ static void check_streak_of_new_habit(void) {
   }
 }
 
+// Where today stands in the strip, and the letters of the days that show with it, oldest first.
+static void check_strip(ListDays list_days, WeekStart week_start, int32_t today, int column,
+                        const char *letters) {
+  static Store store;
+  static Overview overview;
+  store.list_days = (uint8_t)list_days;
+  store.week_start = (uint8_t)week_start;
+  overview_build(&overview, &store, today);
+  CHECK_INT(overview.today_column, column);
+  char shown[WEEK_DAYS + 1] = "";
+  for (int c = 0; c < WEEK_DAYS; c++) strcat(shown, overview.letters[c + ROW_TODAY - column]);
+  CHECK_STR(shown, letters);
+}
+
+static void check_strips(void) {
+  const int32_t monday = TODAY - 4; // the 14th
+  check_strip(LIST_THIS_WEEK, WEEK_FROM_MONDAY, monday, 0, "MTWTFSS");
+  check_strip(LIST_THIS_WEEK, WEEK_FROM_MONDAY, monday + 2, 2, "MTWTFSS");
+  check_strip(LIST_THIS_WEEK, WEEK_FROM_MONDAY, monday + 6, 6, "MTWTFSS");
+  check_strip(LIST_THIS_WEEK, WEEK_FROM_MONDAY, monday + 7, 0, "MTWTFSS");
+  check_strip(LIST_THIS_WEEK, WEEK_FROM_SATURDAY, monday - 2, 0, "SSMTWTF");
+  check_strip(LIST_THIS_WEEK, WEEK_FROM_SATURDAY, monday + 1, 3, "SSMTWTF");
+  check_strip(LIST_THIS_WEEK, WEEK_FROM_SATURDAY, monday + 4, 6, "SSMTWTF");
+  check_strip(LIST_THIS_WEEK, WEEK_FROM_SUNDAY, monday - 1, 0, "SMTWTFS");
+  check_strip(LIST_THIS_WEEK, WEEK_FROM_SUNDAY, monday + 2, 3, "SMTWTFS");
+  check_strip(LIST_THIS_WEEK, WEEK_FROM_SUNDAY, monday + 5, 6, "SMTWTFS");
+  // The last 7 days end today, whatever day weeks start on.
+  const WeekStart starts[] = {WEEK_FROM_MONDAY, WEEK_FROM_SATURDAY, WEEK_FROM_SUNDAY};
+  for (int i = 0; i < 3; i++) {
+    check_strip(LIST_LAST_DAYS, starts[i], monday, 6, "TWTFSSM");
+    check_strip(LIST_LAST_DAYS, starts[i], monday + 4, 6, "SSMTWTF");
+  }
+}
+
+// The levels are the last 7 days' in both settings, and so is the streak: they are what the other
+// rows' dots show. After today there are none.
+static void check_levels_in_both(void) {
+  static Store store;
+  static Overview last, week;
+  store_seed(&store, TODAY);
+  for (int32_t today = TODAY - 4; today < TODAY + 3; today++) {
+    store.list_days = LIST_LAST_DAYS;
+    overview_build(&last, &store, today);
+    store.list_days = LIST_THIS_WEEK;
+    overview_build(&week, &store, today);
+    CHECK(memcmp(last.habits, week.habits, sizeof(last.habits)) == 0);
+    for (int k = 0; k < ROW_DAYS; k++) {
+      int level = overview_level(&week.habits[0], k);
+      CHECK_INT(level, k < 7 ? week.habits[0].levels[k] : DAY_AHEAD);
+    }
+  }
+}
+
+// Weeks from Monday: added on Wednesday the 16th, on Friday; and added today, on Monday the 14th.
+static void check_new_habit_in_week(void) {
+  static Store store;
+  static Overview overview;
+  store.mask = 1;
+  store.list_days = LIST_THIS_WEEK;
+  store.habits[0] = habit_from(TODAY - 2);
+  overview_build(&overview, &store, TODAY);
+  const int friday[] = {NONE, NONE, 0, 0, 0, DAY_AHEAD, DAY_AHEAD};
+  for (int c = 0; c < 7; c++) CHECK_INT(overview_level(&overview.habits[0], c + 2), friday[c]);
+  store.habits[0] = habit_from(TODAY - 4);
+  overview_build(&overview, &store, TODAY - 4);
+  for (int c = 0; c < 7; c++) {
+    CHECK_INT(overview_level(&overview.habits[0], c + 6), c == 0 ? 0 : DAY_AHEAD);
+  }
+}
+
 int main(void) {
   static Store store;
   static Overview overview;
@@ -160,6 +230,9 @@ int main(void) {
   check_filled_in_days();
   check_streak_of_filled_in_days();
   check_streak_of_new_habit();
+  check_strips();
+  check_levels_in_both();
+  check_new_habit_in_week();
 
   check_streak_text(0, "");
   check_streak_text(1, "1 day");

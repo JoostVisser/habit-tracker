@@ -76,7 +76,7 @@ typedef struct {
   int16_t name_baseline; // the streak's too
   int16_t letters_baseline;
   int16_t bar_y;
-  Marker markers[WEEK_DAYS]; // by day, today last
+  Marker markers[ROW_DAYS]; // by day, today at ROW_TODAY
 } RowFrame;
 
 typedef struct {
@@ -97,9 +97,10 @@ typedef struct {
 
 Layout layout_at_rest(int count, int selected, Header header);
 // The frame at `progress` (0 to PROGRESS_ONE, eased) from one layout to another with the same
-// count and header. What can't be interpolated switches halfway.
+// count and header. What can't be interpolated switches halfway. `today_column` is today's place in
+// the selected row's strip, 0 to 6; the days that fall outside the strip don't show there.
 void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t progress,
-                  Header header);
+                  Header header, int today_column);
 // Shrinks the rows' markers of days without a level to specks, around the same centre.
 void layout_specks(Frame *frame, const Overview *overview);
 // Lifts the header's dots for the celebration, at `elapsed` of `duration`: a wave from left to
@@ -117,7 +118,7 @@ bool clip_to_edge(int y, int *left, int *right);
 // The same for any circle around the screen's centre. The header's dots are cut to the screen's own
 // (CENTER): with 6 to 10 habits a hop goes past the edge circle.
 bool clip_to_circle(int y, int radius, int *left, int *right);
-// Centre x of day k's slot in the week strip, times two.
-int strip_center_x2(int k);
+// Centre x of a column in the week strip, times two; also of one outside it.
+int strip_center_x2(int column);
 // The value `progress` (of PROGRESS_ONE) of the way between two others.
 int32_t lerp(int32_t from, int32_t to, int32_t progress);

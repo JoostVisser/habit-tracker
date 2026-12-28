@@ -50,8 +50,8 @@ void opening_frame(OpeningFrame *frame, const RowFrame *row, const Month *month,
   frame->radius = (int16_t)lerp(EDGE_RADIUS, FULL_RADIUS, progress);
   frame->name_x = (int16_t)lerp(row->name_x, CENTER - name_width / 2, progress);
   frame->name_baseline = (int16_t)lerp(row->name_baseline, MONTH_NAME_BASELINE, progress);
-  for (int k = 0; k < WEEK_DAYS; k++) {
-    int i = month->today - (WEEK_DAYS - 1) + k;
+  for (int k = 0; k < ROW_DAYS; k++) {
+    int i = month->today - ROW_TODAY + k;
     frame->week[k] = moving_day(&row->markers[k], month, i, progress);
   }
   if (progress <= GROW_FROM) return;
@@ -61,11 +61,12 @@ void opening_frame(OpeningFrame *frame, const RowFrame *row, const Month *month,
   frame->summary = text_shows(frame, MONTH_SUMMARY_BASELINE, TEXT_HALF_WIDTH);
 }
 
-// From the row to its place in the month. A day of the month before has none: it stays where it is
-// and goes halfway.
+// From the row to its place in the month. A day of the month before or after has none: it stays where
+// it is and goes halfway.
 static Marker moving_day(const Marker *from, const Month *month, int i, int32_t progress) {
   Marker day = *from;
-  if (i < 0) {
+  if (!day.shown) return day;
+  if (i < 0 || i >= month->count) {
     day.shown = progress * 2 < PROGRESS_ONE;
     return day;
   }
@@ -83,7 +84,8 @@ static Marker moving_day(const Marker *from, const Month *month, int i, int32_t 
 // later.
 static void grow_days(OpeningFrame *frame, const Month *month, int32_t growth) {
   for (int i = 0; i < month->count; i++) {
-    if (i > month->today - WEEK_DAYS && i <= month->today) continue; // in the row
+    int k = i - month->today + ROW_TODAY;
+    if (k >= 0 && k < ROW_DAYS && frame->week[k].shown) continue; // in the row
     int size = 2 * lerp(SPECK / 2, day_size(month, i) / 2, growth);
     Marker day = day_marker(month, i, 0, size);
     day.shown = day.top + day.size <= frame->bottom;

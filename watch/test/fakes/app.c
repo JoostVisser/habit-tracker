@@ -316,7 +316,7 @@ static bool is_hopping(const Frame *frame) {
   static Frame rest;
   if (frame->count == 0 || !frame->header_line.shown) return false;
   Layout layout = layout_at_rest(frame->count, 0, HEADER_DOTS);
-  layout_frame(&rest, &layout, &layout, PROGRESS_ONE, HEADER_DOTS);
+  layout_frame(&rest, &layout, &layout, PROGRESS_ONE, HEADER_DOTS, ROW_TODAY);
   int above = rest.header_line.top - rest.header_dots[0].top;
   for (int i = 0; i < frame->count; i++) {
     if (frame->header_line.top - frame->header_dots[i].top != above) return true;

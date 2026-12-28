@@ -11,6 +11,9 @@ static const Glyphs TEXT = {11, 4}; // names and streak
 #define LETTER_ABOVE 9
 #define LETTER_HALF_WIDTH 7 // of the widest day letter
 
+// Today's place in the strip. main() runs the checks for each.
+static int s_today_column = ROW_TODAY;
+
 static void check_staying_frame(const Frame *f, const Frame *open);
 static void check_line_place(const Frame *f, int row);
 static void check_title_in_circle(const Frame *f);
@@ -68,10 +71,13 @@ static void check_frame(const Frame *f) {
                              row->name_baseline + (row->filled ? TEXT.below - 1 : 1)));
     }
     if (row->bar) CHECK(row->bar_y + BAR_HEIGHT < row->bottom);
-    for (int k = 0; k < WEEK_DAYS; k++) {
+    for (int k = 0; k < ROW_DAYS; k++) {
       const Marker *m = &row->markers[k];
       CHECK_INT(m->size % 2, 0); // so its inside splits exactly in half
+      int column = s_today_column + k - ROW_TODAY;
+      CHECK_INT(m->shown, row->filled ? column >= 0 && column < WEEK_DAYS : k >= 4 && k <= 6);
       if (m->letter) {
+        CHECK(m->shown);
         int center = m->left + m->size / 2;
         CHECK(row->letters_baseline < row->bottom);
         CHECK(pixels_in_circle(center - LETTER_HALF_WIDTH, center + LETTER_HALF_WIDTH,
@@ -97,15 +103,15 @@ static void check_selected_at_rest(const Frame *f, int selected) {
   CHECK(row->bar_y - row->letters_baseline >= 2);
   CHECK(row->bottom - (row->bar_y + BAR_HEIGHT) >= 3);
   // The name and the streak stay clear of the markers below them.
-  CHECK(row->markers[0].top - (row->name_baseline + TEXT.below) >= 2);
   CHECK(row->markers[6].top - (row->name_baseline + TEXT.below) >= 2);
   CHECK_INT(row->bottom - row->top, SELECTED_HEIGHT);
   CHECK(row->top >= SAFE_TOP && row->bottom <= SAFE_BOTTOM);
-  for (int k = 0; k < WEEK_DAYS; k++) {
-    const Marker *m = &row->markers[k];
+  for (int column = 0; column < WEEK_DAYS; column++) {
+    const Marker *m = &row->markers[ROW_TODAY + column - s_today_column];
     CHECK(m->shown && m->letter);
-    CHECK_INT(m->size, k == 6 ? 14 : 10);
-    CHECK_INT(m->left, (strip_center_x2(k) - m->size) / 2);
+    CHECK_INT(m->size, column == s_today_column ? 14 : 10);
+    CHECK_INT(m->left, (strip_center_x2(column) - m->size) / 2);
+    CHECK(m->top - (row->name_baseline + TEXT.below) >= 2);
     CHECK(pixels_in_circle(m->left, m->left + m->size, m->top));
     CHECK(pixels_in_circle(m->left, m->left + m->size, m->top + m->size - 1));
   }
@@ -123,7 +129,7 @@ static void check_collapsed_at_rest(const Frame *f) {
     CHECK(row->name_baseline - TEXT.above - (row->top + 2) >= 2);
     CHECK(row->bottom - 2 - (row->name_baseline + TEXT.below) >= 1);
     CHECK(row->name_right <= row->markers[4].left - 8);
-    for (int k = 4; k < WEEK_DAYS; k++) {
+    for (int k = 4; k <= ROW_TODAY; k++) {
       const Marker *m = &row->markers[k];
       CHECK_INT(m->size, k == 6 ? 14 : 10);
       CHECK(pixels_in_circle(m->left, m->left + m->size + 2, m->top));
@@ -139,16 +145,18 @@ static void check_moves(int count, Header header) {
     for (int b = a - 1; b <= a + 1; b += 2) {
       if (b < 0 || b >= count) continue;
       Layout from = layout_at_rest(count, a, header), to = layout_at_rest(count, b, header);
-      Frame frame;
+      Frame frame, rest;
       for (int s = 0; s < 5; s++) {
-        layout_frame(&frame, &from, &to, steps[s], header);
+        layout_frame(&frame, &from, &to, steps[s], header, s_today_column);
         check_frame(&frame);
+        if (s > 0) continue;
+        layout_frame(&rest, &from, &from, PROGRESS_ONE, header, s_today_column);
+        CHECK(memcmp(&frame, &rest, sizeof(rest)) == 0);
       }
       check_selected_at_rest(&frame, b);
       check_collapsed_at_rest(&frame);
       // The end of a tween is the layout at rest, and so is the start of the next.
-      Frame rest;
-      layout_frame(&rest, &to, &to, 0, header);
+      layout_frame(&rest, &to, &to, 0, header, s_today_column);
       CHECK(memcmp(&frame, &rest, sizeof(rest)) == 0);
     }
   }
@@ -157,7 +165,7 @@ static void check_moves(int count, Header header) {
 static Frame rest_frame(int count, int selected, Header header) {
   Layout layout = layout_at_rest(count, selected, header);
   Frame frame;
-  layout_frame(&frame, &layout, &layout, PROGRESS_ONE, header);
+  layout_frame(&frame, &layout, &layout, PROGRESS_ONE, header, s_today_column);
   return frame;
 }
 
@@ -229,7 +237,7 @@ static void check_title(void) {
         Layout to = layout_at_rest(count, next, HEADER_DOTS);
         for (int32_t progress = 0; progress <= PROGRESS_ONE; progress += PROGRESS_ONE / 32) {
           Frame f;
-          layout_frame(&f, &from, &to, progress, HEADER_DOTS);
+          layout_frame(&f, &from, &to, progress, HEADER_DOTS, s_today_column);
           int top = FIRST_ROW[count - 1];
           CHECK(f.title && !f.date);
           CHECK_INT(f.rows[0].top, top);
@@ -262,7 +270,7 @@ static void check_ten(void) {
   }
   Layout from = layout_at_rest(10, 8, HEADER_DOTS), to = layout_at_rest(10, 9, HEADER_DOTS);
   Frame f;
-  layout_frame(&f, &from, &to, PROGRESS_ONE / 2, HEADER_DOTS);
+  layout_frame(&f, &from, &to, PROGRESS_ONE / 2, HEADER_DOTS, s_today_column);
   CHECK_INT(f.header_line.left, (f.header_dots[8].left + f.header_dots[9].left) / 2);
   CHECK_INT(f.header_line.row, 9);
 }
@@ -291,7 +299,7 @@ static void check_staying_dots(void) {
         if (next < 0 || next >= count) continue;
         Layout from = layout_at_rest(count, selected, HEADER_DOTS), to = layout_at_rest(count, next, HEADER_DOTS);
         for (int32_t progress = 0; progress <= PROGRESS_ONE; progress += PROGRESS_ONE / 32) {
-          layout_frame(&f, &from, &to, progress, HEADER_DOTS);
+          layout_frame(&f, &from, &to, progress, HEADER_DOTS, s_today_column);
           check_staying_frame(&f, &open);
         }
       }
@@ -313,19 +321,19 @@ static void check_header_line(void) {
         int start = rest.header_dots[selected].left, end = rest.header_dots[next].left;
         Frame f;
         for (int32_t progress = 0; progress <= PROGRESS_ONE; progress += PROGRESS_ONE / 32) {
-          layout_frame(&f, &from, &to, progress, HEADER_DOTS);
+          layout_frame(&f, &from, &to, progress, HEADER_DOTS, s_today_column);
           check_line_place(&f, progress * 2 >= PROGRESS_ONE ? next : selected);
           // On the straight way between the dots, by the list's own progress, within a pixel.
           int off = (f.header_line.left - start) * PROGRESS_ONE - (end - start) * progress;
           CHECK(off < PROGRESS_ONE && off > -PROGRESS_ONE);
         }
-        layout_frame(&f, &from, &to, PROGRESS_ONE / 2, HEADER_DOTS);
+        layout_frame(&f, &from, &to, PROGRESS_ONE / 2, HEADER_DOTS, s_today_column);
         CHECK_INT(f.header_line.left, (start + end) / 2);
         // A press during this tween ends it: the next one starts with the line under this dot.
         for (int after = next - 1; after <= next + 1; after++) {
           if (after < 0 || after >= count) continue;
           Layout then = layout_at_rest(count, after, HEADER_DOTS);
-          layout_frame(&f, &to, &then, 0, HEADER_DOTS);
+          layout_frame(&f, &to, &then, 0, HEADER_DOTS, s_today_column);
           check_line_place(&f, next);
           CHECK_INT(f.header_line.left, end);
         }
@@ -527,7 +535,7 @@ static void check_date_moves(void) {
       Layout to = layout_at_rest(count, selected, HEADER_DATE);
       int date = from.date_baseline;
       for (int32_t progress = 0; progress <= PROGRESS_ONE; progress += PROGRESS_ONE / 16) {
-        layout_frame(&f, &from, &to, progress, HEADER_DATE);
+        layout_frame(&f, &from, &to, progress, HEADER_DATE, s_today_column);
         CHECK(f.date && !f.title && !f.header_dots[0].shown);
         if (f.rows[0].shown && f.date_baseline > CENTER - EDGE_RADIUS) {
           CHECK(f.rows[0].top > f.date_baseline);
@@ -539,7 +547,7 @@ static void check_date_moves(void) {
   }
   // Six habits, from the fourth to the fifth: halfway, the date is half out.
   Layout from = layout_at_rest(6, 3, HEADER_DATE), to = layout_at_rest(6, 4, HEADER_DATE);
-  layout_frame(&f, &from, &to, PROGRESS_ONE / 2, HEADER_DATE);
+  layout_frame(&f, &from, &to, PROGRESS_ONE / 2, HEADER_DATE, s_today_column);
   CHECK(f.date_scrolling);
   CHECK_INT(f.date_baseline, 18);
 }
@@ -556,12 +564,12 @@ static void check_streak(void) {
         Layout to = layout_at_rest(count, b, HEADER_DOTS);
         for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
           Frame f;
-          layout_frame(&f, &from, &to, progress, HEADER_DOTS);
+          layout_frame(&f, &from, &to, progress, HEADER_DOTS, s_today_column);
           for (int i = 0; i < count; i++) {
             const RowFrame *row = &f.rows[i];
             if (!row->shown || !row->streak) continue;
             CHECK(row->filled);
-            CHECK(row->markers[WEEK_DAYS - 1].top > row->name_baseline + TEXT.below);
+            CHECK(row->markers[ROW_TODAY].top > row->name_baseline + TEXT.below);
           }
         }
       }
@@ -574,7 +582,7 @@ static void check_streak(void) {
       {75, false, false}, {85, false, true},  {100, false, true}};
   for (int s = 0; s < 7; s++) {
     Frame f;
-    layout_frame(&f, &from, &to, PROGRESS_ONE * steps[s].percent / 100, HEADER_DOTS);
+    layout_frame(&f, &from, &to, PROGRESS_ONE * steps[s].percent / 100, HEADER_DOTS, s_today_column);
     CHECK_INT(f.rows[0].streak, steps[s].first);
     CHECK_INT(f.rows[1].streak, steps[s].second);
   }
@@ -596,10 +604,10 @@ static void check_specks_only(const Frame *before, const Overview *overview) {
   Frame after = *before;
   layout_specks(&after, overview);
   for (int i = 0; i < before->count; i++) {
-    for (int k = 0; k < WEEK_DAYS; k++) {
+    for (int k = 0; k < ROW_DAYS; k++) {
       const Marker *ring = &before->rows[i].markers[k];
       Marker *speck = &after.rows[i].markers[k];
-      if (!ring->shown || overview->habits[i].levels[k] >= 0) continue;
+      if (!ring->shown || (k <= ROW_TODAY && overview->habits[i].levels[k] >= 0)) continue;
       CHECK_INT(speck->size, 4);
       CHECK_INT(speck->left, ring->left + 3);
       CHECK_INT(speck->top, ring->top + 3);
@@ -619,43 +627,39 @@ static void check_specks_in_moves(int count, Header header) {
       Layout from = layout_at_rest(count, a, header), to = layout_at_rest(count, b, header);
       for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
         Frame frame;
-        layout_frame(&frame, &from, &to, progress, header);
+        layout_frame(&frame, &from, &to, progress, header, s_today_column);
         check_specks_only(&frame, &overview);
       }
     }
   }
 }
 
-static void check_sizes(const RowFrame *row, const int sizes[WEEK_DAYS]) {
-  for (int k = 0; k < WEEK_DAYS; k++) {
+static void check_sizes(const RowFrame *row, const int sizes[ROW_DAYS]) {
+  for (int k = 0; k < ROW_DAYS; k++) {
     CHECK_INT(row->markers[k].shown ? row->markers[k].size : 0, sizes[k]);
   }
 }
 
 static void check_specks(void) {
-  for (int header = 0; header < HEADER_VALUES; header++) {
-    for (int count = 1; count <= SLOTS; count++) check_specks_in_moves(count, (Header)header);
-  }
-
   // The first was added today, the fourth 3 days ago.
   Overview overview = new_habits(4);
   Frame f = rest_frame(4, 0, HEADER_DOTS);
   layout_specks(&f, &overview);
-  check_sizes(&f.rows[0], (int[]){4, 4, 4, 4, 4, 4, 14});
-  check_sizes(&f.rows[3], (int[]){0, 0, 0, 0, 10, 10, 14});
+  check_sizes(&f.rows[0], (int[ROW_DAYS]){4, 4, 4, 4, 4, 4, 14});
+  check_sizes(&f.rows[3], (int[ROW_DAYS]){0, 0, 0, 0, 10, 10, 14});
   f = rest_frame(4, 3, HEADER_DOTS);
   layout_specks(&f, &overview);
-  check_sizes(&f.rows[0], (int[]){0, 0, 0, 0, 4, 4, 14});
-  check_sizes(&f.rows[3], (int[]){4, 4, 4, 10, 10, 10, 14});
+  check_sizes(&f.rows[0], (int[ROW_DAYS]){0, 0, 0, 0, 4, 4, 14});
+  check_sizes(&f.rows[3], (int[ROW_DAYS]){4, 4, 4, 10, 10, 10, 14});
 
   // The four oldest days come in halfway, as specks.
   Layout from = layout_at_rest(4, 1, HEADER_DOTS), to = layout_at_rest(4, 0, HEADER_DOTS);
-  layout_frame(&f, &from, &to, 511, HEADER_DOTS);
+  layout_frame(&f, &from, &to, 511, HEADER_DOTS, s_today_column);
   layout_specks(&f, &overview);
-  check_sizes(&f.rows[0], (int[]){0, 0, 0, 0, 4, 4, 14});
-  layout_frame(&f, &from, &to, 512, HEADER_DOTS);
+  check_sizes(&f.rows[0], (int[ROW_DAYS]){0, 0, 0, 0, 4, 4, 14});
+  layout_frame(&f, &from, &to, 512, HEADER_DOTS, s_today_column);
   layout_specks(&f, &overview);
-  check_sizes(&f.rows[0], (int[]){4, 4, 4, 4, 4, 4, 14});
+  check_sizes(&f.rows[0], (int[ROW_DAYS]){4, 4, 4, 4, 4, 4, 14});
 }
 
 static uint32_t hash_marker(uint32_t hash, const Marker *m) {
@@ -673,7 +677,63 @@ static uint32_t hash_row(uint32_t hash, const RowFrame *row) {
                          row->name_right, row->name_baseline, row->letters_baseline, row->bar_y};
   for (int i = 0; i < 10; i++) hash = hash_number(hash, numbers[i]);
   for (int k = 0; k < WEEK_DAYS; k++) hash = hash_marker(hash, &row->markers[k]);
+  for (int k = WEEK_DAYS; k < ROW_DAYS; k++) CHECK(!row->markers[k].shown);
   return hash;
+}
+
+// "This week" for the first habit of new_habits: today a circle, all the rest specks. The habit added
+// two days ago has circles from then on. Today is the only large one, with the bar under it.
+static void check_week(void) {
+  static const int FRIDAY = 4; // when weeks start on Monday
+  Overview overview = new_habits(4);
+  for (s_today_column = 0; s_today_column < WEEK_DAYS; s_today_column++) {
+    for (int habit = 0; habit < 4; habit++) {
+      Frame f = rest_frame(4, habit, HEADER_DOTS);
+      const RowFrame *row = &f.rows[habit];
+      layout_specks(&f, &overview);
+      CHECK(row->bar);
+      for (int k = 0; k < ROW_DAYS; k++) {
+        int column = s_today_column + k - ROW_TODAY;
+        const Marker *m = &row->markers[k];
+        CHECK_INT(m->shown, column >= 0 && column < WEEK_DAYS);
+        if (!m->shown) continue;
+        bool has_level = k <= ROW_TODAY && k >= ROW_TODAY - habit;
+        CHECK_INT(m->size, k == ROW_TODAY ? 14 : has_level ? 10 : 4);
+        CHECK_INT(2 * m->left + m->size, strip_center_x2(column) / 2 * 2);
+      }
+    }
+  }
+  s_today_column = FRIDAY; // added on Wednesday
+  Frame f = rest_frame(4, 2, HEADER_DOTS);
+  layout_specks(&f, &overview);
+  check_sizes(&f.rows[2], (int[ROW_DAYS]){0, 0, 4, 4, 10, 10, 14, 4, 4, 0, 0, 0, 0});
+  s_today_column = 0; // added today, on the week's first day
+  f = rest_frame(4, 0, HEADER_DOTS);
+  layout_specks(&f, &overview);
+  check_sizes(&f.rows[0], (int[ROW_DAYS]){0, 0, 0, 0, 0, 0, 14, 4, 4, 4, 4, 4, 4});
+  s_today_column = ROW_TODAY;
+}
+
+// Row to row: a day keeps its side of the others in every frame, and one goes straight from its dot
+// (or, for a day without one, from the nearest dot) to its column, by the row's own progress.
+static void check_day_moves(void) {
+  Layout from = layout_at_rest(5, 1, HEADER_DOTS), to = layout_at_rest(5, 2, HEADER_DOTS);
+  Frame closed = rest_frame(5, 1, HEADER_DOTS), f;
+  for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
+    layout_frame(&f, &from, &to, progress, HEADER_DOTS, s_today_column);
+    check_frame(&f);
+    for (int k = 0; k < ROW_DAYS; k++) {
+      const Marker *m = &f.rows[2].markers[k];
+      if (!m->shown) continue;
+      const Marker *dot = &closed.rows[2].markers[k < 4 ? 4 : k > 6 ? 6 : k];
+      int start = 2 * dot->left + dot->size;
+      int end = strip_center_x2(s_today_column + k - ROW_TODAY);
+      // The dots follow the circle's edge while the row grows, so give the line that leeway.
+      int off = 2 * m->left + m->size - lerp(start, end, progress);
+      CHECK(off <= 16 && off >= -16);
+      if (progress == 0) CHECK_INT(off, 0);
+    }
+  }
 }
 
 // The rows of every frame of every move, as the build before "This week" (0a27336) placed them.
@@ -688,7 +748,7 @@ static void check_last_7_days(void) {
           Layout from = layout_at_rest(count, a, header), to = layout_at_rest(count, b, header);
           for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
             Frame frame;
-            layout_frame(&frame, &from, &to, progress, header);
+            layout_frame(&frame, &from, &to, progress, header, s_today_column);
             layout_specks(&frame, &overview);
             for (int i = 0; i < count; i++) hash = hash_row(hash, &frame.rows[i]);
           }
@@ -702,10 +762,7 @@ static void check_last_7_days(void) {
 int main(void) {
   check_last_7_days();
   check_edge();
-  for (int header = 0; header < HEADER_VALUES; header++) {
-    for (int count = 1; count <= SLOTS; count++) check_moves(count, (Header)header);
-    check_headers((Header)header);
-  }
+  for (int header = 0; header < HEADER_VALUES; header++) check_headers((Header)header);
   check_scrolling();
   check_opening_rows();
   check_title();
@@ -718,8 +775,18 @@ int main(void) {
   check_celebration_frames();
   check_empty_list();
   check_date_moves();
-  check_streak();
   check_specks();
+  check_week();
+  for (s_today_column = 0; s_today_column < WEEK_DAYS; s_today_column++) {
+    for (int header = 0; header < HEADER_VALUES; header++) {
+      for (int count = 1; count <= SLOTS; count++) {
+        check_moves(count, (Header)header);
+        check_specks_in_moves(count, (Header)header);
+      }
+    }
+    check_streak();
+    check_day_moves();
+  }
   CHECK_INT(ease_in_out(0, 250), 0);
   CHECK_INT(ease_in_out(125, 250), PROGRESS_ONE / 2);
   CHECK_INT(ease_in_out(250, 250), PROGRESS_ONE);

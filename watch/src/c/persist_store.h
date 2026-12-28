@@ -29,7 +29,8 @@ LoadResult persist_load(Store *store, int32_t today);
 // write is tried again too, but doesn't count here.
 bool persist_save(const Store *store, uint16_t slots);
 // The header, the week start and the list's days, with the side in use and its id. Also over a meta
-// that can't be read: the id is 0 then. False when it isn't saved: on a first launch it also waits for every habit.
+// that can't be read: the id is 0 then. False when it isn't saved: on a first launch it also waits for
+// every habit.
 bool persist_save_meta(const Store *store);
 // Storage holds all of the store, the header, the week start and the list's days too.
 bool persist_all_saved(void);
