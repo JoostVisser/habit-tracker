@@ -26,6 +26,7 @@ var NO_ANSWER = 'no answer';
 function createLink(deps) {
   // What is going on: {done, asked: the last question, tried: its last try, received: takes its answer}.
   // Only one thing at a time: a second call takes the first one's place, whose `done` is never called.
+  // Only exportAll waits, for a give up.
   var job = null;
   var lastRun = 0;
 

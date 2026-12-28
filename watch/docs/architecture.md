@@ -294,8 +294,8 @@ paste the backup again: the phone has no text any more.
 The watch shows nothing in three cases:
 
 - Begin never arrives: the restore still waits on the phone, for the next `ready` or page.
-- None of the three tries of give up arrives. If the app is still open it can then say "Reopen app to
-  restore", with nothing left to restore. The page tells it.
+- None of the three tries of give up arrives, or the app closes before one does. If the app is still open it
+  can then say "Reopen app to restore", with nothing left to restore. The page tells it.
 - The stored text can't be read any more, which takes damaged storage on the phone: it is dropped, and the
   page doesn't tell it either.
 
