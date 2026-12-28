@@ -93,6 +93,7 @@ static void ignored_messages(void);
 static void message_not_saved(void);
 static void header_not_saved(void);
 static void message_while_a_habit_waits(void);
+static void another_habit_is_saved_while_a_removal_waits(void);
 static void largest_message(void);
 
 static void first_start(void);
@@ -178,6 +179,7 @@ int main(void) {
   RUN(message_not_saved);
   RUN(header_not_saved);
   RUN_CLOSED(message_while_a_habit_waits, menu_has_no_text);
+  RUN_CLOSED(another_habit_is_saved_while_a_removal_waits, menu_has_no_text);
   RUN(largest_message);
 
   RUN(first_start);
@@ -958,6 +960,23 @@ static void message_while_a_habit_waits(void) {
   CHECK_STR(shown.notice, "");
   send_date_header();
   CHECK_STR(shown.notice, "Not saved");
+}
+
+// Every Select tries the delete again, and it keeps failing: only the message told it.
+static void another_habit_is_saved_while_a_removal_waits(void) {
+  s_failing_write = KEY_HABITS + STRETCH;
+  send_name(STRETCH, "");
+  CHECK_STR(shown.notice, "Not saved");
+  wait_ms(3100);
+  CHECK_STR(shown.notice, "");
+  press(DOWN);
+  press(SELECT);
+  check_saved("60");
+  CHECK_INT(stored_level(MEDITATE, december(18)), 1);
+  press(SELECT);
+  check_saved("180");
+  CHECK_INT(stored_level(MEDITATE, december(18)), 2);
+  CHECK_INT(stored_level(STRETCH, december(18)), 0);
 }
 
 // All ten habits, with the longest names and colours: 833 bytes.
