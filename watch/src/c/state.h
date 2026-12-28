@@ -14,9 +14,6 @@ typedef struct {
   Store store;
   Overview overview;
   int32_t today;
-  // Storage holds the habits the screen shows. A press sets it here; whoever else saves sets it too,
-  // as main.c does after a settings message.
-  bool stored;
   int selected;
   bool in_month; // the selected habit's month covers the list
   MonthView view;
@@ -50,7 +47,7 @@ typedef struct {
   bool (*save)(const Store *store, uint16_t slots);
 } Saver;
 
-// The list without habits. The caller fills `store` and `stored`, and then refreshes.
+// The list without habits. The caller fills `store`, and then refreshes.
 void state_start(State *state, int32_t today);
 // After every change to the store or the day. The selection stays on its habit, or moves to the one
 // after it when that habit is gone, which also closes its month: then true.

@@ -11,7 +11,7 @@ enum { READ, MEDITATE, STRETCH, JOURNAL, NO_SOCIAL_MEDIA, WATER, SAMPLE_HABITS }
 
 // The saver, which can fail and which counts its calls.
 static bool s_settles;
-static bool s_saves;
+static uint16_t s_failing_slots; // the ones that can't be saved
 static int s_settled;
 static int s_saved;
 static uint16_t s_saved_slots; // the last call's
@@ -22,6 +22,7 @@ static State s_state;
 static void check_select_saves(void);
 static void check_buzz_after_clearing(void);
 static void check_not_saved(void);
+static void check_not_saved_beside(void);
 static void check_not_settled(void);
 static void check_settles_new_days_only(void);
 static void check_wrong_date(void);
@@ -29,6 +30,7 @@ static void check_too_old(void);
 static void check_select_as_pressed(void);
 static void check_no_habits(void);
 static void check_finishes_day(void);
+static void check_finishes_day_beside_unsaved(void);
 static void check_selection_ends(void);
 static void check_hold_opens_todays_month(void);
 static void check_hold_starts_afresh(void);
@@ -58,6 +60,7 @@ int main(void) {
   check_select_saves();
   check_buzz_after_clearing();
   check_not_saved();
+  check_not_saved_beside();
   check_not_settled();
   check_settles_new_days_only();
   check_wrong_date();
@@ -65,6 +68,7 @@ int main(void) {
   check_select_as_pressed();
   check_no_habits();
   check_finishes_day();
+  check_finishes_day_beside_unsaved();
   check_selection_ends();
   check_hold_opens_todays_month();
   check_hold_starts_afresh();
@@ -112,19 +116,31 @@ static void check_buzz_after_clearing(void) {
 
 static void check_not_saved(void) {
   start();
-  s_saves = false;
+  s_failing_slots = 1 << READ;
   Press press = press_select();
   CHECK_INT(press.result, PRESS_LEVEL);
   CHECK_STR(press.notice ? press.notice : "", "Not saved");
   CHECK(press.has_buzz);
   CHECK_INT(press.buzz, BUZZ_NOT_SAVED);
   CHECK_INT(level_of(READ, december(18)), 2);
-  CHECK(!s_state.stored);
 
-  s_saves = true;
+  s_failing_slots = 0;
   press = press_select();
   CHECK(!press.notice);
-  CHECK(s_state.stored);
+}
+
+// Read can't be saved, Meditate can.
+static void check_not_saved_beside(void) {
+  start();
+  s_failing_slots = 1 << READ;
+  Press press = press_select();
+  CHECK_INT(press.result, PRESS_LEVEL);
+  CHECK_STR(press.notice ? press.notice : "", "Not saved");
+  CHECK_INT(press.buzz, BUZZ_NOT_SAVED);
+  press = select_row(MEDITATE);
+  CHECK_INT(press.result, PRESS_LEVEL);
+  CHECK(!press.notice);
+  CHECK_INT(press.buzz, BUZZ_HALF);
 }
 
 static void check_not_settled(void) {
@@ -132,7 +148,6 @@ static void check_not_settled(void) {
   new_day(december(19));
   s_settles = false;
   check_refused(press_select(), "Not saved");
-  CHECK(!s_state.stored);
   CHECK_INT(s_settled, 1);
   CHECK_INT(s_saved, 0);
   CHECK_INT(level_of(READ, december(19)), 0);
@@ -222,10 +237,26 @@ static void check_finishes_day(void) {
       open_month(JOURNAL);
       press_select();
     }
-    s_saves = !unsaved;
+    s_failing_slots = unsaved ? 1 << JOURNAL : 0;
     CHECK_INT(press_select().result, i == 0 ? PRESS_FINISHED : PRESS_LEVEL);
     CHECK(all_full(&s_state.overview));
   }
+}
+
+// Every dot is full on screen, also Read's, which isn't saved.
+static void check_finishes_day_beside_unsaved(void) {
+  start();
+  s_failing_slots = 1 << READ;
+  CHECK_INT(select_row(READ).buzz, BUZZ_NOT_SAVED);
+  for (int row = MEDITATE; row <= STRETCH; row++) {
+    select_row(row);
+    press_select();
+  }
+  CHECK_INT(select_row(JOURNAL).result, PRESS_LEVEL);
+  Press press = press_select();
+  CHECK_INT(press.result, PRESS_FINISHED);
+  CHECK(!press.notice);
+  CHECK_INT(press.buzz, BUZZ_FULL);
 }
 
 static void check_selection_ends(void) {
@@ -354,12 +385,12 @@ static void check_refresh_limits_month(void) {
 
 // The day and the habits that every test starts with.
 static void start(void) {
-  s_settles = s_saves = true;
+  s_settles = true;
+  s_failing_slots = 0;
   s_settled = s_saved = 0;
   s_saved_slots = 0;
   state_start(&s_state, december(18));
   store_seed(&s_state.store, december(18));
-  s_state.stored = true;
   CHECK(!state_refresh(&s_state));
 }
 
@@ -421,7 +452,7 @@ static bool save(const Store *store, uint16_t slots) {
   s_saved++;
   s_saved_slots = slots;
   s_saved_level = habit_level(&store->habits[state_slot(&s_state)], s_state.today);
-  return s_saves;
+  return !(slots & s_failing_slots);
 }
 
 static int level_of(int slot, int32_t day) {

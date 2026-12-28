@@ -42,6 +42,7 @@ static void run(Test test);
 static void select_saves_then_buzzes(void);
 static void clearing_stops_the_buzz(void);
 static void second_buzz_is_not_lost(void);
+static void moving_lets_the_buzz_go_on(void);
 static void quiet_time_is_silent(void);
 static void held_down_stops_at_the_end(void);
 static void second_slide_starts_from_the_first(void);
@@ -54,6 +55,9 @@ static void buttons_without_habits(void);
 static void failed_write_is_told(void);
 static void notice_starts_again(void);
 static void no_new_day_before_the_old_one_is_stored(void);
+static void another_habit_is_saved(void);
+static void another_habit_is_saved_in_its_month(void);
+static void another_habit_is_saved_on_a_new_day(void);
 static void added_in_2028(void);
 static void today_is_before_the_window(void);
 static void done_since_august_2025(void);
@@ -65,6 +69,7 @@ static void down_ends_celebration(void);
 static void down_at_the_end_ends_celebration(void);
 static void back_ends_celebration(void);
 static void no_celebration_when_not_saved(void);
+static void dots_celebrate_beside_an_unsaved_habit(void);
 static void message_ends_celebration(void);
 static void new_day_ends_celebration(void);
 static void no_celebration_in_the_month(void);
@@ -73,6 +78,7 @@ static void no_celebration_with_the_date(void);
 static void months_slide(void);
 static void editing_steps_days(void);
 static void held_up_steps_days(void);
+static void held_up_goes_on_after_a_level(void);
 static void held_up_steps_months(void);
 static void read_since_september_2025(void);
 static void back_from_a_cleared_first_day(void);
@@ -86,11 +92,17 @@ static void message_numbers(void);
 static void ignored_messages(void);
 static void message_not_saved(void);
 static void header_not_saved(void);
+static void message_while_a_habit_waits(void);
+static void another_habit_is_saved_while_a_removal_waits(void);
 static void largest_message(void);
 
 static void first_start(void);
 static void unwritable_habit(void);
 static void first_start_not_saved(void);
+static void unwritable_header(void);
+static void first_start_without_header(void);
+static void unwritable_stretch(void);
+static void first_start_completed_later(void);
 static void one_damaged_record(void);
 static void one_unreadable_habit(void);
 static void two_damaged_records(void);
@@ -110,12 +122,16 @@ static void press_times(ButtonId button, int times);
 static void go_to_month(void);
 static void fill_all_but_journal(void);
 static void send_name(int slot, const char *name);
+static void send_date_header(void);
+static void select_unsaved_read(void);
+static void check_saved(const char *buzz);
 static void check_not_saved(const char *notice, int buzzes);
 
 int main(void) {
   RUN(select_saves_then_buzzes);
   RUN(clearing_stops_the_buzz);
   RUN(second_buzz_is_not_lost);
+  RUN(moving_lets_the_buzz_go_on);
   RUN(quiet_time_is_silent);
   RUN(held_down_stops_at_the_end);
   RUN(second_slide_starts_from_the_first);
@@ -128,6 +144,9 @@ int main(void) {
   RUN(failed_write_is_told);
   RUN(notice_starts_again);
   RUN(no_new_day_before_the_old_one_is_stored);
+  RUN_CLOSED(another_habit_is_saved, menu_has_no_text);
+  RUN(another_habit_is_saved_in_its_month);
+  RUN(another_habit_is_saved_on_a_new_day);
   RUN_WITH(added_in_2028, today_is_before_the_window);
   RUN_WITH(done_since_august_2025, too_old_to_change);
 
@@ -137,6 +156,7 @@ int main(void) {
   RUN(down_at_the_end_ends_celebration);
   RUN(back_ends_celebration);
   RUN(no_celebration_when_not_saved);
+  RUN_CLOSED(dots_celebrate_beside_an_unsaved_habit, menu_has_no_text);
   RUN(message_ends_celebration);
   RUN(new_day_ends_celebration);
   RUN(no_celebration_in_the_month);
@@ -145,6 +165,7 @@ int main(void) {
   RUN(months_slide);
   RUN(editing_steps_days);
   RUN(held_up_steps_days);
+  RUN(held_up_goes_on_after_a_level);
   RUN(held_up_steps_months);
   RUN_WITH(read_since_september_2025, back_from_a_cleared_first_day);
 
@@ -157,10 +178,16 @@ int main(void) {
   RUN(ignored_messages);
   RUN(message_not_saved);
   RUN(header_not_saved);
+  RUN_CLOSED(message_while_a_habit_waits, menu_has_no_text);
+  RUN_CLOSED(another_habit_is_saved_while_a_removal_waits, menu_has_no_text);
   RUN(largest_message);
 
   RUN(first_start);
   RUN_WITH(unwritable_habit, first_start_not_saved);
+  run((Test){"first_start_without_header", unwritable_header, first_start_without_header,
+             menu_has_no_text});
+  run((Test){"first_start_completed_later", unwritable_stretch, first_start_completed_later,
+             menu_has_the_count});
   RUN_WITH(one_damaged_record, one_unreadable_habit);
   RUN_WITH(two_damaged_records, two_unreadable_habits);
   run((Test){"unreadable_storage", unreadable_storage, NULL, error_screen_only});
@@ -224,6 +251,17 @@ static void second_buzz_is_not_lost(void) {
   CHECK_INT(stored_level(MEDITATE, december(18)), 2);
   CHECK_INT(buzzed.started, 2);
   CHECK_STR(buzzed.pattern, "180");
+}
+
+static void moving_lets_the_buzz_go_on(void) {
+  press(SELECT);
+  press(DOWN);
+  wait_ms(130); // 170 of its 180 ms
+  CHECK_INT(shown.row, MEDITATE);
+  CHECK(buzzed.running);
+  wait_ms(20);
+  CHECK(!buzzed.running);
+  CHECK_INT(buzzed.started, 1);
 }
 
 static void quiet_time_is_silent(void) {
@@ -396,6 +434,38 @@ static void no_new_day_before_the_old_one_is_stored(void) {
   CHECK_INT(stored_level(READ, december(18)), 2);
 }
 
+static void another_habit_is_saved(void) {
+  select_unsaved_read();
+  press(DOWN);
+  press(SELECT);
+  check_saved("60");
+  CHECK_INT(stored_level(MEDITATE, december(18)), 1);
+  press(SELECT);
+  check_saved("180");
+  CHECK_INT(stored_level(MEDITATE, december(18)), 2);
+  CHECK_INT(stored_level(READ, december(18)), 1);
+}
+
+static void another_habit_is_saved_in_its_month(void) {
+  select_unsaved_read();
+  press(DOWN);
+  go_to_month();
+  press_times(SELECT, 2);
+  check_saved("60");
+  CHECK_STR(shown.month.title, "Today, 18 Dec");
+  CHECK_INT(stored_level(MEDITATE, december(18)), 1);
+}
+
+static void another_habit_is_saved_on_a_new_day(void) {
+  select_unsaved_read();
+  set_clock(december(19), 12, 0, 0);
+  wait_ms(1000);
+  press(DOWN);
+  press(SELECT);
+  check_saved("60");
+  CHECK_INT(stored_level(MEDITATE, december(19)), 1);
+}
+
 // While the clock was wrong.
 static void added_in_2028(void) {
   Habit habit;
@@ -513,6 +583,18 @@ static void no_celebration_when_not_saved(void) {
   CHECK_STR(shown.notice, "Not saved");
   wait_ms(60);
   CHECK(!shown.hopping);
+}
+
+static void dots_celebrate_beside_an_unsaved_habit(void) {
+  s_failing_write = KEY_HABITS + READ;
+  fill_all_but_journal();
+  wait_ms(3100);
+  press(SELECT);
+  check_saved("180");
+  wait_ms(60);
+  CHECK(shown.hopping);
+  CHECK_INT(stored_level(JOURNAL, december(18)), 2);
+  CHECK_INT(stored_level(READ, december(18)), 1);
 }
 
 static void message_ends_celebration(void) {
@@ -652,6 +734,19 @@ static void held_up_steps_days(void) {
   press(BACK);
   wait_ms(1000);
   CHECK_INT(shown.view, LIST);
+}
+
+static void held_up_goes_on_after_a_level(void) {
+  go_to_month();
+  press(SELECT);
+  button_down(UP); // steps at 0, 400 and 500 ms
+  wait_ms(450);
+  CHECK_STR(shown.month.title, "Wed 16 Dec");
+  press(SELECT);
+  CHECK_INT(stored_level(READ, december(16)), 1);
+  wait_ms(20);
+  CHECK_STR(shown.month.title, "Tue 15 Dec");
+  button_up(UP);
 }
 
 static void held_up_steps_months(void) {
@@ -855,6 +950,35 @@ static void header_not_saved(void) {
   CHECK_INT(buzzed.started, 0);
 }
 
+// The second message changes nothing, so nothing in it is saved again: Read still isn't.
+static void message_while_a_habit_waits(void) {
+  select_unsaved_read();
+  send_date_header();
+  CHECK_INT(s_keys[KEY_HEADER].bytes[1], HEADER_DATE);
+  CHECK_STR(shown.notice, "Not saved");
+  wait_ms(3100);
+  CHECK_STR(shown.notice, "");
+  send_date_header();
+  CHECK_STR(shown.notice, "Not saved");
+}
+
+// Every Select tries the delete again, and it keeps failing: only the message told it.
+static void another_habit_is_saved_while_a_removal_waits(void) {
+  s_failing_write = KEY_HABITS + STRETCH;
+  send_name(STRETCH, "");
+  CHECK_STR(shown.notice, "Not saved");
+  wait_ms(3100);
+  CHECK_STR(shown.notice, "");
+  press(DOWN);
+  press(SELECT);
+  check_saved("60");
+  CHECK_INT(stored_level(MEDITATE, december(18)), 1);
+  press(SELECT);
+  check_saved("180");
+  CHECK_INT(stored_level(MEDITATE, december(18)), 2);
+  CHECK_INT(stored_level(STRETCH, december(18)), 0);
+}
+
 // All ten habits, with the longest names and colours: 833 bytes.
 static void largest_message(void) {
   char names[SLOTS][NAME_BYTES + 1];
@@ -899,6 +1023,35 @@ static void first_start_not_saved(void) {
   CHECK_INT(shown.overview.count, SAMPLE_HABITS);
   CHECK_STR(shown.notice, "Not saved");
   CHECK_INT(buzzed.started, 0);
+}
+
+static void unwritable_header(void) {
+  s_failing_write = KEY_HEADER;
+}
+
+static void first_start_without_header(void) {
+  CHECK_STR(shown.notice, "Not saved");
+  wait_ms(3100);
+  press(SELECT);
+  check_saved("180");
+}
+
+static void unwritable_stretch(void) {
+  s_failing_write = KEY_HABITS + STRETCH;
+}
+
+static void first_start_completed_later(void) {
+  CHECK_STR(shown.notice, "Not saved");
+  wait_ms(3100);
+  press(SELECT);
+  check_saved("180");
+  CHECK_INT(s_keys[KEY_HEADER].size, 0);
+
+  s_failing_write = -1;
+  press_times(DOWN, 2);
+  press(SELECT);
+  CHECK_INT(stored_level(STRETCH, december(18)), 1);
+  CHECK_INT(s_keys[KEY_HEADER].size, META_BYTES);
 }
 
 static void one_damaged_record(void) {
@@ -1022,6 +1175,27 @@ static void send_name(int slot, const char *name) {
   add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1);
   add_text((uint32_t)(MESSAGE_KEY_Name + slot), name);
   send_message();
+}
+
+static void send_date_header(void) {
+  add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1);
+  add_number(MESSAGE_KEY_Header, TUPLE_INT, 4, 1);
+  send_message();
+}
+
+// Read stays unsaved, and its notice is gone.
+static void select_unsaved_read(void) {
+  s_failing_write = KEY_HABITS + READ;
+  press(SELECT);
+  check_not_saved("Not saved", 1);
+  wait_ms(3100);
+  CHECK_STR(shown.notice, "");
+}
+
+// The last buzz tells the level, and there is no notice.
+static void check_saved(const char *buzz) {
+  CHECK_STR(buzzed.pattern, buzz);
+  CHECK_STR(shown.notice, "");
 }
 
 // Told on the screen and felt, as the app's `buzzes`th buzz.

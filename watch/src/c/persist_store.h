@@ -13,19 +13,22 @@
 
 typedef enum {
   LOADED,
-  LOAD_NOT_SAVED, // loaded, but what a first start has to write isn't all written
-  LOAD_FAILED,    // what is stored isn't known: this run saves nothing
+  LOAD_FAILED, // what is stored isn't known: this run saves nothing
 } LoadResult;
 
 // Reads the store. A record that can't be read sets its slot's `unreadable` bit and stays as it is.
 // Without meta it's a first start: it starts with the sample habits when there is no record at all,
-// and saves that.
+// and saves that; persist_all_saved tells whether that went well.
 LoadResult persist_load(Store *store, int32_t today);
 // The slots whose bit is set in `slots`: written, or deleted with their archive when empty. An
-// unreadable slot is left alone. False when anything, also from an earlier save, isn't saved.
+// unreadable slot is left alone. False when one of these isn't saved. What an earlier save couldn't
+// write is tried again too, but doesn't count here.
 bool persist_save(const Store *store, uint16_t slots);
-// The header. Also over a meta that can't be read: it holds nothing else.
+// The header. Also over a meta that can't be read: it holds nothing else. False when it isn't saved:
+// on a first launch it also waits for every habit.
 bool persist_save_meta(const Store *store);
+// Storage holds all of the store, the header too.
+bool persist_all_saved(void);
 // Tries again what this slot's last save couldn't write. While it is false the habit's window may
 // not move: levels that would leave it aren't stored yet, and the archive takes only stored ones.
 bool persist_settle(const Store *store, int slot);

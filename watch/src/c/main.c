@@ -91,7 +91,7 @@ static void show_at_rest(void);
 
 static void on_minute(struct tm *local, TimeUnits changed);
 static void on_message(DictionaryIterator *message, void *context);
-static void check_saved(bool saved);
+static void check_all_saved(void);
 static void show_notice(const char *text);
 static void clear_notice(void *data);
 
@@ -149,7 +149,7 @@ static void update_glance(void) {
   GlanceUpdate update;
   update.expires = clock_to_timestamp(TODAY, ROLLOVER_HOUR, 0);
   overview_build(&s_state.overview, &s_state.store, local_habit_day());
-  update.has_texts = glance_texts(&s_state.overview, s_state.stored, &update.texts);
+  update.has_texts = glance_texts(&s_state.overview, persist_all_saved(), &update.texts);
   app_glance_reload(add_slices, &update);
 }
 
@@ -178,10 +178,9 @@ static bool load_store(void) {
   demo_saved = demo_seed(s_state.today, HABITZ_DEMO_DAYS, HABITZ_DEMO_BUILD);
 #endif
   LoadResult result = persist_load(&s_state.store, s_state.today);
-  s_state.stored = result == LOADED;
   if (result == LOAD_FAILED) return false;
   if (!demo_saved) show_notice("Demo not saved");
-  check_saved(s_state.stored);
+  check_all_saved();
   if (s_state.store.unreadable) show_unreadable();
   return true;
 }
@@ -445,10 +444,11 @@ static void on_message(DictionaryIterator *message, void *context) {
     return;
   }
   end_tween(true);
-  // Each also tries again what an earlier save couldn't write, so the last one tells.
-  bool saved = persist_save(&s_state.store, result.touched);
-  if (result.header_changed) saved = persist_save_meta(&s_state.store);
-  check_saved(saved);
+  persist_save(&s_state.store, result.touched);
+  if (result.header_changed) persist_save_meta(&s_state.store);
+  // Everything, not only what these two saved: the page sends every habit each time, and one that
+  // doesn't differ from memory can still wait for storage.
+  check_all_saved();
   rebuild();
   APP_LOG(APP_LOG_LEVEL_INFO, "HZ1 settings applied added=%d removed=%d changed=%d", result.added,
           result.removed, result.changed);
@@ -456,9 +456,8 @@ static void on_message(DictionaryIterator *message, void *context) {
 }
 
 // The change stays in memory either way.
-static void check_saved(bool saved) {
-  s_state.stored = saved;
-  if (!saved) show_notice(NOTICE_NOT_SAVED);
+static void check_all_saved(void) {
+  if (!persist_all_saved()) show_notice(NOTICE_NOT_SAVED);
 }
 
 static void show_notice(const char *text) {
