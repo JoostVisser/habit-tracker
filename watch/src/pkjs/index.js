@@ -1,11 +1,13 @@
 // Phone-side wiring: the Clay settings page and its message to the watch.
-// The logic is in settings.js, clay-config.js, habits-page.js and backup-link.js.
+// The logic is in settings.js, clay-config.js, habits-page.js, backup-link.js and restore.js.
 var Clay = require('@rebble/clay');
 var keys = require('message_keys');
 var settings = require('./settings');
 var buildConfig = require('./clay-config').buildConfig;
 var page = require('./habits-page');
+var readBackup = require('./backup-text').readBackup;
 var createLink = require('./backup-link').createLink;
+var restoring = require('./restore');
 
 var PAGE_WAIT_MS = 6000; // the phone app gives up on a page that isn't there within 10 s
 
@@ -23,9 +25,21 @@ var sender = settings.createSender({
 var link = createLink({
   send: send,
   schedule: schedule,
-  now: function () { return new Date(); },
+  now: now,
   keys: keys
 });
+
+var restore = restoring.createRestore({
+  storage: localStorage,
+  link: link,
+  sender: sender,
+  setSettings: function (values) { clay.setSettings(values); },
+  now: now
+});
+
+function now() {
+  return new Date();
+}
 
 function send(msg, onAck, onNack) {
   Pebble.sendAppMessage(msg, onAck, onNack);
@@ -37,7 +51,9 @@ function schedule(run, ms) {
 }
 
 Pebble.addEventListener('ready', function () {
-  sender.resendPending();
+  // A save that waits stays where it is meanwhile (restore.js).
+  if (restore.isWaiting()) restore.resume();
+  else sender.resendPending();
 });
 
 Pebble.addEventListener('appmessage', function (e) {
@@ -47,9 +63,15 @@ Pebble.addEventListener('appmessage', function (e) {
 // The page can't get anything once it is open, so the backup is made first. Of two taps on
 // Settings only the last one opens a page.
 var opening = 0; // which wait counts
+var hasForm = true; // whether the page that is open has one
 
 Pebble.addEventListener('showConfiguration', function () {
   var own = ++opening;
+  if (restore.isWaiting()) {
+    if (!restore.isBusy()) restore.resume();
+    openPage('');
+    return;
+  }
   // Its `done` isn't called after stop(), or after a second exportAll().
   link.exportAll(function (error, text) {
     if (error) console.log('No backup: ' + error);
@@ -58,18 +80,24 @@ Pebble.addEventListener('showConfiguration', function () {
   });
   schedule(function () {
     if (own !== opening) return;
-    link.stop();
+    if (!restore.isBusy()) link.stop();
     openPage('');
   }, PAGE_WAIT_MS);
 });
 
-// backup: its text, or '' without one.
+// backup: its text, or '' without one. While a backup goes back to the watch the page only says so: what
+// it shows would be the habits from before.
 function openPage(backup) {
+  hasForm = !restore.isWaiting();
   // Set here, not as a Clay option: that is copied once, and usedSlots changes with each save.
   clay.meta.userData = {
     createHabitSlots: page.createHabitSlots,
     usedSlots: settings.usedSlots(localStorage),
-    backup: encodeURIComponent(backup) // Clay's String.replace and a "</script>" would break it
+    backup: encodeURIComponent(backup), // Clay's String.replace and a "</script>" would break it
+    readBackup: readBackup,
+    describeBackup: page.describeBackup,
+    restoring: !hasForm,
+    restoreFailed: hasForm ? restore.takeFailure() : ''
   };
   Pebble.openURL(pageUrl());
 }
@@ -90,6 +118,10 @@ function pageUrl() {
 }
 
 Pebble.addEventListener('webviewclosed', function (e) {
+  // Before Clay sees it, which would store the whole text with its values.
+  var text = restoring.restoredText(e && e.response);
+  if (text !== null) return restore.start(text);
+  if (!hasForm || restore.isWaiting()) return;
   // Before getSettings and setSettings write Clay's storage: a habit removed on this page is still
   // named there.
   settings.keepUsedSlots(localStorage);

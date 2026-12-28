@@ -110,6 +110,24 @@ function keepUsedSlots(storage) {
   storage.setItem(USED_KEY, JSON.stringify(used));
 }
 
+// After a restore: the watch has a habit in these slots, and in no other.
+function setUsedSlots(storage, slots) {
+  storage.setItem(USED_KEY, JSON.stringify(SEED.map(function (habit, i) { return slots.indexOf(i) >= 0; })));
+}
+
+// A backup's habits and header (backup-text.js) as the page's values, all of them, for clay.setSettings.
+// A grey habit gets its slot's own colour: the page has no grey.
+function pageValues(backup) {
+  var values = { Header: backup.header === 'date' ? '1' : '0' };
+  SEED.forEach(function (seed, i) {
+    var habit = backup.habits.filter(function (read) { return read.slot === i; })[0];
+    values['Name[' + i + ']'] = habit ? habit.name : '';
+    values['Color[' + i + ']'] = cleanColor(habit && habit.color, seed.color);
+    values['MaxLevel[' + i + ']'] = String((habit || seed).maxLevel);
+  });
+  return values;
+}
+
 function storedValues(storage) {
   try {
     return JSON.parse(storage.getItem(CLAY_KEY)) || {};
@@ -146,6 +164,17 @@ function createSender(deps) {
     save(msg);
   }
 
+  // While a backup goes to the watch: the save stays stored and isn't sent, until resendPending.
+  function rest() {
+    latest = null;
+  }
+
+  // For good: the habits it was meant for are gone.
+  function dropPending() {
+    rest();
+    deps.storage.removeItem(PENDING_KEY);
+  }
+
   function trySend(msg, attempt) {
     deps.send(
       msg,
@@ -176,7 +205,7 @@ function createSender(deps) {
     deps.storage.setItem(USED_KEY, JSON.stringify(used));
   }
 
-  return { save: save, resendPending: resendPending };
+  return { save: save, resendPending: resendPending, rest: rest, dropPending: dropPending };
 }
 
 function valueOf(values, key) {
@@ -227,5 +256,7 @@ module.exports = {
   escapeName: escapeName,
   usedSlots: usedSlots,
   keepUsedSlots: keepUsedSlots,
+  setUsedSlots: setUsedSlots,
+  pageValues: pageValues,
   createSender: createSender
 };

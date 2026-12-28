@@ -7,6 +7,8 @@ var BLOCK = 2;
 var NO_HABIT = 3;
 var NO_BLOCK = 4;
 
+var PART_BYTES = 560; // the most that a message holds
+
 var HEAD_VERSION = 1;
 var HEAD_BYTES = 13;
 var HABIT_VERSION = 3;
@@ -129,6 +131,25 @@ function toRecords(backup, palette) {
   return [].concat.apply([], backup.habits.map(function (habit) { return habitRecords(habit, palette); }));
 }
 
+// The records as the bytes of an import's messages, in the same order: as many in each as fit.
+function toParts(records) {
+  var parts = [];
+  records.forEach(function (record) {
+    var bytes = [record.kind, record.slot, record.bytes.length].concat(record.bytes);
+    var last = parts.length - 1;
+    if (last >= 0 && parts[last].length + bytes.length <= PART_BYTES) parts[last] = parts[last].concat(bytes);
+    else parts.push(bytes);
+  });
+  return parts;
+}
+
+// The bytes of its last message, by which the watch checks what came: the header, the slots and the number
+// of records.
+function toEnd(header, records) {
+  var slots = records.reduce(function (mask, record) { return mask | (1 << record.slot); }, 0);
+  return [header === 'date' ? 1 : 0].concat(bytesOf(slots), bytesOf(records.length));
+}
+
 // As if the watch had set these days itself (store.c, habit_set_level): the last one, or the end of the
 // window that the text gives, ends the habit's window, and the days before that window go to blocks.
 function habitRecords(habit, palette) {
@@ -226,5 +247,7 @@ module.exports = {
   readRecords: readRecords,
   toHabits: toHabits,
   matchesHead: matchesHead,
-  toRecords: toRecords
+  toRecords: toRecords,
+  toParts: toParts,
+  toEnd: toEnd
 };
