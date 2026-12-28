@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds and runs the C host tests: the app's pure modules (src/c, no Pebble SDK) with
 # test/*_host.c, one program per test file. persist_store.c runs on a fake of the SDK's storage
-# calls (test/fakes).
+# calls, and main_host.c runs the whole app, main.c included, on a fake of all SDK calls it makes;
+# only drawing, the timing log and the storage error screen are left out (test/fakes).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out=build/host
@@ -14,6 +15,16 @@ for test in test/*_host.c; do
   program="$out/$(basename "$test" .c)"
   sources=("$test" "${pure[@]}")
   if [ "$test" = test/persist_store_host.c ]; then sources+=({src/c/persist_store,demo/demo}.c); fi
+  if [ "$test" = test/main_host.c ]; then
+    # SDK handlers have parameters main.c doesn't use, and only a real `main` may end without return.
+    cc "${flags[@]}" -Dmain=app_main -Wno-unused-parameter -Wno-return-type \
+      -c src/c/main.c -o "$out/main.o"
+    sources=("$test" test/fakes/app.c "$out/main.o")
+    for source in src/c/*.c; do
+      case "$source" in */main.c | */draw.c | */hzlog.c | */storage_error.c) continue ;; esac
+      sources+=("$source")
+    done
+  fi
   cc "${flags[@]}" "${sources[@]}" -o "$program"
   "$program" || failed=1
 done

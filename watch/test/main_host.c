@@ -1,0 +1,941 @@
+// The whole app on a fake of the SDK (fakes/app.h): what a press, a message or the clock does to
+// what is stored, shown and felt. The rules are in docs/architecture.md: Month view, Motion and
+// Buttons. The tests know main.c only from the outside.
+//
+// Unless a test says otherwise it is a first start on Friday 18 December 2026 at 12:00, with the
+// sample habits. Their levels that day: Read 1 of 2, Meditate, Stretch and Journal 0 of 2, No
+// social media 1 of 1 and Water 1 of 1.
+#define _POSIX_C_SOURCE 200809L // fork
+#include <sys/wait.h>
+#include <unistd.h>
+
+#include "app.h"
+#include "check.h"
+#include "storage.h"
+
+#define BACK BUTTON_ID_BACK
+#define UP BUTTON_ID_UP
+#define SELECT BUTTON_ID_SELECT
+#define DOWN BUTTON_ID_DOWN
+
+#define KEY_HEADER 3
+#define KEY_HABITS 40
+#define KEY_ARCHIVE 20000
+#define THREE_BUZZES "100 100 100 100 100"
+#define FAR_BACK_MS 8000 // Up held this long in the month view gets to the end
+
+enum { READ, MEDITATE, STRETCH, JOURNAL, NO_SOCIAL_MEDIA, WATER, SAMPLE_HABITS }; // slots, and rows
+
+typedef struct {
+  const char *name;
+  void (*stored)(void);   // puts what an earlier run left; NULL: a first start
+  void (*scenario)(void); // NULL: the app must not open
+  void (*closed)(void);   // looks after it closed; NULL: nothing to see
+} Test;
+
+#define RUN(scenario) run((Test){#scenario, NULL, scenario, NULL})
+#define RUN_WITH(stored, scenario) run((Test){#scenario, stored, scenario, NULL})
+#define RUN_CLOSED(scenario, closed) run((Test){#scenario, NULL, scenario, closed})
+
+static void run(Test test);
+
+static void select_saves_then_buzzes(void);
+static void clearing_stops_the_buzz(void);
+static void second_buzz_is_not_lost(void);
+static void quiet_time_is_silent(void);
+static void held_down_stops_at_the_end(void);
+static void second_slide_starts_from_the_first(void);
+static void holding_select_opens_the_month(void);
+static void another_habit_under_select(void);
+static void another_day_under_select(void);
+static void removed_habit_under_select(void);
+
+static void failed_write_is_told(void);
+static void notice_starts_again(void);
+static void no_new_day_before_the_old_one_is_stored(void);
+static void added_in_2028(void);
+static void today_is_before_the_window(void);
+static void done_since_august_2025(void);
+static void too_old_to_change(void);
+
+static void dots_celebrate(void);
+static void select_down_ends_celebration(void);
+static void down_ends_celebration(void);
+static void down_at_the_end_ends_celebration(void);
+static void back_ends_celebration(void);
+static void no_celebration_when_not_saved(void);
+static void message_ends_celebration(void);
+static void new_day_ends_celebration(void);
+static void no_celebration_in_the_month(void);
+static void no_celebration_with_the_date(void);
+
+static void months_slide(void);
+static void editing_steps_days(void);
+static void held_up_steps_days(void);
+static void held_up_steps_months(void);
+static void read_since_september_2025(void);
+static void back_from_a_cleared_first_day(void);
+
+static void new_day_in_the_list(void);
+static void new_day_while_editing(void);
+static void clock_set_back(void);
+
+static void message_with_the_month_open(void);
+static void message_numbers(void);
+static void ignored_messages(void);
+static void message_not_saved(void);
+
+static void first_start(void);
+static void one_damaged_record(void);
+static void one_unreadable_habit(void);
+static void two_damaged_records(void);
+static void two_unreadable_habits(void);
+static void unreadable_storage(void);
+static void error_screen_only(void);
+static void select_and_close(void);
+static void menu_has_the_count(void);
+static void select_unsaved_and_close(void);
+static void menu_has_no_text(void);
+
+static int32_t december(int day);
+static int stored_level(int slot, int32_t day);
+static void store_habit(int slot, const Habit *habit);
+static void store_samples(void);
+static void press_times(ButtonId button, int times);
+static void go_to_month(void);
+static void fill_all_but_journal(void);
+static void send_name(int slot, const char *name);
+static void check_not_saved(const char *notice, int buzzes);
+
+int main(void) {
+  RUN(select_saves_then_buzzes);
+  RUN(clearing_stops_the_buzz);
+  RUN(second_buzz_is_not_lost);
+  RUN(quiet_time_is_silent);
+  RUN(held_down_stops_at_the_end);
+  RUN(second_slide_starts_from_the_first);
+  RUN(holding_select_opens_the_month);
+  RUN(another_habit_under_select);
+  RUN(another_day_under_select);
+  RUN(removed_habit_under_select);
+
+  RUN(failed_write_is_told);
+  RUN(notice_starts_again);
+  RUN(no_new_day_before_the_old_one_is_stored);
+  RUN_WITH(added_in_2028, today_is_before_the_window);
+  RUN_WITH(done_since_august_2025, too_old_to_change);
+
+  RUN(dots_celebrate);
+  RUN(select_down_ends_celebration);
+  RUN(down_ends_celebration);
+  RUN(down_at_the_end_ends_celebration);
+  RUN(back_ends_celebration);
+  RUN(no_celebration_when_not_saved);
+  RUN(message_ends_celebration);
+  RUN(new_day_ends_celebration);
+  RUN(no_celebration_in_the_month);
+  RUN(no_celebration_with_the_date);
+
+  RUN(months_slide);
+  RUN(editing_steps_days);
+  RUN(held_up_steps_days);
+  RUN(held_up_steps_months);
+  RUN_WITH(read_since_september_2025, back_from_a_cleared_first_day);
+
+  RUN(new_day_in_the_list);
+  RUN(new_day_while_editing);
+  RUN(clock_set_back);
+
+  RUN(message_with_the_month_open);
+  RUN(message_numbers);
+  RUN(ignored_messages);
+  RUN(message_not_saved);
+
+  RUN(first_start);
+  RUN_WITH(one_damaged_record, one_unreadable_habit);
+  RUN_WITH(two_damaged_records, two_unreadable_habits);
+  run((Test){"unreadable_storage", unreadable_storage, NULL, error_screen_only});
+  RUN_CLOSED(select_and_close, menu_has_the_count);
+  RUN_CLOSED(select_unsaved_and_close, menu_has_no_text);
+  return checks_done("main");
+}
+
+// Each in a process of its own, where the app's variables start fresh.
+static void run(Test test) {
+  fflush(stdout);
+  pid_t child = fork();
+  if (child == 0) {
+    checks_failed = 0;
+    empty_storage();
+    set_clock(december(18), 12, 0, 0);
+    if (test.stored) test.stored();
+    app_scenario = test.scenario;
+    app_main();
+    CHECK(app_opened == (test.scenario != NULL));
+    if (test.closed) test.closed();
+    fflush(stdout);
+    _exit(checks_failed ? 1 : 0);
+  }
+  int status = 1;
+  if (child > 0) waitpid(child, &status, 0);
+  if (status == 0) return;
+  printf("  in %s\n", test.name);
+  checks_failed++;
+}
+
+// The list.
+
+static void select_saves_then_buzzes(void) {
+  int writes = s_writes;
+  press(SELECT);
+  CHECK_INT(stored_level(READ, december(18)), 2);
+  CHECK_INT(s_writes, writes + 1);
+  CHECK_INT(shown.overview.habits[READ].level, 2);
+  CHECK_INT(buzzed.started, 1);
+  CHECK_STR(buzzed.pattern, "180");
+  CHECK_INT(buzzed.writes, writes + 1);
+  CHECK_STR(shown.notice, "");
+}
+
+static void clearing_stops_the_buzz(void) {
+  press(SELECT);
+  CHECK(buzzed.running);
+  press(SELECT);
+  CHECK_INT(stored_level(READ, december(18)), 0);
+  CHECK(!buzzed.running);
+  CHECK_INT(buzzed.started, 1);
+}
+
+static void second_buzz_is_not_lost(void) {
+  press(DOWN);
+  press(SELECT);
+  CHECK_INT(stored_level(MEDITATE, december(18)), 1);
+  CHECK_STR(buzzed.pattern, "60");
+  press(SELECT);
+  CHECK_INT(stored_level(MEDITATE, december(18)), 2);
+  CHECK_INT(buzzed.started, 2);
+  CHECK_STR(buzzed.pattern, "180");
+}
+
+static void quiet_time_is_silent(void) {
+  quiet_time = true;
+  press(SELECT);
+  CHECK_INT(stored_level(READ, december(18)), 2);
+  CHECK_INT(buzzed.started, 0);
+}
+
+static void held_down_stops_at_the_end(void) {
+  int frames = shown.frames;
+  press(UP);
+  CHECK_INT(shown.row, READ);
+  CHECK_INT(shown.frames, frames);
+
+  hold(DOWN, 600); // steps at 0, 400 and 550 ms
+  wait_ms(300);
+  CHECK_INT(shown.row, JOURNAL);
+  hold(DOWN, 2000);
+  wait_ms(300);
+  CHECK_INT(shown.row, WATER);
+}
+
+static void second_slide_starts_from_the_first(void) {
+  press(DOWN);
+  wait_ms(1000);
+  CHECK_INT(shown.row, MEDITATE);
+  int top = shown.list.rows[MEDITATE].top;
+  press(UP);
+  wait_ms(1000);
+  CHECK(shown.list.rows[MEDITATE].top != top);
+
+  press(DOWN);
+  button_down(DOWN);
+  CHECK_INT(shown.row, MEDITATE);
+  CHECK_INT(shown.list.rows[MEDITATE].top, top);
+  wait_ms(40);
+  button_up(DOWN);
+  wait_ms(200); // 240 of its 250 ms
+  int frames = shown.frames;
+  wait_ms(50);
+  CHECK(shown.frames > frames);
+  CHECK_INT(shown.row, STRETCH);
+  frames = shown.frames;
+  wait_ms(1000);
+  CHECK_INT(shown.frames, frames);
+}
+
+static void holding_select_opens_the_month(void) {
+  hold(SELECT, 499);
+  CHECK_INT(stored_level(READ, december(18)), 2);
+  wait_ms(1000);
+  CHECK_INT(shown.view, LIST);
+
+  int writes = s_writes;
+  hold(SELECT, 501);
+  CHECK_INT(shown.view, OPENING);
+  wait_ms(300); // of 320
+  CHECK_INT(shown.view, OPENING);
+  wait_ms(60);
+  CHECK_INT(shown.view, MONTH);
+  CHECK_STR(shown.month.title, "December");
+  CHECK_INT(shown.month.edited, NO_DAY);
+  CHECK_INT(s_writes, writes);
+}
+
+static void another_habit_under_select(void) {
+  int writes = s_writes;
+  button_down(SELECT);
+  press(DOWN);
+  button_up(SELECT);
+  CHECK_INT(s_writes, writes);
+  wait_ms(1000);
+  CHECK_INT(shown.row, MEDITATE);
+}
+
+static void another_day_under_select(void) {
+  set_clock(december(19), 3, 59, 59);
+  wait_ms(900);
+  int writes = s_writes;
+  button_down(SELECT);
+  wait_ms(200);
+  CHECK_STR(shown.overview.today, "2026-12-19");
+  button_up(SELECT);
+  CHECK_INT(s_writes, writes);
+  press(SELECT);
+  CHECK_INT(stored_level(READ, december(19)), 1);
+  CHECK_INT(stored_level(READ, december(18)), 1);
+}
+
+static void removed_habit_under_select(void) {
+  button_down(SELECT);
+  send_name(READ, "");
+  button_up(SELECT);
+  CHECK_STR(shown.overview.habits[shown.row].name, "Meditate");
+  CHECK_INT(stored_level(MEDITATE, december(18)), 0);
+
+  button_down(SELECT);
+  send_name(MEDITATE, "");
+  wait_ms(600);
+  CHECK_INT(shown.view, LIST);
+  CHECK_STR(shown.overview.habits[shown.row].name, "Stretch");
+  button_up(SELECT);
+  CHECK_INT(stored_level(STRETCH, december(18)), 0);
+}
+
+// Not saved, or refused.
+
+static void failed_write_is_told(void) {
+  s_failing_write = KEY_HABITS + READ;
+  press(SELECT);
+  CHECK_INT(shown.overview.habits[READ].level, 2);
+  CHECK_INT(stored_level(READ, december(18)), 1);
+  check_not_saved("Not saved", 1);
+  wait_ms(2900);
+  CHECK_STR(shown.notice, "Not saved");
+  wait_ms(100);
+  CHECK_STR(shown.notice, "");
+}
+
+static void notice_starts_again(void) {
+  s_failing_write = KEY_HABITS + READ;
+  press(SELECT);
+  wait_ms(2000);
+  press(SELECT);
+  wait_ms(2900);
+  CHECK_STR(shown.notice, "Not saved");
+  wait_ms(200);
+  CHECK_STR(shown.notice, "");
+}
+
+static void no_new_day_before_the_old_one_is_stored(void) {
+  s_failing_write = KEY_HABITS + READ;
+  press(SELECT);
+  set_clock(december(19), 12, 0, 0);
+  wait_ms(4000);
+  CHECK_STR(shown.notice, "");
+  press(SELECT);
+  check_not_saved("Not saved", 2);
+  CHECK_STR(shown.overview.today, "2026-12-19");
+  CHECK_INT(shown.overview.habits[READ].level, 0);
+
+  s_failing_write = -1;
+  press(SELECT);
+  CHECK_INT(stored_level(READ, december(19)), 1);
+  CHECK_INT(stored_level(READ, december(18)), 2);
+}
+
+// While the clock was wrong.
+static void added_in_2028(void) {
+  Habit habit;
+  store_default_habit(&habit, READ, day_number(2028, 1, 22));
+  store_habit(READ, &habit);
+}
+
+static void today_is_before_the_window(void) {
+  int writes = s_writes;
+  press(SELECT);
+  check_not_saved("Wrong date? Not saved", 1);
+  wait_ms(4000);
+  CHECK_STR(shown.notice, "");
+
+  go_to_month();
+  press(SELECT);
+  check_not_saved("Wrong date? Not saved", 2);
+  CHECK_INT(shown.month.edited, NO_DAY);
+  CHECK_INT(s_writes, writes);
+}
+
+static void done_since_august_2025(void) {
+  int32_t first = day_number(2025, 8, 5);
+  Habit habit;
+  store_default_habit(&habit, READ, first);
+  habit_set_level(&habit, first, 1);
+  habit_set_level(&habit, december(18), 1);
+  store_habit(READ, &habit);
+
+  uint8_t days[DAYS_BYTES] = {0}, bytes[ARCHIVE_BYTES];
+  ring_set_level(days, first, 1);
+  encode_archive(days, bytes);
+  put((uint32_t)(KEY_ARCHIVE + first / BLOCK_DAYS), bytes, sizeof(bytes));
+}
+
+static void too_old_to_change(void) {
+  go_to_month();
+  hold(UP, FAR_BACK_MS);
+  CHECK_STR(shown.month.title, "August 2025");
+  CHECK_STR(shown.month.summary, "1 of 27 days");
+  press(SELECT);
+  check_not_saved("Too old to change", 1);
+  CHECK_STR(shown.month.title, "August 2025");
+  CHECK_INT(shown.month.edited, NO_DAY);
+}
+
+// The celebration.
+
+static void dots_celebrate(void) {
+  fill_all_but_journal();
+  CHECK(!shown.hopping);
+  press(SELECT);
+  CHECK_INT(stored_level(JOURNAL, december(18)), 2);
+  wait_ms(60);
+  CHECK(shown.hopping);
+  wait_ms(1040); // the end of the last hop
+  CHECK(shown.hopping);
+  wait_ms(100);
+  CHECK(!shown.hopping);
+}
+
+static void select_down_ends_celebration(void) {
+  fill_all_but_journal();
+  press(SELECT);
+  wait_ms(60);
+  CHECK(shown.hopping);
+  button_down(SELECT);
+  CHECK(!shown.hopping);
+  CHECK_INT(stored_level(JOURNAL, december(18)), 2);
+  wait_ms(40);
+  CHECK(!shown.hopping);
+  button_up(SELECT);
+  CHECK_INT(stored_level(JOURNAL, december(18)), 0);
+}
+
+static void down_ends_celebration(void) {
+  fill_all_but_journal();
+  press(SELECT);
+  wait_ms(60);
+  CHECK(shown.hopping);
+  button_down(DOWN);
+  CHECK(!shown.hopping);
+  button_up(DOWN);
+  wait_ms(1000);
+  CHECK_INT(shown.row, NO_SOCIAL_MEDIA);
+}
+
+static void down_at_the_end_ends_celebration(void) {
+  fill_all_but_journal();
+  press(SELECT);
+  press_times(DOWN, 2);
+  press_times(SELECT, 2); // Water: cleared and filled
+  wait_ms(60);
+  CHECK(shown.hopping);
+  button_down(DOWN);
+  CHECK(!shown.hopping);
+  CHECK_INT(shown.row, WATER);
+}
+
+static void back_ends_celebration(void) {
+  fill_all_but_journal();
+  press(SELECT);
+  wait_ms(60);
+  CHECK(shown.hopping);
+  button_down(BACK);
+  CHECK(!shown.hopping);
+  CHECK(!app_open);
+}
+
+static void no_celebration_when_not_saved(void) {
+  fill_all_but_journal();
+  s_failing_write = KEY_HABITS + JOURNAL;
+  press(SELECT);
+  CHECK_INT(shown.overview.habits[JOURNAL].level, 2);
+  CHECK_STR(shown.notice, "Not saved");
+  wait_ms(60);
+  CHECK(!shown.hopping);
+}
+
+static void message_ends_celebration(void) {
+  fill_all_but_journal();
+  press(SELECT);
+  wait_ms(60);
+  add_text(MESSAGE_KEY_Name + READ, "Books"); // without a format
+  send_message();
+  wait_ms(40);
+  CHECK(shown.hopping);
+  send_name(READ, "Books");
+  CHECK_STR(shown.overview.habits[READ].name, "Books");
+  CHECK(!shown.hopping);
+  wait_ms(100);
+  CHECK(!shown.hopping);
+}
+
+static void new_day_ends_celebration(void) {
+  fill_all_but_journal();
+  set_clock(december(19), 3, 59, 59);
+  press(SELECT); // at 40 ms
+  wait_ms(959);
+  CHECK(shown.hopping);
+  CHECK_INT(shown.overview.habits[JOURNAL].level, 2);
+  wait_ms(1);
+  CHECK(!shown.hopping);
+  CHECK_INT(shown.overview.habits[JOURNAL].level, 0);
+}
+
+static void no_celebration_in_the_month(void) {
+  fill_all_but_journal();
+  go_to_month();
+  press(SELECT);
+  int frames = shown.frames;
+  press(SELECT);
+  CHECK_INT(stored_level(JOURNAL, december(18)), 2);
+  wait_ms(1000);
+  CHECK_INT(shown.frames, frames + 1);
+
+  press_times(BACK, 2);
+  for (int i = 0; i < 100; i++) {
+    wait_ms(10);
+    CHECK(!shown.hopping);
+  }
+  CHECK_INT(shown.view, LIST);
+}
+
+static void no_celebration_with_the_date(void) {
+  fill_all_but_journal();
+  add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1);
+  add_number(MESSAGE_KEY_Header, TUPLE_INT, 4, 1);
+  send_message();
+  CHECK(shown.list.date);
+  int frames = shown.frames, top = shown.list.rows[JOURNAL].top;
+  press(SELECT);
+  wait_ms(1000);
+  CHECK_INT(shown.overview.habits[JOURNAL].level, 2);
+  CHECK(shown.frames > frames && shown.frames <= frames + 2);
+  CHECK_INT(shown.list.rows[JOURNAL].top, top);
+}
+
+// The month view.
+
+static void months_slide(void) {
+  go_to_month();
+  CHECK_STR(shown.month.summary, "Streak 2, best 4");
+  press(UP);
+  CHECK_STR(shown.month.title, "November");
+  CHECK_STR(shown.month.summary, "Not started yet");
+  CHECK_STR(shown.month_before.title, "December");
+  CHECK(shown.earlier);
+  wait_ms(1000);
+  press(DOWN);
+  CHECK_STR(shown.month.title, "December");
+  CHECK_STR(shown.month_before.title, "November");
+  CHECK(!shown.earlier);
+  wait_ms(1000);
+
+  press(UP);
+  press(BACK);
+  CHECK_INT(shown.view, OPENING);
+  CHECK_STR(shown.month.title, "December");
+  wait_ms(1000);
+  CHECK_INT(shown.view, LIST);
+
+  int writes = s_writes;
+  go_to_month(); // Select has the list's hold again
+  CHECK_INT(s_writes, writes);
+  press(BACK);
+  CHECK(app_open);
+  press(BACK);
+  CHECK(!app_open);
+}
+
+static void editing_steps_days(void) {
+  go_to_month();
+  press(SELECT);
+  CHECK_STR(shown.month.title, "Today, 18 Dec");
+  CHECK_STR(shown.month.summary, "Edit days");
+  press(DOWN);
+  CHECK_STR(shown.month.title, "Today, 18 Dec");
+
+  press(UP);
+  CHECK_STR(shown.month.title, "Yesterday, 17 Dec");
+  press(SELECT);
+  CHECK_INT(stored_level(READ, december(17)), 0);
+  CHECK_INT(buzzed.started, 0);
+  press(UP);
+  press(SELECT);
+  CHECK_INT(stored_level(READ, december(16)), 1);
+  CHECK_STR(buzzed.pattern, "60");
+  CHECK_INT(stored_level(READ, december(18)), 1);
+}
+
+static void held_up_steps_days(void) {
+  go_to_month();
+  press(SELECT);
+  press_times(UP, 2);
+  CHECK_STR(shown.month.title, "Wed 16 Dec");
+  hold(UP, 650); // steps at 0, 400, 500 and 600 ms
+  CHECK_STR(shown.month.title, "Sat 12 Dec");
+
+  press(BACK);
+  CHECK_INT(shown.view, MONTH);
+  CHECK_STR(shown.month.title, "December");
+  CHECK_INT(shown.month.edited, NO_DAY);
+  press(BACK);
+  wait_ms(1000);
+  CHECK_INT(shown.view, LIST);
+}
+
+static void held_up_steps_months(void) {
+  go_to_month();
+  hold(UP, 700); // steps at 0, 400 and 700 ms
+  CHECK_STR(shown.month.title, "September");
+  wait_ms(1000);
+  press(SELECT);
+  CHECK_STR(shown.month.title, "Wed 30 Sep");
+  int frames = shown.frames;
+  press(DOWN);
+  CHECK_STR(shown.month.title, "Thu 1 Oct");
+  CHECK(!shown.earlier);
+  wait_ms(1000);
+  CHECK(shown.frames > frames + 2); // a slide
+
+  press(BACK);
+  CHECK_STR(shown.month.title, "October");
+  hold(UP, 700);
+  CHECK_STR(shown.month.title, "July");
+}
+
+// Added on 9 September 2026, with one earlier day filled in.
+static void read_since_september_2025(void) {
+  Habit habit;
+  store_default_habit(&habit, READ, day_number(2026, 9, 9));
+  habit_set_level(&habit, day_number(2025, 9, 24), 1);
+  store_habit(READ, &habit);
+}
+
+static void back_from_a_cleared_first_day(void) {
+  int32_t first = day_number(2025, 9, 24);
+  go_to_month();
+  hold(UP, FAR_BACK_MS);
+  CHECK_STR(shown.month.title, "September 2025");
+  press(SELECT);
+  press_times(UP, 6);
+  CHECK_STR(shown.month.title, "Wed 24 Sep 2025");
+  CHECK_INT(stored_level(READ, first), 1);
+  press_times(SELECT, 2);
+  CHECK_INT(stored_level(READ, first), 0);
+  CHECK_STR(shown.month.title, "Wed 24 Sep 2025");
+
+  press(BACK);
+  CHECK_INT(shown.view, MONTH);
+  CHECK_STR(shown.month.title, "December 2025"); // the earliest that Up reaches now
+  CHECK_STR(shown.month.summary, "Not started yet");
+  CHECK(!shown.month.earlier);
+}
+
+// The clock.
+
+static void new_day_in_the_list(void) {
+  set_clock(december(19), 3, 59, 50);
+  press(SELECT);
+  CHECK_INT(stored_level(READ, december(18)), 2);
+  int writes = s_writes;
+  wait_ms(9900);
+  CHECK_STR(shown.overview.today, "2026-12-18");
+  wait_ms(100);
+  CHECK_STR(shown.overview.today, "2026-12-19");
+  CHECK_INT(shown.overview.habits[READ].level, 0);
+  CHECK_INT(s_writes, writes);
+  press(SELECT);
+  CHECK_INT(stored_level(READ, december(19)), 1);
+  CHECK_INT(stored_level(READ, december(18)), 2);
+}
+
+static void new_day_while_editing(void) {
+  go_to_month();
+  press(SELECT);
+  int writes = s_writes;
+  set_clock(december(19), 4, 0, 0);
+  CHECK_STR(shown.month.title, "Yesterday, 18 Dec");
+  CHECK_INT(s_writes, writes);
+  press(SELECT);
+  CHECK_INT(stored_level(READ, december(18)), 2);
+  CHECK_INT(stored_level(READ, december(19)), 0);
+
+  press(BACK);
+  CHECK_STR(shown.month.title, "December");
+  set_clock(day_number(2027, 1, 1), 4, 0, 0);
+  CHECK_STR(shown.month.title, "December 2026");
+}
+
+static void clock_set_back(void) {
+  go_to_month();
+  set_clock(day_number(2026, 11, 10), 12, 0, 0);
+  CHECK_STR(shown.month.title, "November");
+  set_clock(december(18), 12, 0, 0);
+  CHECK_STR(shown.month.title, "November");
+  press(DOWN);
+  CHECK_STR(shown.month.title, "December");
+}
+
+// Settings messages.
+
+static void message_with_the_month_open(void) {
+  press(DOWN);
+  go_to_month();
+  press(UP);
+  wait_ms(1000);
+  add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1);
+  add_text(MESSAGE_KEY_Name + MEDITATE, "Sit");
+  add_text(MESSAGE_KEY_Color + MEDITATE, "red");
+  add_number(MESSAGE_KEY_MaxLevel + MEDITATE, TUPLE_INT, 4, 1);
+  send_message();
+  CHECK_INT(shown.view, MONTH);
+  CHECK_STR(shown.month.title, "November");
+  CHECK_INT(shown.row, 1);
+  CHECK_STR(shown.overview.habits[1].name, "Sit");
+  CHECK_STR(shown.overview.habits[1].color, "red");
+  CHECK_INT(shown.overview.habits[1].max_level, 1);
+
+  send_name(READ, "");
+  CHECK_INT(shown.view, MONTH);
+  CHECK_STR(shown.month.title, "November");
+  CHECK_INT(shown.row, 0);
+  CHECK_STR(shown.overview.habits[0].name, "Sit");
+
+  send_name(MEDITATE, "");
+  CHECK_INT(shown.view, LIST);
+  CHECK_INT(shown.row, 0);
+  CHECK_STR(shown.overview.habits[0].name, "Stretch");
+  press(SELECT);
+  CHECK_INT(stored_level(STRETCH, december(18)), 1);
+}
+
+// Each number that is read too wide takes in bytes of the field after it.
+static void message_numbers(void) {
+  add_number(MESSAGE_KEY_Format, TUPLE_UINT, 1, 1);
+  for (int i = 0; i < SAMPLE_HABITS; i++) {
+    if (i != JOURNAL) add_text(MESSAGE_KEY_Name + i, "A habit");
+  }
+  add_field(MESSAGE_KEY_Name + JOURNAL, TUPLE_CSTRING, "Diary", 5); // without its closing zero
+  add_number(MESSAGE_KEY_MaxLevel + READ, TUPLE_INT, 1, -1);
+  add_number(MESSAGE_KEY_MaxLevel + MEDITATE, TUPLE_INT, 2, 1);
+  add_text(MESSAGE_KEY_MaxLevel + STRETCH, "1");
+  add_number(MESSAGE_KEY_MaxLevel + NO_SOCIAL_MEDIA, TUPLE_UINT, 1, 200);
+  add_number(MESSAGE_KEY_MaxLevel + WATER, TUPLE_UINT, 2, 40000);
+  add_number(MESSAGE_KEY_Header, TUPLE_INT, 1, -1);
+  send_message();
+  const OverviewHabit *habits = shown.overview.habits;
+  CHECK_INT(habits[READ].max_level, 1);
+  CHECK_INT(habits[MEDITATE].max_level, 1);
+  CHECK_INT(habits[STRETCH].max_level, 1);
+  CHECK_STR(habits[JOURNAL].name, "Journal");
+  CHECK_INT(habits[NO_SOCIAL_MEDIA].max_level, 2);
+  CHECK_INT(habits[WATER].max_level, 2);
+  CHECK_INT(s_keys[KEY_HEADER].bytes[1], HEADER_DOTS);
+  CHECK(!shown.list.date);
+
+  add_number(MESSAGE_KEY_Format, TUPLE_INT, 2, 1);
+  add_text(MESSAGE_KEY_Name + READ, "Read");
+  add_number(MESSAGE_KEY_MaxLevel + READ, TUPLE_UINT, 4, 0x10000);
+  add_text(MESSAGE_KEY_Name + WATER, "Water");
+  add_number(MESSAGE_KEY_MaxLevel + WATER, TUPLE_INT, 2, -1);
+  add_number(MESSAGE_KEY_Header, TUPLE_UINT, 4, 1);
+  send_message();
+  CHECK_INT(shown.overview.habits[READ].max_level, 2);
+  CHECK_INT(shown.overview.habits[WATER].max_level, 1);
+  CHECK_INT(s_keys[KEY_HEADER].bytes[1], HEADER_DATE);
+  CHECK(shown.list.date);
+}
+
+static void ignored_messages(void) {
+  int writes = s_writes;
+  add_text(MESSAGE_KEY_Name + READ, "Books");
+  send_message();
+  add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 2);
+  add_text(MESSAGE_KEY_Name + READ, "Books");
+  send_message();
+  press(DOWN); // a frame of what the app has now
+  CHECK_STR(shown.overview.habits[READ].name, "Read");
+  CHECK_INT(s_writes, writes);
+}
+
+static void message_not_saved(void) {
+  s_failing_write = KEY_HABITS + READ;
+  send_name(READ, "Books");
+  CHECK_STR(shown.overview.habits[READ].name, "Books");
+  CHECK_STR(shown.notice, "Not saved");
+  CHECK_INT(buzzed.started, 0);
+}
+
+// Start and close.
+
+static void first_start(void) {
+  CHECK_INT(s_writes, SAMPLE_HABITS + 1);
+  for (int i = 0; i < SAMPLE_HABITS; i++) CHECK_INT(s_written[i], KEY_HABITS + i);
+  CHECK_INT(s_written[SAMPLE_HABITS], KEY_HEADER);
+  CHECK_INT(shown.view, LIST);
+  CHECK_INT(shown.row, READ);
+  CHECK_INT(shown.overview.count, SAMPLE_HABITS);
+  CHECK_STR(shown.notice, "");
+}
+
+static void one_damaged_record(void) {
+  store_samples();
+  put(KEY_HABITS + READ, "?", 1);
+}
+
+static void one_unreadable_habit(void) {
+  CHECK_STR(shown.notice, "1 habit can't be read");
+  CHECK_INT(shown.overview.count, SAMPLE_HABITS - 1);
+  wait_ms(2900);
+  CHECK_STR(shown.notice, "1 habit can't be read");
+  wait_ms(100);
+  CHECK_STR(shown.notice, "");
+}
+
+static void two_damaged_records(void) {
+  one_damaged_record();
+  put(KEY_HABITS + WATER, "?", 1);
+}
+
+static void two_unreadable_habits(void) {
+  CHECK_STR(shown.notice, "2 habits can't be read");
+  CHECK_INT(shown.overview.count, SAMPLE_HABITS - 2);
+  wait_ms(3000);
+  CHECK_STR(shown.notice, "");
+}
+
+static void unreadable_storage(void) {
+  store_samples();
+  s_unopened = true;
+}
+
+static void error_screen_only(void) {
+  CHECK_INT(shown.view, STORAGE_ERROR);
+  CHECK_INT(s_writes, 0);
+  menu_has_no_text();
+}
+
+static void select_and_close(void) {
+  press(SELECT);
+  press(BACK);
+  CHECK(!app_open);
+}
+
+static void menu_has_the_count(void) {
+  CHECK_INT(app_menu.updates, 1);
+  CHECK_INT(app_menu.count, 2);
+  CHECK_STR(app_menu.texts[0].text, "3 of 6");
+  CHECK_INT(app_menu.texts[0].expires, december(19) * 86400L + 4 * 3600);
+  CHECK_STR(app_menu.texts[1].text, "0 of 6");
+  CHECK_INT(app_menu.texts[1].expires, 0);
+}
+
+static void select_unsaved_and_close(void) {
+  s_failing_write = KEY_HABITS + READ;
+  select_and_close();
+}
+
+// An update without texts also takes away an earlier run's.
+static void menu_has_no_text(void) {
+  CHECK_INT(app_menu.updates, 1);
+  CHECK_INT(app_menu.count, 0);
+}
+
+// What the tests share.
+
+static int32_t december(int day) {
+  return day_number(2026, 12, day);
+}
+
+// As a next start reads it; -1 without a record.
+static int stored_level(int slot, int32_t day) {
+  Habit habit;
+  int key = KEY_HABITS + slot;
+  if (!decode_habit(&habit, s_keys[key].bytes, s_keys[key].size)) return -1;
+  return habit_level(&habit, day);
+}
+
+static void store_habit(int slot, const Habit *habit) {
+  uint8_t bytes[HABIT_BYTES_MAX], header[META_BYTES];
+  put((uint32_t)(KEY_HABITS + slot), bytes, encode_habit(habit, bytes));
+  encode_meta(HEADER_DOTS, header);
+  put(KEY_HEADER, header, sizeof(header));
+}
+
+static void store_samples(void) {
+  Store store;
+  store_seed(&store, december(18));
+  for (int i = 0; i < SAMPLE_HABITS; i++) store_habit(i, &store.habits[i]);
+}
+
+static void press_times(ButtonId button, int times) {
+  for (int i = 0; i < times; i++) press(button);
+}
+
+// The selected habit's, from the list.
+static void go_to_month(void) {
+  hold(SELECT, 600);
+  wait_ms(1000);
+  CHECK_INT(shown.view, MONTH);
+  CHECK_STR(shown.month.title, "December");
+}
+
+// Leaves Journal selected at level 1, with nothing moving: the next Select fills the day.
+static void fill_all_but_journal(void) {
+  press(SELECT);
+  press(DOWN);
+  press_times(SELECT, 2);
+  press(DOWN);
+  press_times(SELECT, 2);
+  press(DOWN);
+  press(SELECT);
+  wait_ms(60);
+  CHECK(!shown.hopping);
+  wait_ms(1440);
+}
+
+// A name for one slot; an empty one removes its habit.
+static void send_name(int slot, const char *name) {
+  add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1);
+  add_text((uint32_t)(MESSAGE_KEY_Name + slot), name);
+  send_message();
+}
+
+// Told on the screen and felt, as the app's `buzzes`th buzz.
+static void check_not_saved(const char *notice, int buzzes) {
+  CHECK_STR(shown.notice, notice);
+  CHECK_INT(buzzed.started, buzzes);
+  CHECK_STR(buzzed.pattern, THREE_BUZZES);
+}
+
+int writes_done(void) {
+  return s_writes;
+}

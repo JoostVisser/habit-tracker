@@ -1,0 +1,494 @@
+#include "app.h"
+
+#include <stdlib.h>
+
+#include "draw.h"
+#include "storage_error.h"
+
+#define PRESS_MS 40
+#define REPEAT_AFTER_MS 400 // the firmware's
+#define DAY_S 86400
+#define TIMERS 2000
+#define STALE_BYTE 0xAA
+
+typedef struct {
+  ClickHandler click;
+  uint16_t repeat_ms; // 0 for none
+  ClickHandler down;
+  ClickHandler held;
+  uint16_t held_ms;
+  bool is_down;
+  uint32_t down_ms; // for how long
+  uint32_t next_ms; // when its next repeat comes
+} Button;
+
+struct AppTimer {
+  AppTimerCallback callback;
+  void *data;
+  uint64_t due;
+  bool runs;
+};
+
+struct DictionaryIterator {
+  size_t size;
+  uint8_t bytes[2048];
+};
+
+struct Window {
+  Layer *root;
+};
+
+struct Layer {
+  LayerUpdateProc update;
+};
+
+struct AppGlanceReloadSession {
+  AppMenu *menu;
+};
+
+void (*app_scenario)(void);
+bool app_opened;
+bool app_open;
+Shown shown = {.notice = ""};
+Buzzed buzzed;
+bool quiet_time;
+AppMenu app_menu;
+
+static Layer s_root;
+static Layer s_layer;
+static Window s_window = {.root = &s_root};
+static bool s_dirty;
+static Overview s_overview; // what the next frame reads
+
+static ClickConfigProvider s_configure;
+static Button s_buttons[NUM_BUTTONS];
+
+static uint64_t s_uptime;  // in ms; timers and buttons count in it
+static int64_t s_clock_ms; // since 1970
+static TickHandler s_on_tick;
+static AppTimer s_timers[TIMERS]; // one for each time a timer started: a handle is never reused
+static int s_timer_count;
+static uint64_t s_buzz_end;
+
+static AppMessageInboxReceived s_on_message;
+static DictionaryIterator s_message;
+
+static void subscribe_buttons(void);
+static void hold_buttons(void);
+static ClickRecognizerRef recognizer(ButtonId button);
+static void draw(void);
+static void show(View view, const char *notice);
+static bool is_hopping(const Frame *frame);
+static void run_timers(void);
+static void tick(void);
+static void stop_test(const char *reason);
+
+// The app's start and end.
+
+void window_stack_push(Window *window, bool animated) {
+  (void)window, (void)animated;
+  app_open = app_opened = true;
+  s_dirty = true;
+  subscribe_buttons();
+}
+
+void app_event_loop(void) {
+  draw();
+  app_scenario();
+}
+
+// The window still slides away with what it shows.
+Window *window_stack_pop(bool animated) {
+  (void)animated;
+  app_open = false;
+  return &s_window;
+}
+
+void storage_error_run(void) {
+  shown.view = STORAGE_ERROR;
+}
+
+// Buttons. Setting them again forgets one that is down, as the firmware does.
+
+void window_set_click_config_provider(Window *window, ClickConfigProvider click_config_provider) {
+  (void)window;
+  s_configure = click_config_provider;
+  if (app_open) subscribe_buttons();
+}
+
+static void subscribe_buttons(void) {
+  memset(s_buttons, 0, sizeof(s_buttons));
+  s_configure(NULL);
+}
+
+void window_single_click_subscribe(ButtonId button_id, ClickHandler handler) {
+  window_single_repeating_click_subscribe(button_id, 0, handler);
+}
+
+void window_single_repeating_click_subscribe(ButtonId button_id, uint16_t repeat_interval_ms,
+                                             ClickHandler handler) {
+  s_buttons[button_id].click = handler;
+  s_buttons[button_id].repeat_ms = repeat_interval_ms;
+}
+
+void window_raw_click_subscribe(ButtonId button_id, ClickHandler down_handler,
+                                ClickHandler up_handler, void *context) {
+  if (up_handler || context) stop_test("the fake has no raw release or context");
+  s_buttons[button_id].down = down_handler;
+}
+
+void window_long_click_subscribe(ButtonId button_id, uint16_t delay_ms, ClickHandler down_handler,
+                                 ClickHandler up_handler) {
+  if (up_handler) stop_test("the fake has no release after a long click");
+  s_buttons[button_id].held = down_handler;
+  s_buttons[button_id].held_ms = delay_ms;
+}
+
+void press(ButtonId button) {
+  hold(button, PRESS_MS);
+}
+
+void hold(ButtonId button, uint32_t ms) {
+  button_down(button);
+  wait_ms(ms);
+  button_up(button);
+}
+
+// Without a handler for holding it, a button clicks when it goes down, and otherwise when it is let
+// go before the hold.
+void button_down(ButtonId button) {
+  if (!app_open) return;
+  Button *b = &s_buttons[button];
+  b->is_down = true;
+  b->down_ms = 0;
+  b->next_ms = REPEAT_AFTER_MS;
+  if (b->down) b->down(recognizer(button), NULL);
+  if (b->is_down && !b->held && b->click) b->click(recognizer(button), NULL);
+  draw();
+}
+
+void button_up(ButtonId button) {
+  Button *b = &s_buttons[button];
+  if (!app_open || !b->is_down) return;
+  b->is_down = false;
+  if (b->held && b->click) b->click(recognizer(button), NULL);
+  draw();
+}
+
+// One ms more for the buttons that are down.
+static void hold_buttons(void) {
+  for (int i = 0; i < NUM_BUTTONS; i++) {
+    Button *b = &s_buttons[i];
+    if (!app_open || !b->is_down) continue;
+    b->down_ms++;
+    if (b->held) {
+      if (b->down_ms < b->held_ms) continue;
+      b->is_down = false; // its release does nothing
+      b->held(recognizer((ButtonId)i), NULL);
+    } else if (b->repeat_ms > 0 && b->down_ms == b->next_ms) {
+      b->next_ms += b->repeat_ms;
+      b->click(recognizer((ButtonId)i), NULL);
+    }
+  }
+}
+
+static ClickRecognizerRef recognizer(ButtonId button) {
+  return &s_buttons[button];
+}
+
+ButtonId click_recognizer_get_button_id(ClickRecognizerRef recognizer) {
+  return (ButtonId)((Button *)recognizer - s_buttons);
+}
+
+// The screen: a frame is drawn only after layer_mark_dirty.
+
+Window *window_create(void) {
+  return &s_window;
+}
+
+void window_destroy(Window *window) {
+  (void)window;
+}
+
+void window_set_background_color(Window *window, GColor background_color) {
+  (void)window, (void)background_color;
+}
+
+Layer *window_get_root_layer(const Window *window) {
+  return window->root;
+}
+
+Layer *layer_create(GRect frame) {
+  (void)frame;
+  return &s_layer;
+}
+
+void layer_destroy(Layer *layer) {
+  (void)layer;
+}
+
+GRect layer_get_bounds(const Layer *layer) {
+  (void)layer;
+  return (GRect){.size = {SCREEN_SIZE, SCREEN_SIZE}};
+}
+
+void layer_add_child(Layer *parent, Layer *child) {
+  (void)parent, (void)child;
+}
+
+void layer_set_update_proc(Layer *layer, LayerUpdateProc update_proc) {
+  layer->update = update_proc;
+}
+
+void layer_mark_dirty(Layer *layer) {
+  (void)layer;
+  s_dirty = true;
+}
+
+static void draw(void) {
+  if (!s_dirty) return;
+  s_dirty = false;
+  s_layer.update(&s_layer, NULL);
+}
+
+// In the place of draw.c.
+
+void draw_init(void) {}
+
+void draw_deinit(void) {}
+
+void draw_set_overview(const Overview *overview) {
+  s_overview = *overview;
+}
+
+void draw_frame(GContext *ctx, const Frame *frame, const char *notice) {
+  (void)ctx;
+  show(LIST, notice);
+  shown.list = *frame;
+  shown.hopping = is_hopping(frame);
+  shown.row = NO_ROW;
+  for (int i = 0; i < frame->count; i++) {
+    if (frame->rows[i].filled) shown.row = i;
+  }
+}
+
+void draw_month(GContext *ctx, int row, const Month *from, const Month *to, bool earlier,
+                int32_t progress, const char *notice) {
+  (void)ctx, (void)progress;
+  show(MONTH, notice);
+  shown.row = row;
+  shown.month = *to;
+  shown.month_before = *from;
+  shown.earlier = earlier;
+}
+
+void draw_opening(GContext *ctx, const Frame *list, int row, const Month *month, int32_t progress,
+                  const char *notice) {
+  (void)ctx, (void)progress;
+  show(OPENING, notice);
+  shown.row = row;
+  shown.list = *list;
+  shown.month = *month;
+}
+
+static void show(View view, const char *notice) {
+  shown.view = view;
+  shown.frames++;
+  shown.notice = notice ? notice : "";
+  shown.overview = s_overview;
+}
+
+// The list's header scrolls with the selection: a dot hops when it is further above the line than
+// at rest.
+static bool is_hopping(const Frame *frame) {
+  static Frame rest;
+  if (frame->count == 0 || !frame->header_line.shown) return false;
+  Layout layout = layout_at_rest(frame->count, 0, HEADER_DOTS);
+  layout_frame(&rest, &layout, &layout, PROGRESS_ONE, HEADER_DOTS);
+  int above = rest.header_line.top - rest.header_dots[0].top;
+  for (int i = 0; i < frame->count; i++) {
+    if (frame->header_line.top - frame->header_dots[i].top != above) return true;
+  }
+  return false;
+}
+
+// Time.
+
+void wait_ms(uint32_t ms) {
+  while (ms-- > 0) {
+    s_uptime++;
+    s_clock_ms++;
+    if (s_uptime >= s_buzz_end) buzzed.running = false;
+    run_timers();
+    if (s_clock_ms % 60000 == 0) tick();
+    hold_buttons();
+    draw();
+  }
+}
+
+void set_clock(int32_t date, int hour, int minute, int second) {
+  s_clock_ms = ((int64_t)date * DAY_S + hour * 3600 + minute * 60 + second) * 1000;
+  tick();
+  draw();
+}
+
+static void tick(void) {
+  time_t now = fake_time(NULL);
+  if (s_on_tick) s_on_tick(gmtime(&now), MINUTE_UNIT);
+}
+
+void tick_timer_service_subscribe(TimeUnits tick_units, TickHandler handler) {
+  if (tick_units != MINUTE_UNIT) stop_test("the fake ticks only on minutes");
+  s_on_tick = handler;
+}
+
+void tick_timer_service_unsubscribe(void) {
+  s_on_tick = NULL;
+}
+
+time_t fake_time(time_t *tloc) {
+  time_t now = (time_t)(s_clock_ms / 1000);
+  if (tloc) *tloc = now;
+  return now;
+}
+
+uint16_t time_ms(time_t *tloc, uint16_t *out_ms) {
+  uint16_t ms = (uint16_t)(s_clock_ms % 1000);
+  fake_time(tloc);
+  if (out_ms) *out_ms = ms;
+  return ms;
+}
+
+// The next time that it is this late.
+time_t clock_to_timestamp(WeekDay day, int hour, int minute) {
+  (void)day;
+  time_t now = fake_time(NULL);
+  time_t then = now - now % DAY_S + hour * 3600 + minute * 60;
+  return then > now ? then : then + DAY_S;
+}
+
+AppTimer *app_timer_register(uint32_t timeout_ms, AppTimerCallback callback, void *callback_data) {
+  if (s_timer_count == TIMERS) stop_test("too many timers for the fake");
+  AppTimer *timer = &s_timers[s_timer_count++];
+  *timer = (AppTimer){callback, callback_data, s_uptime + timeout_ms, true};
+  return timer;
+}
+
+void app_timer_cancel(AppTimer *timer_handle) {
+  if (!timer_handle->runs) stop_test("a timer is cancelled that doesn't run");
+  timer_handle->runs = false;
+}
+
+static void run_timers(void) {
+  for (int i = 0; i < s_timer_count; i++) {
+    if (!s_timers[i].runs || s_timers[i].due > s_uptime) continue;
+    s_timers[i].runs = false;
+    s_timers[i].callback(s_timers[i].data);
+  }
+}
+
+// Buzzes.
+
+void vibes_cancel(void) {
+  buzzed.running = false;
+}
+
+void vibes_enqueue_custom_pattern(VibePattern pattern) {
+  if (buzzed.running) return; // as on the watch
+  buzzed.started++;
+  buzzed.running = true;
+  buzzed.writes = writes_done();
+  buzzed.pattern[0] = '\0';
+  s_buzz_end = s_uptime;
+  for (uint32_t i = 0; i < pattern.num_segments; i++) {
+    size_t used = strlen(buzzed.pattern);
+    snprintf(buzzed.pattern + used, sizeof(buzzed.pattern) - used, "%s%u", i > 0 ? " " : "",
+             (unsigned)pattern.durations[i]);
+    s_buzz_end += pattern.durations[i];
+  }
+}
+
+bool quiet_time_is_active(void) {
+  return quiet_time;
+}
+
+// Messages.
+
+void add_text(uint32_t key, const char *text) {
+  add_field(key, TUPLE_CSTRING, text, strlen(text) + 1);
+}
+
+// This computer is little-endian, like the watch.
+void add_number(uint32_t key, TupleType type, int bytes, int64_t value) {
+  add_field(key, type, &value, (size_t)bytes);
+}
+
+void add_field(uint32_t key, TupleType type, const void *value, size_t length) {
+  if (s_message.size == 0) memset(s_message.bytes, STALE_BYTE, sizeof(s_message.bytes));
+  if (s_message.size + sizeof(Tuple) + length > sizeof(s_message.bytes)) {
+    stop_test("too long a message for the fake");
+  }
+  Tuple *tuple = (Tuple *)(s_message.bytes + s_message.size);
+  tuple->key = key;
+  tuple->type = type;
+  tuple->length = (uint16_t)length;
+  memcpy(tuple->value->data, value, length);
+  s_message.size += sizeof(Tuple) + length;
+}
+
+// The message is gone once the app has handled it: a text it kept by its pointer shows as garbage.
+void send_message(void) {
+  s_on_message(&s_message, NULL);
+  memset(s_message.bytes, STALE_BYTE, sizeof(s_message.bytes));
+  s_message.size = 0;
+  draw();
+}
+
+Tuple *dict_find(const DictionaryIterator *iter, const uint32_t key) {
+  size_t at = 0;
+  while (at < iter->size) {
+    Tuple *tuple = (Tuple *)(iter->bytes + at);
+    if (tuple->key == key) return tuple;
+    at += sizeof(Tuple) + tuple->length;
+  }
+  return NULL;
+}
+
+AppMessageInboxReceived app_message_register_inbox_received(
+    AppMessageInboxReceived received_callback) {
+  AppMessageInboxReceived before = s_on_message;
+  s_on_message = received_callback;
+  return before;
+}
+
+AppMessageResult app_message_open(const uint32_t size_inbound, const uint32_t size_outbound) {
+  (void)size_inbound, (void)size_outbound;
+  return APP_MSG_OK;
+}
+
+// The app menu.
+
+void app_glance_reload(AppGlanceReloadCallback callback, void *context) {
+  AppGlanceReloadSession session = {.menu = &app_menu};
+  app_menu.updates++;
+  app_menu.count = 0;
+  callback(&session, ARRAY_LENGTH(app_menu.texts), context);
+}
+
+AppGlanceResult app_glance_add_slice(AppGlanceReloadSession *session, AppGlanceSlice slice) {
+  AppMenu *menu = session->menu;
+  if (menu->count == (int)ARRAY_LENGTH(menu->texts)) stop_test("too many texts for the app menu");
+  if (slice.expiration_time != APP_GLANCE_SLICE_NO_EXPIRATION &&
+      slice.expiration_time <= fake_time(NULL)) {
+    return APP_GLANCE_RESULT_EXPIRES_IN_THE_PAST;
+  }
+  MenuText *text = &menu->texts[menu->count++];
+  snprintf(text->text, sizeof(text->text), "%s", slice.layout.subtitle_template_string);
+  text->expires = slice.expiration_time;
+  return APP_GLANCE_RESULT_SUCCESS;
+}
+
+static void stop_test(const char *reason) {
+  printf("%s\n", reason);
+  exit(1);
+}

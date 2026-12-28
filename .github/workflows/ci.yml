@@ -95,7 +95,8 @@ jobs:
           fi
           echo "watch=$watch" >> "$GITHUB_OUTPUT"
 
-  # Compiles the C that `watch` can't: main.c, draw.c, hzlog.c and storage_error.c need the Pebble SDK
+  # Compiles the C that `watch` can't: draw.c, hzlog.c and storage_error.c need the Pebble SDK. main.c
+  # does too: `watch` only runs it on a fake
   watch-build:
     needs: changes
     # Also builds when `changes` failed or said nothing: skipped would count as passed
