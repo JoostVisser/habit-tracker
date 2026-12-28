@@ -9,6 +9,7 @@ var READ = 1; // BackupStep
 var BEGIN = 2;
 var PART = 3;
 var END = 4;
+var GIVE_UP = 5;
 var OK = 1; // BackupResult
 var DONE_BEFORE = 2;
 var NOT_SAVED = 4;
@@ -54,7 +55,13 @@ function createLink(deps) {
     ask({ step: BEGIN, run: id, at: 0 });
   }
 
-  // Gives it up; its `done` isn't called.
+  // Tells the watch, for a notice there, that import id won't go on. Nothing waits for it to arrive.
+  function giveUp(id) {
+    job = { done: function () {}, received: function () { finish(null); } };
+    ask({ step: GIVE_UP, run: id, at: 0 });
+  }
+
+  // Ends what is going on; its `done` isn't called.
   function stop() {
     job = null;
   }
@@ -177,7 +184,14 @@ function createLink(deps) {
     return name in payload ? payload[name] : payload[deps.keys[name]];
   }
 
-  return { exportAll: exportAll, readHead: readHead, importAll: importAll, stop: stop, received: received };
+  return {
+    exportAll: exportAll,
+    readHead: readHead,
+    importAll: importAll,
+    giveUp: giveUp,
+    stop: stop,
+    received: received
+  };
 }
 
 function localTime(date) {

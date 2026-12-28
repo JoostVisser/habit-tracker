@@ -21,9 +21,11 @@ function habitsPage() {
   var NO_BACKUP = 'The watch didn\'t send its habits. Close this page and open it again.';
   var RESTORING = 'A backup is being restored. Close this page and open it again in a moment.';
   var RESTORE_FAILED = {
-    late: 'The last restore didn\'t reach the watch. Nothing was changed.',
-    refused: 'The last restore failed. Nothing was changed.'
+    late: 'The last restore didn\'t reach the watch. Nothing was changed. Paste the backup again to retry.',
+    refused: 'The last restore failed. Nothing was changed. Paste the backup again to retry.'
   };
+  var ABOUT_RESTORE_ONLY = 'Paste the text of a backup here. It replaces every habit and day on the ' +
+    'watch. This can\'t be undone.'; // without a current backup to copy first
   var CHECK = 'Check backup';
   var REPLACE = 'Replace everything on the watch';
   var REPLACE_ASK = 'Replace all habits and days?';
@@ -178,11 +180,13 @@ function habitsPage() {
     var area = addTextArea('RestoreText');
     var note = clayConfig.getItemById('RestoreNote');
     var button = clayConfig.getItemById('Restore');
+    var askNote = clayConfig.getItemById('RestoreAskNote');
     var checked = null; // the text, once it is one that can be put back
     var asking = false; // for the second tap
     // The page ends here, and without this the section touches the screen's edge.
     button.$element[0].parentNode.parentNode.style.paddingBottom = '.7rem';
     note.hide();
+    if (userData.backup === '') clayConfig.getItemById('RestoreAbout').set(ABOUT_RESTORE_ONLY);
 
     area.addEventListener('input', function () {
       checked = null;
@@ -195,6 +199,7 @@ function habitsPage() {
       else if (asking) return sendBack(checked);
       else asking = true;
       render();
+      if (asking) askNote.$element[0].scrollIntoView({ block: 'nearest' });
     });
     // As for Remove: a tap anywhere else takes the question back.
     document.addEventListener('click', function (event) {
@@ -221,6 +226,8 @@ function habitsPage() {
     function render() {
       button.set(checked === null ? CHECK : asking ? REPLACE_ASK : REPLACE);
       button.$manipulatorTarget[0].classList.toggle('primary', asking);
+      if (asking) askNote.show();
+      else askNote.hide();
     }
   }
 

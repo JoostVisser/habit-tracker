@@ -21,6 +21,8 @@
 #define KEY_HEADER 3
 #define KEY_HABITS 40
 #define KEY_ARCHIVE 20000
+#define QUIET_MS 35000
+#define INTERRUPTED "Reopen app to restore"
 #define SECOND_SIDE 10 // from a habit's key to the one that an import gives it
 #define THREE_BUZZES "100 100 100 100 100"
 #define FAR_BACK_MS 8000 // Up held this long in the month view gets to the end
@@ -109,6 +111,10 @@ static void restored_with_a_damaged_habit(void);
 static void restored_but_not_loaded(void);
 static void restored_and_closed(void);
 static void menu_has_the_backups_count(void);
+static void restore_given_up(void);
+static void restore_goes_quiet(void);
+static void restore_that_ends_leaves_no_timer(void);
+static void restore_goes_quiet_in_a_month(void);
 
 static void first_start(void);
 static void unwritable_habit(void);
@@ -211,6 +217,10 @@ int main(void) {
   RUN(restored_with_a_damaged_habit);
   RUN(restored_but_not_loaded);
   RUN_CLOSED(restored_and_closed, menu_has_the_backups_count);
+  RUN(restore_given_up);
+  RUN(restore_goes_quiet);
+  RUN(restore_that_ends_leaves_no_timer);
+  RUN(restore_goes_quiet_in_a_month);
 
   RUN(first_start);
   RUN_WITH(unwritable_habit, first_start_not_saved);
@@ -1215,6 +1225,69 @@ static void menu_has_the_backups_count(void) {
   CHECK_INT(app_menu.count, 2);
   CHECK_STR(app_menu.texts[0].text, "2 of 2");
   CHECK_STR(app_menu.texts[1].text, "0 of 2");
+}
+
+// The phone drops one that is too old, which the watch can have forgotten.
+static void restore_given_up(void) {
+  int writes = s_writes;
+  send_import(5, 0, NULL, 0);
+  CHECK_INT(sent_number(MESSAGE_KEY_BackupResult), 1);
+  CHECK_STR(shown.notice, "Backup not restored");
+  CHECK_INT(shown.overview.count, SAMPLE_HABITS);
+  CHECK_INT(s_writes, writes);
+  wait_ms(3100);
+  CHECK_STR(shown.notice, "");
+}
+
+static void restore_goes_quiet(void) {
+  send_import(2, 0, NULL, 0);
+  wait_ms(QUIET_MS - 1000);
+  send_import(2, 0, NULL, 0); // the same again: the wait starts again too
+  wait_ms(QUIET_MS - 1000);
+  ask_backup(0); // so does it after a question
+  wait_ms(QUIET_MS - 100);
+  CHECK_STR(shown.notice, "");
+  wait_ms(200);
+  CHECK_STR(shown.notice, INTERRUPTED);
+  CHECK_INT(shown.overview.count, SAMPLE_HABITS);
+  wait_ms(3000);
+  CHECK_STR(shown.notice, "");
+  wait_ms(2 * QUIET_MS); // told once
+  CHECK_STR(shown.notice, "");
+  restore_two(); // the phone goes on after all
+  CHECK_STR(shown.notice, "Backup restored");
+}
+
+// Not saved, refused, given up or done.
+static void restore_that_ends_leaves_no_timer(void) {
+  for (int end = 0; end < 4; end++) {
+    if (end == 1 || end == 2) {
+      send_import(2, 0, NULL, 0);
+      send_import(end == 1 ? 3 : 5, 0, NULL, 0); // a part without data is refused
+    } else {
+      s_failing_write = end == 0 ? KEY_HEADER : -1;
+      restore_two();
+    }
+    CHECK_STR(shown.notice, end == 3 ? "Backup restored" : "Backup not restored");
+    s_failing_write = -1;
+    wait_ms(3100);
+    int frames = shown.frames;
+    wait_ms(2 * QUIET_MS);
+    CHECK_STR(shown.notice, "");
+    CHECK_INT(shown.frames, frames);
+  }
+  ask_backup(0); // nor does a backup that is only read start one
+  int frames = shown.frames;
+  wait_ms(2 * QUIET_MS);
+  CHECK_INT(shown.frames, frames);
+}
+
+static void restore_goes_quiet_in_a_month(void) {
+  go_to_month();
+  send_import(2, 0, NULL, 0);
+  wait_ms(QUIET_MS + 100);
+  CHECK_INT(shown.view, MONTH);
+  CHECK_STR(shown.notice, INTERRUPTED);
 }
 
 // Start and close.

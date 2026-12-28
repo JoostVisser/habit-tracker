@@ -45,6 +45,7 @@ static void check_import_refused(void);
 static void check_end_twice(void);
 static void check_restarted_import(void);
 static void check_import_not_saved(void);
+static void check_given_up(void);
 
 static void tell(BackupStep step, int32_t run, int32_t at, const void *data, int size);
 static void check_answer(int result, int32_t next, BackupEvent event);
@@ -87,6 +88,7 @@ int main(void) {
   check_end_twice();
   check_restarted_import();
   check_import_not_saved();
+  check_given_up();
   return checks_done("backup");
 }
 
@@ -557,6 +559,45 @@ static void check_import_not_saved(void) {
     check_answer(BACKUP_REFUSED, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
     check_old_habits();
   }
+}
+
+// The phone gives up an import, whether the watch still has it or not: only that is told.
+static void check_given_up(void) {
+  for (int parts = -1; parts <= 1; parts++) { // -1: without a begin, as after a start
+    start();
+    uint8_t data[BACKUP_DATA_BYTES];
+    int size = add_habit(data, 0, 0, "Read");
+    if (parts >= 0) tell(BACKUP_BEGIN, IMPORT, 0, NULL, 0);
+    if (parts > 0) tell(BACKUP_PART, IMPORT, 0, data, size);
+    CHECK(backup_importing() == (parts >= 0));
+    s_writes = 0;
+    for (int i = 0; i < 2; i++) { // the second time its answer got lost
+      tell(BACKUP_GIVE_UP, IMPORT, 0, NULL, 0);
+      check_answer(BACKUP_OK, BACKUP_NO_NEXT, BACKUP_NOT_RESTORED);
+      CHECK(!backup_importing());
+    }
+    CHECK_INT(s_writes, 0);
+    end_import(IMPORT, 1, 1, 1);
+    check_answer(BACKUP_REFUSED, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
+    check_old_habits();
+  }
+
+  // Not when another one goes on, nor when this one is what is stored.
+  start();
+  uint8_t data[BACKUP_DATA_BYTES];
+  int size = add_habit(data, 0, 3, "Read");
+  tell(BACKUP_BEGIN, IMPORT, 0, NULL, 0);
+  tell(BACKUP_GIVE_UP, IMPORT + 1, 0, NULL, 0);
+  check_answer(BACKUP_REFUSED, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
+  CHECK(backup_importing());
+  tell(BACKUP_PART, IMPORT, 0, data, size);
+  end_import(IMPORT, 1, 8, 1);
+  check_answer(BACKUP_OK, BACKUP_NO_NEXT, BACKUP_RESTORED);
+  CHECK(!backup_importing());
+  tell(BACKUP_GIVE_UP, IMPORT, 0, NULL, 0);
+  check_answer(BACKUP_DONE_BEFORE, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
+  CHECK_INT(persist_load(&s_store, TODAY), LOADED);
+  CHECK_INT(s_store.mask, 8);
 }
 
 // What the tests share.

@@ -15,6 +15,7 @@ typedef enum {
   BACKUP_BEGIN,
   BACKUP_PART,
   BACKUP_END,
+  BACKUP_GIVE_UP, // the phone won't go on with this import, which the watch may have forgotten
 } BackupStep;
 
 typedef enum {
@@ -55,9 +56,11 @@ typedef struct {
 typedef enum {
   BACKUP_NO_EVENT,
   BACKUP_RESTORED,     // other habits are stored now: load them
-  BACKUP_NOT_RESTORED, // an import failed
+  BACKUP_NOT_RESTORED, // an import failed, or the phone gave it up
 } BackupEvent;
 
 // `store` is the one in memory: cursor 0 first saves what of it isn't stored yet.
 BackupEvent backup_answer(const BackupRequest *request, const Store *store, int32_t today,
                           BackupAnswer *answer);
+// An import has begun, and its next part or its end is still to come.
+bool backup_importing(void);

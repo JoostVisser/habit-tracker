@@ -14,6 +14,7 @@ const READ = 1;
 const BEGIN = 2;
 const PART = 3;
 const END = 4;
+const GIVE_UP = 5;
 const MINUTE = 60000;
 const NOW = Date.parse('2026-12-28T09:14:00Z');
 const BACKUP = `Habitz backup 1
@@ -83,7 +84,7 @@ test('a lost answer: the same message again after 3 s, and after 8 s for the las
   }
 });
 
-test('the app closes at part 1: a start within 10 minutes begins again, a later one drops it and tells it once', () => {
+test('the app closes at part 1: a start within 2 minutes begins again, a later one drops it and tells it once, here and on the watch', () => {
   const closed = () => {
     const phone = start();
     phone.watch.loseAnswers = ({ BackupStep, BackupAt }) => BackupStep === PART && BackupAt === 1;
@@ -92,17 +93,20 @@ test('the app closes at part 1: a start within 10 minutes begins again, a later 
     delete phone.watch.loseAnswers;
     return phone;
   };
-  for (const minutes of [1, 9.99]) {
+  for (const minutes of [1, 1.99]) {
     const again = closed().reopen(minutes * MINUTE);
     again.ready();
     assert.deepEqual(again.steps(), [[READ, 0], [BEGIN, 0], [PART, 0], [PART, 1], [END, 2]]);
     assert.deepEqual(again.watch.records, bytesOf(BACKUP));
     assert.equal(again.restore.isWaiting(), false);
   }
-  for (const minutes of [10, 11, -1]) {
+  for (const minutes of [2, 3, -1]) {
     const late = closed().reopen(minutes * MINUTE);
     late.ready();
-    assert.deepEqual(late.steps(), [[READ, 0]]);
+    assert.deepEqual(late.steps(), [[READ, 0], [GIVE_UP, 0]]);
+    assert.deepEqual(late.watch.notices, ['not restored']);
+    late.wait(60000);
+    assert.equal(late.asked.length, 2);
     assert.deepEqual(late.watch.records, ['old']);
     assert.equal(late.restore.isWaiting(), false);
     assert.equal(late.restore.takeFailure(), 'late');
@@ -148,15 +152,39 @@ test('the watch refuses it or can\'t save it: it is dropped, and the page tells 
       const phone = start();
       phone.watch.fail = { step, result };
       phone.restore.start(BACKUP);
-      assert.equal(phone.steps().at(-1)[0], step);
+      assert.deepEqual(phone.steps().slice(-2).map(([asked]) => asked), [step, GIVE_UP]);
+      assert.equal(phone.asked.at(-1).BackupRun, phone.asked[0].BackupRun);
       assert.equal(phone.restore.isWaiting(), false);
       assert.equal(phone.restore.takeFailure(), 'refused');
       assert.equal(phone.stored('clay-settings'), null);
       assert.equal(phone.stored('habitz-used-slots'), null);
       phone.wait(60000);
-      assert.equal(phone.steps().at(-1)[0], step); // and nothing after it
+      assert.equal(phone.steps().at(-1)[0], GIVE_UP); // and nothing after it
     }
   }
+});
+
+test('a watch that never hears that a restore was dropped: the page still tells it', () => {
+  const phone = start();
+  phone.watch.loseAnswers = () => true;
+  phone.restore.start(BACKUP);
+  const late = phone.reopen(3 * MINUTE);
+  phone.watch.loseAnswers = ({ BackupStep }) => BackupStep === GIVE_UP;
+  late.ready();
+  late.wait(60000);
+  assert.deepEqual(late.steps(), [[READ, 0], [GIVE_UP, 0], [GIVE_UP, 0], [GIVE_UP, 0]]);
+  assert.equal(late.asked[1].BackupRun, phone.asked[0].BackupRun);
+  assert.equal(late.restore.isWaiting(), false);
+  assert.equal(late.restore.takeFailure(), 'late');
+});
+
+test('a watch that has no part of a restore any more: it is told there too', () => {
+  const phone = start();
+  phone.watch.onMessage = ({ BackupStep }) => { if (BackupStep === PART) phone.watch.import = null; };
+  phone.restore.start(BACKUP);
+  assert.deepEqual(phone.steps(), [[BEGIN, 0], [PART, 0], [GIVE_UP, 0]]);
+  assert.deepEqual(phone.watch.notices, ['not restored']);
+  assert.equal(phone.restore.takeFailure(), 'refused');
 });
 
 test('a failure isn\'t told any more once a later restore went well', () => {
@@ -200,14 +228,16 @@ test('a Save that waits is sent once the restore failed, and not before', () => 
   const save = { [messageKeys.Name]: 'Renamed' };
   const failed = start({ 'habitz-pending': JSON.stringify(save) });
   failed.watch.fail = { step: END, result: 4 };
-  failed.watch.onMessage = () => assert.equal(failed.saves.length, 0);
+  failed.watch.onMessage = ({ BackupStep }) => {
+    if (BackupStep !== GIVE_UP) assert.equal(failed.saves.length, 0);
+  };
   failed.restore.start(BACKUP);
   assert.deepEqual(failed.saves, [save]);
 
   const phone = start({ 'habitz-pending': JSON.stringify(save) });
   phone.watch.loseAnswers = () => true;
   phone.restore.start(BACKUP);
-  const late = phone.reopen(11 * MINUTE);
+  const late = phone.reopen(3 * MINUTE);
   late.ready();
   late.wait(20000); // no answer yet: it may have arrived
   assert.deepEqual(late.saves, []);
@@ -263,7 +293,7 @@ test('the page\'s answer with a backup, decoded or not, and no other', () => {
 function start(stored = {}, before = null) {
   const names = Object.fromEntries(Object.entries(messageKeys).map(([name, number]) => [number, name]));
   const store = before ? before.store : new Map(Object.entries(stored));
-  const watch = before ? before.watch : { id: 77, records: ['old'], header: 0 };
+  const watch = before ? before.watch : { id: 77, records: ['old'], header: 0, notices: [] };
   const saves = before ? before.saves : [];
   const asked = [];
   let time = before ? before.time : NOW;
@@ -271,6 +301,7 @@ function start(stored = {}, before = null) {
   let writesLeft = Infinity;
   let link = null;
   watch.import = null; // the app closed
+  watch.notices = []; // what a message to give up shows
 
   const write = (change) => {
     change();
@@ -354,6 +385,12 @@ function answerOf(watch, message) {
     return answer(1, 1, [1, watch.header, 0, 0, 0, 0, 0, 0, ...[0, 8, 16, 24].map((n) => (watch.id >> n) & 255), 0]);
   }
   if (step !== PART && run === watch.id) return answer(2);
+  if (step === GIVE_UP) {
+    if (watch.import && watch.import.id !== run) return answer(3);
+    watch.import = null;
+    watch.notices.push('not restored');
+    return answer(1);
+  }
   if (step !== BEGIN) {
     if (!watch.import || watch.import.id !== run) return answer(3);
     if (step === PART && at === watch.import.next - 1) return answer(1, watch.import.next);

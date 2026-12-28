@@ -264,9 +264,10 @@ test('a page opened while a restore waits for the watch asks for it again', () =
 });
 
 test('a restore that failed is told on the next page, once', () => {
-  const phone = loadPhone(waitingImport(11 * 60000));
+  const phone = loadPhone(waitingImport(3 * 60000));
   phone.ready();
   phone.answer(headOf([]));
+  assert.deepEqual(phone.steps(), [1, 5]); // the watch tells it too
   assert.deepEqual([phone.open().restoreFailed, phone.open().restoreFailed], ['late', '']);
 });
 

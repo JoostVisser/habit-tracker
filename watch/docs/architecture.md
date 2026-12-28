@@ -193,7 +193,7 @@ is read; [below](#putting-a-backup-back) is how one is put back.
 
 | Key | Number | Type | Value |
 |---|---|---|---|
-| `BackupStep` | 10151 | int | 1 read, 2 begin, 3 part, 4 end |
+| `BackupStep` | 10151 | int | 1 read, 2 begin, 3 part, 4 end, 5 give up |
 | `BackupRun` | 10152 | int | the phone's number for this read, or the import's id |
 | `BackupAt` | 10153 | int | the cursor: 0, then each answer's `BackupNext`; or the part's number |
 | `BackupNext` | 10154 | int | the next cursor or part; at the end −1, or −2 when something isn't saved |
@@ -238,11 +238,15 @@ backup before installing the demo.
 
 **On the page**, which can't be opened again to tell what is wrong, so it checks the text itself:
 
+- A restore can't be undone. The page says so above the field, before anything is pasted, and says to copy
+  the current backup first and to keep it somewhere: a later copy takes its place on the clipboard. Without a
+  current backup it doesn't point at one.
 - "Check backup" gives the first mistake with its line, or says what is in the text: "Backup of 28 December
   2026: 6 habits, 412 days done, the last on 28 December 2026." and, when it applies, what it lacks, in the
   same `missingLines` as above **Copy backup**, and that it has days after today. A text without habits is
   refused.
-- The button is then "Replace everything on the watch", and asks once more. The page closes with the text as
+- The button is then "Replace everything on the watch", and asks once more, with "This can't be
+  undone." below it. The page closes with the text as
   its answer, `{"Import": text}`, which goes past Clay: that would store it with the settings.
 
 **From text to records** (`toRecords`). The watch gets what it would have stored itself:
@@ -263,6 +267,12 @@ before its blocks; then the end, with the header, the slots (2 B) and the number
 - Each message is tried three times, like a question, with 8 s for an answer to the end. One that comes
   again isn't done twice: the part before the expected one is just answered, and begin or end with the id
   that is stored gets result 2.
+- **When the phone stops halfway,** nothing else tells the watch, so it counts: 35 s after the last message
+  of an import that isn't finished it says "Reopen app to restore". The phone can still be trying for 33 s:
+  9 s in which a part's answer may come, then the three tries of the end, of 8 s each.
+- **Give up** (step 5, with the import's id) says that the phone won't go on. The watch forgets the import, if
+  it still had it, and says "Backup not restored". It writes nothing. While another import goes on it refuses,
+  and with the stored id the answer is 2.
 - The watch forgets an import when the app closes. It works as usual meanwhile, but what is pressed then is
   replaced with the rest. After the end it shows the list from the first habit and "Backup restored". From
   that last write until the new habits are loaded nothing is saved.
@@ -272,10 +282,19 @@ can close at any moment (`src/pkjs/restore.js`). At the next `ready`, and when t
 it waits, it asks for the watch's head first:
 
 - The import's id is stored: it arrived, and only the answer got lost.
-- Another id, and the import is less than 10 minutes old: it starts again from begin.
-- Another id, and older: it is dropped, since it would replace newer days. The next page says so, once. It
-  also does after the watch refused or couldn't save a restore.
+- Another id, and the import is less than 2 minutes old: it starts again from begin.
+- Another id, and older: it is dropped, since it would replace newer days.
 - No answer: it stays, for a next time.
+
+Whenever the phone drops a restore, also after the watch refused or couldn't save it, it sends give up, three
+times at most, so that a restore never ends without a notice on the watch. The next page says it too, once,
+also when that message didn't arrive, and says to paste the backup again: the phone has no text any more.
+
+The 2 minutes count from the start of the restore, and only when it has to start again: one that is going on
+isn't cut off. Without a lost message it takes seconds. If every message gets through only on its last moment,
+6 habits with three years before their window take 78 s, and ten with five years 141 s. So only a large
+restore over a very bad connection, cut off after those 2 minutes, is dropped even when the app opens again
+at once.
 
 Once it has arrived the phone drops a save that still waits, notes that exactly the backup's slots are in
 use, gives the page the backup's names, colours, steps and header, and removes the text. Each step can be

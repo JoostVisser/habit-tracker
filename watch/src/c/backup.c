@@ -35,6 +35,7 @@ static uint8_t *add_record(BackupAnswer *answer, BackupRecord kind, int slot, in
 static void put_u16(uint8_t *out, uint16_t value);
 
 static BackupEvent answer_import(const BackupRequest *request, BackupAnswer *answer);
+static BackupEvent give_up(int32_t id, BackupAnswer *answer);
 static ImportResult do_step(const BackupRequest *request);
 static ImportResult begin(int32_t id);
 static ImportResult store_part(const uint8_t *data, int size);
@@ -51,11 +52,15 @@ BackupEvent backup_answer(const BackupRequest *request, const Store *store, int3
   answer->size = 0;
   if (request->step == BACKUP_READ) {
     answer_read(request, store, today, answer);
-  } else if (request->step >= BACKUP_BEGIN && request->step <= BACKUP_END && request->run > 0) {
+  } else if (request->step >= BACKUP_BEGIN && request->step <= BACKUP_GIVE_UP && request->run > 0) {
     event = answer_import(request, answer);
   }
   answer->state = persist_state();
   return event;
+}
+
+bool backup_importing(void) {
+  return s_import.id != 0;
 }
 
 static void answer_read(const BackupRequest *request, const Store *store, int32_t today,
@@ -165,6 +170,7 @@ static BackupEvent answer_import(const BackupRequest *request, BackupAnswer *ans
     answer->result = BACKUP_DONE_BEFORE;
     return BACKUP_NO_EVENT;
   }
+  if (request->step == BACKUP_GIVE_UP) return give_up(request->run, answer);
   if (request->step != BACKUP_BEGIN) {
     if (request->run != s_import.id) return BACKUP_NO_EVENT;
     answer->next = s_import.next;
@@ -182,6 +188,14 @@ static BackupEvent answer_import(const BackupRequest *request, BackupAnswer *ans
   answer->result = BACKUP_OK;
   answer->next = s_import.id ? s_import.next : BACKUP_NO_NEXT;
   return s_import.id ? BACKUP_NO_EVENT : BACKUP_RESTORED;
+}
+
+// Touches no storage: what came of it stays on the side that isn't in use, which is cleared later.
+static BackupEvent give_up(int32_t id, BackupAnswer *answer) {
+  if (s_import.id != 0 && s_import.id != id) return BACKUP_NO_EVENT; // another one goes on
+  s_import.id = 0;
+  answer->result = BACKUP_OK;
+  return BACKUP_NOT_RESTORED;
 }
 
 static ImportResult do_step(const BackupRequest *request) {

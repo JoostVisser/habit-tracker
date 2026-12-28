@@ -4,7 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const page = require('../src/pkjs/habits-page');
 const { readBackup, writeBackup, missingLines } = require('../src/pkjs/backup-text');
-const { SEED, toMessage, escapeName } = require('../src/pkjs/settings');
+const { buildConfig } = require('../src/pkjs/clay-config');
+const { SEED, PALETTE, toMessage, escapeName } = require('../src/pkjs/settings');
 const { messageKeys } = require('../package.json').pebble;
 
 const createHabitSlots = new Function(`return ${page.createHabitSlots.toString()}`)();
@@ -253,6 +254,35 @@ test('page: a text that isn\'t a backup is refused, with its line when it has on
   assert.equal(env.location.href, 'page');
 });
 
+test('page: before a paste it says that a restore can\'t be undone, and to keep the current backup first', () => {
+  const env = fakePage(SEED_NAMES, textOf({}));
+  assert.equal(env.items.RestoreAbout.get(), aboutRestore());
+  assert.match(aboutRestore(), /can't be undone, so first copy the current backup above, and keep it in a note/);
+});
+
+test('page: without a current backup it doesn\'t point at one', () => {
+  const about = fakePage(SEED_NAMES, '').items.RestoreAbout.get();
+  assert.equal(about, 'Paste the text of a backup here. It replaces every habit and day on the watch. ' +
+    'This can\'t be undone.');
+});
+
+test('page: the second tap says that it can\'t be undone, below the button', () => {
+  const env = fakePage(SEED_NAMES);
+  const undone = () => (env.items.RestoreAskNote.hidden ? '' : env.items.RestoreAskNote.get());
+  env.paste(textOf({}));
+  env.tap('Restore');
+  assert.equal(undone(), '');
+  assert.deepEqual(env.scrolled, []);
+  env.tap('Restore');
+  assert.equal(undone(), 'This can\'t be undone.');
+  assert.deepEqual(env.scrolled, ['RestoreAskNote']); // the page may end above it
+  env.tap('AddHabit');
+  assert.equal(undone(), '');
+  env.tap('Restore');
+  env.paste(textOf({}));
+  assert.equal(undone(), '');
+});
+
 test('page: a backup is told, and replaces everything after a second tap', () => {
   const env = fakePage(SEED_NAMES);
   const text = textOf({ name: "100% $' é" });
@@ -299,10 +329,12 @@ test('page: while a backup is being restored there is only that message', () => 
 test('page: a restore that failed is told above the habits', () => {
   assert.equal(fakePage(SEED_NAMES).items.TopNote.hidden, true);
   const late = fakePage(SEED_NAMES, '', undefined, { restoreFailed: 'late' });
-  assert.equal(late.items.TopNote.get(), 'The last restore didn\'t reach the watch. Nothing was changed.');
+  assert.equal(late.items.TopNote.get(), 'The last restore didn\'t reach the watch. Nothing was changed. ' +
+    'Paste the backup again to retry.');
   assert.equal(late.items.TopNote.hidden, false);
   const refused = fakePage(SEED_NAMES, '', undefined, { restoreFailed: 'refused' });
-  assert.equal(refused.items.TopNote.get(), 'The last restore failed. Nothing was changed.');
+  assert.equal(refused.items.TopNote.get(), 'The last restore failed. Nothing was changed. ' +
+    'Paste the backup again to retry.');
 });
 
 test('page: a pasted backup says what it lacks in the words above Copy', () => {
@@ -402,7 +434,10 @@ function fakePage(names, backup = '', copy = () => true, userData = {}) {
     items[id] = fakeItem(id === 'BackupAbout' ? 'About' : '', { parentNode: { style: {} } });
   }
   const restoreSection = { style: {} };
-  for (const id of ['RestoreText', 'RestoreNote', 'Restore']) items[id] = fakeItem('', { parentNode: restoreSection });
+  for (const id of ['RestoreAbout', 'RestoreText', 'RestoreNote', 'Restore', 'RestoreAskNote']) {
+    items[id] = fakeItem(defaultOf(id), { parentNode: restoreSection });
+  }
+  items.RestoreAskNote.$element[0].scrollIntoView = () => scrolled.push('RestoreAskNote');
   const form = [];
   items.TopNote = fakeItem('', { children: form });
   form.push(items.TopNote.$element[0], fakeElement(), fakeElement());
@@ -464,6 +499,16 @@ function fakePage(names, backup = '', copy = () => true, userData = {}) {
     },
     isHidden: (i) => sections[i].classes.has('hide')
   };
+}
+
+function aboutRestore() {
+  return defaultOf('RestoreAbout');
+}
+
+// What clay-config.js gives an item to start with.
+function defaultOf(id) {
+  const items = buildConfig(SEED, PALETTE).flatMap((part) => part.items || [part]);
+  return items.find((item) => item.id === id).defaultValue;
 }
 
 // The lines that the page's showLines put in an item.

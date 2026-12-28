@@ -10,7 +10,7 @@ var IMPORT_KEY = 'habitz-import'; // {id, time, text}
 var FAILED_KEY = 'habitz-import-failed'; // until a page has told it
 var LATE = 'late';
 var REFUSED = 'refused';
-var KEEP_MS = 600000; // an older one would replace days that the user has set since
+var KEEP_MS = 120000; // an older one would replace days that the user has set since
 var ID_MAX = 2147483647;
 
 // storage: localStorage. link: backup-link.js. sender: settings.js, createSender. setSettings: Clay's.
@@ -42,7 +42,7 @@ function createRestore(deps) {
       var age = deps.now().getTime() - stored.time;
       if (head.id === stored.id) arrived(stored.backup);
       else if (age >= 0 && age < KEEP_MS) send(stored.id, stored.backup);
-      else failed(LATE);
+      else failed(stored.id, LATE);
     });
   }
 
@@ -51,7 +51,7 @@ function createRestore(deps) {
     deps.link.importAll(id, backup, function (error) {
       busy = false;
       if (!error) arrived(backup);
-      else if (error !== NO_ANSWER) failed(REFUSED);
+      else if (error !== NO_ANSWER) failed(id, REFUSED);
     });
   }
 
@@ -65,9 +65,11 @@ function createRestore(deps) {
     deps.storage.removeItem(IMPORT_KEY);
   }
 
-  // The watch still has the habits from before, and a Save was meant for those.
-  function failed(reason) {
+  // The watch still has the habits from before, and a Save was meant for those. It is always told: it can
+  // have said so already, but not when it had forgotten the restore, or still waits for its next part.
+  function failed(id, reason) {
     deps.storage.setItem(FAILED_KEY, reason);
+    deps.link.giveUp(id);
     deps.storage.removeItem(IMPORT_KEY);
     deps.sender.resendPending();
   }

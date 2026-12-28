@@ -85,11 +85,15 @@ function buildConfig(seed, palette, nameMax) {
       {
         type: 'text',
         id: 'RestoreAbout',
-        defaultValue: 'Paste the text of a backup here. It replaces every habit and day on the watch.'
+        defaultValue: 'Paste the text of a backup here. It replaces every habit and day on the watch. ' +
+          'This can\'t be undone, so first copy the current backup above, and keep it in a note or an ' +
+          'e-mail to yourself.'
       },
       { type: 'text', id: 'RestoreText', defaultValue: '' },
       { type: 'text', id: 'RestoreNote', defaultValue: '' },
-      { type: 'button', id: 'Restore', defaultValue: 'Check backup' }
+      { type: 'button', id: 'Restore', defaultValue: 'Check backup' },
+      // Below the button, as for Remove.
+      { type: 'text', id: 'RestoreAskNote', defaultValue: 'This can\'t be undone.' }
     ]
   });
   return config;
