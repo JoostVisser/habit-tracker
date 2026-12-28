@@ -2,26 +2,37 @@
 // The format is in docs/architecture.md, Backup; it can't change for texts that people have.
 //
 // A backup: {made: '2026-12-28 09:14', header: 'dots' or 'date', habits: [...], missing: [slots of the
-// habits that can't be read], unsaved: whether the watch has changes that aren't in here}. A habit: {slot, name, color: a hue name or 'grey', maxLevel, start: the
-// day it was added, first: the day of the first mark, marks: '0', '1', '2', '?' (can't be read) or '.'
-// (no day) per day, window: the first day of its last year, carry and best: the run that ends just
-// before that day, and the longest one up to there}. Days are day numbers.
+// habits that can't be read], unsaved: whether the watch has changes that aren't in here}. A habit:
+// {slot, name, color: a hue name or 'grey', maxLevel, start: the day it was added, first: the day of the
+// first mark, marks: '0', '1', '2', '?' (can't be read) or '.' (no day) per day, window: the first day of
+// its last year, carry and best: the run that ends just before that day, and the longest one up to
+// there}. Days are day numbers.
 
 var DAY_MS = 86400000;
 
 function writeBackup(backup) {
   var parts = [['Habitz backup 1', 'Made: ' + backup.made, 'Header: ' + backup.header]];
-  if (backup.unsaved) parts[0].push('# The watch couldn\'t save its last changes: they aren\'t in here.');
+  if (backup.unsaved) {
+    parts[0].push('Last changes: not saved', '# The watch couldn\'t save them, so they aren\'t in here.');
+  }
   backup.habits.forEach(function (habit) { parts.push(habitLines(habit)); });
   var end = [];
   backup.missing.forEach(function (slot) {
     end.push('Missing: habit ' + (slot + 1));
     end.push('# Habit ' + (slot + 1) + ' can\'t be read on the watch.');
   });
-  var count = backup.habits.length;
-  end.push('End of backup, ' + count + (count === 1 ? ' habit' : ' habits'));
   parts.push(end);
+  end.push('End of backup, ' + many(backup.habits.length, 'habit') + ', ' + many(countLines(parts), 'line'));
   return parts.map(function (lines) { return lines.join('\n'); }).join('\n\n');
+}
+
+// As the reader counts them: without those for people.
+function countLines(parts) {
+  return [].concat.apply([], parts).filter(function (line) { return line.charAt(0) !== '#'; }).length;
+}
+
+function many(count, thing) {
+  return count + ' ' + thing + (count === 1 ? '' : 's');
 }
 
 function habitLines(habit) {
@@ -94,20 +105,26 @@ function readBackup(text) {
   if (!version) return { error: 'This isn\'t a Habitz backup.' };
   if (version[1] !== '1') return { error: 'This backup was made by a newer version of the app.' };
   var incomplete = { error: 'This text isn\'t complete. Copy all of it.' };
-  var end = lines[lines.length - 1].text.match(/^End of backup, (\d+) habits?$/);
+  var last = lines[lines.length - 1];
+  var end = last.text.match(/^End of backup, ((\d+) habits?, (\d+) lines?)$/);
   if (!end) return incomplete;
 
-  for (var i = 1; i < lines.length - 1; i++) {
+  var count = lines.length - 1; // without the last one
+  for (var i = 1; i < count; i++) {
     var error = readLine(lines[i].text, lines[i].number);
     if (error) return { error: error, line: lines[i].number };
   }
-  if (Number(end[1]) !== backup.habits.length) return incomplete;
   if (!backup.made) return { error: 'The backup has no "Made" line.', line: lines[0].number };
   if (!backup.header) return { error: 'The backup has no "Header" line.', line: lines[0].number };
   for (var k = 0; k < backup.habits.length; k++) {
     var lacking = lacks(backup.habits[k]);
     if (lacking) return { error: 'This habit has no "' + lacking + '" line.', line: backup.habits[k].line };
   }
+  if (Number(end[2]) !== backup.habits.length || Number(end[3]) !== count) {
+    return { error: 'The last line says "' + end[1] + '", but this text has ' + backup.habits.length +
+      ' and ' + count + ': a line is missing or was added.', line: last.number };
+  }
+  backup.unsaved = 'unsaved' in backup;
   backup.habits = backup.habits.map(withMarks).sort(function (a, b) { return a.slot - b.slot; });
   backup.missing.sort(function (a, b) { return a - b; });
   return { backup: backup };
@@ -117,9 +134,11 @@ function readBackup(text) {
     var match;
     if ((match = line.match(/^Made: (\d{4}-\d\d-\d\d) (\d\d:\d\d)$/))) {
       if (dayOf(match[1]) === null) return 'There is no such date.';
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(match[2])) return 'There is no such time.';
       return set(backup, 'made', match[1] + ' ' + match[2]);
     }
     if ((match = line.match(/^Header: (dots|date)$/))) return set(backup, 'header', match[1]);
+    if ((match = line.match(/^Last changes:(.*)$/))) return readUnsaved(match[1].trim());
     if ((match = line.match(/^Missing: habit (\d+)$/))) return readMissing(Number(match[1]));
     if ((match = line.match(/^Habit (\d+):/))) {
       return startHabit(Number(match[1]), line.slice(match[0].length).trim(), number);
@@ -135,6 +154,11 @@ function readBackup(text) {
       return readStreak(match[1], Number(match[2]), Number(match[3]));
     }
     return 'This line isn\'t part of a backup.';
+  }
+
+  function readUnsaved(value) {
+    if (value !== 'not saved') return 'This line says "not saved", or it isn\'t there.';
+    return set(backup, 'unsaved', true);
   }
 
   function readMissing(n) {
