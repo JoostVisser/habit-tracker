@@ -1,6 +1,6 @@
 // Phone-side wiring: the Clay settings page and its message to the watch.
 // The logic is in settings.js, clay-config.js, habits-page.js, page-frame.js, backup-link.js,
-// backup-text.js and restore.js.
+// backup-text.js and restore.js; the page's look is in page-style.js.
 var Clay = require('@rebble/clay');
 var keys = require('message_keys');
 var settings = require('./settings');

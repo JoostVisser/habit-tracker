@@ -188,6 +188,7 @@ function habitsPage() {
       section.remove.on('click', function () {
         if (asking === i) {
           slots.remove(i);
+          if (nameless === i) nameless = -1; // Add can give the same slot again
           asking = -1;
           section.row.close();
           update();

@@ -370,12 +370,12 @@ test('escapeName leaves no $ or <, and other names alone', () => {
   assert.equal(escapeName('$\ud83d'), '\u0001%24\ud83d'); // half an emoji doesn't throw
 });
 
-// The response Clay gives when the page is saved untouched: each item's default.
 // A label without its circles or the rest of its HTML.
 function words(label) {
   return label.replace(/<[^>]*>/g, '');
 }
 
+// The response Clay gives when the page is saved untouched: each item's default.
 function clayDefaults(config) {
   const values = {};
   for (const section of config.filter((item) => item.type === 'section')) {

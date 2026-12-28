@@ -124,7 +124,7 @@ function createFrame(document, form, tabs, saveElement) {
       close();
       return row;
 
-      // What opens or closes above it doesn't move the row away from the finger.
+      // A row that closes above it doesn't move this one away from the finger.
       function tap() {
         var top = topOf(button);
         if (isOpen) close();

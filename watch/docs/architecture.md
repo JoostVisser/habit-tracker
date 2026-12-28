@@ -28,10 +28,11 @@ The page has two tabs, **Habits** and **Settings**, and one bar with **Save** be
 - "A day can be": "Done" (max level 1) or "Half or fully done" (max level 2).
 
 **Settings** has the settings of the watch, then "Make a backup" and "Restore a backup" as closed rows
-(see [Backup](#backup)). **Header** chooses what stands above the list on the watch: "Dots" (the default) or "Date" (see [Header and scrolling](#header-and-scrolling)). **Week starts on** chooses
-Monday (the default), Saturday or Sunday for the weeks of the [month view](#month-view) and of the list's
-"This week". **Days in the list** chooses what the selected habit shows: "Last 7 days" (the default) or
-"This week" (see [Week strip](#week-strip)).
+(see [Backup](#backup)). **Header** chooses what stands above the list on the watch: "Dots" (the default)
+or "Date" (see [Header and scrolling](#header-and-scrolling)). **Week starts on** chooses Monday (the
+default), Saturday or Sunday for the weeks of the [month view](#month-view) and of the list's "This week".
+**Days in the list** chooses what the selected habit shows: "Last 7 days" (the default) or "This week"
+(see [Week strip](#week-strip)).
 
 Its defaults are the six sample habits (Read, Meditate, Stretch, Journal, No social media,
 Water). After a save the page shows the names as sent to the watch.

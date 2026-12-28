@@ -229,6 +229,18 @@ test('page: it opens on Habits, with a closed row for each habit', () => {
   assert.equal(env.shownText('Save'), 'Save'); // on both tabs
 });
 
+test('page: it has its own look, and marks the chosen button of each group', () => {
+  const env = fakePage(SEED_NAMES, 'text', undefined, { css: '.row {}' });
+  assert.deepEqual(env.document.head.children.map((element) => [element.tagName, element.textContent]),
+    [['STYLE', '.row {}']]);
+  const marked = () => env.items.WatchHeading.$element[0].parentNode.querySelectorAll('.segments')
+    .flatMap((group) => group.querySelectorAll('label').filter((label) => label.classList.contains('on')))
+    .map((label) => label.querySelector('input').getAttribute('value'));
+  assert.deepEqual(marked(), ['0', '0', '0']);
+  env.choose('WeekStart', '6');
+  assert.deepEqual(marked(), ['0', '6', '0']);
+});
+
 test('page: one habit is open at a time, and a second tap closes it', () => {
   const env = fakePage(SEED_NAMES);
   env.openRow('Heading0');
@@ -415,6 +427,17 @@ test('page: Save with a nameless habit sends nothing and goes to its name', () =
     assert.equal(env.save(), true);
     assert.deepEqual([env.valuesOf(1)[0], env.valuesOf(3)[0]], ['Sit', 'Write']);
   }
+});
+
+test('page: a new habit in the place of a nameless one that was removed starts without its warning', () => {
+  const env = fakePage(['Read']);
+  env.tap('AddHabit');
+  assert.equal(env.save(), false);
+  env.tap('Remove1');
+  env.tap('Remove1');
+  env.tap('AddHabit');
+  assert.equal(env.shownText('NameNote1'), 'Short names fit best on the watch.');
+  assert.equal(env.nameField(1).getAttribute('aria-invalid'), 'false');
 });
 
 test('page: a Save that is stopped doesn\'t reach Clay, one without changes does', () => {
