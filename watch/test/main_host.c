@@ -1067,7 +1067,7 @@ static void another_habit_is_saved_while_a_removal_waits(void) {
   CHECK_INT(stored_level(STRETCH, december(18)), 0);
 }
 
-// All ten habits, with the longest names and colours: 844 bytes.
+// All ten habits, with the longest names and colours: 855 bytes.
 static void largest_message(void) {
   char names[SLOTS][NAME_BYTES + 1];
   add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1);
@@ -1549,7 +1549,8 @@ static void restore_two(void) {
   }
   send_import(2, 0, NULL, 0);
   send_import(3, 0, data, size);
-  send_import(4, 1, (const uint8_t[]){HEADER_DOTS, 1 << STRETCH | 1 << WATER, 0, 2, 0, WEEK_FROM_SUNDAY}, 6);
+  send_import(4, 1, (const uint8_t[]){HEADER_DOTS, 1 << STRETCH | 1 << WATER, 0, 2, 0, WEEK_FROM_SUNDAY,
+                                  LIST_THIS_WEEK}, 7);
 }
 
 static void send_import(int step, int32_t at, const void *data, int size) {

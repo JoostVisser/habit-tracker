@@ -171,50 +171,63 @@ static void check_cycle(void) {
   CHECK_INT(habit.anchor, DAY + 1);
 }
 
-static void check_meta(const Meta *meta, int header, int side, uint32_t id, int week_start) {
+static void check_meta(const Meta *meta, int header, int side, uint32_t id, int week_start,
+                       int list_days) {
   CHECK_INT(meta->header, header);
   CHECK_INT(meta->side, side);
   CHECK_INT(meta->id, id);
   CHECK_INT(meta->week_start, week_start);
+  CHECK_INT(meta->list_days, list_days);
 }
 
 static void check_meta_codec(void) {
   uint8_t bytes[META_BYTES + 1] = {0};
-  encode_meta(&(Meta){.header = HEADER_DATE, .side = 1, .id = 0x7a1b2c3d, .week_start = WEEK_FROM_SUNDAY},
+  encode_meta(&(Meta){.header = HEADER_DATE, .side = 1, .id = 0x7a1b2c3d, .week_start = WEEK_FROM_SUNDAY,
+                      .list_days = LIST_THIS_WEEK},
               bytes);
-  // The first seven are those of an earlier build's meta, which reads them from this one too.
-  const uint8_t expected[] = {3, 1, 1, 0x3d, 0x2c, 0x1b, 0x7a, 6};
+  // The first seven, and eight, are those of earlier builds' meta, which read them from this one too.
+  const uint8_t expected[] = {3, 1, 1, 0x3d, 0x2c, 0x1b, 0x7a, 6, 1};
   CHECK_INT(META_BYTES, sizeof(expected));
   CHECK(memcmp(bytes, expected, sizeof(expected)) == 0);
   Meta meta;
   // Also with bytes after it, which a later build adds.
   for (int size = META_BYTES; size <= META_BYTES + 1; size++) {
     CHECK(decode_meta(&meta, bytes, size));
-    check_meta(&meta, HEADER_DATE, 1, 0x7a1b2c3d, WEEK_FROM_SUNDAY);
+    check_meta(&meta, HEADER_DATE, 1, 0x7a1b2c3d, WEEK_FROM_SUNDAY, LIST_THIS_WEEK);
   }
 
-  // Earlier builds' seven bytes, without a week start, and two: the first place, without an id.
+  // Earlier builds' eight bytes, without the list's days, seven, without a week start, and two: the
+  // first place, without an id.
+  CHECK(decode_meta(&meta, bytes, 8));
+  check_meta(&meta, HEADER_DATE, 1, 0x7a1b2c3d, WEEK_FROM_SUNDAY, LIST_LAST_DAYS);
   CHECK(decode_meta(&meta, bytes, 7));
-  check_meta(&meta, HEADER_DATE, 1, 0x7a1b2c3d, WEEK_FROM_MONDAY);
-  CHECK(decode_meta(&meta, (const uint8_t[]){3, 1, 1, 1, 1, 1, 1, 6}, 2));
-  check_meta(&meta, HEADER_DATE, 0, 0, WEEK_FROM_MONDAY);
+  check_meta(&meta, HEADER_DATE, 1, 0x7a1b2c3d, WEEK_FROM_MONDAY, LIST_LAST_DAYS);
+  CHECK(decode_meta(&meta, (const uint8_t[]){3, 1, 1, 1, 1, 1, 1, 6, 1}, 2));
+  check_meta(&meta, HEADER_DATE, 0, 0, WEEK_FROM_MONDAY, LIST_LAST_DAYS);
 
-  // An unknown header gives the dots, an unknown week start Monday, and the rest stays.
-  CHECK(decode_meta(&meta, (const uint8_t[]){3, HEADER_VALUES, 1, 5, 0, 0, 0, 5}, META_BYTES));
-  check_meta(&meta, HEADER_DOTS, 1, 5, WEEK_FROM_SATURDAY);
+  // An unknown value gives the default of that choice only.
+  CHECK(decode_meta(&meta, (const uint8_t[]){3, HEADER_VALUES, 1, 5, 0, 0, 0, 5, 1}, META_BYTES));
+  check_meta(&meta, HEADER_DOTS, 1, 5, WEEK_FROM_SATURDAY, LIST_THIS_WEEK);
   const uint8_t unknown[] = {1, 4, 7, 200};
   for (int i = 0; i < 4; i++) {
     bytes[7] = unknown[i];
     CHECK(decode_meta(&meta, bytes, META_BYTES));
-    check_meta(&meta, HEADER_DATE, 1, 0x7a1b2c3d, WEEK_FROM_MONDAY);
+    check_meta(&meta, HEADER_DATE, 1, 0x7a1b2c3d, WEEK_FROM_MONDAY, LIST_THIS_WEEK);
+  }
+  bytes[7] = WEEK_FROM_SUNDAY;
+  const uint8_t unknown_lists[] = {LIST_VALUES, 9, 255};
+  for (int i = 0; i < 3; i++) {
+    bytes[8] = unknown_lists[i];
+    CHECK(decode_meta(&meta, bytes, META_BYTES));
+    check_meta(&meta, HEADER_DATE, 1, 0x7a1b2c3d, WEEK_FROM_SUNDAY, LIST_LAST_DAYS);
   }
 
   for (int size = -9; size < 7; size++) {
     if (size != 2) CHECK(!decode_meta(&meta, bytes, size));
   }
   CHECK(!decode_meta(&meta, (const uint8_t[]){2, 1}, 2));
-  CHECK(!decode_meta(&meta, (const uint8_t[]){4, 1, 0, 5, 0, 0, 0, 0}, META_BYTES));
-  CHECK(!decode_meta(&meta, (const uint8_t[]){3, 1, 2, 5, 0, 0, 0, 0}, META_BYTES));
+  CHECK(!decode_meta(&meta, (const uint8_t[]){4, 1, 0, 5, 0, 0, 0, 0, 0}, META_BYTES));
+  CHECK(!decode_meta(&meta, (const uint8_t[]){3, 1, 2, 5, 0, 0, 0, 0, 0}, META_BYTES));
 }
 
 static void check_habit_codec(void) {

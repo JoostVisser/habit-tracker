@@ -181,6 +181,7 @@ function createLink(deps) {
     backup.made = localTime(deps.now());
     backup.header = job.head.header;
     backup.weekStart = job.head.weekStart;
+    backup.listDays = job.head.listDays;
     backup.unsaved = job.head.unsaved;
     return text.writeBackup(backup);
   }

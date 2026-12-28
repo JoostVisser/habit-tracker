@@ -37,7 +37,8 @@
       "BackupState": 10155,
       "BackupResult": 10156,
       "BackupData": 10157,
-      "WeekStart": 10158
+      "WeekStart": 10158,
+      "ListDays": 10159
     },
     "resources": {
       "media": [

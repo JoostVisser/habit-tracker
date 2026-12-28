@@ -39,7 +39,7 @@ _Static_assert(HABITZ_DEMO_DAYS >= 60 && HABITZ_DEMO_DAYS <= 1500, "60 to 1500 d
 #define BUZZ_HALF_MS 60
 #define BUZZ_FULL_MS 180
 #define BUZZ_NOT_SAVED_MS 100 // each of three buzzes, and the pauses between them
-#define INBOX_BYTES 1024 // the largest settings message is 844 B (docs/architecture.md)
+#define INBOX_BYTES 1024 // the largest settings message is 855 B (docs/architecture.md)
 #define OUTBOX_BYTES 636 // the largest answer to a backup message is 634 B; always available
 
 static Window *s_window;

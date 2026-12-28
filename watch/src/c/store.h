@@ -1,7 +1,8 @@
 // The habits and their last year of check-ins, in memory and as the bytes written to storage. Pure.
 //
 // Records, little-endian:
-//   meta      8 B: u8 version, u8 header, u8 side in use, u32 id of what is stored there, u8 week start
+//   meta      9 B: u8 version, u8 header, u8 side in use, u32 id of what is stored there, u8 week start,
+//             u8 list days
 //   habit   103 + n B: u8 version, u8 colour, u8 max level, u16 anchor day, u16 start day,
 //             u16 carry, u16 longest before, 92 B days, name (UTF-8, n bytes)
 //   days     368 two-bit levels; day d sits in place d % 368
@@ -26,15 +27,18 @@
 
 #define DAYS_BYTES (RING_SLOTS / 4)
 #define STORE_VERSION 3
-#define META_BYTES 8
+#define META_BYTES 9
 #define HABIT_FIXED_BYTES (11 + DAYS_BYTES)
 #define HABIT_BYTES_MAX (HABIT_FIXED_BYTES + NAME_BYTES)
 
 // What stands above the list: a dot per habit with today's level, or the date.
 typedef enum { HEADER_DOTS, HEADER_DATE, HEADER_VALUES } Header;
 
-// The weekday that the month's weeks start on, as weekday() numbers them. Any other is none.
+// The weekday that weeks start on, in the month and in the list's "This week", as weekday() numbers them. Any other is none.
 typedef enum { WEEK_FROM_MONDAY = 0, WEEK_FROM_SATURDAY = 5, WEEK_FROM_SUNDAY = 6 } WeekStart;
+
+// The days of the list's selected habit: the last seven, or the week that today is in.
+typedef enum { LIST_LAST_DAYS, LIST_THIS_WEEK, LIST_VALUES } ListDays;
 
 // What storage keeps besides the habits.
 typedef struct {
@@ -42,6 +46,7 @@ typedef struct {
   uint8_t side;   // the place in storage that is in use, 0 or 1
   uint32_t id;    // tells one set of stored habits from another; 0 for one from before there were ids
   uint8_t week_start; // a WeekStart
+  uint8_t list_days;  // a ListDays
 } Meta;
 
 typedef struct {
@@ -61,6 +66,7 @@ typedef struct {
   uint16_t unreadable; // bit i: slot i holds a record that can't be read; not in mask
   uint8_t header;      // a Header
   uint8_t week_start;  // a WeekStart
+  uint8_t list_days;   // a ListDays
   Habit habits[SLOTS];
 } Store;
 
@@ -100,8 +106,8 @@ bool habit_cycle_level(Habit *habit, int32_t day);
 bool is_week_start(int32_t day);
 void encode_meta(const Meta *meta, uint8_t out[META_BYTES]);
 // False for another version, size or side. An earlier build's two bytes, version and header, are side
-// 0 with id 0, and in those and the seven of a later one the week starts on Monday. So it does for an
-// unknown week start; an unknown header becomes HEADER_DOTS. Bytes after the last one are a later build's.
+// 0 with id 0. What a shorter one lacks, and an unknown value, gives that choice's default: HEADER_DOTS,
+// WEEK_FROM_MONDAY, LIST_LAST_DAYS. Bytes after the last one are a later build's.
 bool decode_meta(Meta *meta, const uint8_t *in, int size);
 // Returns the number of bytes written.
 int encode_habit(const Habit *habit, uint8_t out[HABIT_BYTES_MAX]);

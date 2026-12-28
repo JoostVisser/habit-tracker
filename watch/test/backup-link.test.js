@@ -23,6 +23,7 @@ test('the bytes the watch makes become its habits and days', () => {
   assert.equal(backup.made, '2026-12-28 09:04');
   assert.equal(backup.header, shared.header);
   assert.equal(backup.weekStart, shared.weekStart);
+  assert.equal(backup.listDays, shared.listDays);
   assert.deepEqual(backup.missing, []);
   assert.equal(backup.habits.length, shared.habits.length);
   shared.habits.forEach((stored, i) => {
@@ -139,6 +140,9 @@ test('a refusal or bytes that make no sense give no text', () => {
   const older = start(); // #37's watch app
   older.link.received(answer(older.asked[0], { data: [1, ...head().slice(1, 13)], next: 1 }));
   assert.ok(older.results[0].error);
+  const noList = start(); // #38's
+  noList.link.received(answer(noList.asked[0], { data: head().slice(0, 14), next: 1 }));
+  assert.ok(noList.results[0].error);
   const cut = start();
   cut.link.received(answer(cut.asked[0], { data: head(), next: 1 }));
   cut.link.received(answer(cut.asked[1], { data: habit(0).slice(0, -1) }));
@@ -204,15 +208,15 @@ test('a backup without a habit that the watch has is never given: it starts over
   }
 });
 
-test('each week start is in the text, and in the end of an import of it', () => {
-  for (const weekStart of [0, 5, 6]) {
-    const { backup } = readBackup(exported(habit(0), { weekStart }));
-    assert.equal(backup.weekStart, weekStart);
+test('each week start and list is in the text, and in the end of an import of it', () => {
+  for (const [weekStart, listDays] of [[0, 0], [5, 0], [6, 0], [0, 1], [6, 1]]) {
+    const { backup } = readBackup(exported(habit(0), { weekStart, listDays }));
+    assert.deepEqual([backup.weekStart, backup.listDays], [weekStart, listDays]);
     const { link, asked } = start();
     link.importAll(5000, backup, () => {});
     link.received(answer(asked.at(-1), { next: 0 }));
     link.received(answer(asked.at(-1), { next: 1 }));
-    assert.deepEqual(asked.at(-1).BackupData, [0, 1, 0, 1, 0, weekStart]);
+    assert.deepEqual(asked.at(-1).BackupData, [0, 1, 0, 1, 0, weekStart, listDays]);
   }
 });
 
@@ -343,10 +347,10 @@ function answer(message, { data, next = -1, state = 0, result = 1 }) {
   return data && data.length ? { ...payload, BackupData: data } : payload;
 }
 
-function head({ slots = [0], missing = [], unsaved = 0, weekStart = 0 } = {}) {
+function head({ slots = [0], missing = [], unsaved = 0, weekStart = 0, listDays = 0 } = {}) {
   const mask = (list) => list.reduce((bits, slot) => bits | (1 << slot), 0);
   const u16 = (value) => [value & 255, value >> 8];
-  return [2, 0, 69, 81, ...u16(mask(slots)), ...u16(mask(missing)), 0, 0, 0, 0, unsaved, weekStart];
+  return [2, 0, 69, 81, ...u16(mask(slots)), ...u16(mask(missing)), 0, 0, 0, 0, unsaved, weekStart, listDays];
 }
 
 // Its record, in a window that ends on 18 December 2026.

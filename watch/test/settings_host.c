@@ -196,6 +196,28 @@ int main(void) {
   CHECK(!settings_apply(&store, &m, TODAY).meta_changed);
   CHECK_INT(store.week_start, WEEK_FROM_SUNDAY);
 
+  // And the list's days.
+  const int32_t lists[] = {LIST_THIS_WEEK, LIST_LAST_DAYS, LIST_THIS_WEEK};
+  for (int i = 0; i < 3; i++) {
+    m = message();
+    m.has_list_days = true;
+    m.list_days = lists[i];
+    r = settings_apply(&store, &m, TODAY);
+    CHECK(r.meta_changed);
+    CHECK_INT(r.touched, 0);
+    CHECK_INT(store.list_days, lists[i]);
+    CHECK_INT(store.week_start, WEEK_FROM_SUNDAY);
+  }
+  const int32_t no_lists[] = {LIST_VALUES, -1, 256, LIST_THIS_WEEK};
+  for (int i = 0; i < 4; i++) {
+    m.list_days = no_lists[i];
+    CHECK(!settings_apply(&store, &m, TODAY).meta_changed);
+    CHECK_INT(store.list_days, LIST_THIS_WEEK);
+  }
+  m = message();
+  CHECK(!settings_apply(&store, &m, TODAY).meta_changed);
+  CHECK_INT(store.list_days, LIST_THIS_WEEK);
+
   // Names are cut to 48 bytes without splitting a character: 47 bytes, then a two-byte é.
   store = seed;
   m = message();

@@ -244,7 +244,7 @@ test('page: a text that isn\'t a backup is refused, with its line when it has on
   env.paste(textOf({}).replace('.2', '.3'));
   assert.equal(env.items.RestoreNote.hidden, true); // until it is checked
   env.tap('Restore');
-  assert.equal(env.restoreNote(), 'Line 11: A day is 0, 1, 2, . or ?.\nCorrect it, or paste another backup.');
+  assert.equal(env.restoreNote(), 'Line 12: A day is 0, 1, 2, . or ?.\nCorrect it, or paste another backup.');
   assert.equal(env.items.Restore.get(), 'Check backup');
   env.paste(textOf({ habits: [] }));
   env.tap('Restore');
@@ -407,7 +407,7 @@ function textOf({ name = 'Read', marks = '2001', unsaved = false, missing = [], 
   const first = 20805 - marks.length + 1;
   const habit = { slot: 0, name, color: 'purple', maxLevel: 2, start: first, first, marks,
     window: 20805 - 364, carry: 0, best: 0 };
-  return writeBackup({ made: '2026-12-28 09:14', header: 'dots', weekStart: 0, habits: habits || [habit], missing, unsaved });
+  return writeBackup({ made: '2026-12-28 09:14', header: 'dots', weekStart: 0, listDays: 0, habits: habits || [habit], missing, unsaved });
 }
 
 // habitsPage run from its source on stand-ins for Clay's items and the document. tap() calls the
