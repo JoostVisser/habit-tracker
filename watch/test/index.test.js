@@ -99,6 +99,24 @@ test('the page opens once, when the watch has sent its habits', () => {
   assert.equal(phone.opened(), 1);
 });
 
+test('the page gets a line for each thing that its backup lacks, and none for a whole one', () => {
+  const phone = loadPhone({}, realClay);
+  assert.deepEqual(phone.openPage(shared.recordsAnswer).backupMissing, []);
+
+  const head = Buffer.from(shared.headAnswer, 'hex');
+  head.writeUInt16LE(1 << 2, 6); // habit 3 can't be read
+  const records = Buffer.from(shared.recordsAnswer, 'hex');
+  records[3 + 11] = 255; // four days of the first habit
+  phone.show();
+  phone.answer(head.toString('hex'), 1);
+  phone.answer(records.toString('hex') + '030200', -2); // and a change that wasn't saved
+  assert.deepEqual(phone.page().backupMissing, [
+    'Habit 3 can\'t be read and isn\'t in this backup.',
+    '4 days can\'t be read and are empty in this backup.',
+    'The last changes couldn\'t be saved and may be missing from this backup.'
+  ]);
+});
+
 test('without a watch the page opens after 6 s, without a backup, and a late answer changes nothing', () => {
   const phone = loadPhone();
   phone.show();
@@ -107,6 +125,7 @@ test('without a watch the page opens after 6 s, without a backup, and a late ans
   phone.wait(1);
   assert.equal(phone.opened(), 1);
   assert.equal(phone.userData().backup, '');
+  assert.deepEqual(phone.userData().backupMissing, []);
   phone.answer(shared.headAnswer);
   phone.wait(20000);
   assert.equal(phone.opened(), 1);
@@ -211,7 +230,7 @@ function habitRecord(name) {
 // open() shows the settings page, on a watch without habits, and returns what it gets; close(values)
 // saves it. The watch never acknowledges a Save; nack() says that the last message didn't arrive.
 // After failPage(), making the page throws. openPage(records), with the real Clay, runs the page's
-// first script and returns the settings and the backup it holds.
+// first script and returns the settings and the backup it holds; page() does that for the last one opened.
 // show() only taps Settings: answer(data, next) is then the watch's answer to the last question
 // (asked: all of them), and wait(ms) runs the timers.
 function loadPhone(stored = {}, loadClay = null) {
@@ -303,6 +322,18 @@ function loadPhone(stored = {}, loadClay = null) {
     answer(records);
   }
 
+  function page() {
+    const html = decodeURIComponent(opened.at(-1).replace(/^data:text\/html;charset=utf-8,/, ''));
+    const window = {};
+    new Function('window', html.match(/<script>([^]*?)<\/script>/)[1])(window);
+    return {
+      settings: window.claySettings,
+      backup: window.clayMeta.userData.backup,
+      backupMissing: window.clayMeta.userData.backupMissing,
+      scriptEnds: html.split('</script>').length
+    };
+  }
+
   return {
     sent,
     asked,
@@ -329,15 +360,9 @@ function loadPhone(stored = {}, loadClay = null) {
     },
     openPage(records) {
       showAnswered(records);
-      const html = decodeURIComponent(opened.at(-1).replace(/^data:text\/html;charset=utf-8,/, ''));
-      const window = {};
-      new Function('window', html.match(/<script>([^]*?)<\/script>/)[1])(window);
-      return {
-        settings: window.claySettings,
-        backup: window.clayMeta.userData.backup,
-        scriptEnds: html.split('</script>').length
-      };
+      return page();
     },
+    page,
     failPage() {
       clay.generateUrl = () => { throw new Error('no page'); };
     },

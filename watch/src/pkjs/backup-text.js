@@ -85,6 +85,25 @@ function isoDate(day) {
   return new Date(day * DAY_MS).toISOString().slice(0, 10);
 }
 
+// What a backup lacks, for people: a line for each thing, none for a whole backup. Takes a backup as it is
+// written and as readBackup gives it. Like readBackup it can go into the settings page by toString().
+function missingLines(backup) {
+  var lines = [];
+  var habits = backup.missing.map(function (slot) { return slot + 1; });
+  if (habits.length === 1) lines.push('Habit ' + habits[0] + ' can\'t be read and isn\'t in this backup.');
+  if (habits.length > 1) {
+    lines.push('Habits ' + habits.slice(0, -1).join(', ') + ' and ' + habits[habits.length - 1] +
+      ' can\'t be read and aren\'t in this backup.');
+  }
+  var days = backup.habits.reduce(function (sum, habit) {
+    return sum + habit.marks.split('?').length - 1;
+  }, 0);
+  if (days === 1) lines.push('1 day can\'t be read and is empty in this backup.');
+  if (days > 1) lines.push(days + ' days can\'t be read and are empty in this backup.');
+  if (backup.unsaved) lines.push('The last changes couldn\'t be saved and may be missing from this backup.');
+  return lines;
+}
+
 // Returns {backup: ...}, or {error: what is wrong, line: its number, when it is one line}. The
 // settings page gets a copy by toString(), so this uses nothing from outside itself, is ES5, and
 // follows habits-page.js's rule on "$".
@@ -257,4 +276,4 @@ function readBackup(text) {
   }
 }
 
-module.exports = { writeBackup: writeBackup, readBackup: readBackup };
+module.exports = { writeBackup: writeBackup, readBackup: readBackup, missingLines: missingLines };

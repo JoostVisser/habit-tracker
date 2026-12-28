@@ -19,7 +19,8 @@ function createLink(deps) {
   var job = null; // the export that is going on
   var lastRun = 0;
 
-  // done(error, text), once. A second call takes the first one's place, whose `done` is never called.
+  // done(error, text, backup), once; backup: what the text was made from. A second call takes the first
+  // one's place, whose `done` is never called.
   function exportAll(done) {
     job = { done: done, runs: 0 };
     startRun();
@@ -79,7 +80,7 @@ function createLink(deps) {
       return finish(e.message);
     }
     if (next >= 0) ask(next);
-    else if (backup.text) finish(null, backup.text);
+    else if (backup.text) finish(null, backup.text, backup);
     else startOver(); // a backup without some of the habits must not look like a whole one
   }
 
@@ -100,10 +101,10 @@ function createLink(deps) {
     return text.writeBackup(backup);
   }
 
-  function finish(error, backup) {
+  function finish(error, text, backup) {
     var done = job.done;
     job = null;
-    done(error, backup);
+    done(error, text, backup);
   }
 
   // By name or by number: phone apps differ in what they give.

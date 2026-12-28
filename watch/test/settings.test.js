@@ -132,7 +132,7 @@ test('buildConfig: ten habit sections with name, colour, steps, Remove and its l
     ['AddHabit', 'AddNote', 'section', 'submit', 'section']);
   const backup = config[14].items;
   assert.deepEqual(backup.map((item) => item.id),
-    ['BackupHeading', 'BackupAbout', 'BackupText', 'CopyBackup', 'BackupNote']);
+    ['BackupHeading', 'BackupAbout', 'BackupText', 'BackupMissing', 'CopyBackup', 'BackupNote']);
   assert.ok(backup.every((item) => !('messageKey' in item))); // or Clay sends and stores it
   const [header] = config[12].items;
   assert.deepEqual([header.type, header.messageKey, header.label, header.defaultValue],
