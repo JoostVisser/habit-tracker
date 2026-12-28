@@ -243,7 +243,9 @@ function fakePage(names, backup = '', copy = () => true) {
   });
   items.AddHabit = fakeItem('Add habit');
   items.AddNote = fakeItem('');
-  for (const id of ['BackupAbout', 'BackupText', 'CopyBackup', 'BackupNote']) items[id] = fakeItem('');
+  for (const id of ['BackupAbout', 'BackupText', 'CopyBackup', 'BackupNote']) {
+    items[id] = fakeItem('', { parentNode: { style: {} } });
+  }
   const document = {
     createElement(tag) {
       assert.equal(tag, 'textarea');

@@ -119,6 +119,8 @@ function habitsPage() {
   function showBackup(text) {
     var copyButton = clayConfig.getItemById('CopyBackup');
     var note = clayConfig.getItemById('BackupNote');
+    // The page ends here, and without this the section touches the screen's edge.
+    note.$element[0].parentNode.parentNode.style.paddingBottom = '.7rem';
     if (text === '') {
       clayConfig.getItemById('BackupAbout').hide();
       clayConfig.getItemById('BackupText').hide();
@@ -132,7 +134,7 @@ function habitsPage() {
     area.wrap = 'off';
     // A month's line fits the width of a phone.
     area.style.cssText = 'display: block; width: 100%; box-sizing: border-box; padding: 8px; ' +
-      'border: 0; border-radius: 4px; background: #333; color: #fff; ' +
+      'resize: none; border: 0; border-radius: 4px; background: #333; color: #fff; ' +
       'font: 11px/1.5 monospace; -webkit-user-select: text; user-select: text;';
     area.value = text;
     clayConfig.getItemById('BackupText').$manipulatorTarget[0].appendChild(area);
