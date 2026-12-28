@@ -751,7 +751,7 @@ test('page: without a failed restore it opens on Habits, and the restore row has
   assert.equal(chosenTab(env), 'Habits');
   assert.deepEqual(env.openRows(), []);
   openRestore(env);
-  assert.equal(env.shownText('TopNote'), '');
+  assert.equal(env.items.TopNote.hidden, true);
 });
 
 test('page: a restore that failed is scrolled to its row\'s title', () => {
@@ -817,9 +817,29 @@ test('page: How to use Habitz is a closed row below Add, open apart from the hab
   env.openRow('Heading2');
   env.openRow('HelpHeading');
   assert.deepEqual(env.openRows(), ['Heading2', 'HelpHeading']);
-  assert.match(env.shownText('HelpText'), /Hold Select/);
   env.openRow('HelpHeading');
   assert.deepEqual(env.openRows(), ['Heading2']);
+});
+
+test('How to use Habitz says what each button does, as in "Buttons" in docs/architecture.md', () => {
+  const lines = defaultOf('HelpText').split(/<\/?(?:h5|dl|dt|dd)>/).filter(Boolean);
+  assert.deepEqual(lines, ['In the list', 'Up, Down', 'Choose a habit', 'Select', 'Mark today',
+    'Hold Select', 'Open the habit\'s month',
+    'In the month', 'Up, Down', 'Another month',
+    'Select', 'Edit earlier days: Up and Down choose a day, Select marks it',
+    'Back', 'One step back. Every change is saved at once']);
+});
+
+test('page: the strip, the help and the lines that warn have their look', () => {
+  const { items } = fakePage(SEED_NAMES);
+  for (const id of ['TopNote', 'BackupUnsaved', 'RestoreUnsaved']) {
+    assert.equal(items[id].$element[0].classList.contains('warn'), true);
+  }
+  assert.equal(items.WeekStrip.$manipulatorTarget[0].classList.contains('strip'), true);
+  assert.equal(items.HelpHeading.$element[0].parentNode.classList.contains('help'), true);
+  for (const name of ['warn', 'strip', 'help', 'day', 'mark', 'on', 'today', 'later']) {
+    assert.match(PAGE_CSS, new RegExp(`\\.${name}[ :]`));
+  }
 });
 
 // Today counted from 0, on a Tuesday.
