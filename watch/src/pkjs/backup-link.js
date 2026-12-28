@@ -7,6 +7,7 @@ var PALETTE = require('./settings').PALETTE;
 
 var READ = 1; // BackupStep
 var OK = 1; // BackupResult
+var END_UNSAVED = -2; // BackupNext: the last answer, and the watch has a change it couldn't save
 var TRIES = 3;
 var ANSWER_MS = 3000;
 var RESEND_MS = 1000; // after a message that wasn't delivered
@@ -71,6 +72,7 @@ function createLink(deps) {
     var backup = null;
     try {
       keep((field(payload, 'BackupData') || []).map(function (byte) { return byte & 255; }));
+      if (next === END_UNSAVED) job.head.unsaved = true; // since the head
       if (next < 0) backup = records.toHabits(job.records, PALETTE);
       if (next < 0 && records.matchesHead(backup, job.head)) backup.text = toText(backup);
     } catch (e) {

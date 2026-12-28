@@ -36,6 +36,7 @@ void backup_answer(const BackupRequest *request, const Store *store, int32_t tod
     answer->next = 1;
   } else if (known) {
     answer->next = add_records(answer, request->at);
+    if (answer->next == BACKUP_NO_NEXT && !persist_all_saved()) answer->next = BACKUP_NO_NEXT_UNSAVED;
   }
   answer->state = persist_state();
 }

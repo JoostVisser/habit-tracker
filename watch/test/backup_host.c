@@ -35,6 +35,7 @@ static void check_missed_habit(void);
 static void check_day_leaves_between_messages(void);
 static void check_state(void);
 static void check_unsaved(void);
+static void check_unsaved_on_the_way(void);
 static void check_refused(void);
 static void check_no_habits(void);
 
@@ -64,6 +65,7 @@ int main(void) {
   check_day_leaves_between_messages();
   check_state();
   check_unsaved();
+  check_unsaved_on_the_way();
   check_refused();
   check_no_habits();
   return checks_done("backup");
@@ -270,6 +272,30 @@ static void check_unsaved(void) {
   CHECK_INT(s_answer.data[12], 0);
   ask(BACKUP_READ, 1);
   CHECK_INT(ring_level(record(0).bytes + 11, TODAY), 2);
+}
+
+// Select, after the head, on a habit whose record is still to come, and the write fails. The last
+// answer tells it, and doesn't save it: that would leave the phone with the old level and no word.
+static void check_unsaved_on_the_way(void) {
+  start();
+  ask(BACKUP_READ, 0);
+  CHECK_INT(s_answer.data[12], 0);
+  int stored = habit_level(&s_store.habits[4], TODAY);
+  s_failing_write = 44;
+  set_level(4, TODAY, stored == 2 ? 1 : 2);
+  ask(BACKUP_READ, 1);
+  int32_t next = s_answer.next;
+  CHECK_INT(next, 1 + 256 * 4);
+  s_failing_write = -1;
+  ask(BACKUP_READ, next);
+  CHECK_INT(ring_level(record(0).bytes + 11, TODAY), stored);
+  CHECK_INT(s_answer.next, BACKUP_NO_NEXT_UNSAVED);
+  CHECK_INT(s_answer.result, BACKUP_OK);
+  CHECK(!persist_all_saved());
+
+  ask(BACKUP_READ, 0); // saves it
+  ask(BACKUP_READ, next);
+  CHECK_INT(s_answer.next, BACKUP_NO_NEXT);
 }
 
 static void check_refused(void) {

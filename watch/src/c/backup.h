@@ -7,6 +7,7 @@
 
 #define BACKUP_DATA_BYTES 560
 #define BACKUP_NO_NEXT (-1)
+#define BACKUP_NO_NEXT_UNSAVED (-2) // nor is everything saved, so a change may not be in the answers
 
 typedef enum { BACKUP_READ = 1 } BackupStep;
 
@@ -31,7 +32,7 @@ typedef struct {
 
 typedef struct {
   BackupRequest request; // the one it answers
-  int32_t next;          // the next cursor, or BACKUP_NO_NEXT
+  int32_t next;          // the next cursor, or a BACKUP_NO_NEXT
   int32_t state;         // persist_state
   BackupResult result;
   int size;

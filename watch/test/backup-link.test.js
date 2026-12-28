@@ -199,8 +199,16 @@ test('a backup without a habit that the watch has is never given: it starts over
 });
 
 test('changes that the watch couldn\'t save are told in the text', () => {
-  assert.match(exported(habit(0), { unsaved: 1 }), /^# The watch couldn't save its last changes/m);
-  assert.doesNotMatch(exported(habit(0)), /^#/m);
+  assert.equal(readBackup(exported(habit(0), { unsaved: 1 })).backup.unsaved, true);
+  assert.equal(readBackup(exported(habit(0))).backup.unsaved, false);
+});
+
+test('a change during the read that the watch couldn\'t save is told by its last answer', () => {
+  const { link, asked, results } = start();
+  link.received(answer(asked[0], { data: head(), next: 1 }));
+  link.received(answer(asked[1], { data: habit(0), next: -2 }));
+  assert.equal(asked.length, 2);
+  assert.equal(readBackup(results[0].text).backup.unsaved, true);
 });
 
 test('a level that can\'t be is a day that can\'t be read', () => {
