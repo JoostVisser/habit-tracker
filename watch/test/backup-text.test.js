@@ -200,6 +200,35 @@ test('no line of a text is over 72 characters', () => {
   assert.ok(Math.max(...lines.map((line) => line.length)) <= 72);
 });
 
+test('a name that the watch can\'t hold is refused with its line', () => {
+  const named = (name) => LINES.with(4, `Habit 1: ${name}`);
+  assert.equal(readBackup(named('\u{1F3C3}'.repeat(12)).join('\n')).backup.habits[0].name, '\u{1F3C3}'.repeat(12));
+  refused(5, '49 bytes', named('\u{1F3C3}'.repeat(12) + 'x'));
+  refused(5, 'half an emoji', named('x\ud83c'));
+});
+
+// A watch whose clock is wrong can write any day that two bytes hold, and its last year starts 364
+// days before one.
+test('a date is refused only when the watch can\'t hold it', () => {
+  const read = (at, line) => readBackup(LINES.with(at, line).join('\n'));
+  for (const date of ['1970-01-01', '2149-06-06']) assert.ok(read(7, `Added: ${date}`).backup, date);
+  for (const date of ['1969-12-31', '2149-06-07']) refused(8, date, LINES.with(7, `Added: ${date}`));
+  for (const date of ['1969-01-02', '2148-06-07']) assert.ok(read(8, `Streak before ${date}: 0, best 0`).backup, date);
+  for (const date of ['1969-01-01', '2148-06-08']) refused(9, date, LINES.with(8, `Streak before ${date}: 0, best 0`));
+  const month = (name, days, done) => `${name} ${'.'.repeat(done - 1)}1${'.'.repeat(days - done)}`;
+  assert.ok(read(9, month('2149-06', 30, 6)).backup);
+  refused(10, 'a day done too late', LINES.with(9, month('2149-06', 30, 7)));
+  refused(10, 'a day done too early', LINES.with(9, month('1969-12', 31, 31)));
+  assert.ok(read(1, 'Made: 2200-01-01 09:14').backup);
+});
+
+test('a text made on the first and the last day the watch can hold reads back the same', () => {
+  for (const date of [0, 65535]) {
+    const backup = backupOf([{ start: date, first: date, window: date - 364 }]);
+    assert.deepEqual(readBackup(writeBackup(backup)), { backup });
+  }
+});
+
 function refused(line, what, lines) {
   const read = readBackup(lines.join('\n'));
   assert.equal(read.line, line, what);

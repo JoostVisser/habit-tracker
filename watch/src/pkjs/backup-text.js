@@ -92,6 +92,10 @@ function readBackup(text) {
   var COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'grey'];
   var SLOTS = 10;
   var COUNT_MAX = 65535; // the watch keeps a streak in two bytes
+  var DAY_MAX = 65535; // and a day: 1970-01-01 to 2149-06-06
+  var LAST_YEAR = 364; // from the first day of a habit's last year to its last one
+  var NAME_MAX_BYTES = 48;
+  var TOO_FAR = 'The watch can\'t hold this date: it has 1970-01-01 to 2149-06-06.';
   var backup = { habits: [], missing: [] };
   var taken = {}; // the slots that have had a line
   var habit = null; // the one whose lines these are
@@ -170,6 +174,7 @@ function readBackup(text) {
     var wrong = take(n);
     if (wrong) return wrong;
     if (name === '') return 'This habit has no name.';
+    if (!(utf8Length(name) <= NAME_MAX_BYTES)) return 'The watch can\'t hold this name.';
     habit = { slot: n - 1, name: name, months: {}, line: number };
     backup.habits.push(habit);
   }
@@ -192,7 +197,9 @@ function readBackup(text) {
 
   function readDay(field, date) {
     var day = dayOf(date);
-    return day === null ? 'There is no such date.' : set(habit, field, day);
+    if (day === null) return 'There is no such date.';
+    if (!canHold(field === 'window' ? day + LAST_YEAR : day)) return TOO_FAR;
+    return set(habit, field, day);
   }
 
   function readStreak(date, carry, best) {
@@ -212,12 +219,28 @@ function readBackup(text) {
     if (marks.length !== days) {
       return month + ' has ' + days + ' days, and this line has ' + marks.length + ' marks.';
     }
+    for (var i = 0; i < days; i++) {
+      if (/[12]/.test(marks.charAt(i)) && !canHold(first + i)) return TOO_FAR;
+    }
     return set(habit.months, first, marks) && month + ' is in this habit twice.';
   }
 
   function set(target, field, value) {
     if (field in target) return 'This line is here twice.';
     target[field] = value;
+  }
+
+  function canHold(day) {
+    return day >= 0 && day <= DAY_MAX;
+  }
+
+  // NaN for half an emoji, which has no UTF-8.
+  function utf8Length(name) {
+    try {
+      return encodeURIComponent(name).replace(/%../g, 'x').length;
+    } catch (e) {
+      return NaN;
+    }
   }
 
   // Null when there is no such day.
