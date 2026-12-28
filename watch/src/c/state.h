@@ -14,7 +14,9 @@ typedef struct {
   Store store;
   Overview overview;
   int32_t today;
-  bool stored; // storage holds the habits the screen shows
+  // Storage holds the habits the screen shows. A press sets it here; whoever else saves sets it too,
+  // as main.c does after a settings message.
+  bool stored;
   int selected;
   bool in_month; // the selected habit's month covers the list
   MonthView view;

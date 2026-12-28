@@ -252,7 +252,7 @@ static void stop_celebrating(void) {
   layer_mark_dirty(s_screen);
 }
 
-// `step`: -1 after Up, 1 after Down, else 0. The buzz comes last, so after the save.
+// `step`: -1 after Up, 1 after Down, else 0. The save is already done; the buzz comes last.
 static void carry_out(Press press, int step, Stopwatch pressed) {
   if (press.result != PRESS_NOTHING && press.result != PRESS_LEAVE) end_tween(true);
   if (press.notice) show_notice(press.notice);
