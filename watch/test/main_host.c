@@ -914,8 +914,6 @@ static void clock_set_back(void) {
   CHECK_STR(shown.month.title, "December");
 }
 
-// Settings messages.
-
 // From Monday, at four in the morning on Monday the 21st.
 static void new_week_in_the_list(void) {
   send_list_days(LIST_THIS_WEEK);
@@ -967,6 +965,8 @@ static void month_opens_from_this_week(void) {
   CHECK_INT(shown.view, OPENING); // closing
   check_strip(4, "aaaaT..");
 }
+
+// Settings messages.
 
 static void message_with_the_month_open(void) {
   press(DOWN);

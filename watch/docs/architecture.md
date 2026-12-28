@@ -473,8 +473,8 @@ What the spike ([report](spike-alloy-or-c.md)) showed for each question asked be
 
 ## Screen design
 
-As settled on the real watch. Only the specks in the list, a selected day before the habit's first
-one and a month with only specks have been on the emulator only. Sizes are in screen pixels on the
+As settled on the real watch. Only "This week", the specks in the list, a selected day before the habit's
+first one and a month with only specks have been on the emulator only. Sizes are in screen pixels on the
 260×260 round screen.
 
 ### Fonts
@@ -612,8 +612,8 @@ its frames only read it.
 - The streak shows only once today's marker, which moves down from the name's line, is clear of it.
   Until then the name keeps the width it has beside the streak.
 - Known: in "This week", early in the week, the dots of a row that isn't filled reach far to the left around
-  halfway, and its name is cut shorter there for a frame or two: to 37 px at worst, against 66 px in the last
-  7 days.
+  halfway, and its name is cut shorter there for a frame or two. With today in the first column the narrowest
+  row leaves its name 37 px halfway; the same row has 112 px at that moment in "Last 7 days".
 - A press during a tween jumps to its end and starts the next. One with nowhere to go changes nothing,
   except that it ends the celebration.
 - Opening a month is one tween of 320 ms, over the list at rest. The row's colour grows to the whole
