@@ -527,6 +527,7 @@ static void check_first_launch_with_failing_write(void) {
   s_writes = 0;
   CHECK(persist_save(&store, 1));
   check_writes(40, 42, 3);
+  CHECK_INT(s_keys[3].bytes[1], HEADER_DATE);
   CHECK(persist_all_saved());
 
   s_failing_write = 40;
