@@ -1,4 +1,4 @@
-// Applies a settings message to the store. Pure: main.c reads the AppMessage into a
+// Applies a settings message to the store. Pure: settings_message reads the AppMessage into a
 // SettingsMessage first. The rules are in docs/architecture.md, Settings.
 #pragma once
 #include "store.h"
