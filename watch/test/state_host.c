@@ -1,0 +1,414 @@
+// What a press answers and what it changes, without a watch: main_host.c has what is seen and felt
+// of it. The day is Friday 18 December 2026, with the sample habits. Their levels that day: Read 1
+// of 2, Meditate, Stretch and Journal 0 of 2, No social media 1 of 1 and Water 1 of 1.
+#include "check.h"
+#include "state.h"
+
+enum { READ, MEDITATE, STRETCH, JOURNAL, NO_SOCIAL_MEDIA, WATER, SAMPLE_HABITS }; // slots, and rows
+
+#define UP (-1)
+#define DOWN 1
+
+// The saver, which can fail and which counts its calls.
+static bool s_settles;
+static bool s_saves;
+static int s_settled;
+static int s_saved;
+static uint16_t s_saved_slots; // the last call's
+
+static State s_state;
+
+static void check_select_saves(void);
+static void check_buzz_after_clearing(void);
+static void check_not_saved(void);
+static void check_not_settled(void);
+static void check_settles_new_days_only(void);
+static void check_wrong_date(void);
+static void check_too_old(void);
+static void check_select_as_pressed(void);
+static void check_no_habits(void);
+static void check_finishes_day(void);
+static void check_selection_ends(void);
+static void check_hold_opens_todays_month(void);
+static void check_editing_steps(void);
+static void check_back(void);
+static void check_back_after_clearing_first_day(void);
+static void check_refresh_keeps_selection(void);
+static void check_refresh_closes_month(void);
+static void check_refresh_limits_month(void);
+
+static void start(void);
+static int32_t december(int day);
+static void new_day(int32_t today);
+static void remove_habit(int slot);
+static void replace_read(int32_t added, int32_t done);
+static void open_month(int row);
+static Press select_row(int row);
+static Press press_select(void);
+static Press release_select(void);
+static Press hold_select(void);
+static bool settle(const Store *store, int slot);
+static bool save(const Store *store, uint16_t slots);
+static int level_of(int slot, int32_t day);
+static void check_refused(Press press, const char *notice);
+
+int main(void) {
+  check_select_saves();
+  check_buzz_after_clearing();
+  check_not_saved();
+  check_not_settled();
+  check_settles_new_days_only();
+  check_wrong_date();
+  check_too_old();
+  check_select_as_pressed();
+  check_no_habits();
+  check_finishes_day();
+  check_selection_ends();
+  check_hold_opens_todays_month();
+  check_editing_steps();
+  check_back();
+  check_back_after_clearing_first_day();
+  check_refresh_keeps_selection();
+  check_refresh_closes_month();
+  check_refresh_limits_month();
+  return checks_done("state");
+}
+
+static void check_select_saves(void) {
+  start();
+  Press press = press_select();
+  CHECK_INT(press.result, PRESS_LEVEL);
+  CHECK(press.has_buzz);
+  CHECK_INT(press.buzz, BUZZ_FULL);
+  CHECK(!press.notice);
+  CHECK_INT(s_saved, 1);
+  CHECK_INT(s_saved_slots, 1 << READ);
+  CHECK_INT(level_of(READ, december(18)), 2);
+  CHECK_INT(s_state.overview.habits[READ].level, 2);
+
+  press = select_row(STRETCH);
+  CHECK_INT(press.buzz, BUZZ_HALF);
+  CHECK_INT(s_saved, 2);
+  CHECK_INT(s_saved_slots, 1 << STRETCH);
+}
+
+// A saved clear stops a running buzz; moving lets it go on.
+static void check_buzz_after_clearing(void) {
+  start();
+  press_select();
+  Press press = press_select();
+  CHECK_INT(press.result, PRESS_LEVEL);
+  CHECK(press.has_buzz);
+  CHECK_INT(press.buzz, BUZZ_NONE);
+  CHECK_INT(level_of(READ, december(18)), 0);
+  CHECK(!state_up_or_down(&s_state, DOWN).has_buzz);
+  CHECK(!state_up_or_down(&s_state, UP).has_buzz);
+  CHECK(!state_up_or_down(&s_state, UP).has_buzz);
+}
+
+static void check_not_saved(void) {
+  start();
+  s_saves = false;
+  Press press = press_select();
+  CHECK_INT(press.result, PRESS_LEVEL);
+  CHECK_STR(press.notice ? press.notice : "", "Not saved");
+  CHECK(press.has_buzz);
+  CHECK_INT(press.buzz, BUZZ_NOT_SAVED);
+  CHECK_INT(level_of(READ, december(18)), 2);
+  CHECK(!s_state.stored);
+
+  s_saves = true;
+  press = press_select();
+  CHECK(!press.notice);
+  CHECK(s_state.stored);
+}
+
+static void check_not_settled(void) {
+  start();
+  new_day(december(19));
+  s_settles = false;
+  check_refused(press_select(), "Not saved");
+  CHECK(!s_state.stored);
+  CHECK_INT(s_settled, 1);
+  CHECK_INT(s_saved, 0);
+  CHECK_INT(level_of(READ, december(19)), 0);
+  CHECK_INT(s_state.store.habits[READ].anchor, december(18));
+}
+
+static void check_settles_new_days_only(void) {
+  start();
+  s_settles = false;
+  CHECK_INT(press_select().result, PRESS_LEVEL);
+  open_month(READ);
+  press_select();
+  state_up_or_down(&s_state, UP);
+  CHECK_INT(press_select().result, PRESS_LEVEL);
+  CHECK_INT(s_settled, 0);
+}
+
+static void check_wrong_date(void) {
+  start();
+  int32_t added = day_number(2028, 1, 22);
+  replace_read(added, added);
+  check_refused(press_select(), "Wrong date? Not saved");
+  open_month(READ);
+  check_refused(press_select(), "Wrong date? Not saved");
+  CHECK(!state_editing(&s_state));
+  CHECK_INT(s_saved, 0);
+}
+
+static void check_too_old(void) {
+  start();
+  int32_t first = day_number(2025, 8, 5);
+  replace_read(first, december(18));
+  open_month(READ);
+  while (state_up_or_down(&s_state, UP).result == PRESS_MONTH) continue;
+  CHECK_INT(s_state.view.first, day_number(2025, 8, 1));
+  check_refused(press_select(), "Too old to change");
+  CHECK(!state_editing(&s_state));
+}
+
+// Another habit or another day came under Select while it was down.
+static void check_select_as_pressed(void) {
+  start();
+  state_select_down(&s_state);
+  state_up_or_down(&s_state, DOWN);
+  CHECK_INT(release_select().result, PRESS_NOTHING);
+  CHECK_INT(state_hold_select(&s_state).result, PRESS_NOTHING);
+
+  start();
+  state_select_down(&s_state);
+  new_day(december(19));
+  Press press = release_select();
+  CHECK_INT(press.result, PRESS_NOTHING);
+  CHECK(!press.notice);
+  CHECK(!press.has_buzz);
+  CHECK_INT(state_hold_select(&s_state).result, PRESS_NOTHING);
+  CHECK(!s_state.in_month);
+
+  // Nor before Select ever went down.
+  start();
+  CHECK_INT(state_hold_select(&s_state).result, PRESS_NOTHING);
+}
+
+static void check_no_habits(void) {
+  start();
+  for (int i = 0; i < SAMPLE_HABITS; i++) remove_habit(i);
+  CHECK_INT(state_slot(&s_state), -1);
+  CHECK_INT(press_select().result, PRESS_NOTHING);
+  CHECK_INT(hold_select().result, PRESS_NOTHING);
+  CHECK_INT(state_up_or_down(&s_state, UP).result, PRESS_NOTHING);
+  CHECK_INT(state_up_or_down(&s_state, DOWN).result, PRESS_NOTHING);
+  CHECK_INT(s_saved, 0);
+  CHECK_INT(state_back(&s_state).result, PRESS_LEAVE);
+}
+
+static void check_finishes_day(void) {
+  for (int i = 0; i < 4; i++) {
+    bool in_month = i == 1, date = i == 2, unsaved = i == 3;
+    start();
+    if (date) s_state.store.header = HEADER_DATE;
+    CHECK_INT(select_row(READ).result, PRESS_LEVEL);
+    for (int row = MEDITATE; row <= STRETCH; row++) {
+      select_row(row);
+      CHECK_INT(press_select().result, PRESS_LEVEL);
+    }
+    CHECK_INT(select_row(JOURNAL).result, PRESS_LEVEL);
+    if (in_month) {
+      open_month(JOURNAL);
+      press_select();
+    }
+    s_saves = !unsaved;
+    CHECK_INT(press_select().result, i == 0 ? PRESS_FINISHED : PRESS_LEVEL);
+    CHECK(all_full(&s_state.overview));
+  }
+}
+
+static void check_selection_ends(void) {
+  start();
+  CHECK_INT(state_up_or_down(&s_state, UP).result, PRESS_NOTHING);
+  for (int row = MEDITATE; row <= WATER; row++) {
+    CHECK_INT(state_up_or_down(&s_state, DOWN).result, PRESS_SELECTED);
+    CHECK_INT(state_slot(&s_state), row);
+  }
+  CHECK_INT(state_up_or_down(&s_state, DOWN).result, PRESS_NOTHING);
+  CHECK_INT(state_slot(&s_state), WATER);
+  CHECK_INT(state_up_or_down(&s_state, UP).result, PRESS_SELECTED);
+  CHECK_INT(state_slot(&s_state), NO_SOCIAL_MEDIA);
+}
+
+static void check_hold_opens_todays_month(void) {
+  start();
+  CHECK_INT(hold_select().result, PRESS_OPENED);
+  CHECK(s_state.in_month);
+  CHECK(!state_editing(&s_state));
+  CHECK_INT(s_state.view.first, december(1));
+  CHECK_INT(state_up_or_down(&s_state, DOWN).result, PRESS_NOTHING);
+  CHECK_INT(state_up_or_down(&s_state, UP).result, PRESS_MONTH);
+  CHECK_INT(s_state.view.first, day_number(2026, 11, 1));
+}
+
+static void check_editing_steps(void) {
+  start();
+  open_month(READ);
+  CHECK_INT(press_select().result, PRESS_EDITING);
+  CHECK_INT(s_state.view.edited, december(18));
+  CHECK_INT(state_up_or_down(&s_state, UP).result, PRESS_DAY);
+  CHECK_INT(state_up_or_down(&s_state, UP).result, PRESS_DAY);
+  CHECK_INT(s_state.view.edited, december(16));
+  CHECK_INT(press_select().result, PRESS_LEVEL);
+  CHECK_INT(level_of(READ, december(18)), 1);
+
+  while (s_state.view.edited > december(1)) state_up_or_down(&s_state, UP);
+  CHECK_INT(state_up_or_down(&s_state, UP).result, PRESS_MONTH);
+  CHECK_INT(s_state.view.edited, day_number(2026, 11, 30));
+}
+
+static void check_back(void) {
+  start();
+  open_month(READ);
+  state_up_or_down(&s_state, UP);
+  press_select();
+  CHECK(state_editing(&s_state));
+  CHECK_INT(state_back(&s_state).result, PRESS_EDITING);
+  CHECK(s_state.in_month && !state_editing(&s_state));
+  CHECK_INT(s_state.view.first, day_number(2026, 11, 1));
+  CHECK_INT(state_back(&s_state).result, PRESS_CLOSED);
+  CHECK(!s_state.in_month);
+  CHECK_INT(s_state.view.first, december(1));
+  CHECK_INT(state_back(&s_state).result, PRESS_LEAVE);
+}
+
+// The first day was over a year ago, and clearing it takes its month out of reach.
+static void check_back_after_clearing_first_day(void) {
+  start();
+  int32_t first = day_number(2025, 9, 24);
+  replace_read(day_number(2026, 9, 9), first);
+  open_month(READ);
+  while (state_up_or_down(&s_state, UP).result == PRESS_MONTH) continue;
+  CHECK_INT(s_state.view.first, day_number(2025, 9, 1));
+  press_select();
+  while (s_state.view.edited > first) state_up_or_down(&s_state, UP);
+  press_select();
+  press_select();
+  CHECK_INT(level_of(READ, first), 0);
+  CHECK_INT(s_state.view.edited, first);
+  CHECK_INT(state_back(&s_state).result, PRESS_EDITING);
+  CHECK_INT(s_state.view.first, day_number(2025, 12, 1));
+}
+
+static void check_refresh_keeps_selection(void) {
+  start();
+  state_up_or_down(&s_state, DOWN);
+  remove_habit(READ);
+  CHECK_INT(state_slot(&s_state), MEDITATE);
+  CHECK_INT(s_state.selected, 0);
+  remove_habit(MEDITATE);
+  CHECK_INT(state_slot(&s_state), STRETCH);
+  while (state_up_or_down(&s_state, DOWN).result == PRESS_SELECTED) continue;
+  remove_habit(WATER);
+  CHECK_INT(state_slot(&s_state), NO_SOCIAL_MEDIA);
+}
+
+static void check_refresh_closes_month(void) {
+  start();
+  open_month(MEDITATE);
+  s_state.store.mask &= (uint16_t)~(1u << READ);
+  CHECK(!state_refresh(&s_state));
+  CHECK(s_state.in_month);
+  s_state.store.mask &= (uint16_t)~(1u << MEDITATE);
+  CHECK(state_refresh(&s_state));
+  CHECK(!s_state.in_month);
+  CHECK_INT(state_slot(&s_state), STRETCH);
+  CHECK(!state_refresh(&s_state));
+}
+
+static void check_refresh_limits_month(void) {
+  start();
+  open_month(READ);
+  new_day(day_number(2026, 11, 10));
+  CHECK_INT(s_state.view.first, day_number(2026, 11, 1));
+  CHECK_STR(s_state.overview.today, "2026-11-10");
+}
+
+// The day and the habits that every test starts with.
+static void start(void) {
+  s_settles = s_saves = true;
+  s_settled = s_saved = 0;
+  s_saved_slots = 0;
+  state_start(&s_state, december(18));
+  store_seed(&s_state.store, december(18));
+  s_state.stored = true;
+  CHECK(!state_refresh(&s_state));
+}
+
+static int32_t december(int day) {
+  return day_number(2026, 12, day);
+}
+
+static void new_day(int32_t today) {
+  s_state.today = today;
+  state_refresh(&s_state);
+}
+
+static void remove_habit(int slot) {
+  s_state.store.mask &= (uint16_t)~(1u << slot);
+  state_refresh(&s_state);
+}
+
+// Read, with one done day.
+static void replace_read(int32_t added, int32_t done) {
+  Habit *habit = &s_state.store.habits[READ];
+  store_default_habit(habit, READ, added);
+  habit_set_level(habit, done, 1);
+  state_refresh(&s_state);
+}
+
+static void open_month(int row) {
+  while (s_state.selected < row) state_up_or_down(&s_state, DOWN);
+  CHECK_INT(hold_select().result, PRESS_OPENED);
+}
+
+static Press select_row(int row) {
+  while (s_state.selected < row) state_up_or_down(&s_state, DOWN);
+  return press_select();
+}
+
+static Press press_select(void) {
+  if (!s_state.in_month) state_select_down(&s_state);
+  return release_select();
+}
+
+static Press release_select(void) {
+  return state_select(&s_state, &(Saver){.settle = settle, .save = save});
+}
+
+static bool settle(const Store *store, int slot) {
+  CHECK(store == &s_state.store);
+  CHECK_INT(slot, state_slot(&s_state));
+  s_settled++;
+  return s_settles;
+}
+
+static bool save(const Store *store, uint16_t slots) {
+  CHECK(store == &s_state.store);
+  s_saved++;
+  s_saved_slots = slots;
+  return s_saves;
+}
+
+static Press hold_select(void) {
+  state_select_down(&s_state);
+  return state_hold_select(&s_state);
+}
+
+static int level_of(int slot, int32_t day) {
+  return habit_level(&s_state.store.habits[slot], day);
+}
+
+static void check_refused(Press press, const char *notice) {
+  CHECK_INT(press.result, PRESS_NOTHING);
+  CHECK_STR(press.notice ? press.notice : "", notice);
+  CHECK(press.has_buzz);
+  CHECK_INT(press.buzz, BUZZ_NOT_SAVED);
+}
