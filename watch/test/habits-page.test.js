@@ -815,8 +815,10 @@ test('page: How to use Habitz is a closed row below Add, open apart from the hab
   assert.equal(below.indexOf(help), below.length - 1);
   assert.equal(below[below.length - 2], env.items.AddNote.$element[0]);
   env.openRow('Heading2');
+  assert.equal(env.isSeen(env.items.HelpText.$element[0]), false);
   env.openRow('HelpHeading');
   assert.deepEqual(env.openRows(), ['Heading2', 'HelpHeading']);
+  assert.equal(env.isSeen(env.items.HelpText.$element[0]), true); // in the tap itself, not after it
   env.openRow('HelpHeading');
   assert.deepEqual(env.openRows(), ['Heading2']);
 });
@@ -936,7 +938,7 @@ test('what is in a backup: its habits and days, what it lacks, and days after to
 });
 
 test('the look: what is tapped goes straight to its new state; only Save shows that it is pressed', () => {
-  const pressed = cssRules().filter((rule) => rule.selector.includes(':active'));
+  const pressed = cssRules().filter((rule) => /:(active|hover)/.test(rule.selector)); // a phone keeps both after a tap
   assert.deepEqual(pressed.map((rule) => [rule.selector, rule.style]), [
     ['#main-form label:active', { background: 'none' }], // undoes Clay's
     ['#main-form .save-bar button:active', { opacity: '.8' }]
@@ -945,6 +947,8 @@ test('the look: what is tapped goes straight to its new state; only Save shows t
   for (const selector of ['#main-form', '#main-form button', '#main-form label']) {
     assert.equal(styleOf(selector)['-webkit-tap-highlight-color'], 'transparent', selector);
   }
+  const highlights = cssRules().map((rule) => rule.style['-webkit-tap-highlight-color']).filter(Boolean);
+  assert.deepEqual([...new Set(highlights)], ['transparent']); // no other rule sets one again
   assert.doesNotMatch(PAGE_CSS, /transition|animation/);
 });
 
@@ -954,6 +958,8 @@ test('the look: the tab bar and the Save bar have the page\'s colour, and a line
     const style = styleOf(`#main-form ${bar}`);
     assert.equal(style.background, undefined, bar); // the body's shows
     assert.equal(style['box-shadow'], `inset ${line}`);
+    const others = cssRules().filter((rule) => rule.selector.endsWith(bar) && rule.style.background);
+    assert.deepEqual(others, []); // nor from another selector
   }
 });
 
