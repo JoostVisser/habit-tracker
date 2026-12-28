@@ -175,9 +175,10 @@ The reader takes any line ends, empty lines, and extra spaces around a line or b
 and their lines in any order. `Streak before` may be left out. Anything else it doesn't know is refused
 with the line's number: an unknown line, a line that is there twice, a month with too few marks. A first
 line that is something else and a last line that isn't there have their own message. When the last line's
-numbers aren't the text's, the message gives both. What the watch can't hold is refused with its line too:
-a name over 48 bytes or with a NUL character, and a done or added day outside 1970-01-01 to 2149-06-06, which are all the days that
-two bytes hold. A watch whose clock is wrong can write any of those, and its own text has to be readable.
+numbers aren't the text's, the message gives both. What the watch can't hold is refused with its line too: a
+name over 48 bytes or with a NUL character, and a done or added day outside 1970-01-01 to 2149-06-06, which
+are all the days that two bytes hold. A watch whose clock is wrong can write any of those, and its own text
+has to be readable.
 
 ### Messages
 
