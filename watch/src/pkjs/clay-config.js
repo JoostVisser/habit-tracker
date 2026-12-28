@@ -68,6 +68,16 @@ function buildConfig(seed, palette, nameMax) {
           { label: 'Saturday', value: '5' },
           { label: 'Sunday', value: '6' }
         ]
+      },
+      {
+        type: 'radiogroup',
+        messageKey: 'ListDays',
+        label: 'Days in the list',
+        defaultValue: '0',
+        options: [
+          { label: 'Last 7 days', value: '0' },
+          { label: 'This week', value: '1' }
+        ]
       }
     ]
   });

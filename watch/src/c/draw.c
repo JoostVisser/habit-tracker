@@ -41,7 +41,6 @@ typedef struct {
 static const Overview *s_overview;
 static RowStyle s_styles[SLOTS];
 static SpacedText s_title_line, s_date_line;
-static char s_letters[WEEK_DAYS][2];
 
 // Half widths of the outline's inner side, by pixel row.
 static uint8_t s_inner[SCREEN_SIZE];
@@ -109,12 +108,8 @@ static void fill_disc_insets(void) {
 void draw_set_overview(const Overview *overview) {
   char date[HEADER_DATE_SIZE];
   s_overview = overview;
-  int32_t today = parse_iso_date(overview->today);
-  format_header_date(today, date);
+  format_header_date(parse_iso_date(overview->today), date);
   s_date_line = space_text(date, s_small);
-  for (int k = 0; k < WEEK_DAYS; k++) {
-    s_letters[k][0] = weekday_letter(today - (WEEK_DAYS - 1) + k);
-  }
   for (int i = 0; i < overview->count; i++) {
     RowStyle *style = &s_styles[i];
     style->color = hue_argb(overview->habits[i].color);
@@ -191,13 +186,14 @@ static void draw_row_shapes(GBitmap *fb, const RowFrame *row, int index) {
   }
 
   uint8_t ink = row->filled ? GColorBlackARGB8 : color;
-  for (int k = 0; k < WEEK_DAYS; k++) {
+  for (int k = 0; k < ROW_DAYS; k++) {
     if (row->markers[k].shown) {
-      draw_marker(fb, &row->markers[k], habit->levels[k], habit->max_level, ink, EDGE_RADIUS);
+      draw_marker(fb, &row->markers[k], overview_level(habit, k), habit->max_level, ink,
+                  EDGE_RADIUS);
     }
   }
   if (row->bar) {
-    const Marker *today = &row->markers[WEEK_DAYS - 1];
+    const Marker *today = &row->markers[ROW_TODAY];
     int left = today->left + today->size / 2 - BAR_WIDTH / 2;
     for (int y = row->bar_y; y < row->bar_y + BAR_HEIGHT; y++) {
       fill_edge_span(fb, y, left, left + BAR_WIDTH, GColorBlackARGB8);
@@ -286,10 +282,10 @@ static void draw_row_text(GContext *ctx, const RowFrame *row, int index) {
                     s_text.size + 6),
               GTextAlignmentLeft, row->filled ? GColorBlackARGB8 : GColorWhiteARGB8);
   }
-  for (int k = 0; k < WEEK_DAYS; k++) {
+  for (int k = 0; k < ROW_DAYS; k++) {
     const Marker *marker = &row->markers[k];
     if (!marker->letter) continue;
-    draw_line(ctx, s_letters[k], s_small.font,
+    draw_line(ctx, s_overview->letters[k], s_small.font,
               GRect(marker->left + marker->size / 2 - 10, row->letters_baseline - s_small.size, 20,
                     s_small.size + 6),
               GTextAlignmentCenter, GColorBlackARGB8);
@@ -383,9 +379,9 @@ void draw_opening(GContext *ctx, const Frame *list, int row, const Month *month,
   if (!fb) return;
   fill_round(fb, frame.top, frame.bottom, frame.radius, s_styles[row].color);
   draw_month_days(fb, month, frame.days, habit->max_level);
-  for (int k = 0; k < WEEK_DAYS; k++) {
+  for (int k = 0; k < ROW_DAYS; k++) {
     if (!frame.week[k].shown) continue;
-    draw_marker(fb, &frame.week[k], habit->levels[k], habit->max_level, GColorBlackARGB8,
+    draw_marker(fb, &frame.week[k], overview_level(habit, k), habit->max_level, GColorBlackARGB8,
                 EDGE_RADIUS);
   }
   graphics_release_frame_buffer(ctx, fb);

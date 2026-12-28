@@ -39,7 +39,7 @@ _Static_assert(HABITZ_DEMO_DAYS >= 60 && HABITZ_DEMO_DAYS <= 1500, "60 to 1500 d
 #define BUZZ_HALF_MS 60
 #define BUZZ_FULL_MS 180
 #define BUZZ_NOT_SAVED_MS 100 // each of three buzzes, and the pauses between them
-#define INBOX_BYTES 1024 // the largest settings message is 844 B (docs/architecture.md)
+#define INBOX_BYTES 1024 // the largest settings message is 855 B (docs/architecture.md)
 #define OUTBOX_BYTES 636 // the largest answer to a backup message is 634 B; always available
 
 static Window *s_window;
@@ -385,14 +385,16 @@ static void draw_view(GContext *ctx, int32_t elapsed, int32_t duration) {
   static Frame frame;
   int32_t progress = ease_in_out(elapsed, duration);
   if (progress < PROGRESS_ONE && (s_motion == OPENING || s_motion == CLOSING)) {
-    layout_frame(&frame, &s_to, &s_to, PROGRESS_ONE, s_state.store.header);
+    layout_frame(&frame, &s_to, &s_to, PROGRESS_ONE, s_state.store.header,
+                 s_state.overview.today_column);
     layout_specks(&frame, &s_state.overview);
     int32_t opened = s_motion == OPENING ? progress : PROGRESS_ONE - progress;
     draw_opening(ctx, &frame, s_state.selected, &s_month, opened, s_notice);
   } else if (s_state.in_month) {
     draw_month(ctx, s_state.selected, &s_month_from, &s_month, s_earlier, progress, s_notice);
   } else {
-    layout_frame(&frame, &s_from, &s_to, progress, s_state.store.header);
+    layout_frame(&frame, &s_from, &s_to, progress, s_state.store.header,
+                 s_state.overview.today_column);
     layout_specks(&frame, &s_state.overview);
     if (s_motion == CELEBRATING) layout_celebrate(&frame, elapsed, duration);
     draw_frame(ctx, &frame, s_notice);

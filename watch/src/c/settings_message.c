@@ -8,6 +8,7 @@ SettingsMessage settings_read(DictionaryIterator *message) {
   settings.has_format = message_int(message, MESSAGE_KEY_Format, &settings.format);
   settings.has_header = message_int(message, MESSAGE_KEY_Header, &settings.header);
   settings.has_week_start = message_int(message, MESSAGE_KEY_WeekStart, &settings.week_start);
+  settings.has_list_days = message_int(message, MESSAGE_KEY_ListDays, &settings.list_days);
   for (int i = 0; i < SLOTS; i++) {
     SlotSettings *slot = &settings.slots[i];
     slot->name = read_text(message, MESSAGE_KEY_Name + i);

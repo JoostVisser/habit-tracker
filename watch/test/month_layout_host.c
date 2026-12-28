@@ -153,11 +153,20 @@ static void check_inside_circle(int week_start) {
                   MONTH_SUMMARY_BASELINE - ABOVE, MONTH_SUMMARY_BASELINE, SCREEN_RADIUS));
 }
 
-// The list at rest with `selected` of `count` habits.
+static RowFrame week_row(int count, int selected, Header header, int today_column);
+
+// The list at rest with `selected` of `count` habits, which all have a level on their last 7 days.
 static RowFrame selected_row(int count, int selected, Header header) {
+  return week_row(count, selected, header, ROW_TODAY);
+}
+
+// The same with today in another column of the strip.
+static RowFrame week_row(int count, int selected, Header header, int today_column) {
   static Frame list;
+  static Overview overview;
   Layout layout = layout_at_rest(count, selected, header);
-  layout_frame(&list, &layout, &layout, PROGRESS_ONE, header);
+  layout_frame(&list, &layout, &layout, PROGRESS_ONE, header, today_column);
+  layout_specks(&list, &overview);
   return list.rows[selected];
 }
 
@@ -218,7 +227,7 @@ static RowFrame new_habit_row(int32_t today, int32_t start) {
   for (int32_t day = start; day <= today; day++) habit_set_level(&store.habits[0], day, 1);
   overview_build(&overview, &store, today);
   Layout layout = layout_at_rest(1, 0, HEADER_DOTS);
-  layout_frame(&list, &layout, &layout, PROGRESS_ONE, HEADER_DOTS);
+  layout_frame(&list, &layout, &layout, PROGRESS_ONE, HEADER_DOTS, ROW_TODAY);
   layout_specks(&list, &overview);
   return list.rows[0];
 }
@@ -281,7 +290,7 @@ static void check_opening_marker(const OpeningFrame *f, const Marker *marker) {
 }
 
 static void check_opening_frame(const OpeningFrame *f) {
-  for (int k = 0; k < WEEK_DAYS; k++) check_opening_marker(f, &f->week[k]);
+  for (int k = 0; k < ROW_DAYS; k++) check_opening_marker(f, &f->week[k]);
   for (int i = 0; i < MONTH_DAYS_MAX; i++) check_opening_marker(f, &f->days[i]);
   CHECK(in_color(f, f->name_x, f->name_x + MONTH_NAME_WIDTH, f->name_baseline - ABOVE,
                  f->name_baseline + BELOW));
@@ -293,7 +302,27 @@ static void check_opening_frame(const OpeningFrame *f) {
   if (f->summary) CHECK(text_in_color(f, WIDEST_TEXT, MONTH_SUMMARY_BASELINE));
 }
 
-static void check_every_opening(int week_start) {
+static uint32_t hash_marker(uint32_t hash, const Marker *m) {
+  hash = hash_number(hash, m->shown);
+  if (!m->shown) return hash;
+  const int numbers[] = {m->left, m->top, m->size};
+  for (int i = 0; i < 3; i++) hash = hash_number(hash, numbers[i]);
+  return hash;
+}
+
+static uint32_t hash_opening(uint32_t hash, const OpeningFrame *f) {
+  const int numbers[] = {f->top, f->bottom, f->radius, f->name_x, f->name_baseline,
+                         f->title, f->letters, f->summary};
+  for (int i = 0; i < 8; i++) hash = hash_number(hash, numbers[i]);
+  for (int k = 0; k < WEEK_DAYS; k++) hash = hash_marker(hash, &f->week[k]);
+  for (int k = WEEK_DAYS; k < ROW_DAYS; k++) CHECK(!f->week[k].shown);
+  for (int i = 0; i < MONTH_DAYS_MAX; i++) hash = hash_marker(hash, &f->days[i]);
+  return hash;
+}
+
+// From "Last 7 days" every frame is as the build before "This week" (0a27336) gave it.
+static void check_every_opening(int week_start, uint32_t expected) {
+  uint32_t hash = HASH_START;
   const int32_t todays[] = {TODAY, day_number(2027, 1, 2), day_number(2026, 11, 30),
                             day_number(2026, 8, 31), day_number(2027, 2, 28)};
   for (int t = 0; t < 5; t++) {
@@ -306,10 +335,90 @@ static void check_every_opening(int week_start) {
             OpeningFrame f;
             opening_frame(&f, &row, &month, MONTH_NAME_WIDTH, progress);
             check_opening_frame(&f);
+            hash = hash_opening(hash, &f);
           }
         }
       }
     }
+  }
+  CHECK_INT(hash, expected);
+}
+
+static void check_week_days(const OpeningFrame *f, const RowFrame *row, const Month *month,
+                            const Marker *days, int32_t progress);
+
+// From "This week", on every day of a week in the middle of a month and of one over its end.
+static void check_every_week_opening(int week_start) {
+  const int32_t firsts[] = {day_number(2026, 12, 14), day_number(2026, 12, 28),
+                            day_number(2027, 2, 27)};
+  for (int t = 0; t < 3 * WEEK_DAYS; t++) {
+    int32_t today = firsts[t / WEEK_DAYS] + t % WEEK_DAYS;
+    Month month = month_from(today, today - 20, week_start);
+    Marker days[MONTH_DAYS_MAX];
+    month_days(days, &month, 0);
+    for (int count = 1; count <= SLOTS; count++) {
+      for (int selected = 0; selected < count; selected++) {
+        RowFrame row = week_row(count, selected, HEADER_DOTS, week_place(today, week_start));
+        for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
+          OpeningFrame f;
+          opening_frame(&f, &row, &month, MONTH_NAME_WIDTH, progress);
+          check_opening_frame(&f);
+          check_week_days(&f, &row, &month, days, progress);
+        }
+      }
+    }
+  }
+}
+
+// The row's days with a place in the month move only up or down to it: both have the same columns.
+// The others stay where they are and go halfway. The month's other days grow in: each day is there once.
+static void check_week_days(const OpeningFrame *f, const RowFrame *row, const Month *month,
+                            const Marker *days, int32_t progress) {
+  bool in_row[MONTH_DAYS_MAX] = {false};
+  for (int k = 0; k < ROW_DAYS; k++) {
+    const Marker *from = &row->markers[k], *day = &f->week[k];
+    int i = month->today + k - ROW_TODAY;
+    bool in_month = i >= 0 && i < month->count;
+    CHECK_INT(day->shown, from->shown && (in_month || progress < 512));
+    if (!day->shown) continue;
+    if (!in_month) {
+      check_marker(day, from->left, from->top, from->size);
+      continue;
+    }
+    in_row[i] = true;
+    CHECK_INT(day->left, from->left);
+    CHECK_INT(day->size, from->size);
+    if (progress == PROGRESS_ONE) check_marker(day, days[i].left, days[i].top, days[i].size);
+  }
+  for (int i = 0; i < month->count; i++) {
+    if (in_row[i]) CHECK(!f->days[i].shown);
+    if (!in_row[i] && progress == PROGRESS_ONE) {
+      check_marker(&f->days[i], days[i].left, days[i].top, days[i].size);
+    }
+  }
+}
+
+// A week over the end of the year, from Monday 28 December to Sunday 3 January. On Thursday the
+// three days of January have no place in the month, and on Friday the four of December.
+static void check_week_over_new_year(void) {
+  const struct { int32_t today; int from, to; } cases[] = {{day_number(2026, 12, 31), 7, 9},
+                                                           {day_number(2027, 1, 1), 2, 5}};
+  for (int c = 0; c < 2; c++) {
+    Month month = month_on(cases[c].today, cases[c].today - 40);
+    RowFrame row = week_row(6, 0, HEADER_DOTS, week_place(cases[c].today, WEEK_FROM_MONDAY));
+    OpeningFrame before, after;
+    opening_frame(&before, &row, &month, 40, 511);
+    opening_frame(&after, &row, &month, 40, 512);
+    int stayed = 0, went = 0;
+    for (int k = 0; k < ROW_DAYS; k++) {
+      if (before.week[k].shown && before.week[k].top == row.markers[k].top) {
+        CHECK(k >= cases[c].from && k <= cases[c].to);
+        stayed++;
+      }
+      went += before.week[k].shown && !after.week[k].shown;
+    }
+    CHECK_INT(stayed, cases[c].to - cases[c].from + 1);
+    CHECK_INT(went, stayed);
   }
 }
 
@@ -391,6 +500,8 @@ static void check_months_slide(void) {
 }
 
 int main(void) {
+  static const uint32_t OPENINGS[] = {3091617144, 2958196976, 1452025367};
+  check_week_over_new_year();
   check_places();
   check_place_of_today();
   check_days_after_today();
@@ -401,7 +512,10 @@ int main(void) {
   check_opening_in_new_month();
   check_opening_of_new_habit();
   check_opening_today_before_start();
-  for (int w = 0; w < 3; w++) check_every_opening(WEEK_STARTS[w]);
+  for (int w = 0; w < 3; w++) {
+    check_every_opening(WEEK_STARTS[w], OPENINGS[w]);
+    check_every_week_opening(WEEK_STARTS[w]);
+  }
   check_opening_on_the_first();
   check_new_habit_on_the_first();
   check_months_slide();

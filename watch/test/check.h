@@ -1,5 +1,6 @@
 // Minimal checks for the host tests: a failure prints its line and the test ends non-zero.
 #pragma once
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -34,4 +35,11 @@ static int checks_failed;
 static inline int checks_done(const char *name) {
   printf("%s: %s\n", name, checks_failed ? "FAILED" : "ok");
   return checks_failed ? 1 : 0;
+}
+
+// FNV-1a over numbers: many positions in one, to compare with what an earlier build gave.
+#define HASH_START 2166136261u
+static inline uint32_t hash_number(uint32_t hash, int32_t number) {
+  for (int i = 0; i < 4; i++) hash = (hash ^ ((uint32_t)number >> 8 * i & 255)) * 16777619u;
+  return hash;
 }

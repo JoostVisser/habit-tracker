@@ -27,7 +27,9 @@ One section per habit, headed by its name, with:
 
 Below them, **Header** chooses what stands above the list on the watch: "Dots, one per habit"
 (the default) or "Date" (see [Header and scrolling](#header-and-scrolling)). **Week starts on** chooses
-Monday (the default), Saturday or Sunday for the [month view](#month-view)'s weeks.
+Monday (the default), Saturday or Sunday for the weeks of the [month view](#month-view) and of the list's
+"This week". **Days in the list** chooses what the selected habit shows: "Last 7 days" (the default) or
+"This week" (see [Week strip](#week-strip)).
 
 Its defaults are the six sample habits (Read, Meditate, Stretch, Journal, No social media,
 Water). After a save the page shows the names as sent to the watch.
@@ -53,9 +55,10 @@ Underneath are ten fixed slots, in the watch's order; the page hides the empty o
     sample habit again, and Save doesn't remove that one; adding a habit in its place and
     removing it does.
   - The phone's localStorage is lost (the Pebble app reinstalled): the page starts from the
-    sample habits, the dots and Monday, so slots 7 to 10 count as empty. Save renames habits 1 to 6 to
-    the sample names, with their days kept, and sets the header to dots and the week start
-    to Monday; it leaves 7 to 10 alone. A habit added there inherits the history of one the watch still holds.
+    sample habits, the dots, Monday and the last 7 days, so slots 7 to 10 count as empty. Save renames
+    habits 1 to 6 to the sample names, with their days kept, and sets the header to dots, the week start
+    to Monday and the list to the last 7 days; it leaves 7 to 10 alone. A habit added there inherits
+    the history of one the watch still holds.
   - An earlier build's page, with eight slots, was saved in between: the ninth and tenth habit stay
     on the watch, but this page no longer shows them, and a habit added there inherits their history.
   - The watch couldn't delete a removed habit ("Not saved") and the app stopped before a later save
@@ -93,6 +96,7 @@ works the same.
 | `Header` | 10149 | int | 0 dots, 1 date |
 | `BackupStep` … `BackupData` | 10151–10157 | | see [Backup](#messages) |
 | `WeekStart` | 10158 | int | 0 Monday, 5 Saturday, 6 Sunday |
+| `ListDays` | 10159 | int | 0 last 7 days, 1 this week |
 
 A field with a value per slot has 16 numbers set aside, and slot i has the field's first number
 plus i, so the slots can grow without moving a key. From here on the numbers are append-only: one
@@ -100,10 +104,10 @@ never moves and is never used again. 10150 is still free. Everything below 10100
 builds used numbers there. A save such a build left waiting on the phone changes nothing: the watch
 acknowledges it but finds no `Format` in it, and the phone then drops it.
 
-The largest message is 844 B, within the watch's 1024-byte inbox: a 1-byte count, then per
+The largest message is 855 B, within the watch's 1024-byte inbox: a 1-byte count, then per
 key a 7-byte header and its value. Ten names of 48 bytes plus the terminating zero
 (10 × 56 = 560), ten colours of up to 6 letters plus zero (10 × 14 = 140), ten int32 steps
-(10 × 11 = 110), `Format` (11), `Header` (11) and `WeekStart` (11).
+(10 × 11 = 110), `Format`, `Header`, `WeekStart` and `ListDays` (4 × 11 = 44).
 
 ### On the watch
 
@@ -118,7 +122,7 @@ key a 7-byte header and its value. Ten names of 48 bytes plus the terminating ze
     (The phone sends a slot whole or not at all.) So a message from an earlier page, with eight
     slots, leaves the ninth and tenth habit alone.
 - `Header` 0 or 1 is stored; without it, or with another value, the header stays as it is. The same goes for
-  `WeekStart` 0, 5 or 6: any other leaves the week start as it is.
+  `WeekStart` 0, 5 or 6, and for `ListDays` 0 or 1.
 - Names are trimmed and cut to 48 bytes at a UTF-8 boundary.
 - An unknown colour is stored as index 255 and drawn grey.
 - `MaxLevel` is clamped to 1..2; a digit string is accepted.
@@ -149,6 +153,7 @@ Habitz backup 1
 Made: 2026-12-28 09:14
 Header: dots
 Week starts on: Monday
+List: last 7 days
 
 Habit 1: Read
 Colour: purple
@@ -159,7 +164,7 @@ Streak before 2025-12-29: 0, best 0
 
 Missing: habit 3
 # Habit 3 can't be read on the watch.
-End of backup, 1 habit, 11 lines
+End of backup, 1 habit, 12 lines
 ```
 
 **The format is for good:** people keep these texts, so an app must go on reading version 1. A change that
@@ -174,7 +179,8 @@ store, a new line may still be added under number 1 when it may be left out: old
   `longest_before` (see [Storage](#storage)).
 - `Week starts on` is `Monday`, `Saturday` or `Sunday`. It is always written; a text from before there was a
   choice hasn't got it, and gives Monday.
-- `Last changes: not saved`, below `Week starts on`, is only there when the watch couldn't save its last changes,
+- `List` is `last 7 days` or `this week`, always written too. An older text without it gives the last 7 days.
+- `Last changes: not saved`, below `List`, is only there when the watch couldn't save its last changes,
   so that they aren't in the text.
 - `Missing` is a habit whose record can't be read.
 - The last line counts the habits, without the missing ones, and the lines: all from the first one up to
@@ -185,7 +191,7 @@ store, a new line may still be added under number 1 when it may be left out: old
   read. No line of ours is over 72 characters, so that mail doesn't wrap it.
 
 The reader takes any line ends, empty lines, and extra spaces around a line or between marks, and habits and
-their lines in any order. `Streak before` and `Week starts on` may be left out. Anything else it doesn't
+their lines in any order. `Streak before`, `Week starts on` and `List` may be left out. Anything else it doesn't
 know is refused with the line's number: an unknown line, a line that is there twice, a month with too few
 marks. A first line that is something else and a last line that isn't there have their own message. When the
 last line's numbers aren't the text's, the message gives both. What the watch can't hold is refused with its
@@ -213,10 +219,10 @@ three. The largest answer is 634 B, of the watch's
 636-byte outbox: a 1-byte count, seven 7-byte headers, six int32 values and the 560 B. An answer that
 doesn't fit goes without its `BackupResult`, and the phone gives up.
 
-- **Cursor 0 is the head,** 14 B: version (2), header, today (2 B), the slots with a habit (2 B, a bit
+- **Cursor 0 is the head,** 15 B: version (1), header, today (2 B), the slots with a habit (2 B, a bit
   each), the slots that can't be read (2 B, also a habit that the start didn't see and that is there), the
-  id of what is stored (4 B, see [Storage](#storage)), 1 when something isn't saved, and the week start. It
-  first tries again what isn't saved.
+  id of what is stored (4 B, see [Storage](#storage)), 1 when something isn't saved, the week start and the
+  list's days. It first tries again what isn't saved.
 - **Other cursors give records,** as many as fit: kind, slot, length, then its bytes. Kind 1 is a habit's
   record as stored, 2 a block's number and its days, 3 a habit that can't be read, 4 the number of a block
   that can't be read or isn't known to be there. A block without a done day isn't sent. A cursor is
@@ -227,9 +233,9 @@ doesn't fit goes without its `BackupResult`, and the phone gives up.
   a Select on the way is in the backup only when that habit's record is still to come.
 - **A habit's record goes before its blocks.** A day that leaves the window between two messages is then in
   both, and the record counts.
-- When a habit is added or removed or the header or the week start changes on the way, `BackupState` does
-  too, and the phone starts over, three runs at most. It also does when the records aren't those of the
-  head's slots.
+- When a habit is added or removed, or the header, the week start or the list's days change on the way,
+  `BackupState` does too, and the phone starts over, three runs at most. It also does when the
+  records aren't those of the head's slots.
 - A question without an answer is sent again after 3 s, or 1 s after one that wasn't delivered, three times
   in all. The page opens after 6 s, and that ends the export: a watch that doesn't answer at all gets two.
   An answer to another question than the last one is ignored.
@@ -241,7 +247,7 @@ When the storage can't be read, AppMessage stays closed and the page opens witho
 
 ### Putting a backup back
 
-A restore replaces every habit, every day, the header and the week start, never only a part
+A restore replaces every habit, every day, the header, the week start and the list's days, never only a part
 ([0015](decisions/0015-restore-on-a-second-place.md)). It is also how demo data goes away again: copy a
 backup before installing the demo.
 
@@ -269,8 +275,8 @@ backup before installing the demo.
 - A day that can't be read (`?`) counts as not done.
 
 **The messages:** begin, with a new id; the parts from 0, each with as many records as fit in 560 B, a habit
-before its blocks; then the end, with the header, the slots (2 B), the number of records (2 B) and the week
-start.
+before its blocks; then the end, with the header, the slots (2 B), the number of records (2 B), the week
+start and the list's days: 7 B.
 
 - The watch checks each record as it stores it, and at the end whether all came. Anything that can't be in
   a backup ends the import: "Not restored, try again", and the habits from before stay.
@@ -316,7 +322,7 @@ five years up to 159 s. So only a large restore over a very bad connection, cut 
 dropped even when the app opens again at once.
 
 Once it has arrived the phone drops a save that still waits, notes that exactly the backup's slots are in
-use, gives the page the backup's names, colours, steps, header and week start, and removes the
+use, gives the page the backup's names, colours, steps, header, week start and list's days, and removes the
 text. Each step can be
 done again, so a stop halfway ends the same. A grey habit gets its slot's own colour on the page, which has
 no grey, and a next Save sends that. A save waits as long as the text is there, and is sent after all when
@@ -424,7 +430,8 @@ The names, colours and steps are those of the sample habits:
 | Water | Today, and one day in 45 |
 
 Only Read isn't full today, so one Select on the opening screen finishes the day. The header is set
-to dots, which the celebration needs; the week start stays as it is.
+to dots, which the celebration needs; the week start and the list's days
+stay as they are.
 
 - **It fills the storage once per build**, at the first start, and logs `HZ1 demo days=<n> saved=<0|1>`.
   A restart, or the same file installed again, keeps what was changed since. Running the command
@@ -441,7 +448,7 @@ The phone's settings page doesn't know about the demo. Saving a page that was ne
 changes nothing. One saved with other habits gives the demo habits in the same slots its names,
 colours and steps, and they keep their demo days; its habits in slots 7 to 10 are added without days.
 A demo habit in a slot that the page has as empty stays, and the page doesn't show it. Save also sets
-the header and the week start the page has.
+the header, the week start and the list's days the page has.
 
 ## Spike: answers
 
@@ -461,13 +468,13 @@ What the spike ([report](spike-alloy-or-c.md)) showed for each question asked be
 - **Smooth drawing:** yes, in C. On the real watch a frame takes 16 ms to draw and comes every
   34 ms (medians).
 - **Font for the names:** Gothic 18 Bold, a system font: the most readable on the real screen.
-- **Week start:** not needed for the rolling week. The month view's weeks start on Monday, or
-  on the day chosen on the [settings page](#the-page).
+- **Week start:** not needed for the last 7 days. The month view's weeks and the list's "This week" start on
+  Monday, or on the day chosen on the [settings page](#the-page).
 
 ## Screen design
 
-As settled on the real watch. Only the specks in the list, a selected day before the habit's first
-one and a month with only specks have been on the emulator only. Sizes are in screen pixels on the
+As settled on the real watch. Only "This week", the specks in the list, a selected day before the habit's
+first one and a month with only specks have been on the emulator only. Sizes are in screen pixels on the
 260×260 round screen.
 
 ### Fonts
@@ -495,8 +502,13 @@ one and a month with only specks have been on the emulator only. Sizes are in sc
 
 ### Week strip
 
-- The last 7 days, today on the right: a marker per day with its letter below. A bar of
-  18 × 3 px under today's letter marks today.
+- Seven days, each a marker with its letter below: the last 7 days, with today on the right, or this week.
+  The [settings page](#the-page) chooses. A bar of 18 × 3 px under today's letter marks today.
+- **This week** is the week that today is in, from the day that weeks start on, so today moves one place to
+  the right each day. The days after today are 4 px specks. On the week's last day the two are the same, and
+  on its first one the days before today are only in the other rows' dots and in the month view.
+- Only the selected habit's strip changes. The other rows' dots stay the last three days, and the streak
+  counts as before.
 - 176 px wide, centred, whatever the row's position, so the days keep the same spacing.
 - Markers are the same circles as the dots, 10 px and today 14 px: an empty ring, half (left half
   filled) or full, following the habit's levels
@@ -506,7 +518,7 @@ one and a month with only specks have been on the emulator only. Sizes are in sc
   one that is filled in (see [Storage](#storage)).
 - Today is always a circle, also before the first day (flown west, or the clock was set back): Select
   still sets it. That makes it the first day, and clearing it undoes that.
-- The week start only matters in the month view. It is a watch setting, not a backend one.
+- The week start and the choice between the two are watch settings, not backend ones.
 
 ### Header and scrolling
 
@@ -593,15 +605,20 @@ its frames only read it.
 - Moving the selection is one tween of 250 ms (ease in and out) from the old layout to the new: the
   old row shrinks to collapsed, the new one grows, the list scrolls and the line slides to the next
   dot at the same time. Colours and fills switch halfway.
-  Rows are matched by habit and days by date, so the three dots slide into the week strip.
+  Rows are matched by habit and days by date, so the three dots slide into the week strip. In "This week" a
+  dot of a day before this week slides to where its place would be and goes halfway. The strip's other days
+  come out of the oldest dot, and those after today out of today's.
   No fades: with 64 colours they would step.
 - The streak shows only once today's marker, which moves down from the name's line, is clear of it.
   Until then the name keeps the width it has beside the streak.
+- Known: in "This week", early in the week, the dots of a row that isn't filled reach far to the left around
+  halfway, and its name is cut shorter there for a frame or two. With today in the first column the narrowest
+  row leaves its name 37 px halfway; the same row has 112 px at that moment in "Last 7 days".
 - A press during a tween jumps to its end and starts the next. One with nowhere to go changes nothing,
   except that it ends the celebration.
 - Opening a month is one tween of 320 ms, over the list at rest. The row's colour grows to the whole
   screen, the name moves to the top and the seven days move to their places in the month. A day of
-  the month before has no place there: it stays where it was and goes halfway. Days before the habit's
+  the month before or after has no place there: it stays where it was and goes halfway. Days before the habit's
   first one are specks from the start; a today before the first day shrinks to one. From 60 % on the
   month's other days grow in, each once the colour is under it; those that end as specks have their
   size at once. Each line of text shows once it is clear of the name and lies inside the colour.
@@ -702,16 +719,17 @@ fails when the two differ.
 `GET /overview`. The standalone app builds it from the store; a version with a backend can fill it
 from the response instead. The month view reads the store itself. The watch's overview also says which
 days are before the habit's first one. `GET /overview` doesn't: it sends 0 for them and no first day, so
-a version with a backend needs that from elsewhere.
+a version with a backend needs that from elsewhere. The day letters and today's place in the strip are in it
+too, from the watch's own date and settings.
 
 ### Storage
 
-The records, in `persist_*` keys, little-endian; 672 B for the six sample habits (the `HZ1 store` log
+The records, in `persist_*` keys, little-endian; 673 B for the six sample habits (the `HZ1 store` log
 line, which doesn't count the archive):
 
 | Key | Record | Bytes | Holds |
 |---|---|---|---|
-| 3 | meta | 8 | version (3), header (0 dots, 1 date), side (0 or 1), id (4 B), week start (0 Monday, 5 Saturday, 6 Sunday) |
+| 3 | meta | 9 | version (3), header (0 dots, 1 date), side (0 or 1), id (4 B), week start (0 Monday, 5 Saturday, 6 Sunday), list's days (0 last 7, 1 this week) |
 | 40 + i, or 50 + i | habit i | 103 + name | version (3), colour, max level, anchor day (2 B), start day (2 B), `carry` (2 B), `longest_before` (2 B), days (92 B), name (UTF-8, 1–48 B) |
 | 20000 + 1000 × i + b, or 500 more | block b of habit i's archive | 93 | version (1, the archive's own), days (92 B) |
 
@@ -803,16 +821,18 @@ yet". It is worked out each time, so clearing an earlier day needs nothing undon
 
 **What can't be read is never overwritten.** A habit's record with another version, an impossible size or a
 failed read is left out, and at the start a notice says "1 habit can't be read". The record stays until the
-habit is removed on the settings page. A meta that can't be read gives the dots and Monday; only choosing a
-header or a week start, or an import, writes it again. An unknown week start is Monday. An unknown colour is
+habit is removed on the settings page. A meta that can't be read gives the dots, Monday and the last 7 days;
+only choosing another header, week start or list, or an import, writes it again. An unknown value of one of
+these three gives that same default, and the others stay. An unknown colour is
 drawn grey, a max level outside 1–2 is clamped, and a start day after the anchor reads as the anchor.
 
 **Which side counts without meta,** or with one that can't be read twice in a row: the one that has habits.
 When both have some, nothing tells which is right, and the storage counts as unreadable. Nothing is deleted
 in either case. Two bytes of meta, of a build from before there were sides, read as side 0 with id 0, and
-seven, of one from before there was a week start, give Monday. Bytes after the eighth are left for a later
-build. Known: a build that writes seven reads eight, but the next time it writes meta the week start is Monday
-again.
+seven, of one from before there was a week start, give Monday and the last 7 days. Eight, of one from before
+the choice for the list, give the last 7 days. Bytes after the ninth are left for a later build. Known: a
+build that writes seven or eight reads nine too, but once it writes meta, what it doesn't know is back at its
+default.
 
 **"Not found" isn't proof that nothing is there:** a lookup that fails looks the same.
 
@@ -835,16 +855,16 @@ nothing and takes no settings: AppMessage stays closed, so the phone keeps a sav
 **The first start** is one without meta. When no slot has a record it starts with the sample habits;
 otherwise the slots keep what they have. It writes the habits first and meta last, so a first launch cut
 off before its first write starts over, and one cut off later keeps only the sample habits it wrote.
-While a sample habit can't be written, meta waits for it, and so does a header or a week start chosen
-meanwhile. Known: that choice is lost when the app closes first. Once meta is written, it waits for no
-habit. When meta got lost later, the habits stay, the header is the dots and weeks start on Monday
-again.
+While a sample habit can't be written, meta waits for it, and so does a header, a week start or a list
+chosen meanwhile. Known: that choice is lost when the app closes first. Once meta is written, it waits for no
+habit. When meta got lost later, the habits stay, the header is the dots, weeks start on Monday
+and the list has the last 7 days again.
 
 **A failed write** shows "Not saved". The change stays in memory, and the next save of anything tries it
 again. Select tells it only for its own habit, so the others keep their buzz and the celebration. A
 start and a settings message tell it while anything isn't saved, also when the same settings come again.
-The header and the week start don't wait for a habit, except on a first launch (above). Known: a
-removal, a header or a week start that isn't saved has no habit to press, so only the 3 s notice after a
+The header, the week start and the list's days don't wait for a habit, except on a first launch (above).
+Known: a removal or one of these three that isn't saved has no habit to press, so only the 3 s notice after a
 settings message tells it, though every save tries it again. When Stretch is removed on the phone and
 its delete keeps failing, later presses feel normal and Stretch is back at the next start. A sample
 habit that can't be written on a first launch is told at that start, and later only when it is pressed
@@ -859,8 +879,8 @@ A [restored backup](#putting-a-backup-back) replaces all of this, and one write 
    both sides. So it is after an import whose last write failed: that can have arrived all the same, and meta
    then names the side that is emptied here. Any failure means no import.
 2. **The parts** go to that side, a habit before its blocks, so a record always tells which blocks there are.
-3. **The end** writes meta, with that side, the backup's header and week start, and the import's id. Then
-   the app loads again.
+3. **The end** writes meta, with that side, the backup's header, week start and list's days, and the import's
+   id. Then the app loads again.
 
 Until that write a start finds the habits from before, whatever was cut off or failed, and after it nothing
 more has to go well. When the write itself fails, it can have arrived all the same. So meta is written again

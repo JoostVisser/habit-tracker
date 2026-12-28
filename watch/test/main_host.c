@@ -89,11 +89,20 @@ static void back_from_a_cleared_first_day(void);
 static void new_day_in_the_list(void);
 static void new_day_while_editing(void);
 static void clock_set_back(void);
+static void new_week_in_the_list(void);
+static void new_week_during_a_move(void);
+static void clock_set_back_in_this_week(void);
+static void month_opens_from_this_week(void);
 
 static void message_with_the_month_open(void);
 static void week_start_with_the_month_open(void);
 static void other_week_starts_change_nothing(void);
 static void week_start_not_saved(void);
+static void this_week_in_the_list(void);
+static void other_list_days_change_nothing(void);
+static void list_days_not_saved(void);
+static void this_week_after_a_restart(void);
+static void choose_this_week(void);
 static void message_numbers(void);
 static void ignored_messages(void);
 static void message_not_saved(void);
@@ -140,7 +149,10 @@ static void menu_has_no_text(void);
 static int32_t december(int day);
 static int stored_level(int slot, int32_t day);
 static int stored_week_start(void);
+static int stored_list_days(void);
 static void send_week_start(int week_start);
+static void send_list_days(int list_days);
+static void check_strip(int today_column, const char *sizes);
 static void store_habit(int slot, const Habit *habit);
 static void store_samples(void);
 static void press_times(ButtonId button, int times);
@@ -201,11 +213,19 @@ int main(void) {
   RUN(new_day_in_the_list);
   RUN(new_day_while_editing);
   RUN(clock_set_back);
+  RUN(new_week_in_the_list);
+  RUN(new_week_during_a_move);
+  RUN(clock_set_back_in_this_week);
+  RUN(month_opens_from_this_week);
 
   RUN(message_with_the_month_open);
   RUN(week_start_with_the_month_open);
   RUN(other_week_starts_change_nothing);
   RUN(week_start_not_saved);
+  RUN(this_week_in_the_list);
+  RUN(other_list_days_change_nothing);
+  RUN(list_days_not_saved);
+  RUN_WITH(choose_this_week, this_week_after_a_restart);
   RUN(message_numbers);
   RUN(ignored_messages);
   RUN(message_not_saved);
@@ -894,6 +914,58 @@ static void clock_set_back(void) {
   CHECK_STR(shown.month.title, "December");
 }
 
+// From Monday, at four in the morning on Monday the 21st.
+static void new_week_in_the_list(void) {
+  send_list_days(LIST_THIS_WEEK);
+  set_clock(december(21), 3, 59, 59);
+  check_strip(6, "aaaaaaT"); // Sunday the 20th still
+  wait_ms(1000);
+  CHECK_STR(shown.overview.today, "2026-12-21");
+  check_strip(0, "T......");
+  press(SELECT);
+  CHECK_INT(stored_level(READ, december(21)), 1);
+}
+
+// The tween is over at once: the rows are at rest.
+static void new_week_during_a_move(void) {
+  send_list_days(LIST_THIS_WEEK);
+  set_clock(december(21), 3, 59, 59);
+  wait_ms(860);
+  press(DOWN); // 40 ms
+  CHECK_INT(shown.list.rows[1].bottom - shown.list.rows[1].top < SELECTED_HEIGHT, true);
+  wait_ms(100);
+  CHECK_INT(shown.row, 1);
+  CHECK_INT(shown.list.rows[1].bottom - shown.list.rows[1].top, SELECTED_HEIGHT);
+  check_strip(0, "T......");
+}
+
+// From Monday, on Tuesday the 15th: the days after it have levels, and no circles.
+static void clock_set_back_in_this_week(void) {
+  send_name(7, "Swim"); // added on the 18th
+  send_list_days(LIST_THIS_WEEK);
+  check_strip(4, "aaaaT..");
+  set_clock(december(15), 12, 0, 0);
+  CHECK_INT(shown.overview.today_column, 1);
+  check_strip(1, "aT.....");
+  press_times(DOWN, shown.overview.count - 1);
+  wait_ms(400);
+  CHECK_STR(shown.overview.habits[shown.row].name, "Swim");
+  check_strip(1, ".T....."); // today is a circle all the same
+}
+
+static void month_opens_from_this_week(void) {
+  send_list_days(LIST_THIS_WEEK);
+  hold(SELECT, 501);
+  wait_ms(100);
+  CHECK_INT(shown.view, OPENING);
+  check_strip(4, "aaaaT..");
+  wait_ms(1000);
+  press(BACK);
+  wait_ms(100);
+  CHECK_INT(shown.view, OPENING); // closing
+  check_strip(4, "aaaaT..");
+}
+
 // Settings messages.
 
 static void message_with_the_month_open(void) {
@@ -965,6 +1037,63 @@ static void week_start_not_saved(void) {
   s_failing_write = -1;
   press(SELECT);
   CHECK_INT(stored_week_start(), WEEK_FROM_SATURDAY);
+}
+
+// Friday the 18th: with weeks from Monday the 14th to the 17th stand before it, the weekend after it.
+static void this_week_in_the_list(void) {
+  check_strip(6, "aaaaaaT");
+  send_list_days(LIST_THIS_WEEK);
+  CHECK_INT(shown.view, LIST);
+  check_strip(4, "aaaaT..");
+  CHECK_INT(stored_list_days(), LIST_THIS_WEEK);
+  CHECK_STR(shown.notice, "");
+  send_week_start(WEEK_FROM_SATURDAY);
+  check_strip(6, "aaaaaaT");
+  send_week_start(WEEK_FROM_SUNDAY);
+  check_strip(5, "aaaaaT.");
+  press(DOWN);
+  wait_ms(400);
+  CHECK_INT(shown.row, 1);
+  check_strip(5, "aaaaaT.");
+  send_list_days(LIST_LAST_DAYS);
+  check_strip(6, "aaaaaaT");
+}
+
+static void other_list_days_change_nothing(void) {
+  send_list_days(LIST_THIS_WEEK);
+  int writes = s_writes;
+  const int others[] = {2, -1, 255, LIST_THIS_WEEK};
+  for (int i = 0; i < 4; i++) send_list_days(others[i]);
+  add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1); // without the key
+  send_message();
+  CHECK_INT(s_writes, writes);
+  CHECK_INT(stored_list_days(), LIST_THIS_WEEK);
+  check_strip(4, "aaaaT..");
+}
+
+// The next save of anything writes it.
+static void list_days_not_saved(void) {
+  s_failing_write = KEY_HEADER;
+  send_list_days(LIST_THIS_WEEK);
+  CHECK_STR(shown.notice, "Not saved");
+  CHECK_INT(stored_list_days(), LIST_LAST_DAYS);
+  check_strip(4, "aaaaT..");
+  s_failing_write = -1;
+  press(SELECT);
+  CHECK_INT(stored_list_days(), LIST_THIS_WEEK);
+}
+
+static void choose_this_week(void) {
+  store_samples();
+  Meta meta = {.header = HEADER_DATE, .list_days = LIST_THIS_WEEK};
+  uint8_t bytes[META_BYTES];
+  encode_meta(&meta, bytes);
+  put(KEY_HEADER, bytes, sizeof(bytes));
+}
+
+static void this_week_after_a_restart(void) {
+  CHECK(shown.list.date);
+  check_strip(4, "aaaaT..");
 }
 
 // Each number that is read too wide takes in bytes of the field after it.
@@ -1067,7 +1196,7 @@ static void another_habit_is_saved_while_a_removal_waits(void) {
   CHECK_INT(stored_level(STRETCH, december(18)), 0);
 }
 
-// All ten habits, with the longest names and colours: 844 bytes.
+// All ten habits, with the longest names and colours: 855 bytes.
 static void largest_message(void) {
   char names[SLOTS][NAME_BYTES + 1];
   add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1);
@@ -1079,8 +1208,10 @@ static void largest_message(void) {
   }
   add_number(MESSAGE_KEY_Header, TUPLE_INT, 4, 1);
   add_number(MESSAGE_KEY_WeekStart, TUPLE_INT, 4, WEEK_FROM_SUNDAY);
+  add_number(MESSAGE_KEY_ListDays, TUPLE_INT, 4, LIST_THIS_WEEK);
   send_message();
   CHECK_INT(stored_week_start(), WEEK_FROM_SUNDAY);
+  CHECK_INT(stored_list_days(), LIST_THIS_WEEK);
   CHECK_INT(shown.overview.count, SLOTS);
   for (int i = 0; i < SLOTS; i++) {
     CHECK_STR(shown.overview.habits[i].name, names[i]);
@@ -1185,6 +1316,7 @@ static void restored_from_an_open_month(void) {
   press(SELECT);
   CHECK_INT(stored_level(SECOND_SIDE + STRETCH, december(18)), 2);
   CHECK_INT(stored_week_start(), WEEK_FROM_SUNDAY);
+  CHECK_INT(stored_list_days(), LIST_THIS_WEEK);
   check_saved("180");
   go_to_month();
   CHECK_INT(shown.row, 0);
@@ -1476,6 +1608,13 @@ static int stored_week_start(void) {
   return meta.week_start;
 }
 
+// The same for the list's days.
+static int stored_list_days(void) {
+  Meta meta;
+  if (!decode_meta(&meta, s_keys[KEY_HEADER].bytes, s_keys[KEY_HEADER].size)) return -1;
+  return meta.list_days;
+}
+
 static void store_habit(int slot, const Habit *habit) {
   uint8_t bytes[HABIT_BYTES_MAX], header[META_BYTES];
   put((uint32_t)(KEY_HABITS + slot), bytes, encode_habit(habit, bytes));
@@ -1549,7 +1688,8 @@ static void restore_two(void) {
   }
   send_import(2, 0, NULL, 0);
   send_import(3, 0, data, size);
-  send_import(4, 1, (const uint8_t[]){HEADER_DOTS, 1 << STRETCH | 1 << WATER, 0, 2, 0, WEEK_FROM_SUNDAY}, 6);
+  send_import(4, 1, (const uint8_t[]){HEADER_DOTS, 1 << STRETCH | 1 << WATER, 0, 2, 0, WEEK_FROM_SUNDAY,
+                                  LIST_THIS_WEEK}, 7);
 }
 
 static void send_import(int step, int32_t at, const void *data, int size) {
@@ -1570,6 +1710,28 @@ static void send_week_start(int week_start) {
   add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1);
   add_number(MESSAGE_KEY_WeekStart, TUPLE_INT, 4, week_start);
   send_message();
+}
+
+static void send_list_days(int list_days) {
+  add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1);
+  add_number(MESSAGE_KEY_ListDays, TUPLE_INT, 4, list_days);
+  send_message();
+}
+
+// The selected row at rest: today's column, and a letter per column: T a circle for today, a one for
+// another day, . a speck.
+static void check_strip(int today_column, const char *sizes) {
+  const RowFrame *row = &shown.list.rows[shown.row];
+  char seen[WEEK_DAYS + 1] = "";
+  for (int k = 0; k < ROW_DAYS; k++) {
+    const Marker *m = &row->markers[k];
+    if (!m->shown) continue;
+    CHECK(m->letter);
+    CHECK_INT(m->left, (strip_center_x2((int)strlen(seen)) - m->size) / 2);
+    if (k == ROW_TODAY) CHECK_INT(strlen(seen), today_column);
+    strcat(seen, m->size == DOT_TODAY ? "T" : m->size == DOT_PAST ? "a" : ".");
+  }
+  CHECK_STR(seen, sizes);
 }
 
 static void send_date_header(void) {

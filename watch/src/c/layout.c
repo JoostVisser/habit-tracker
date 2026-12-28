@@ -30,7 +30,6 @@
 
 #define DOTS 3
 #define DOT_GAP 4
-#define TODAY (WEEK_DAYS - 1)
 
 // A selected row's day letters, from the markers' centre line: midway between today's marker and
 // its bar.
@@ -48,9 +47,10 @@ typedef struct {
 static int16_t row_height(const Layout *from, const Layout *to, int row, int32_t progress);
 static void push_hidden_rows(Layout *layout);
 static bool row_fits(const Layout *layout, int top, int height);
-static void row_frame(RowFrame *row, int top, int height, int32_t expansion, bool filled);
-static void marker_frame(Marker *marker, int k, int center_y, int dots_right, int32_t expansion,
-                         bool filled);
+static void row_frame(RowFrame *row, int top, int height, int32_t expansion, bool filled,
+                      int today_column);
+static void marker_frame(Marker *marker, int k, int column, int center_y, int dots_right,
+                         int32_t expansion, bool filled);
 static int dot_center_x2(int k, int dots_right);
 static int dot_size(int k);
 static HeaderDots header_dots(int count);
@@ -128,7 +128,7 @@ static bool row_fits(const Layout *layout, int top, int height) {
 }
 
 void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t progress,
-                  Header header) {
+                  Header header, int today_column) {
   bool switched = progress * 2 >= PROGRESS_ONE;
   const Layout *nearest = switched ? to : from;
   memset(frame, 0, sizeof(*frame));
@@ -160,7 +160,7 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
     int32_t expansion = lerp(i == from->selected ? PROGRESS_ONE : 0,
                              i == to->selected ? PROGRESS_ONE : 0, progress);
     int push = lerp(from->push[i], to->push[i], progress);
-    row_frame(&frame->rows[i], top + push, height, expansion, i == nearest->selected);
+    row_frame(&frame->rows[i], top + push, height, expansion, i == nearest->selected, today_column);
     if (frame->rows[i].bottom <= frame->rows_from) frame->rows[i].shown = false;
     top += height + ROW_GAP;
   }
@@ -178,7 +178,8 @@ static int16_t row_height(const Layout *from, const Layout *to, int row, int32_t
 }
 
 // expansion: 0 = collapsed, PROGRESS_ONE = selected.
-static void row_frame(RowFrame *row, int top, int height, int32_t expansion, bool filled) {
+static void row_frame(RowFrame *row, int top, int height, int32_t expansion, bool filled,
+                      int today_column) {
   row->top = (int16_t)top;
   row->bottom = (int16_t)(top + height);
   row->shown = row->bottom > CENTER - EDGE_RADIUS && top < CENTER + EDGE_RADIUS;
@@ -196,37 +197,39 @@ static void row_frame(RowFrame *row, int top, int height, int32_t expansion, boo
   row->letters_baseline = (int16_t)(marker_y + LETTERS_BASELINE);
   row->bar_y = (int16_t)(marker_y + BAR_TOP);
   row->bar = filled && row->bar_y + BAR_HEIGHT < row->bottom;
-  for (int k = 0; k < WEEK_DAYS; k++) {
+  for (int k = 0; k < ROW_DAYS; k++) {
     Marker *marker = &row->markers[k];
-    marker_frame(marker, k, marker_y, dots_right, expansion, filled);
-    marker->letter = filled && row->letters_baseline < row->bottom &&
+    marker_frame(marker, k, today_column + k - ROW_TODAY, marker_y, dots_right, expansion, filled);
+    marker->letter = filled && marker->shown && row->letters_baseline < row->bottom &&
                      letter_fits(marker->left + marker->size / 2, row->letters_baseline);
   }
-  row->streak = filled && row->markers[TODAY].top >= row->name_baseline + STREAK_CLEAR;
+  row->streak = filled && row->markers[ROW_TODAY].top >= row->name_baseline + STREAK_CLEAR;
   row->name_right = (int16_t)(filled ? CENTER + half_name - 11
-                                     : row->markers[WEEK_DAYS - DOTS].left - 8);
+                                     : row->markers[ROW_TODAY - DOTS + 1].left - 8);
 }
 
-// The last three days slide between the dots and the week strip. The four before them fan out
-// from the oldest dot once the row has switched to the selected look.
-static void marker_frame(Marker *marker, int k, int center_y, int dots_right, int32_t expansion,
-                         bool filled) {
-  int center_x2 = lerp(dot_center_x2(k, dots_right), strip_center_x2(k), expansion);
-  marker->shown = filled || k >= WEEK_DAYS - DOTS;
+// The last three days slide between the dots and their columns in the week strip. Once the row has
+// switched to the selected look, the days before them fan out from the oldest dot and those after
+// today from today's, and a day without a column is gone.
+static void marker_frame(Marker *marker, int k, int column, int center_y, int dots_right,
+                         int32_t expansion, bool filled) {
+  int center_x2 = lerp(dot_center_x2(k, dots_right), strip_center_x2(column), expansion);
+  bool is_dot = k > ROW_TODAY - DOTS && k <= ROW_TODAY;
+  marker->shown = filled ? column >= 0 && column < WEEK_DAYS : is_dot;
   marker->size = (int16_t)dot_size(k);
   marker->left = (int16_t)((center_x2 - marker->size) / 2);
   marker->top = (int16_t)(center_y - marker->size / 2);
 }
 
 static int dot_center_x2(int k, int dots_right) {
-  if (k == TODAY) return 2 * dots_right - DOT_TODAY;
-  int from_today = min(TODAY - k, DOTS - 1);
+  if (k >= ROW_TODAY) return 2 * dots_right - DOT_TODAY;
+  int from_today = min(ROW_TODAY - k, DOTS - 1);
   return 2 * (dots_right - DOT_TODAY - DOT_GAP) - DOT_PAST -
          2 * (from_today - 1) * (DOT_PAST + DOT_GAP);
 }
 
 static int dot_size(int k) {
-  return k == TODAY ? DOT_TODAY : DOT_PAST;
+  return k == ROW_TODAY ? DOT_TODAY : DOT_PAST;
 }
 
 // All one size: closer together, then also smaller, only when more would not fit the circle. Small
@@ -251,9 +254,9 @@ static void place_header_dots(Frame *frame, int top) {
 
 void layout_specks(Frame *frame, const Overview *overview) {
   for (int i = 0; i < frame->count; i++) {
-    for (int k = 0; k < WEEK_DAYS; k++) {
+    for (int k = 0; k < ROW_DAYS; k++) {
       Marker *marker = &frame->rows[i].markers[k];
-      if (!marker->shown || overview->habits[i].levels[k] >= 0) continue;
+      if (!marker->shown || overview_level(&overview->habits[i], k) >= 0) continue;
       int inset = (marker->size - SPECK) / 2;
       marker->left = (int16_t)(marker->left + inset);
       marker->top = (int16_t)(marker->top + inset);
@@ -279,8 +282,8 @@ static int hop_height(int32_t ms) {
   return (4 * HOP_HEIGHT * ms * (HOP_MS - ms) + HOP_MS * HOP_MS / 2) / (HOP_MS * HOP_MS);
 }
 
-int strip_center_x2(int k) {
-  return 2 * CENTER - STRIP_WIDTH + (2 * k + 1) * STRIP_WIDTH / WEEK_DAYS;
+int strip_center_x2(int column) {
+  return 2 * CENTER - STRIP_WIDTH + (2 * column + 1) * STRIP_WIDTH / WEEK_DAYS;
 }
 
 static bool letter_fits(int center_x, int baseline) {

@@ -23,7 +23,7 @@ typedef struct {
   int16_t radius;
   int16_t name_x;
   int16_t name_baseline;
-  Marker week[WEEK_DAYS];      // the row's days, today last
+  Marker week[ROW_DAYS];       // the row's days, today at ROW_TODAY
   Marker days[MONTH_DAYS_MAX]; // the month's other days
   // The texts, each from when it is clear of the name and inside the colour.
   bool title;

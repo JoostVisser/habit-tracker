@@ -22,7 +22,8 @@ test('toMessage on the Clay defaults gives the seed slots and Format 1', () => {
   assert.equal(msg[10148], 1);
   assert.equal(msg[10149], 0); // the page without a stored Header shows Dots
   assert.equal(msg[10158], 0); // nor Week starts on: Monday
-  assert.equal(Object.keys(msg).length, 33);
+  assert.equal(msg[10159], 0); // and Last 7 days
+  assert.equal(Object.keys(msg).length, 34);
 });
 
 test('Header is sent as 0 or 1, and left out when the page has no value', () => {
@@ -39,6 +40,13 @@ test('the week start is sent as 0, 5 or 6, and left out when the page has no val
   assert.ok(!(10158 in toMessage({}, KEYS, ALL_USED)));
 });
 
+test('the list\'s days are sent as 0 or 1, and left out when the page has no value', () => {
+  const days = (value) => toMessage({ ListDays: { value } }, KEYS, ALL_USED)[10159];
+  assert.deepEqual(['0', '1', 0, 1].map(days), [0, 1, 0, 1]);
+  assert.deepEqual(['2', '-1', '', null, undefined, 'This week'].map(days), Array(6).fill(undefined));
+  assert.ok(!(10159 in toMessage({}, KEYS, ALL_USED)));
+});
+
 test('an empty slot is sent only when the watch may hold a habit there', () => {
   const values = Object.fromEntries(SEED.map((_, i) => [`Name[${i}]`, { value: '' }]));
   const used = SEED.map((_, i) => i === 2 || i === 9);
@@ -47,18 +55,18 @@ test('an empty slot is sent only when the watch may hold a habit there', () => {
   assert.deepEqual([msg[10102], msg[10109]], ['', '']);
 });
 
-test('the largest message is 844 bytes, within the watch\'s inbox', () => {
-  const values = { Header: { value: '1' }, WeekStart: { value: '6' } };
+test('the largest message is 855 bytes, within the watch\'s inbox', () => {
+  const values = { Header: { value: '1' }, WeekStart: { value: '6' }, ListDays: { value: '1' } };
   SEED.forEach((_, i) => {
     values[`Name[${i}]`] = { value: 'é'.repeat(24) };
     values[`Color[${i}]`] = { value: 'yellow' };
     values[`MaxLevel[${i}]`] = { value: '2' };
   });
   const msg = toMessage(values, KEYS, ALL_USED);
-  assert.equal(Object.keys(msg).length, 33);
+  assert.equal(Object.keys(msg).length, 34);
   const bytes = 1 + Object.values(msg).reduce((sum, value) =>
     sum + 7 + (typeof value === 'string' ? Buffer.byteLength(value) + 1 : 4), 0);
-  assert.equal(bytes, 844);
+  assert.equal(bytes, 855);
   const main = readFileSync(`${__dirname}/../src/c/main.c`, 'utf8');
   assert.ok(bytes <= Number(main.match(/#define INBOX_BYTES (\d+)/)[1]));
 });
@@ -114,7 +122,7 @@ test('steps "2" and "1" pass, anything else is 1; an unknown colour is the slot 
   assert.deepEqual([msg[10116], msg[10122], msg[10117]], ['purple', 'red', 'pink']);
 });
 
-test('buildConfig: a line on top, ten habit sections with name, colour, steps, Remove and its line, then Add, Header and week start, Save, Backup and Restore', () => {
+test('buildConfig: a line on top, ten habit sections with name, colour, steps, Remove and its line, then Add, Header, week start and list, Save, Backup and Restore', () => {
   const [top, ...config] = buildConfig(SEED, PALETTE);
   assert.deepEqual([top.type, top.id], ['text', 'TopNote']);
   const sections = config.slice(0, 10);
@@ -146,7 +154,7 @@ test('buildConfig: a line on top, ten habit sections with name, colour, steps, R
   assert.deepEqual(restore.map((item) => item.id),
     ['RestoreHeading', 'RestoreAbout', 'RestoreText', 'RestoreNote', 'Restore', 'RestoreAskNote']);
   assert.ok(backup.concat(restore).every((item) => !('messageKey' in item))); // or Clay sends and stores it
-  const [header, weekStart, ...more] = config[12].items;
+  const [header, weekStart, listDays, ...more] = config[12].items;
   assert.deepEqual(more, []);
   assert.deepEqual([header.type, header.messageKey, header.label, header.defaultValue],
     ['radiogroup', 'Header', 'Header', '0']);
@@ -160,6 +168,12 @@ test('buildConfig: a line on top, ten habit sections with name, colour, steps, R
     { label: 'Monday', value: '0' },
     { label: 'Saturday', value: '5' },
     { label: 'Sunday', value: '6' }
+  ]);
+  assert.deepEqual([listDays.type, listDays.messageKey, listDays.label, listDays.defaultValue],
+    ['radiogroup', 'ListDays', 'Days in the list', '0']);
+  assert.deepEqual(listDays.options, [
+    { label: 'Last 7 days', value: '0' },
+    { label: 'This week', value: '1' }
   ]);
 });
 

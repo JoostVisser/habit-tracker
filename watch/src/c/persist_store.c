@@ -77,6 +77,7 @@ LoadResult persist_load(Store *store, int32_t today) {
   s_id = meta.id;
   store->header = meta.header;
   store->week_start = meta.week_start;
+  store->list_days = meta.list_days;
   s_not_seen = (uint16_t)~stored;
   s_saved = *store;
   s_removed = 0;
@@ -359,7 +360,8 @@ ImportResult persist_import_block(int slot, int32_t block, const uint8_t days[DA
 
 // The other side becomes the one in use with this one write.
 ImportResult persist_import_finish(const Meta *import) {
-  if (import->header >= HEADER_VALUES || !is_week_start(import->week_start) || import->id == 0) {
+  if (import->header >= HEADER_VALUES || !is_week_start(import->week_start) ||
+      import->list_days >= LIST_VALUES || import->id == 0) {
     return IMPORT_REFUSED;
   }
   if (s_load_failed) return IMPORT_NOT_SAVED;
@@ -389,14 +391,19 @@ static uint32_t archive_key(int side, int slot, int32_t block) {
 }
 
 static bool write_meta(const Store *store) {
-  Meta meta = {.header = store->header, .side = s_side, .id = s_id, .week_start = store->week_start};
+  Meta meta = {.header = store->header, .side = s_side, .id = s_id, .week_start = store->week_start,
+               .list_days = store->list_days};
   uint8_t bytes[META_BYTES];
   encode_meta(&meta, bytes);
   if (!write_key(KEY_META, bytes, META_BYTES)) return false;
   s_meta_doubtful = false;
-  if (store->header != s_saved.header || store->week_start != s_saved.week_start) s_state++;
+  if (store->header != s_saved.header || store->week_start != s_saved.week_start ||
+      store->list_days != s_saved.list_days) {
+    s_state++;
+  }
   s_saved.header = store->header;
   s_saved.week_start = store->week_start;
+  s_saved.list_days = store->list_days;
   return true;
 }
 
