@@ -1175,7 +1175,7 @@ static void restore_not_saved(void) {
   s_failing_write = KEY_HEADER;
   restore_two();
   CHECK_INT(sent_number(MESSAGE_KEY_BackupResult), 4);
-  CHECK_STR(shown.notice, "Backup not restored");
+  CHECK_STR(shown.notice, "Not restored, try again");
   CHECK_INT(shown.view, MONTH);
   CHECK_INT(shown.row, MEDITATE);
   CHECK_INT(shown.overview.count, SAMPLE_HABITS);
@@ -1232,7 +1232,7 @@ static void restore_given_up(void) {
   int writes = s_writes;
   send_import(5, 0, NULL, 0);
   CHECK_INT(sent_number(MESSAGE_KEY_BackupResult), 1);
-  CHECK_STR(shown.notice, "Backup not restored");
+  CHECK_STR(shown.notice, "Not restored, try again");
   CHECK_INT(shown.overview.count, SAMPLE_HABITS);
   CHECK_INT(s_writes, writes);
   wait_ms(3100);
@@ -1268,7 +1268,7 @@ static void restore_that_ends_leaves_no_timer(void) {
       s_failing_write = end == 0 ? KEY_HEADER : -1;
       restore_two();
     }
-    CHECK_STR(shown.notice, end == 3 ? "Backup restored" : "Backup not restored");
+    CHECK_STR(shown.notice, end == 3 ? "Backup restored" : "Not restored, try again");
     s_failing_write = -1;
     wait_ms(3100);
     int frames = shown.frames;

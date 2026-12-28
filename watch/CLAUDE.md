@@ -9,6 +9,9 @@ settings page). How the app is built is in `docs/architecture.md`, and its decis
 - Message key numbers (`package.json`) are append-only: a number never moves and is never reused.
   A field with a value per slot has 16 numbers; everything below 10100 is retired.
 - The app's UUID never changes: a new one starts without the user's habits.
+- A message about a failure says what to do next.
+- Anything the settings page starts on the watch ends with a notice on the watch, also when it is
+  given up.
 
 ## Build and test
 

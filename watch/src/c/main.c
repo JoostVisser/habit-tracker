@@ -476,7 +476,7 @@ static bool answer_backup(DictionaryIterator *message) {
   BackupEvent event = backup_answer(&request, &s_state.store, s_state.today, &answer);
   backup_send(&answer);
   if (event == BACKUP_RESTORED) show_restored();
-  if (event == BACKUP_NOT_RESTORED) show_notice("Backup not restored");
+  if (event == BACKUP_NOT_RESTORED) show_notice("Not restored, try again");
   wait_for_next();
   return true;
 }

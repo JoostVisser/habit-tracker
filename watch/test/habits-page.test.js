@@ -240,15 +240,15 @@ test('page: a text that isn\'t a backup is refused, with its line when it has on
   assert.equal(env.items.RestoreNote.hidden, true);
   assert.equal(env.items.Restore.get(), 'Check backup');
   env.tap('Restore');
-  assert.equal(env.restoreNote(), 'This isn\'t a Habitz backup.');
+  assert.equal(env.restoreNote(), 'This isn\'t a Habitz backup. Paste a text from "Copy backup".');
   env.paste(textOf({}).replace('.2', '.3'));
   assert.equal(env.items.RestoreNote.hidden, true); // until it is checked
   env.tap('Restore');
-  assert.equal(env.restoreNote(), 'Line 10: A day is 0, 1, 2, . or ?.');
+  assert.equal(env.restoreNote(), 'Line 10: A day is 0, 1, 2, . or ?.\nCorrect it, or paste another backup.');
   assert.equal(env.items.Restore.get(), 'Check backup');
   env.paste(textOf({ habits: [] }));
   env.tap('Restore');
-  assert.equal(env.restoreNote(), 'This backup has no habits.');
+  assert.equal(env.restoreNote(), 'This backup has no habits. Paste another one.');
   env.tap('Restore');
   env.tap('Restore');
   assert.equal(env.location.href, 'page');

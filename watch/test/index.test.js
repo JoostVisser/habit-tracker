@@ -268,6 +268,7 @@ test('a restore that failed is told on the next page, once', () => {
   phone.ready();
   phone.answer(headOf([]));
   assert.deepEqual(phone.steps(), [1, 5]); // the watch tells it too
+  phone.answer('');
   assert.deepEqual([phone.open().restoreFailed, phone.open().restoreFailed], ['late', '']);
 });
 

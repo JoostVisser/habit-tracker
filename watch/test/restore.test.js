@@ -269,6 +269,30 @@ test('the phone app stops at any of its writes: the next start ends the same', (
   assert.ok(stops >= 5, `${stops}`);
 });
 
+test('the phone app stops at any of its writes while it drops a restore: the page still tells it', () => {
+  let stops = 0;
+  for (let writes = 1; ; writes++, stops++) {
+    const first = start();
+    first.watch.loseAnswers = () => true;
+    first.restore.start(BACKUP);
+    const phone = first.reopen(3 * MINUTE);
+    phone.watch.loseAnswers = null;
+    phone.stopAfter(writes);
+    try {
+      phone.ready();
+      break;
+    } catch (e) {
+      assert.match(e.message, /stopped/);
+    }
+    const again = phone.reopen(MINUTE);
+    again.ready();
+    assert.equal(again.restore.isWaiting(), false, `after ${writes} writes`);
+    assert.equal(again.restore.takeFailure(), 'late', `after ${writes} writes`);
+    assert.deepEqual(again.watch.records, ['old']);
+  }
+  assert.ok(stops >= 2, `${stops}`);
+});
+
 test('a stored backup that can\'t be read is dropped', () => {
   for (const stored of ['{', '{}', 'null', '{"id":1,"time":1,"text":"no backup"}']) {
     const phone = start({ 'habitz-import': stored });

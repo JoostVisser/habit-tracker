@@ -126,8 +126,8 @@ function readBackup(text) {
   });
 
   var version = lines.length > 0 && lines[0].text.match(/^Habitz backup ([1-9]\d*)$/);
-  if (!version) return { error: 'This isn\'t a Habitz backup.' };
-  if (version[1] !== '1') return { error: 'This backup was made by a newer version of the app.' };
+  if (!version) return { error: 'This isn\'t a Habitz backup. Paste a text from "Copy backup".' };
+  if (version[1] !== '1') return { error: 'This backup was made by a newer version of the app. Update the app first.' };
   var incomplete = { error: 'This text isn\'t complete. Copy all of it.' };
   var last = lines[lines.length - 1];
   var end = last.text.match(/^End of backup, ((\d+) habits?, (\d+) lines?)$/);

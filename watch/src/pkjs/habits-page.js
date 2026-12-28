@@ -213,8 +213,9 @@ function habitsPage() {
       var text = area.value;
       var read = userData.readBackup(text);
       var lines = [];
-      if (read.error) lines = [(read.line ? 'Line ' + read.line + ': ' : '') + read.error];
-      else if (read.backup.habits.length === 0) lines = ['This backup has no habits.'];
+      if (read.line) lines = ['Line ' + read.line + ': ' + read.error, 'Correct it, or paste another backup.'];
+      else if (read.error) lines = [read.error];
+      else if (read.backup.habits.length === 0) lines = ['This backup has no habits. Paste another one.'];
       else {
         lines = userData.describeBackup(read.backup, userData.missingLines(read.backup), today());
         checked = text;

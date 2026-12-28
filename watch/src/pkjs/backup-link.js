@@ -29,8 +29,13 @@ function createLink(deps) {
   var job = null;
   var lastRun = 0;
 
-  // done(error, text, backup), once; backup: what the text was made from.
+  // done(error, text, backup), once; backup: what the text was made from. A give up that isn't answered
+  // yet goes first, or the watch would never hear of it.
   function exportAll(done) {
+    if (isGivingUp()) {
+      job.done = function () { exportAll(done); };
+      return;
+    }
     job = { done: done, received: gotRecords, runs: 0 };
     startRun();
   }
@@ -61,9 +66,14 @@ function createLink(deps) {
     ask({ step: GIVE_UP, run: id, at: 0 });
   }
 
-  // Ends what is going on; its `done` isn't called.
+  // Ends what is going on, or what waits for a give up, which itself goes on; its `done` isn't called.
   function stop() {
-    job = null;
+    if (isGivingUp()) job.done = function () {};
+    else job = null;
+  }
+
+  function isGivingUp() {
+    return job !== null && job.asked.step === GIVE_UP;
   }
 
   function startRun() {

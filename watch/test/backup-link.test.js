@@ -252,6 +252,34 @@ test('an import that is given up is told to the watch, three times at most', () 
   assert.equal(asked.length, count + 4);
 });
 
+test('a page that opens before the watch answered a give up: that goes on, and the habits come after it', () => {
+  const givingUp = () => {
+    const phone = start();
+    phone.link.stop(); // the export that start() began
+    phone.asked.length = 0;
+    phone.link.giveUp(5000);
+    const steps = () => phone.asked.map(({ BackupStep }) => BackupStep);
+    return { ...phone, steps, exported: phone.link.exportAll((error) => phone.results.push(error)) };
+  };
+
+  const answered = givingUp();
+  answered.wait(3000);
+  assert.deepEqual(answered.steps(), [5, 5]);
+  answered.link.received(answer(answered.asked.at(-1), {}));
+  assert.deepEqual(answered.steps(), [5, 5, 1]);
+
+  const silent = givingUp();
+  silent.wait(9000);
+  assert.deepEqual(silent.steps(), [5, 5, 5, 1]);
+
+  // The page doesn't wait that long: it opens without a backup, and stops only the export.
+  const stopped = givingUp();
+  stopped.link.stop();
+  stopped.wait(60000);
+  assert.deepEqual(stopped.steps(), [5, 5, 5]);
+  assert.deepEqual(stopped.results, []);
+});
+
 // exportAll has asked for the head. asked: the messages sent, by name; nack(i): the ith wasn't
 // delivered; results: what exportAll gave; wait(ms) runs the timers.
 function start() {

@@ -263,7 +263,7 @@ backup before installing the demo.
 before its blocks; then the end, with the header, the slots (2 B) and the number of records (2 B).
 
 - The watch checks each record as it stores it, and at the end whether all came. Anything that can't be in
-  a backup ends the import: "Backup not restored", and the habits from before stay.
+  a backup ends the import: "Not restored, try again", and the habits from before stay.
 - Each message is tried three times, like a question, with 8 s for an answer to the end. One that comes
   again isn't done twice: the part before the expected one is just answered, and begin or end with the id
   that is stored gets result 2.
@@ -271,8 +271,8 @@ before its blocks; then the end, with the header, the slots (2 B) and the number
   of an import that isn't finished it says "Reopen app to restore". The phone can still be trying for 33 s:
   9 s in which a part's answer may come, then the three tries of the end, of 8 s each.
 - **Give up** (step 5, with the import's id) says that the phone won't go on. The watch forgets the import, if
-  it still had it, and says "Backup not restored". It writes nothing. While another import goes on it refuses,
-  and with the stored id the answer is 2.
+  it still had it, and says "Not restored, try again". It writes nothing. While another import goes on it
+  refuses, and with the stored id the answer is 2.
 - The watch forgets an import when the app closes. It works as usual meanwhile, but what is pressed then is
   replaced with the rest. After the end it shows the list from the first habit and "Backup restored". From
   that last write until the new habits are loaded nothing is saved.
@@ -287,14 +287,23 @@ it waits, it asks for the watch's head first:
 - No answer: it stays, for a next time.
 
 Whenever the phone drops a restore, also after the watch refused or couldn't save it, it sends give up, three
-times at most, so that a restore never ends without a notice on the watch. The next page says it too, once,
-also when that message didn't arrive, and says to paste the backup again: the phone has no text any more.
+times at most, so that the restore ends with a notice on the watch. A page opened meanwhile doesn't stop that:
+its export comes after it. The next page says it too, once, also when that message didn't arrive, and says to
+paste the backup again: the phone has no text any more.
+
+The watch shows nothing in three cases:
+
+- Begin never arrives: the restore still waits on the phone, for the next `ready` or page.
+- None of the three tries of give up arrives. If the app is still open it can then say "Reopen app to
+  restore", with nothing left to restore. The page tells it.
+- The stored text can't be read any more, which takes damaged storage on the phone: it is dropped, and the
+  page doesn't tell it either.
 
 The 2 minutes count from the start of the restore, and only when it has to start again: one that is going on
 isn't cut off. Without a lost message it takes seconds. If every message gets through only on its last moment,
-6 habits with three years before their window take 78 s, and ten with five years 141 s. So only a large
-restore over a very bad connection, cut off after those 2 minutes, is dropped even when the app opens again
-at once.
+6 habits with three years before their window take up to 87 s, ten with three years up to 123 s, and ten with
+five years up to 159 s. So only a large restore over a very bad connection, cut off after those 2 minutes, is
+dropped even when the app opens again at once.
 
 Once it has arrived the phone drops a save that still waits, notes that exactly the backup's slots are in
 use, gives the page the backup's names, colours, steps and header, and removes the text. Each step can be
