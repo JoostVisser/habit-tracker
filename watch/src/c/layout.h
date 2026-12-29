@@ -21,7 +21,7 @@
 #define TRIANGLE_WIDTH 12
 #define TRIANGLE_HEIGHT 7
 #define TRIANGLE_UP_Y 3     // its point, near the screen's edge
-#define TRIANGLE_DOWN_Y 251 // its point
+#define TRIANGLE_DOWN_Y 256 // its point, as near the edge
 #define PROGRESS_ONE 1024
 #define NO_ROW (-1)
 // The days' diameters. Even, so that a ring's inside splits exactly in half.

@@ -45,7 +45,7 @@ const Metrics METRICS_REGULAR = {
     .empty_hint_y = 168,
     .month_name_baseline = 37,
     .month_name_width = 124,
-    .month_title_baseline = 60, // away from the day letters: nearly midway between them and the name
+    .month_title_baseline = 61, // away from the day letters: nearly midway between them and the name
     .month_text_half_width = 81,
     .month_summary_baseline = 231,
 };
