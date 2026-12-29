@@ -984,8 +984,102 @@ static void check_last_7_days(void) {
   CHECK_INT(hash, 366146531);
 }
 
+static int row_at(int count, int selected, Header header, int x, int y) {
+  Frame frame = rest_frame(count, selected, header);
+  return layout_row_at(&frame, x, y);
+}
+
+static void check_row_at(void) {
+  s_size = &REGULAR;
+  static const int ROWS[][2] = {{45, NO_ROW}, {46, 0}, {117, 0}, {118, NO_ROW}, {120, NO_ROW},
+                                {30, NO_ROW}, {138, 1}, {170, 2}, {225, 3}, {226, NO_ROW},
+                                {235, NO_ROW}, {-1, NO_ROW}, {260, NO_ROW}};
+  for (size_t i = 0; i < sizeof(ROWS) / sizeof(ROWS[0]); i++) {
+    CHECK_INT(row_at(6, 0, HEADER_DOTS, CENTER, ROWS[i][0]), ROWS[i][1]);
+  }
+  // The edge circle at y = 60.
+  CHECK_INT(row_at(6, 0, HEADER_DOTS, 20, 60), NO_ROW);
+  CHECK_INT(row_at(6, 0, HEADER_DOTS, 27, 60), NO_ROW);
+  CHECK_INT(row_at(6, 0, HEADER_DOTS, 28, 60), 0);
+  CHECK_INT(row_at(6, 0, HEADER_DOTS, 231, 60), 0);
+  CHECK_INT(row_at(6, 0, HEADER_DOTS, 232, 60), NO_ROW);
+
+  // Other rows lie at y = 130 with other sizes and headers.
+  CHECK_INT(row_at(6, 0, HEADER_NONE, CENTER, 130), 1);
+  s_size = &SMALLER;
+  CHECK_INT(row_at(6, 0, HEADER_DOTS, CENTER, 130), 1);
+  CHECK_INT(row_at(6, 0, HEADER_NONE, CENTER, 130), 2);
+  s_size = &LARGER;
+  CHECK_INT(row_at(6, 0, HEADER_NONE, CENTER, 130), 1);
+  CHECK_INT(row_at(6, 0, HEADER_DOTS, CENTER, 130), NO_ROW);
+  CHECK_INT(row_at(6, 0, HEADER_DOTS, CENTER, 127), 0);
+  CHECK_INT(row_at(6, 0, HEADER_DOTS, CENTER, 132), 1);
+
+  // The last one selected: the first rows are scrolled off.
+  s_size = &REGULAR;
+  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER, 60), NO_ROW);
+  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER, 68), 3);
+  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER, 99), 3);
+  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER, 140), 5);
+  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER, 211), 5);
+
+  CHECK_INT(row_at(0, 0, HEADER_DOTS, CENTER, CENTER), NO_ROW);
+}
+
+// A tap on a notice, which starts at 212 (draw.c), never lands on the selected habit.
+static void check_selected_above_notice(void) {
+  for (int header = 0; header < HEADER_VALUES; header++) {
+    for (int count = 1; count <= SLOTS; count++) {
+      for (int selected = 0; selected < count; selected++) {
+        for (int y = 212; y < SCREEN_SIZE; y++) {
+          CHECK(row_at(count, selected, (Header)header, CENTER, y) != selected);
+        }
+      }
+    }
+  }
+}
+
+static void check_drag(int count, int start, int distance, int from, int px, int nearest) {
+  Layout layout = at_rest(count, start, HEADER_DOTS);
+  ListDrag drag = layout_drag(&layout, distance);
+  int pitch = s_size->metrics->row_height + ROW_GAP;
+  CHECK_INT(drag.from, from);
+  CHECK_INT(drag.to, from < count - 1 ? from + 1 : from);
+  CHECK_INT(drag.progress, px * PROGRESS_ONE / pitch);
+  CHECK_INT(drag.nearest, nearest);
+}
+
+static void check_drags(void) {
+  s_size = &REGULAR; // 36 px a habit
+  for (int distance = -10; distance <= 10; distance++) check_drag(6, 2, distance, 2, 0, 2);
+  check_drag(6, 0, -11, 0, 1, 0);
+  check_drag(6, 0, -27, 0, 17, 0);
+  check_drag(6, 0, -28, 0, 18, 1);
+  check_drag(6, 0, -46, 1, 0, 1);
+  check_drag(6, 2, 11, 1, 35, 2);
+  check_drag(6, 2, 28, 1, 18, 2); // halfway shows the lower one, whichever way it goes
+  check_drag(6, 2, 29, 1, 17, 1);
+  check_drag(6, 2, 46, 1, 0, 1);
+  check_drag(6, 0, -400, 5, 0, 5);
+  check_drag(6, 5, 400, 0, 0, 0);
+  check_drag(6, 0, 400, 0, 0, 0);
+  check_drag(1, 0, -400, 0, 0, 0);
+  check_drag(1, 0, 400, 0, 0, 0);
+  s_size = &SMALLER;
+  check_drag(6, 0, -26, 0, 16, 1);
+  s_size = &LARGER;
+  check_drag(6, 0, -30, 0, 20, 0);
+  check_drag(6, 0, -31, 0, 21, 1);
+
+  // Without habits there is nothing to go to.
+  Layout empty = at_rest(0, 0, HEADER_DOTS);
+  ListDrag drag = layout_drag(&empty, -100);
+  CHECK(drag.from == 0 && drag.to == 0 && drag.progress == 0 && drag.nearest == 0);
+}
+
 static void check_size(const Size *size) {
   s_size = size;
+  check_selected_above_notice();
   for (int header = 0; header < HEADER_VALUES; header++) check_headers((Header)header);
   check_opening_rows();
   check_whole_row_steps();
@@ -1025,6 +1119,8 @@ int main(void) {
   check_size(&LARGER);
   check_scrolling_regular();
   check_scrolling_larger();
+  check_row_at();
+  check_drags();
   CHECK_INT(ease_in_out(0, 250), 0);
   CHECK_INT(ease_in_out(125, 250), PROGRESS_ONE / 2);
   CHECK_INT(ease_in_out(250, 250), PROGRESS_ONE);

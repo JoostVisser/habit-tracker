@@ -100,6 +100,18 @@ Layout layout_at_rest(int count, int selected, Header header, const Metrics *met
 // place in the selected row's strip, 0 to 6; the days that fall outside the strip don't show there.
 void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t progress,
                   Header header, int today_column);
+// Where a drag of the list is: between two neighbours' layouts at rest, `progress` of the way.
+typedef struct {
+  int from; // the habit above
+  int to;   // the one below; the same at the end of the list
+  int32_t progress; // 0 up to PROGRESS_ONE, not included
+  int nearest; // the one that shows as selected
+} ListDrag;
+// The list follows the finger from a layout at rest: `distance` px from where it came down (below 0
+// is up), one habit per row height, the next one when it goes up, after the first TOUCH_SLOP px. It stops at both ends.
+ListDrag layout_drag(const Layout *start, int distance);
+// The row at a pixel, or NO_ROW: beside the rows, in a gap, or outside the edge circle.
+int layout_row_at(const Frame *frame, int x, int y);
 // Shrinks the rows' markers of days without a level to specks, around the same centre.
 void layout_specks(Frame *frame, const Overview *overview);
 // Lifts the header's dots for the celebration, at `elapsed` of `duration`: a wave from left to

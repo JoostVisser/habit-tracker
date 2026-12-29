@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include "gesture.h"
+
 #define LIST_TOP 10
 #define LIST_BOTTOM 240
 #define HEADER_HEIGHT 32
@@ -53,6 +55,7 @@ static int dot_size(int k);
 static HeaderDots header_dots(int count);
 static void place_header_dots(Frame *frame, int top);
 static int hop_height(int32_t ms);
+static bool is_switched(int32_t progress);
 static bool letter_fits(int center_x, int baseline, int above);
 static int half_at(int y, int margin);
 static int min(int a, int b);
@@ -155,7 +158,7 @@ static bool row_fits(const Layout *layout, int top, int height) {
 
 void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t progress,
                   Header header, int today_column) {
-  bool switched = progress * 2 >= PROGRESS_ONE;
+  bool switched = is_switched(progress);
   const Layout *nearest = switched ? to : from;
   const Metrics *metrics = to->metrics;
   memset(frame, 0, sizeof(*frame));
@@ -195,6 +198,11 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
     if (frame->rows[i].bottom <= frame->rows_from) frame->rows[i].shown = false;
     top += height + ROW_GAP;
   }
+}
+
+// What can't be interpolated is the second layout's from halfway.
+static bool is_switched(int32_t progress) {
+  return progress * 2 >= PROGRESS_ONE;
 }
 
 // The growing row gains exactly what the shrinking one loses, so the rows below don't jitter.
@@ -347,6 +355,27 @@ int32_t ease_in_out(int32_t elapsed, int32_t duration) {
   if (2 * p < PROGRESS_ONE) return (4 * p * p * p) >> 20;
   int32_t rest = PROGRESS_ONE - p;
   return PROGRESS_ONE - ((4 * rest * rest * rest) >> 20);
+}
+
+ListDrag layout_drag(const Layout *start, int distance) {
+  int pitch = start->metrics->row_height + ROW_GAP;
+  int moved = distance < 0 ? min(0, distance + TOUCH_SLOP) : max(0, distance - TOUCH_SLOP);
+  int last = max(0, start->count - 1);
+  int at = max(0, min(start->selected * pitch - moved, last * pitch));
+  ListDrag drag = {.from = at / pitch, .progress = at % pitch * PROGRESS_ONE / pitch};
+  drag.to = min(drag.from + 1, last);
+  drag.nearest = is_switched(drag.progress) ? drag.to : drag.from;
+  return drag;
+}
+
+int layout_row_at(const Frame *frame, int x, int y) {
+  int left = x, right = x + 1;
+  if (y < frame->rows_from || !clip_to_edge(y, &left, &right)) return NO_ROW;
+  for (int i = 0; i < frame->count; i++) {
+    const RowFrame *row = &frame->rows[i];
+    if (row->shown && y >= row->top && y < row->bottom) return i;
+  }
+  return NO_ROW;
 }
 
 bool clip_to_edge(int y, int *left, int *right) {
