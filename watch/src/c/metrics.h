@@ -6,6 +6,7 @@
 typedef struct {
   // Fonts: Gothic Bold.
   int16_t name_size;    // names, cut with "…" where they don't fit
+  int16_t name_above;   // how far a name's capitals reach above their baseline
   int16_t line_size;    // streaks, messages and the month's other texts
   int16_t small_size;   // the date and the day letters
   int16_t line_above;   // how far a line's capitals reach above their baseline
@@ -27,6 +28,7 @@ typedef struct {
   // The month view.
   int16_t month_name_baseline;
   int16_t month_name_width;       // what the circle leaves at its height
+  int16_t month_title_baseline;
   int16_t month_text_half_width;  // of its widest line
   int16_t month_summary_baseline; // the line below the days
 } Metrics;

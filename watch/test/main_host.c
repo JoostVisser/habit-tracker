@@ -76,7 +76,7 @@ static void dots_celebrate_beside_an_unsaved_habit(void);
 static void message_ends_celebration(void);
 static void new_day_ends_celebration(void);
 static void no_celebration_in_the_month(void);
-static void no_celebration_with_the_date(void);
+static void no_celebration_without_a_header(void);
 
 static void months_slide(void);
 static void editing_steps_days(void);
@@ -103,6 +103,7 @@ static void other_list_days_change_nothing(void);
 static void list_days_not_saved(void);
 static void this_week_after_a_restart(void);
 static void choose_this_week(void);
+static void no_header_and_back(void);
 static void message_numbers(void);
 static void ignored_messages(void);
 static void message_not_saved(void);
@@ -186,7 +187,7 @@ static void ask_backup(int32_t at);
 static void send_import(int step, int32_t at, const void *data, int size);
 static void restore_two(void);
 static int32_t sent_number(uint32_t key);
-static void send_date_header(void);
+static void send_header(int32_t header);
 static void select_unsaved_read(void);
 static void check_saved(const char *buzz);
 static void check_not_saved(const char *notice, int buzzes);
@@ -224,7 +225,7 @@ int main(void) {
   RUN(message_ends_celebration);
   RUN(new_day_ends_celebration);
   RUN(no_celebration_in_the_month);
-  RUN(no_celebration_with_the_date);
+  RUN(no_celebration_without_a_header);
 
   RUN(months_slide);
   RUN(editing_steps_days);
@@ -249,6 +250,7 @@ int main(void) {
   RUN(other_list_days_change_nothing);
   RUN(list_days_not_saved);
   RUN_WITH(choose_this_week, this_week_after_a_restart);
+  RUN(no_header_and_back);
   RUN(message_numbers);
   RUN(ignored_messages);
   RUN(message_not_saved);
@@ -750,12 +752,12 @@ static void no_celebration_in_the_month(void) {
   CHECK_INT(shown.view, LIST);
 }
 
-static void no_celebration_with_the_date(void) {
+static void no_celebration_without_a_header(void) {
   fill_all_but_journal();
   add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1);
   add_number(MESSAGE_KEY_Header, TUPLE_INT, 4, 1);
   send_message();
-  CHECK(shown.list.date);
+  CHECK(!shown.list.header_line.shown);
   int frames = shown.frames, top = shown.list.rows[JOURNAL].top;
   press(SELECT);
   wait_ms(1000);
@@ -1125,15 +1127,36 @@ static void list_days_not_saved(void) {
 
 static void choose_this_week(void) {
   store_samples();
-  Meta meta = {.header = HEADER_DATE, .list_days = LIST_THIS_WEEK};
+  Meta meta = {.header = HEADER_NONE, .list_days = LIST_THIS_WEEK};
   uint8_t bytes[META_BYTES];
   encode_meta(&meta, bytes);
   put(KEY_HEADER, bytes, sizeof(bytes));
 }
 
 static void this_week_after_a_restart(void) {
-  CHECK(shown.list.date);
+  CHECK(!shown.list.header_line.shown);
   check_strip(4, "aaaaT..");
+}
+
+// Another header shows at once, with the rows at their new places. One this app doesn't know changes nothing.
+static void no_header_and_back(void) {
+  const int below_the_dots = shown.list.rows[0].top;
+  CHECK_INT(below_the_dots, 46);
+  send_header(1);
+  CHECK(!shown.list.title && !shown.list.header_dots[0].shown && !shown.list.header_line.shown);
+  const int top = shown.list.rows[0].top;
+  CHECK(top < below_the_dots);
+  CHECK_INT(s_keys[KEY_HEADER].bytes[1], HEADER_NONE);
+  const int32_t unknown[] = {HEADER_VALUES, -1};
+  for (int i = 0; i < 2; i++) {
+    send_header(unknown[i]);
+    CHECK_INT(s_keys[KEY_HEADER].bytes[1], HEADER_NONE);
+    CHECK_INT(shown.list.rows[0].top, top);
+  }
+  send_header(0);
+  CHECK_INT(s_keys[KEY_HEADER].bytes[1], HEADER_DOTS);
+  CHECK(shown.list.header_dots[0].shown && shown.list.header_line.shown);
+  CHECK_INT(shown.list.rows[0].top, below_the_dots);
 }
 
 // Each number that is read too wide takes in bytes of the field after it.
@@ -1158,7 +1181,7 @@ static void message_numbers(void) {
   CHECK_INT(habits[NO_SOCIAL_MEDIA].max_level, 2);
   CHECK_INT(habits[WATER].max_level, 2);
   CHECK_INT(s_keys[KEY_HEADER].bytes[1], HEADER_DOTS);
-  CHECK(!shown.list.date);
+  CHECK(shown.list.header_line.shown);
 
   add_number(MESSAGE_KEY_Format, TUPLE_INT, 2, 1);
   add_text(MESSAGE_KEY_Name + READ, "Read");
@@ -1169,8 +1192,8 @@ static void message_numbers(void) {
   send_message();
   CHECK_INT(shown.overview.habits[READ].max_level, 2);
   CHECK_INT(shown.overview.habits[WATER].max_level, 1);
-  CHECK_INT(s_keys[KEY_HEADER].bytes[1], HEADER_DATE);
-  CHECK(shown.list.date);
+  CHECK_INT(s_keys[KEY_HEADER].bytes[1], HEADER_NONE);
+  CHECK(!shown.list.header_line.shown);
 }
 
 static void ignored_messages(void) {
@@ -1202,7 +1225,7 @@ static void header_not_saved(void) {
   int writes = s_writes;
   send_message();
   CHECK_INT(s_writes, writes + 1);
-  CHECK(shown.list.date);
+  CHECK(!shown.list.header_line.shown);
   CHECK_STR(shown.notice, "Not saved");
   CHECK_INT(buzzed.started, 0);
 }
@@ -1210,12 +1233,12 @@ static void header_not_saved(void) {
 // The second message changes nothing, so nothing in it is saved again: Read still isn't.
 static void message_while_a_habit_waits(void) {
   select_unsaved_read();
-  send_date_header();
-  CHECK_INT(s_keys[KEY_HEADER].bytes[1], HEADER_DATE);
+  send_header(1);
+  CHECK_INT(s_keys[KEY_HEADER].bytes[1], HEADER_NONE);
   CHECK_STR(shown.notice, "Not saved");
   wait_ms(3100);
   CHECK_STR(shown.notice, "");
-  send_date_header();
+  send_header(1);
   CHECK_STR(shown.notice, "Not saved");
 }
 
@@ -1261,7 +1284,7 @@ static void largest_message(void) {
     CHECK_STR(shown.overview.habits[i].color, "purple");
     CHECK_INT(shown.overview.habits[i].max_level, 1 + i % 2);
   }
-  CHECK(shown.list.date);
+  CHECK(!shown.list.header_line.shown);
   press_times(DOWN, SLOTS - 1);
   press(SELECT);
   CHECK_INT(stored_level(SLOTS - 1, december(18)), 1);
@@ -1957,9 +1980,9 @@ static void check_strip(int today_column, const char *sizes) {
   CHECK_STR(seen, sizes);
 }
 
-static void send_date_header(void) {
+static void send_header(int32_t header) {
   add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1);
-  add_number(MESSAGE_KEY_Header, TUPLE_INT, 4, 1);
+  add_number(MESSAGE_KEY_Header, TUPLE_INT, 4, header);
   send_message();
 }
 

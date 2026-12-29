@@ -183,7 +183,7 @@ static void check_meta(const Meta *meta, int header, int side, uint32_t id, int 
 
 static void check_meta_codec(void) {
   uint8_t bytes[META_BYTES + 1] = {0};
-  encode_meta(&(Meta){.header = HEADER_DATE, .side = 1, .id = 0x7a1b2c3d, .week_start = WEEK_FROM_SUNDAY,
+  encode_meta(&(Meta){.header = HEADER_NONE, .side = 1, .id = 0x7a1b2c3d, .week_start = WEEK_FROM_SUNDAY,
                       .list_days = LIST_THIS_WEEK, .text_size = TEXT_LARGER},
               bytes);
   // The first seven, eight, and nine, are those of earlier builds' meta, which read them from this one too.
@@ -194,19 +194,19 @@ static void check_meta_codec(void) {
   // Also with bytes after it, which a later build adds.
   for (int size = META_BYTES; size <= META_BYTES + 1; size++) {
     CHECK(decode_meta(&meta, bytes, size));
-    check_meta(&meta, HEADER_DATE, 1, 0x7a1b2c3d, WEEK_FROM_SUNDAY, LIST_THIS_WEEK, TEXT_LARGER);
+    check_meta(&meta, HEADER_NONE, 1, 0x7a1b2c3d, WEEK_FROM_SUNDAY, LIST_THIS_WEEK, TEXT_LARGER);
   }
 
   // Earlier builds' nine bytes, without a text size, eight, without the list's days, seven, without a
   // week start, and two: the first place, without an id.
   CHECK(decode_meta(&meta, bytes, 9));
-  check_meta(&meta, HEADER_DATE, 1, 0x7a1b2c3d, WEEK_FROM_SUNDAY, LIST_THIS_WEEK, TEXT_AUTO);
+  check_meta(&meta, HEADER_NONE, 1, 0x7a1b2c3d, WEEK_FROM_SUNDAY, LIST_THIS_WEEK, TEXT_AUTO);
   CHECK(decode_meta(&meta, bytes, 8));
-  check_meta(&meta, HEADER_DATE, 1, 0x7a1b2c3d, WEEK_FROM_SUNDAY, LIST_LAST_DAYS, TEXT_AUTO);
+  check_meta(&meta, HEADER_NONE, 1, 0x7a1b2c3d, WEEK_FROM_SUNDAY, LIST_LAST_DAYS, TEXT_AUTO);
   CHECK(decode_meta(&meta, bytes, 7));
-  check_meta(&meta, HEADER_DATE, 1, 0x7a1b2c3d, WEEK_FROM_MONDAY, LIST_LAST_DAYS, TEXT_AUTO);
+  check_meta(&meta, HEADER_NONE, 1, 0x7a1b2c3d, WEEK_FROM_MONDAY, LIST_LAST_DAYS, TEXT_AUTO);
   CHECK(decode_meta(&meta, (const uint8_t[]){3, 1, 1, 1, 1, 1, 1, 6, 1, 3}, 2));
-  check_meta(&meta, HEADER_DATE, 0, 0, WEEK_FROM_MONDAY, LIST_LAST_DAYS, TEXT_AUTO);
+  check_meta(&meta, HEADER_NONE, 0, 0, WEEK_FROM_MONDAY, LIST_LAST_DAYS, TEXT_AUTO);
 
   // An unknown value gives the default of that choice only.
   CHECK(decode_meta(&meta, (const uint8_t[]){3, HEADER_VALUES, 1, 5, 0, 0, 0, 5, 1, 2}, META_BYTES));
@@ -215,14 +215,14 @@ static void check_meta_codec(void) {
   for (int i = 0; i < 4; i++) {
     bytes[7] = unknown[i];
     CHECK(decode_meta(&meta, bytes, META_BYTES));
-    check_meta(&meta, HEADER_DATE, 1, 0x7a1b2c3d, WEEK_FROM_MONDAY, LIST_THIS_WEEK, TEXT_LARGER);
+    check_meta(&meta, HEADER_NONE, 1, 0x7a1b2c3d, WEEK_FROM_MONDAY, LIST_THIS_WEEK, TEXT_LARGER);
   }
   bytes[7] = WEEK_FROM_SUNDAY;
   const uint8_t unknown_lists[] = {LIST_VALUES, 9, 255};
   for (int i = 0; i < 3; i++) {
     bytes[8] = unknown_lists[i];
     CHECK(decode_meta(&meta, bytes, META_BYTES));
-    check_meta(&meta, HEADER_DATE, 1, 0x7a1b2c3d, WEEK_FROM_SUNDAY, LIST_LAST_DAYS, TEXT_LARGER);
+    check_meta(&meta, HEADER_NONE, 1, 0x7a1b2c3d, WEEK_FROM_SUNDAY, LIST_LAST_DAYS, TEXT_LARGER);
   }
 
   bytes[8] = LIST_THIS_WEEK;
@@ -230,7 +230,7 @@ static void check_meta_codec(void) {
   for (int i = 0; i < 3; i++) {
     bytes[9] = unknown_sizes[i];
     CHECK(decode_meta(&meta, bytes, META_BYTES));
-    check_meta(&meta, HEADER_DATE, 1, 0x7a1b2c3d, WEEK_FROM_SUNDAY, LIST_THIS_WEEK, TEXT_AUTO);
+    check_meta(&meta, HEADER_NONE, 1, 0x7a1b2c3d, WEEK_FROM_SUNDAY, LIST_THIS_WEEK, TEXT_AUTO);
   }
 
   for (int size = -9; size < 7; size++) {

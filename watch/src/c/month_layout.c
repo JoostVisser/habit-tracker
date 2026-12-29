@@ -17,6 +17,7 @@ static int day_size(const Month *month, int i);
 static Marker moving_day(const Marker *from, const Month *month, int i, int32_t progress);
 static void grow_days(OpeningFrame *frame, const Month *month, int32_t growth);
 static bool text_shows(const OpeningFrame *frame, int baseline, int above, int reach);
+static bool holds_name(const OpeningFrame *frame, int width, int above);
 
 void month_days(Marker days[MONTH_DAYS_MAX], const Month *month, int offset) {
   memset(days, 0, MONTH_DAYS_MAX * sizeof(*days));
@@ -47,6 +48,9 @@ void opening_frame(OpeningFrame *frame, const RowFrame *row, const Month *month,
   frame->name_x = (int16_t)lerp(row->name_x, CENTER - name_width / 2, progress);
   frame->name_baseline =
       (int16_t)lerp(row->name_baseline, metrics->month_name_baseline, progress);
+  int room = row->name_right - row->name_x;
+  bool whole = name_width <= room || holds_name(frame, name_width, metrics->name_above);
+  frame->name_width = (int16_t)(whole ? name_width : room);
   for (int k = 0; k < ROW_DAYS; k++) {
     int i = month->today - ROW_TODAY + k;
     frame->week[k] = moving_day(&row->markers[k], month, i, progress);
@@ -54,7 +58,7 @@ void opening_frame(OpeningFrame *frame, const RowFrame *row, const Month *month,
   if (progress <= GROW_FROM) return;
   grow_days(frame, month, (progress - GROW_FROM) * PROGRESS_ONE / (PROGRESS_ONE - GROW_FROM));
   int above = metrics->line_above, reach = metrics->month_text_half_width;
-  frame->title = text_shows(frame, MONTH_TITLE_BASELINE, above, reach);
+  frame->title = text_shows(frame, metrics->month_title_baseline, above, reach);
   frame->letters = text_shows(frame, MONTH_LETTERS_BASELINE, above, LETTERS_HALF_WIDTH);
   frame->summary = text_shows(frame, metrics->month_summary_baseline, above, reach);
 }
@@ -112,4 +116,12 @@ static bool text_shows(const OpeningFrame *frame, int baseline, int above, int r
   if (frame->name_baseline + TEXT_BELOW > top) return false;
   if (top < frame->top || bottom > frame->bottom) return false;
   return reach <= half_width(top, frame->radius) && reach <= half_width(bottom - 1, frame->radius);
+}
+
+static bool holds_name(const OpeningFrame *frame, int width, int above) {
+  int left = CENTER - frame->name_x;
+  int right = width - left;
+  int reach = left > right ? left : right;
+  return reach <= half_width(frame->name_baseline - above, frame->radius) &&
+         reach <= half_width(frame->name_baseline + TEXT_BELOW - 1, frame->radius);
 }

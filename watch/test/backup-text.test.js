@@ -40,8 +40,17 @@ test('six habits come back the same', () => {
     { slot: 7, name: 'Water', color: 'yellow', carry: 65535, best: 65535 },
     { slot: 9, name: 'Journal', color: 'blue', maxLevel: 1 }
   ], [3, 5]);
-  backup.header = 'date';
   assert.deepEqual(readBackup(writeBackup(backup)), { backup });
+});
+
+test('both headers come back the same, and the date of earlier texts reads as none', () => {
+  for (const header of ['dots', 'none']) {
+    const backup = { ...backupOf([]), header };
+    const text = writeBackup(backup);
+    assert.ok(text.includes(`\nHeader: ${header}\nWeek starts on: Monday\n`));
+    assert.deepEqual(readBackup(text), { backup });
+  }
+  assert.equal(readBackup(LINES.with(2, 'Header: date').join('\n')).backup.header, 'none');
 });
 
 test('each week start comes back the same, and counts as a line', () => {
@@ -133,7 +142,8 @@ test('a mistake is refused with its line', () => {
   refused(10, 'the colour twice', LINES.toSpliced(9, 0, 'Colour: red'));
   refused(11, 'a day that is none', LINES.with(10, 'Added: 2026-02-29'));
   refused(12, 'too long a streak', LINES.with(11, 'Streak before 2025-12-29: 65536, best 65536'));
-  refused(3, 'an unknown header', LINES.with(2, 'Header: values'));
+  for (const header of ['nothing', 'None', '1', '']) refused(3, header, LINES.with(2, `Header: ${header}`));
+  refused(4, 'the header twice', LINES.toSpliced(3, 0, 'Header: date'));
   for (const start of ['Tuesday', 'sunday', '6', '', 'toString']) refused(4, start, LINES.with(3, `Week starts on: ${start}`));
   refused(7, 'the week start twice', LINES.toSpliced(6, 0, 'Week starts on: Monday'));
   for (const list of ['Last 7 days', 'week', '1', '', 'toString']) refused(5, list, LINES.with(4, `List: ${list}`));

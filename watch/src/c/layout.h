@@ -15,6 +15,7 @@
 #define STRIP_WIDTH 176
 #define ROW_GAP 4
 #define HEADER_LINE_HEIGHT 2
+#define NAME_TO_STREAK 6
 #define BAR_WIDTH 18
 #define BAR_HEIGHT 3
 #define TRIANGLE_WIDTH 12
@@ -28,18 +29,17 @@
 #define DOT_TODAY 14
 #define SPECK 4 // a day without a level
 
-// A selection's layout at rest. Rows and a date that are scrolled off sit wholly outside
-// the circle, or above `rows_from`, so a tween slides them behind that edge instead of dropping
-// them.
+// A selection's layout at rest. Rows that are scrolled off sit wholly outside the circle, or above
+// `rows_from`, so a tween slides them behind that edge instead of dropping them.
 typedef struct {
   const Metrics *metrics;
   int count;
   int selected;
   int16_t title_baseline;
-  int16_t date_baseline;
   int16_t dots_y;       // the header's dots
   int16_t rows_from;    // see Frame
   int16_t first_top;    // the first row's top, before `push`
+  int16_t first_name_room; // see Frame
   int16_t push[SLOTS];  // extra distance that takes a hidden row out of sight
   int8_t hidden_above;  // the hidden row nearest to the top edge, or NO_ROW
   int8_t hidden_below;
@@ -81,14 +81,14 @@ typedef struct {
 typedef struct {
   int count;
   bool title; // above a few habits' dots, and above an empty list, with the date
-  bool date;
-  bool date_scrolling; // it is on its way out, behind the edge
   Marker header_dots[SLOTS]; // by habit
   HeaderLine header_line;
   int16_t rows_from; // no row shows above this line; 0 when only the edge cuts them
   int16_t title_baseline;
-  int16_t date_baseline;
-  int16_t hint_y; // the text box of an empty list's hint
+  int16_t date_baseline; // an empty list's
+  int16_t hint_y;        // the text box of an empty list's hint
+  int16_t first_name_room; // without a header: what the first row, high in the circle, has for its name
+                           // and streak when it is selected; else 0
   RowFrame rows[SLOTS];
   int8_t hidden_above; // the row whose colour the triangle takes, or NO_ROW
   int8_t hidden_below;
@@ -105,6 +105,9 @@ void layout_specks(Frame *frame, const Overview *overview);
 // Lifts the header's dots for the celebration, at `elapsed` of `duration`: a wave from left to
 // right, then two hops together. The line below them stays.
 void layout_celebrate(Frame *frame, int32_t elapsed, int32_t duration);
+// Whether the streak of a selected row shows beside its name. Without a header the first row can be too
+// narrow for both, and then the name has it all.
+bool layout_shows_streak(const Frame *frame, int row, int name_width, int streak_width);
 // Ease-in-out cubic of elapsed / duration, 0 to PROGRESS_ONE.
 int32_t ease_in_out(int32_t elapsed, int32_t duration);
 

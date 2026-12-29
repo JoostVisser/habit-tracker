@@ -224,9 +224,9 @@ static void check_no_habits(void) {
 
 static void check_finishes_day(void) {
   for (int i = 0; i < 4; i++) {
-    bool in_month = i == 1, date = i == 2, unsaved = i == 3;
+    bool in_month = i == 1, none = i == 2, unsaved = i == 3;
     start();
-    if (date) s_state.store.header = HEADER_DATE;
+    if (none) s_state.store.header = HEADER_NONE;
     CHECK_INT(select_row(READ).result, PRESS_LEVEL);
     for (int row = MEDITATE; row <= STRETCH; row++) {
       select_row(row);

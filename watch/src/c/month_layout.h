@@ -4,7 +4,6 @@
 #include "layout.h"
 #include "month.h"
 
-#define MONTH_TITLE_BASELINE 63
 #define MONTH_LETTERS_BASELINE 81
 #define EDIT_FRAME_WIDTH 24 // its outside
 #define EDIT_FRAME_HEIGHT 22
@@ -19,6 +18,7 @@ typedef struct {
   int16_t bottom;
   int16_t radius;
   int16_t name_x;
+  int16_t name_width; // from a row high in the circle, the row's until the whole name is inside the colour
   int16_t name_baseline;
   Marker week[ROW_DAYS];       // the row's days, today at ROW_TODAY
   Marker days[MONTH_DAYS_MAX]; // the month's other days

@@ -145,12 +145,12 @@ int main(void) {
   m.slots[8].name = "Floss";
   m.slots[9].name = "Draw";
   m.has_header = true;
-  m.header = HEADER_DATE;
+  m.header = HEADER_NONE;
   r = settings_apply(&store, &m, TODAY);
   CHECK_INT(r.added, 2);
   CHECK_INT(r.touched, 0x300);
   CHECK(r.meta_changed);
-  CHECK_INT(store.header, HEADER_DATE);
+  CHECK_INT(store.header, HEADER_NONE);
   CHECK_INT(store.habits[8].color, color_index("purple"));
   CHECK_INT(store.habits[9].color, color_index("teal"));
   const Store ten = store;
@@ -160,16 +160,16 @@ int main(void) {
   CHECK_INT(r.touched, 0x3f); // slots 7 and 8 were empty
   CHECK(!r.meta_changed);
   CHECK(same_habit(&store, &ten, 8) && same_habit(&store, &ten, 9));
-  CHECK_INT(store.header, HEADER_DATE);
+  CHECK_INT(store.header, HEADER_NONE);
 
   // A header that isn't one leaves the stored one; the same one again is no change.
-  const int32_t headers[] = {7, -1, HEADER_VALUES, 256, HEADER_DATE};
+  const int32_t headers[] = {7, -1, HEADER_VALUES, 256, HEADER_NONE};
   for (int i = 0; i < 5; i++) {
     m = message();
     m.has_header = true;
     m.header = headers[i];
     CHECK(!settings_apply(&store, &m, TODAY).meta_changed);
-    CHECK_INT(store.header, HEADER_DATE);
+    CHECK_INT(store.header, HEADER_NONE);
   }
   m.header = HEADER_DOTS;
   CHECK(settings_apply(&store, &m, TODAY).meta_changed);

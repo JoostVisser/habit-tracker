@@ -29,11 +29,12 @@ The page has two tabs, **Habits** and **Settings**, and one bar with **Save** be
 
 **Settings** has the settings of the watch, then "Make a backup" and "Restore a backup" as closed rows
 (see [Backup](#backup)). **Header** chooses what stands above the list on the watch: "Dots" (the default)
-or "Date" (see [Header and scrolling](#header-and-scrolling)). **Text size** chooses "Auto" (the default),
+or "None" (see [Header and scrolling](#header-and-scrolling)). **Text size** chooses "Auto" (the default),
 "Smaller", "Regular" or "Larger" (see [Fonts](#fonts)). The line below it is about the chosen one: how many
 habits fit on the screen, which also depends on the header chosen on the page, or that Auto follows the
-watch. The page doesn't know the watch's own setting, so it doesn't say what Auto gives. **Week starts on** chooses Monday (the
-default), Saturday or Sunday for the weeks of the [month view](#month-view) and of the list's "This week".
+watch. The page doesn't know the watch's own setting, so it doesn't say what Auto gives. **Week starts on**
+chooses Monday (the default), Saturday or Sunday for the weeks of the [month view](#month-view) and of the
+list's "This week".
 **Days in the list** chooses what the selected habit shows: "Last 7 days" (the default) or "This week"
 (see [Week strip](#week-strip)). Below it a strip shows an example of the two: the days as the list has them
 on a Tuesday, whatever day it is, as all four forms differ then. The line "Example, on a Tuesday" is under
@@ -125,7 +126,7 @@ the watch sent no habits.
 | `Color[0..9]` | 10116–10125 | string | hue name (`red` … `pink`) |
 | `MaxLevel[0..9]` | 10132–10141 | int | 1 or 2 |
 | `Format` | 10148 | int | 1; a message without it is ignored |
-| `Header` | 10149 | int | 0 dots, 1 date |
+| `Header` | 10149 | int | 0 dots, 1 none (until 2026-12-29 the date) |
 | `BackupStep` … `BackupData` | 10151–10157 | | see [Backup](#messages) |
 | `WeekStart` | 10158 | int | 0 Monday, 5 Saturday, 6 Sunday |
 | `ListDays` | 10159 | int | 0 last 7 days, 1 this week |
@@ -207,6 +208,8 @@ End of backup, 1 habit, 13 lines
 version 1's reader can't read gets another number in the first line. Until the first release in the
 store, a new line may still be added under number 1 when it may be left out: old texts stay readable.
 A build from before that line refuses a text that has it, and says which line it doesn't know.
+`Header` is `dots` or `none`. Texts from when the date was a header say `date`, which reads as `none`; such an
+older build refuses `none`.
 
 - **A month is a line** with a mark for each of its days, in fives: `0`, `1` or `2` for the stored level,
   `.` for no day (before the habit's first one, or after its last), `?` for a day that can't be read. Every
@@ -602,18 +605,21 @@ read", "Not restored, try again", "Reopen app to restore", "Close and reopen the
   With four or more there are only the dots. At the regular and larger text size the title shows with one
   or two habits: with three there is no room for it.
 - The opening screen shows 5/4/3 habits whole. At larger, three rows fill the list below the dots
-  exactly, so a list of three never scrolls there. With the date as header one more fits once the list
-  has scrolled.
-- With "Date" chosen on the settings page, the date ("FRI 18 DEC") stands there alone, without
-  title, dots or line, and scrolls away with the list.
+  exactly, so a list of three never scrolls there.
+- With "None" chosen on the settings page nothing stands above the list: no title, dots or line. One habit
+  more shows whole, 6/5/4, from the opening screen on. Then the first row starts at 14/24/32 px, so that the
+  last whole one ends at the bottom of the list. A shorter list is in the middle of the screen, and higher
+  only when its last row would end too low there.
+- Without a header the first row is high in the circle: selected, it has 88/126/152 px for its name and its
+  streak in a long list. The streak shows if the whole name fits beside it, or if the name keeps 64 px.
+  Otherwise the name has the whole line. This goes for the first row only, wherever the list has scrolled.
 - Without habits, the title and the date show above "Add habits in Settings", whatever the choice.
 - The selected row stays between 46 and 214/212/212 px from the top, where the screen is wide
-  enough for its week strip. When the next selection would leave that band, or the row
-  after it wouldn't show whole, the list scrolls. Below the dots it scrolls by whole rows, so the
-  selected row keeps its place on the screen until the last habit, which stands lower. Below the date it
-  scrolls just far enough.
-- No row shows above 46 px: rows that scroll off slide behind that line, clear of the dots, or
-  behind the round edge at the bottom. A small triangle at the top or bottom edge, in the colour of
+  enough for its week strip; without a header the first rows stand higher. When the next selection would
+  leave that band, or the row after it wouldn't show whole, the list scrolls. It scrolls by whole rows, so
+  the selected row keeps its place on the screen until the last habit, which stands lower.
+- Below the dots no row shows above 46 px: rows that scroll off slide behind that line, clear of the dots.
+  Without a header they slide behind the round edge, as they do at the bottom. A small triangle at the top or bottom edge, in the colour of
   the nearest hidden habit, points to them.
 
 ### Month view
@@ -623,6 +629,8 @@ opens it.
 
 - From the top: the name (cut to 134/124/120 px with "…", which most 24-character names need, and at
   regular and larger shorter ones too), the month's name, the day letters, the days and a line of text.
+  The month's name has its baseline at 63/60/63 px: at regular that is nearly midway between
+  the name and the day letters.
 - Weeks start on Monday, Saturday or Sunday, as the [settings page](#the-page) says, and the day letters go
   along. They have the week strip's columns and are 21 px apart. A month takes 4 to 6 of them.
 - A day is the same circle as in the list, 10 px and today 14 px. A day before the habit's first one
@@ -695,7 +703,8 @@ its frames only read it.
   the month before or after has no place there: it stays where it was and goes halfway. Days before the habit's
   first one are specks from the start; a today before the first day shrinks to one. From 60 % on the
   month's other days grow in, each once the colour is under it; those that end as specks have their
-  size at once. Each line of text shows once it is clear of the name and lies inside the colour.
+  size at once. Each line of text shows once it is clear of the name and lies inside the colour. From a row
+  high in the circle, without a header, a name too wide for it stays cut until all of it lies inside too.
 - Closing is the same tween backwards, always from today's month: an earlier one doesn't have the
   row's days.
 - From one month to another takes 250 ms. The days slide up or down between the day letters and the
@@ -706,7 +715,7 @@ its frames only read it.
   hops, waits 420 ms and hops twice.
   - It starts with that press, once the level is saved, and plays again after clearing and refilling.
     A habit that can't be read doesn't count.
-  - It doesn't play with the date as header, for a level set in the month view (today's too), for one
+  - It doesn't play without a header, for a level set in the month view (today's too), for one
     that isn't saved, or when a settings message, a removal, 04:00 or a start leaves only full habits.
     Another habit that isn't saved doesn't stop it: every dot on screen is full.
   - Any button going down, 04:00 and an applied settings message end it at once. A notice doesn't.
@@ -804,7 +813,7 @@ line, which doesn't count the archive):
 
 | Key | Record | Bytes | Holds |
 |---|---|---|---|
-| 3 | meta | 10 | version (3), header (0 dots, 1 date), side (0 or 1), id (4 B), week start (0 Monday, 5 Saturday, 6 Sunday), list's days (0 last 7, 1 this week), text size (0 auto, 1 smaller, 2 regular, 3 larger) |
+| 3 | meta | 10 | version (3), header (0 dots, 1 none; until 2026-12-29 1 was the date), side (0 or 1), id (4 B), week start (0 Monday, 5 Saturday, 6 Sunday), list's days (0 last 7, 1 this week), text size (0 auto, 1 smaller, 2 regular, 3 larger) |
 | 40 + i, or 50 + i | habit i | 103 + name | version (3), colour, max level, anchor day (2 B), start day (2 B), `carry` (2 B), `longest_before` (2 B), days (92 B), name (UTF-8, 1–48 B) |
 | 20000 + 1000 × i + b, or 500 more | block b of habit i's archive | 93 | version (1, the archive's own), days (92 B) |
 
@@ -975,4 +984,4 @@ phone said that it wasn't restored.
   list and the dots, whatever the header was. Back on this build the restored habits are there again, but not
   what was added in between. It is the other way round once that build wrote meta: that has no side, so side 0
   counts, and the first start of this build deletes the restored habits. Every Save sends the header, so with
-  the date as header any Save there does it, and it also fills side 0 with the page's habits, without their days.
+  none as header any Save there does it, and it also fills side 0 with the page's habits, without their days.
