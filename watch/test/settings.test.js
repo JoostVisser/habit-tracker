@@ -156,7 +156,8 @@ test('buildConfig: a line on top, ten habit sections with name, colour, steps, R
     ['RestoreHeading', 'RestoreAbout', 'RestoreText', 'RestoreNote', 'RestoreUnsaved', 'Restore', 'RestoreAskNote']);
   assert.ok(backup.concat(restore).every((item) => !('messageKey' in item))); // or Clay sends and stores it
   const [header, weekStart, listDays, ...more] = config[14].items;
-  assert.deepEqual(more, [{ type: 'text', id: 'WeekStrip', defaultValue: '' }]);
+  assert.deepEqual(more, [{ type: 'text', id: 'WeekStrip', defaultValue: '' },
+    { type: 'text', id: 'WeekStripNote', defaultValue: 'Example, on a Tuesday' }]);
   assert.deepEqual(config[12].items.map((item) => [item.type, item.id]), [['heading', 'HelpHeading'], ['text', 'HelpText']]);
   assert.deepEqual([header.type, header.messageKey, header.label, header.defaultValue],
     ['radiogroup', 'Header', 'Header', '0']);
