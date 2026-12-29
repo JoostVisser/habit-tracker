@@ -24,6 +24,7 @@ typedef struct {
 typedef enum {
   PRESS_NOTHING,  // nowhere to go, or refused: then with a notice and a buzz
   PRESS_SELECTED, // another habit
+  PRESS_TAPPED,   // another habit too, by a finger: the list stays where it is
   PRESS_LEVEL,    // a level was set, saved or not
   PRESS_FINISHED, // the same, and it filled today's last habit, with the header's dots to show it
   PRESS_OPENED,   // the month

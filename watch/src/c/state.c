@@ -140,7 +140,7 @@ Press state_tap(State *state, int slot, int32_t day, const Saver *saver) {
   if (row == NO_ROW) return (Press){.result = PRESS_NOTHING};
   if (row == state->selected) return step_level(state, day, saver);
   state->selected = row;
-  return (Press){.result = PRESS_SELECTED};
+  return (Press){.result = PRESS_TAPPED};
 }
 
 Press state_hold(State *state, int slot, int32_t day) {

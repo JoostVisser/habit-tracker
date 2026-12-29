@@ -448,6 +448,24 @@ Layout layout_scrolled(const Layout *layout, int first_top) {
   return scrolled;
 }
 
+Layout layout_tapped(const Layout *layout, int row) {
+  const Metrics *metrics = layout->metrics;
+  int pitch = metrics->row_height + ROW_GAP;
+  // The row that was selected makes the room: from below it the tapped one grows down, from above it up.
+  int top = layout->first_top + row * pitch;
+  if (layout->selected <= layout->hidden_above) {
+    // Out of view it makes none: down too, or by a whole row up, so that the rows above stay whole.
+    top = row_top(layout, row);
+    if (top + metrics->selected_height > metrics->safe_bottom) top -= pitch;
+  }
+  top = max(layout->opening_top, min(top, metrics->safe_bottom - metrics->selected_height));
+  // Nor does the last row end higher than when it is selected itself.
+  int least = min(layout->opening_top, metrics->safe_bottom - rows_height(layout->count, metrics));
+  Layout tapped = *layout;
+  tapped.selected = row;
+  return layout_scrolled(&tapped, max(least, top - row * pitch));
+}
+
 bool layout_shows(const Layout *layout, int row) {
   return row > layout->hidden_above && (layout->hidden_below == NO_ROW || row < layout->hidden_below);
 }

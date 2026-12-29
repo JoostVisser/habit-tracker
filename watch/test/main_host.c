@@ -73,6 +73,7 @@ static void drag_with_all_in_view(void);
 static void drags_change_nothing(void);
 static void drag_during_a_move(void);
 static void drag_beside_a_month(void);
+static void second_tap_in_the_same_place(void);
 static void tap_in_a_scrolled_list(void);
 static void up_and_down_in_a_scrolled_list(void);
 static void select_out_of_view_goes_back(void);
@@ -292,6 +293,7 @@ int main(void) {
   RUN(drags_change_nothing);
   RUN(drag_during_a_move);
   RUN(drag_beside_a_month);
+  RUN(second_tap_in_the_same_place);
   RUN(tap_in_a_scrolled_list);
   RUN(up_and_down_in_a_scrolled_list);
   RUN(select_out_of_view_goes_back);
@@ -948,25 +950,50 @@ static void drag_beside_a_month(void) {
   check_list_rests_on(WATER);
 }
 
+// The habit under the finger grows where it is, so a second tap there checks it in.
+static void second_tap_in_the_same_place(void) {
+  int writes = s_writes;
+  tap(CENTER, 210); // Journal, the lowest one
+  wait_ms(1000);
+  CHECK_INT(shown.row, JOURNAL);
+  CHECK_INT(shown.list.rows[JOURNAL].top, 140);
+  CHECK_INT(shown.list.rows[JOURNAL].bottom, 212);
+  CHECK_INT(s_writes, writes);
+  tap(CENTER, 210);
+  wait_ms(1000);
+  CHECK_INT(shown.row, JOURNAL);
+  CHECK_INT(s_writes, writes + 1);
+  CHECK_INT(shown.list.rows[JOURNAL].top, 140);
+
+  // A button goes to the next habit's own place, as after another button.
+  press(UP);
+  wait_ms(1000);
+  check_list_rests_on(STRETCH);
+  tap(CENTER, 210);
+  wait_ms(1000);
+  CHECK_INT(shown.row, JOURNAL);
+  press(DOWN);
+  wait_ms(1000);
+  check_list_rests_on(NO_SOCIAL_MEDIA);
+}
+
 static void tap_in_a_scrolled_list(void) {
   scroll_to_end();
   int writes = s_writes;
   CHECK_INT(row_y(STRETCH), 98);
-  tap(CENTER, 98); // where Read was
-  wait_ms(1000);
-  check_list_rests_on(STRETCH);
-  CHECK_INT(s_writes, writes);
-
-  // The selected one stays where it is.
-  swipe(0, -100, 500);
+  for (int level = 0; level <= 2; level++) {
+    tap(CENTER, 98); // where Read was
+    wait_ms(1000);
+    CHECK_INT(shown.row, STRETCH);
+    CHECK_INT(shown.list.rows[MEDITATE].top, 46);
+    CHECK_INT(shown.list.rows[STRETCH].top, 82);
+    CHECK_INT(stored_level(STRETCH, december(18)), level);
+    CHECK_INT(s_writes, writes + level);
+  }
+  // The selected one stays where it is, for Select too.
+  swipe(0, -30, 200);
   wait_ms(1000);
   CHECK_INT(shown.list.rows[STRETCH].top, 46);
-  for (int level = 1; level <= 2; level++) {
-    tap_row(STRETCH);
-    wait_ms(1000);
-    CHECK_INT(stored_level(STRETCH, december(18)), level);
-    CHECK_INT(shown.list.rows[STRETCH].top, 46);
-  }
   press(SELECT);
   wait_ms(1000);
   CHECK_INT(stored_level(STRETCH, december(18)), 0);

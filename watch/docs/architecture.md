@@ -623,7 +623,7 @@ read", "Not restored, try again", "Reopen app to restore", "Close and reopen the
 - Known: once another habit is selected, the first row without a header has about 56 px for its name at
   smaller, so "Meditate" is cut there. The lowest row cuts names the same way.
 - Without habits, the title and the date show above "Add habits in Settings", whatever the choice.
-- Unless a finger scrolls it away (see Motion), the selected row stays between 46 and 214/212/212 px from
+- Unless a finger scrolls it away or taps it (see Touch), the selected row stays between 46 and 214/212/212 px from
   the top, where the screen is wide enough for its week strip; without a header the first rows stand
   higher. When the next selection would leave that band, or the row after it wouldn't show whole, the list
   scrolls. It scrolls by whole rows, so the selected row keeps its place on the screen until the last
@@ -742,7 +742,7 @@ its frames only read it.
     opening screen. The first such place is the opening screen, the last one the first where the last
     habit is whole in view. A list that shows whole doesn't move.
   - The last habit, when selected, can stand up to 29 px further than that end. A drag there only
-    goes back.
+    goes back. A tap on another habit can leave the list between two places; a drag goes on from there.
   - Between two places the frame is the tween's between two layouts. So a row that comes into view slides
     from behind the edge, a bit faster than the finger, and the triangles switch halfway.
   - With the selected row out of view one more row fits: 6/5/4 below the dots, 7/6/5 without a header.
@@ -806,8 +806,15 @@ changes. The app reads the raw touch events
   from the row nearest to the middle at that moment, also when the selected habit is in view.
 - While editing, a swipe up or down also changes the month, and ends the editing. When there is no such
   month, the editing goes on.
-- A tap on another habit, Up, Down, or Select out of view brings the list to where it stands for the selected
-  habit. A tap or Select on the selected habit leaves it where it is. A month closes to the habit's own place.
+- Up, Down, or Select out of view brings the list to where it stands for the selected habit. A tap or Select
+  on the selected habit leaves it where it is. A month closes to the habit's own place.
+- A tap on another habit leaves the list where it is, so that a second tap in the same place steps the level.
+  The row grows up from below the habit that was selected, and down from above it, as that one makes the
+  room. When that one is out of view, the row grows down, or by a whole row up when it is low, and a row at
+  the edge goes. The bar never stands lower than the last habit's own (214/212/212 px at its bottom) or higher
+  than the first one's, and the last row never ends higher than when it is selected; the list moves
+  as far as that needs. A tap on a row's part below that line is then below the bar, by up to 29 px: a second one
+  there does nothing.
 - A button, 04:00, an applied settings message, a finished restore and a notification (the app loses the
   focus) end the touch, and a roll after it: the rest of it does nothing. After a button a dragged list is at the
   nearest place to rest, and the button acts from there; after the others it is back at its selected habit.

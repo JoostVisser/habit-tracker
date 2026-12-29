@@ -128,6 +128,10 @@ int layout_roll_to(const Layout *start, int top, int speed);
 int32_t layout_roll_ms(int distance, int speed);
 // The same list, with the same row selected, at rest at one of those places.
 Layout layout_scrolled(const Layout *layout, int first_top);
+// The list at rest after a tap on another row that shows: that row is selected and grows where it is, so
+// that the finger is still on it. The list moves only when its bar would stand lower or higher than any
+// selected one does without touch.
+Layout layout_tapped(const Layout *layout, int row);
 // Whether a row shows in a layout at rest; it is whole then.
 bool layout_shows(const Layout *layout, int row);
 // Whether they all do.

@@ -427,7 +427,7 @@ static void check_refresh_limits_month(void) {
 
 static void check_tap(void) {
   start();
-  CHECK_INT(tap(STRETCH).result, PRESS_SELECTED);
+  CHECK_INT(tap(STRETCH).result, PRESS_TAPPED);
   CHECK_INT(s_state.selected, STRETCH);
   CHECK_INT(s_saved, 0);
   Press press = tap(STRETCH);

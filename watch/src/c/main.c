@@ -551,6 +551,10 @@ static void carry_out(Press press, int step, Stopwatch pressed) {
       s_to = rest_layout(s_state.selected);
       begin_tween(MOVING, step > 0 ? TWEEN_DOWN : TWEEN_UP, pressed);
       break;
+    case PRESS_TAPPED:
+      s_to = layout_tapped(&s_to, s_state.selected);
+      begin_tween(MOVING, step > 0 ? TWEEN_DOWN : TWEEN_UP, pressed);
+      break;
     case PRESS_LEVEL:
       show_levels();
       begin_tween(LEVEL_CHANGE, TWEEN_SELECT, pressed);
