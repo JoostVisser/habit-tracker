@@ -315,7 +315,9 @@ that day away before it is done, so the backup after it also comes when the app 
 - One that fails or is cut off leaves the copies as they are, and the next start of the app tries again. When
   it was the page's, which stops after 6 s, the phone makes one by itself 1 s after the page opened.
 
-**What is kept:** only a text that `readBackup` accepts and that has a habit. The writes go in this order, as
+**What is kept:** only a text that `readBackup` accepts and that has a habit. One of other habits than `newest`
+is kept only once the watch has saved everything: until then their id can still change, and one reset would count
+as two and push the real habits out of `previous`. The backup stays due. The writes go in this order, as
 the app can close between them and each can fail:
 
 1. `newest` goes to `previous`, whatever is there, in two cases: the new one has another id, or it is incomplete
@@ -1042,8 +1044,9 @@ phone said that it wasn't restored.
 
 - What is on the other side is deleted at every start whose meta was read well: an import that was cut off,
   or the habits it replaced. When that fails, the next start tries again.
-- **The id** tells one set of stored habits from another: the import's, or the time of the first start. The
-  phone sees by it that an import arrived.
+- **The id** tells one set of stored habits from another: the import's, or the time of the first start. When
+  that start couldn't save it, the next one that finds a habit takes 0. The phone sees by it that an import
+  arrived.
 - An import isn't taken while a first launch still has something to save.
 - Known: when meta gets lost while both sides hold habits, which takes a failed clearing too, the storage
   can't be read any more, and there is no app to restore a backup with. Reinstalling is what is left.

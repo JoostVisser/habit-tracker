@@ -32,6 +32,9 @@ function createCopies(deps) {
     try {
       var newest = read(NEWEST);
       var isOther = newest && newest.id !== backup.id;
+      // After a reset whose writes fail they have another id at the next start, which would count as a second
+      // reset. That start tries again.
+      if (isOther && made.unsaved) return;
       var isFirstIncomplete = newest && isComplete(newest.backup) && !isComplete(made);
       if (isOther || isFirstIncomplete) write(PREVIOUS, newest.id, newest.text);
       write(NEWEST, backup.id, text);

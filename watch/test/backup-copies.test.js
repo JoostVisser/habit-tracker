@@ -41,6 +41,22 @@ test('before the first incomplete backup the complete newest becomes the previou
   }
 });
 
+test('other habits are kept only once they are saved, as their id can still change until then', () => {
+  const phone = withPrevious();
+  const before = phone.texts();
+  const old = before[0];
+  phone.keep(27, { ...OTHER, unsaved: true }); // the first start after a reset, whose writes fail
+  assert.deepEqual(phone.texts(), before);
+  assert.equal(phone.copies.isDue(), true);
+  phone.keep(28, { id: 0 }); // the next one, which found some of the habits and no id
+  const newest = phone.keep(29, { id: 0 });
+  assert.deepEqual(phone.texts(), [newest, old]);
+
+  const first = start(); // there is nothing to put aside
+  const text = first.keep(27, { unsaved: true });
+  assert.deepEqual(first.texts(), [text, null]);
+});
+
 test('on normal days the previous one stays', () => {
   const phone = withPrevious();
   const [, previous] = phone.texts();
