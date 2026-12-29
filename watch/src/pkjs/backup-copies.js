@@ -48,9 +48,9 @@ function createCopies(deps) {
   function putAside(next) {
     var newest = read(NEWEST);
     if (newest && !isOther(newest, next)) return; // done already
-    // After a stop between the two writes, `complete` can be of the new habits.
     var complete = read(COMPLETE);
-    if (complete && !isOther(complete, next)) complete = null;
+    // Done already too: only the write of the newest failed after it.
+    if (complete && !isOther(complete, next) && isLater(complete, newest)) return;
     var before = read(BEFORE);
     // An older one is often there already, and must not push out what is beside it.
     if (!newest && complete && [before, read(BEFORE_COMPLETE)].some(hasTextOf(complete))) return;

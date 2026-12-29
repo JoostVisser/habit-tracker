@@ -327,7 +327,8 @@ the app can close between them and each can fail:
    - A complete newest goes to `before`, and `before-complete` is then removed: both from before are replaced.
 
    So a complete copy from before goes only when a later complete one from before takes its place. When only
-   the write of `newest` failed the last time, `complete` counts as the newest here.
+   the write of `newest` failed the last time, `complete` counts as the newest here. When that one is of the
+   new habits already, nothing is put aside again.
 2. `complete`, if the new one is, then `newest`.
 3. The day. Until that is written the backup is still due, and doing all of it again gives the same.
 

@@ -147,6 +147,27 @@ test('a later complete one whose newest was never written goes to before, not th
   assert.equal(phone.text(BEFORE), last);
 });
 
+test('the write of the newest failing before and after a change puts no older copy back', () => {
+  const phone = start();
+  phone.keep(25);
+  phone.failFrom(2);
+  const last = phone.keep(26);
+  phone.failFrom(3);
+  phone.keep(27, { id: 99 });
+  phone.failFrom(Infinity);
+  const next = phone.keep(28, { id: 99, marks: '20?1' });
+  assert.deepEqual([phone.text(NEWEST), phone.text(BEFORE)], [next, last]);
+});
+
+test('back on the version before, with a damaged block, both copies are kept', () => {
+  const phone = start();
+  const complete = phone.keep(10);
+  const last = phone.keep(27, { marks: '20?1' });
+  phone.store.set(NEWEST, JSON.stringify({ version: '1.1.0', id: 77, text: last }));
+  phone.keep(28);
+  assert.deepEqual([phone.text(BEFORE), phone.text(BEFORE_COMPLETE)], [last, complete]);
+});
+
 test('stopped after any write of a change with a damaged block, both from before are still there', () => {
   for (const what of [{}, { marks: '20?1' }]) {
     let stops = 0;
