@@ -121,11 +121,13 @@ int main(void) {
   update_glance();
 }
 
-// "Larger" in the watch's Text Size menu is extra large on the Round 2, and "Default" large. A change
-// counts from the next start.
+// The watch's Text Size menu: on the Round 2 "Smaller" is medium, "Default" large and "Larger" extra
+// large. A change counts from the next start.
 static const Metrics *text_metrics(void) {
-  bool larger = preferred_content_size() > PreferredContentSizeLarge;
-  return larger ? &METRICS_LARGER : &METRICS_NORMAL;
+  PreferredContentSize size = preferred_content_size();
+  if (size <= PreferredContentSizeMedium) return &METRICS_SMALLER;
+  if (size == PreferredContentSizeLarge) return &METRICS_REGULAR;
+  return &METRICS_LARGER;
 }
 
 static void init(void) {

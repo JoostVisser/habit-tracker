@@ -24,7 +24,7 @@ static TextLayer *create_block(const char *text, GRect frame, GTextAlignment ali
 static GSize text_size(const char *text);
 
 void storage_error_run(const Metrics *metrics) {
-  s_font = gothic_bold(metrics->text_size);
+  s_font = gothic_bold(metrics->line_size);
   Window *window = window_create();
   window_set_background_color(window, GColorBlack);
   Layer *root = window_get_root_layer(window);

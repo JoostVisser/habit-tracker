@@ -45,14 +45,15 @@ void opening_frame(OpeningFrame *frame, const RowFrame *row, const Month *month,
   frame->bottom = (int16_t)lerp(row->bottom, CENTER + FULL_RADIUS, progress);
   frame->radius = (int16_t)lerp(EDGE_RADIUS, FULL_RADIUS, progress);
   frame->name_x = (int16_t)lerp(row->name_x, CENTER - name_width / 2, progress);
-  frame->name_baseline = (int16_t)lerp(row->name_baseline, MONTH_NAME_BASELINE, progress);
+  frame->name_baseline =
+      (int16_t)lerp(row->name_baseline, metrics->month_name_baseline, progress);
   for (int k = 0; k < ROW_DAYS; k++) {
     int i = month->today - ROW_TODAY + k;
     frame->week[k] = moving_day(&row->markers[k], month, i, progress);
   }
   if (progress <= GROW_FROM) return;
   grow_days(frame, month, (progress - GROW_FROM) * PROGRESS_ONE / (PROGRESS_ONE - GROW_FROM));
-  int above = metrics->text_above, reach = metrics->month_text_half_width;
+  int above = metrics->line_above, reach = metrics->month_text_half_width;
   frame->title = text_shows(frame, MONTH_TITLE_BASELINE, above, reach);
   frame->letters = text_shows(frame, MONTH_LETTERS_BASELINE, above, LETTERS_HALF_WIDTH);
   frame->summary = text_shows(frame, metrics->month_summary_baseline, above, reach);

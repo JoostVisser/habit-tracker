@@ -7,14 +7,16 @@ static const int WEEK_STARTS[] = {WEEK_FROM_MONDAY, WEEK_FROM_SATURDAY, WEEK_FRO
 #define SCREEN_RADIUS (SCREEN_SIZE / 2)
 #define BELOW 4 // how far a text's letters reach from its baseline, at most
 
-// use_larger() changes them; main() runs most checks for both sizes.
-static const Metrics *s_metrics = &METRICS_NORMAL;
-static int s_above = 11;  // how far the text's capitals reach
+// use_size() changes them; main() runs most checks for each size.
+static const Metrics *s_metrics = &METRICS_SMALLER;
+static int s_above = 11;  // how far the lines' capitals reach
+static int s_name_above = 11;
 static int s_widest = 153; // "Streak 1365, best 1365"
 
-static void use_larger(void) {
-  s_metrics = &METRICS_LARGER;
+static void use_size(const Metrics *metrics, int name_above) {
+  s_metrics = metrics;
   s_above = 14;
+  s_name_above = name_above;
   s_widest = s_metrics->widest_line; // a wider line gets the small font
 }
 
@@ -148,13 +150,15 @@ static void check_inside_circle(int week_start) {
       }
     }
   }
-  CHECK(text_in_circle(s_metrics->month_name_width, MONTH_NAME_BASELINE, EDGE_RADIUS));
+  int half_name = s_metrics->month_name_width / 2, name = s_metrics->month_name_baseline;
+  CHECK(in_circle(CENTER - half_name, CENTER + half_name, name - s_name_above, name + BELOW,
+                  EDGE_RADIUS));
   CHECK(text_in_circle(s_widest, MONTH_TITLE_BASELINE, SCREEN_RADIUS));
   CHECK(text_in_circle(166, MONTH_LETTERS_BASELINE, SCREEN_RADIUS));
   // The month stands nearer to its days than to the name.
-  int above_month = MONTH_TITLE_BASELINE - MONTH_NAME_BASELINE;
+  int above_month = MONTH_TITLE_BASELINE - name;
   int below_month = MONTH_LETTERS_BASELINE - MONTH_TITLE_BASELINE;
-  CHECK_INT(above_month, 26);
+  CHECK_INT(above_month, s_metrics == &METRICS_LARGER ? 23 : 26);
   CHECK_INT(below_month, 18);
   // Only its comma, in the middle, reaches below the baseline.
   int baseline = s_metrics->month_summary_baseline;
@@ -184,7 +188,7 @@ static void check_below_sixth_week(void) {
   Month month = month_on(day_number(2026, 11, 30), day_number(2026, 11, 1));
   month.edited = 29;
   int bottom = month_edit_frame(&month, 0).top + EDIT_FRAME_HEIGHT;
-  CHECK_INT(s_metrics->month_summary_baseline - s_above - bottom, s_metrics == &METRICS_LARGER ? 4 : 8);
+  CHECK_INT(s_metrics->month_summary_baseline - s_above - bottom, s_metrics == &METRICS_SMALLER ? 8 : 4);
 }
 
 static void check_opening_ends(void) {
@@ -209,7 +213,7 @@ static void check_opening_ends(void) {
   opening_frame(&f, &row, &month, 40, PROGRESS_ONE, s_metrics);
   CHECK(f.top <= 0 && f.bottom >= SCREEN_SIZE && f.radius >= SCREEN_RADIUS);
   CHECK_INT(f.name_x, 110);
-  CHECK_INT(f.name_baseline, 37);
+  CHECK_INT(f.name_baseline, s_metrics == &METRICS_LARGER ? 40 : 37);
   for (int i = 0; i < month.count; i++) {
     int k = i - (month.today - 6);
     bool in_row = k >= 0 && k < WEEK_DAYS;
@@ -309,8 +313,8 @@ static void check_opening_marker(const OpeningFrame *f, const Marker *marker) {
 static void check_opening_frame(const OpeningFrame *f) {
   for (int k = 0; k < ROW_DAYS; k++) check_opening_marker(f, &f->week[k]);
   for (int i = 0; i < MONTH_DAYS_MAX; i++) check_opening_marker(f, &f->days[i]);
-  CHECK(in_color(f, f->name_x, f->name_x + s_metrics->month_name_width, f->name_baseline - s_above,
-                 f->name_baseline + BELOW));
+  CHECK(in_color(f, f->name_x, f->name_x + s_metrics->month_name_width,
+                 f->name_baseline - s_name_above, f->name_baseline + BELOW));
   int name_bottom = f->name_baseline + BELOW;
   if (f->title) CHECK(name_bottom <= MONTH_TITLE_BASELINE - s_above);
   if (f->letters) CHECK(name_bottom <= MONTH_LETTERS_BASELINE - s_above);
@@ -337,7 +341,7 @@ static uint32_t hash_opening(uint32_t hash, const OpeningFrame *f) {
   return hash;
 }
 
-// From "Last 7 days". At the normal size every frame is as the build before "This week" (0a27336) gave it.
+// From "Last 7 days". At the smaller size every frame is as the build before "This week" (0a27336) gave it.
 static void check_every_opening(int week_start, const uint32_t *expected) {
   uint32_t hash = HASH_START;
   const int32_t todays[] = {TODAY, day_number(2027, 1, 2), day_number(2026, 11, 30),
@@ -516,9 +520,32 @@ static void check_months_slide(void) {
   CHECK(month_offset(PROGRESS_ONE, true, false) >= MONTH_DAYS_BOTTOM - MONTH_DAYS_TOP);
 }
 
+static void check_other_size(void) {
+  for (int w = 0; w < 3; w++) check_inside_circle(WEEK_STARTS[w]);
+  check_opening_ends();
+  for (int w = 0; w < 3; w++) {
+    check_every_opening(WEEK_STARTS[w], NULL);
+    check_every_week_opening(WEEK_STARTS[w]);
+  }
+  check_opening_on_the_first();
+  check_new_habit_on_the_first();
+  check_below_sixth_week();
+}
+
+// Only the name differs from the regular size.
+static void check_larger_month(void) {
+  CHECK_INT(METRICS_LARGER.month_name_baseline, 40);
+  CHECK_INT(METRICS_LARGER.month_name_width, 120);
+  CHECK_INT(METRICS_LARGER.line_size, 24);
+  CHECK_INT(METRICS_LARGER.line_above, 14);
+  CHECK_INT(METRICS_LARGER.month_summary_baseline, METRICS_REGULAR.month_summary_baseline);
+  CHECK_INT(METRICS_LARGER.month_text_half_width, METRICS_REGULAR.month_text_half_width);
+  CHECK_INT(METRICS_LARGER.widest_line, METRICS_REGULAR.widest_line);
+}
+
 int main(void) {
   static const uint32_t OPENINGS[] = {3091617144, 2958196976, 1452025367};
-  CHECK(METRICS_NORMAL.widest_line >= SCREEN_SIZE); // no line gets the small font
+  CHECK(METRICS_SMALLER.widest_line >= SCREEN_SIZE); // no line gets the small font
   check_week_over_new_year();
   check_places();
   check_place_of_today();
@@ -539,15 +566,10 @@ int main(void) {
   check_below_sixth_week();
   check_months_slide();
 
-  use_larger();
-  for (int w = 0; w < 3; w++) check_inside_circle(WEEK_STARTS[w]);
-  check_opening_ends();
-  for (int w = 0; w < 3; w++) {
-    check_every_opening(WEEK_STARTS[w], NULL);
-    check_every_week_opening(WEEK_STARTS[w]);
-  }
-  check_opening_on_the_first();
-  check_new_habit_on_the_first();
-  check_below_sixth_week();
+  use_size(&METRICS_REGULAR, 14);
+  check_other_size();
+  use_size(&METRICS_LARGER, 18);
+  check_other_size();
+  check_larger_month();
   return checks_done("month_layout");
 }

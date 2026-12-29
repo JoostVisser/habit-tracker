@@ -141,12 +141,16 @@ static void two_damaged_records(void);
 static void two_unreadable_habits(void);
 static void unreadable_storage(void);
 static void error_screen_only(void);
+static void smaller_error_screen(void);
+static void regular_error_screen(void);
 static void larger_error_screen(void);
 static void text_size_smallest(void);
 static void text_size_smaller(void);
 static void text_size_larger(void);
+static void unreadable_and_smaller(void);
 static void unreadable_and_larger(void);
-static void sizes_are_normal(void);
+static void sizes_are_smaller(void);
+static void sizes_are_regular(void);
 static void sizes_are_larger(void);
 static void text_size_changes_while_open(void);
 static void select_and_close(void);
@@ -267,10 +271,12 @@ int main(void) {
   RUN_WITH(one_damaged_record, one_unreadable_habit);
   RUN_WITH(two_damaged_records, two_unreadable_habits);
   run((Test){"unreadable_storage", unreadable_storage, NULL, error_screen_only});
+  run((Test){"smaller_error_screen", unreadable_and_smaller, NULL, smaller_error_screen});
+  run((Test){"regular_error_screen", unreadable_storage, NULL, regular_error_screen});
   run((Test){"larger_error_screen", unreadable_and_larger, NULL, larger_error_screen});
-  RUN(sizes_are_normal);
-  RUN_WITH(text_size_smallest, sizes_are_normal);
-  RUN_WITH(text_size_smaller, sizes_are_normal);
+  RUN(sizes_are_regular);
+  RUN_WITH(text_size_smallest, sizes_are_smaller);
+  RUN_WITH(text_size_smaller, sizes_are_smaller);
   RUN_WITH(text_size_larger, sizes_are_larger);
   RUN(text_size_changes_while_open);
   RUN_CLOSED(select_and_close, menu_has_the_count);
@@ -1589,30 +1595,54 @@ static void text_size_larger(void) {
   text_size = PreferredContentSizeExtraLarge;
 }
 
+static void unreadable_and_smaller(void) {
+  unreadable_storage();
+  text_size = PreferredContentSizeMedium;
+}
+
 static void unreadable_and_larger(void) {
   unreadable_storage();
   text_size = PreferredContentSizeExtraLarge;
 }
 
-static void larger_error_screen(void) {
+// Only which sizes the screen gets: storage_error.c, which draws it, isn't part of this test.
+static void check_error_screen(const Metrics *metrics, int line) {
   CHECK_INT(shown.view, STORAGE_ERROR);
-  CHECK(shown.metrics == &METRICS_LARGER);
+  CHECK(shown.metrics == metrics);
+  CHECK_INT(shown.metrics->line_size, line);
 }
 
-static void check_sizes(const Metrics *metrics, int text, int small, int closed, int selected) {
+static void smaller_error_screen(void) {
+  check_error_screen(&METRICS_SMALLER, 18);
+}
+
+static void regular_error_screen(void) {
+  check_error_screen(&METRICS_REGULAR, 24);
+}
+
+// Its lines don't fit at the names' 28 px.
+static void larger_error_screen(void) {
+  check_error_screen(&METRICS_LARGER, 24);
+}
+
+static void check_sizes(const Metrics *metrics, int name, int small, int closed, int selected) {
   CHECK(shown.metrics == metrics);
-  CHECK_INT(shown.metrics->text_size, text);
+  CHECK_INT(shown.metrics->name_size, name);
   CHECK_INT(shown.metrics->small_size, small);
   CHECK_INT(shown.list.rows[0].bottom - shown.list.rows[0].top, selected);
   CHECK_INT(shown.list.rows[1].bottom - shown.list.rows[1].top, closed);
 }
 
-static void sizes_are_normal(void) {
-  check_sizes(&METRICS_NORMAL, 18, 14, 28, 66);
+static void sizes_are_smaller(void) {
+  check_sizes(&METRICS_SMALLER, 18, 14, 28, 66);
+}
+
+static void sizes_are_regular(void) {
+  check_sizes(&METRICS_REGULAR, 24, 18, 32, 72);
 }
 
 static void sizes_are_larger(void) {
-  check_sizes(&METRICS_LARGER, 24, 18, 32, 72);
+  check_sizes(&METRICS_LARGER, 28, 18, 38, 82);
   hold(SELECT, 600);
   wait_ms(400);
   CHECK_INT(shown.view, MONTH);
@@ -1625,9 +1655,9 @@ static void text_size_changes_while_open(void) {
   wait_ms(400);
   press(UP);
   wait_ms(400);
-  sizes_are_normal();
+  sizes_are_regular();
   send_list_days(LIST_THIS_WEEK);
-  sizes_are_normal();
+  sizes_are_regular();
 }
 
 static void select_and_close(void) {
