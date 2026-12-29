@@ -557,13 +557,16 @@ test('page: a text that is refused changes nothing in the bar', () => {
 
 test('page: Save with a checked backup still sends the settings, and restores nothing', () => {
   const env = fakePage(SEED_NAMES, 'text');
-  const values = () => SEED.map((_, i) => env.valuesOf(i));
-  const before = values();
+  const habits = () => SEED.map((_, i) => env.valuesOf(i));
+  const settings = () => ['Header', 'WeekStart', 'ListDays'].map((key) => env.items[key].get());
+  const before = habits();
   openRestore(env);
+  env.choose('WeekStart', '6');
   env.paste(textOf({ name: 'Walk' }));
   env.tap('Restore');
   assert.equal(env.save(), true);
-  assert.deepEqual(values(), before);
+  assert.deepEqual(habits(), before);
+  assert.deepEqual(settings(), ['0', '6', '0']); // the choice made here, not the backup's
   assert.equal(env.location.href, 'page');
 });
 
@@ -852,7 +855,9 @@ test('page: a checked backup says that unsaved changes will be lost, and replace
   const env = fakePage(SEED_NAMES, 'text');
   const line = () => env.shownText('RestoreUnsaved');
   const LOST = 'Your unsaved changes will be lost.';
+  const takesRoom = () => !env.items.RestoreUnsaved.hidden; // also when it is empty
   openRestore(env);
+  assert.equal(takesRoom(), false);
   env.choose('WeekStart', '6');
   assert.equal(line(), '');
   env.paste('Hello');
@@ -862,8 +867,10 @@ test('page: a checked backup says that unsaved changes will be lost, and replace
   assert.equal(line(), '');
   env.tap('Restore');
   assert.equal(line(), LOST);
+  assert.equal(takesRoom(), true);
   env.choose('WeekStart', '0');
   assert.equal(line(), '');
+  assert.equal(takesRoom(), false);
   env.type(0, 'Reading');
   assert.equal(line(), LOST);
   env.tap('Restore');
