@@ -1,0 +1,32 @@
+// The sizes that depend on the watch's text size: fonts, rows, and what has to move for them. Pure:
+// screen pixels. The rest of the geometry is the same at every size (layout.h, month_layout.h).
+#pragma once
+#include <stdint.h>
+
+typedef struct {
+  // Fonts: Gothic Bold.
+  int16_t text_size;    // names, streaks, messages and the month's texts
+  int16_t small_size;   // the date and the day letters
+  int16_t text_above;   // how far the text's capitals reach above their baseline
+  int16_t letters_above; // the day letters' box, from their baseline
+  int16_t widest_line;  // a centred line wider than this is drawn in the small font
+
+  // The list.
+  int16_t row_height;
+  int16_t selected_height;
+  int16_t safe_bottom;     // the selected row ends here at the latest
+  int16_t name_baseline;   // from the row's top
+  int16_t markers_y;       // the centre line of a selected row's markers, from its top
+  int16_t letters_baseline; // from that centre line: midway between today's marker and its bar
+  int16_t bar_top;          // from there too
+  int16_t title_count_max;  // more habits leave no room for the title
+  int16_t empty_date_baseline;
+  int16_t empty_hint_y;
+
+  // The month view.
+  int16_t month_name_width;       // what the circle leaves at its height
+  int16_t month_text_half_width;  // of its widest line
+  int16_t month_summary_baseline; // the line below the days
+} Metrics;
+
+extern const Metrics METRICS_NORMAL;

@@ -6,6 +6,7 @@
 #include <pebble.h>
 
 #include "layout.h"
+#include "metrics.h"
 #include "month.h"
 #include "overview.h"
 
@@ -48,6 +49,7 @@ typedef enum { NOTHING, LIST, OPENING, MONTH, STORAGE_ERROR } View; // OPENING: 
 
 // The last frame that was drawn. A change that isn't followed by a redraw doesn't get here.
 typedef struct {
+  const Metrics *metrics; // what the drawing got at the start
   View view;
   int frames; // drawn since the start
   const char *notice; // "" for none

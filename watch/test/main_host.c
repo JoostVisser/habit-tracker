@@ -932,10 +932,10 @@ static void new_week_during_a_move(void) {
   set_clock(december(21), 3, 59, 59);
   wait_ms(860);
   press(DOWN); // 40 ms
-  CHECK_INT(shown.list.rows[1].bottom - shown.list.rows[1].top < SELECTED_HEIGHT, true);
+  CHECK_INT(shown.list.rows[1].bottom - shown.list.rows[1].top < shown.metrics->selected_height, true);
   wait_ms(100);
   CHECK_INT(shown.row, 1);
-  CHECK_INT(shown.list.rows[1].bottom - shown.list.rows[1].top, SELECTED_HEIGHT);
+  CHECK_INT(shown.list.rows[1].bottom - shown.list.rows[1].top, shown.metrics->selected_height);
   check_strip(0, "T......");
 }
 

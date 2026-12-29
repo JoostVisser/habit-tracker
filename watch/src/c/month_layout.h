@@ -5,10 +5,8 @@
 #include "month.h"
 
 #define MONTH_NAME_BASELINE 37
-#define MONTH_NAME_WIDTH 134 // what the circle leaves at its height
 #define MONTH_TITLE_BASELINE 63
 #define MONTH_LETTERS_BASELINE 81
-#define MONTH_SUMMARY_BASELINE 232
 #define EDIT_FRAME_WIDTH 24 // its outside
 #define EDIT_FRAME_HEIGHT 22
 // While months slide, their days show only between these lines.
@@ -39,6 +37,6 @@ Marker month_edit_frame(const Month *month, int offset);
 // arrives. To an earlier month they move down.
 int month_offset(int32_t progress, bool earlier, bool arriving);
 // The frame at `progress` from the selected `row` at rest to today's month. `name_width` is the
-// name's, at most MONTH_NAME_WIDTH.
+// name's, at most the metrics' month_name_width.
 void opening_frame(OpeningFrame *frame, const RowFrame *row, const Month *month, int name_width,
-                   int32_t progress);
+                   int32_t progress, const Metrics *metrics);

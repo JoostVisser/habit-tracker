@@ -10,6 +10,8 @@ static const int WEEK_STARTS[] = {WEEK_FROM_MONDAY, WEEK_FROM_SATURDAY, WEEK_FRO
 #define BELOW 4
 #define WIDEST_TEXT 153 // "Streak 1365, best 1365"
 
+static const Metrics *s_metrics = &METRICS_NORMAL;
+
 static bool in_circle(int left, int right, int top, int bottom, int radius) {
   int x = CENTER - left > right - CENTER ? CENTER - left : right - CENTER;
   int y = CENTER - top > bottom - CENTER ? CENTER - top : bottom - CENTER;
@@ -140,7 +142,7 @@ static void check_inside_circle(int week_start) {
       }
     }
   }
-  CHECK(text_in_circle(MONTH_NAME_WIDTH, MONTH_NAME_BASELINE, EDGE_RADIUS));
+  CHECK(text_in_circle(s_metrics->month_name_width, MONTH_NAME_BASELINE, EDGE_RADIUS));
   CHECK(text_in_circle(WIDEST_TEXT, MONTH_TITLE_BASELINE, SCREEN_RADIUS));
   CHECK(text_in_circle(166, MONTH_LETTERS_BASELINE, SCREEN_RADIUS));
   // The month stands nearer to its days than to the name.
@@ -149,8 +151,9 @@ static void check_inside_circle(int week_start) {
   CHECK_INT(above_month, 26);
   CHECK_INT(below_month, 18);
   // Only its comma, in the middle, reaches below the baseline.
-  CHECK(in_circle(CENTER - WIDEST_TEXT / 2, CENTER + (WIDEST_TEXT + 1) / 2,
-                  MONTH_SUMMARY_BASELINE - ABOVE, MONTH_SUMMARY_BASELINE, SCREEN_RADIUS));
+  int baseline = s_metrics->month_summary_baseline;
+  CHECK(in_circle(CENTER - WIDEST_TEXT / 2, CENTER + (WIDEST_TEXT + 1) / 2, baseline - ABOVE,
+                  baseline, SCREEN_RADIUS));
 }
 
 static RowFrame week_row(int count, int selected, Header header, int today_column);
@@ -164,7 +167,7 @@ static RowFrame selected_row(int count, int selected, Header header) {
 static RowFrame week_row(int count, int selected, Header header, int today_column) {
   static Frame list;
   static Overview overview;
-  Layout layout = layout_at_rest(count, selected, header);
+  Layout layout = layout_at_rest(count, selected, header, s_metrics);
   layout_frame(&list, &layout, &layout, PROGRESS_ONE, header, today_column);
   layout_specks(&list, &overview);
   return list.rows[selected];
@@ -177,7 +180,7 @@ static void check_opening_ends(void) {
   month_days(days, &month, 0);
 
   OpeningFrame f;
-  opening_frame(&f, &row, &month, 40, 0);
+  opening_frame(&f, &row, &month, 40, 0, s_metrics);
   CHECK_INT(f.top, row.top);
   CHECK_INT(f.bottom, row.bottom);
   CHECK_INT(f.name_x, row.name_x);
@@ -189,7 +192,7 @@ static void check_opening_ends(void) {
   for (int i = 0; i < MONTH_DAYS_MAX; i++) CHECK(!f.days[i].shown);
   CHECK(!f.title && !f.letters && !f.summary);
 
-  opening_frame(&f, &row, &month, 40, PROGRESS_ONE);
+  opening_frame(&f, &row, &month, 40, PROGRESS_ONE, s_metrics);
   CHECK(f.top <= 0 && f.bottom >= SCREEN_SIZE && f.radius >= SCREEN_RADIUS);
   CHECK_INT(f.name_x, 110);
   CHECK_INT(f.name_baseline, 37);
@@ -208,12 +211,12 @@ static void check_opening_in_new_month(void) {
   int32_t today = day_number(2027, 1, 2);
   Month month = month_on(today, today - 40);
   OpeningFrame f;
-  opening_frame(&f, &row, &month, 40, 511);
+  opening_frame(&f, &row, &month, 40, 511, s_metrics);
   for (int k = 0; k < 5; k++) check_marker(&f.week[k], row.markers[k].left, row.markers[k].top, 10);
-  opening_frame(&f, &row, &month, 40, 512);
+  opening_frame(&f, &row, &month, 40, 512, s_metrics);
   for (int k = 0; k < 5; k++) CHECK(!f.week[k].shown);
   CHECK(f.week[5].shown);
-  opening_frame(&f, &row, &month, 40, PROGRESS_ONE);
+  opening_frame(&f, &row, &month, 40, PROGRESS_ONE, s_metrics);
   check_marker(&f.week[6], 173, 90, 14);
 }
 
@@ -226,7 +229,7 @@ static RowFrame new_habit_row(int32_t today, int32_t start) {
   store.habits[0] = (Habit){.max_level = 1, .anchor = start, .start = start};
   for (int32_t day = start; day <= today; day++) habit_set_level(&store.habits[0], day, 1);
   overview_build(&overview, &store, today);
-  Layout layout = layout_at_rest(1, 0, HEADER_DOTS);
+  Layout layout = layout_at_rest(1, 0, HEADER_DOTS, s_metrics);
   layout_frame(&list, &layout, &layout, PROGRESS_ONE, HEADER_DOTS, ROW_TODAY);
   layout_specks(&list, &overview);
   return list.rows[0];
@@ -240,7 +243,7 @@ static void check_new_habit_opens(int32_t start) {
   month_days(days, &month, 0);
   OpeningFrame f;
   for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
-    opening_frame(&f, &row, &month, 40, progress);
+    opening_frame(&f, &row, &month, 40, progress, s_metrics);
     for (int k = 0; k < WEEK_DAYS; k++) {
       int32_t day = TODAY - 6 + k;
       CHECK(f.week[k].shown);
@@ -266,7 +269,7 @@ static void check_opening_today_before_start(void) {
   const int sizes[] = {14, 8, 4};
   for (int s = 0; s < 3; s++) {
     OpeningFrame f;
-    opening_frame(&f, &row, &month, 40, steps[s]);
+    opening_frame(&f, &row, &month, 40, steps[s], s_metrics);
     CHECK_INT(f.week[6].size, sizes[s]);
     for (int k = 0; k < WEEK_DAYS - 1; k++) CHECK_INT(f.week[k].size, 4);
   }
@@ -292,14 +295,14 @@ static void check_opening_marker(const OpeningFrame *f, const Marker *marker) {
 static void check_opening_frame(const OpeningFrame *f) {
   for (int k = 0; k < ROW_DAYS; k++) check_opening_marker(f, &f->week[k]);
   for (int i = 0; i < MONTH_DAYS_MAX; i++) check_opening_marker(f, &f->days[i]);
-  CHECK(in_color(f, f->name_x, f->name_x + MONTH_NAME_WIDTH, f->name_baseline - ABOVE,
+  CHECK(in_color(f, f->name_x, f->name_x + s_metrics->month_name_width, f->name_baseline - ABOVE,
                  f->name_baseline + BELOW));
   int name_bottom = f->name_baseline + BELOW;
   if (f->title) CHECK(name_bottom <= MONTH_TITLE_BASELINE - ABOVE);
   if (f->letters) CHECK(name_bottom <= MONTH_LETTERS_BASELINE - ABOVE);
   if (f->title) CHECK(text_in_color(f, WIDEST_TEXT, MONTH_TITLE_BASELINE));
   if (f->letters) CHECK(text_in_color(f, 166, MONTH_LETTERS_BASELINE));
-  if (f->summary) CHECK(text_in_color(f, WIDEST_TEXT, MONTH_SUMMARY_BASELINE));
+  if (f->summary) CHECK(text_in_color(f, WIDEST_TEXT, s_metrics->month_summary_baseline));
 }
 
 static uint32_t hash_marker(uint32_t hash, const Marker *m) {
@@ -333,7 +336,7 @@ static void check_every_opening(int week_start, uint32_t expected) {
           RowFrame row = selected_row(count, selected, (Header)header);
           for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
             OpeningFrame f;
-            opening_frame(&f, &row, &month, MONTH_NAME_WIDTH, progress);
+            opening_frame(&f, &row, &month, s_metrics->month_name_width, progress, s_metrics);
             check_opening_frame(&f);
             hash = hash_opening(hash, &f);
           }
@@ -361,7 +364,7 @@ static void check_every_week_opening(int week_start) {
         RowFrame row = week_row(count, selected, HEADER_DOTS, week_place(today, week_start));
         for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
           OpeningFrame f;
-          opening_frame(&f, &row, &month, MONTH_NAME_WIDTH, progress);
+          opening_frame(&f, &row, &month, s_metrics->month_name_width, progress, s_metrics);
           check_opening_frame(&f);
           check_week_days(&f, &row, &month, days, progress);
         }
@@ -407,8 +410,8 @@ static void check_week_over_new_year(void) {
     Month month = month_on(cases[c].today, cases[c].today - 40);
     RowFrame row = week_row(6, 0, HEADER_DOTS, week_place(cases[c].today, WEEK_FROM_MONDAY));
     OpeningFrame before, after;
-    opening_frame(&before, &row, &month, 40, 511);
-    opening_frame(&after, &row, &month, 40, 512);
+    opening_frame(&before, &row, &month, 40, 511, s_metrics);
+    opening_frame(&after, &row, &month, 40, 512, s_metrics);
     int stayed = 0, went = 0;
     for (int k = 0; k < ROW_DAYS; k++) {
       if (before.week[k].shown && before.week[k].top == row.markers[k].top) {
@@ -440,7 +443,7 @@ static void check_opening_on_the_first(void) {
           RowFrame row = selected_row(count, selected, (Header)header);
           for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
             OpeningFrame f;
-            opening_frame(&f, &row, &month, MONTH_NAME_WIDTH, progress);
+            opening_frame(&f, &row, &month, s_metrics->month_name_width, progress, s_metrics);
             check_opening_frame(&f);
             check_first_day(&f, &row, days, month.count, progress);
           }
@@ -460,7 +463,7 @@ static void check_new_habit_on_the_first(void) {
   for (int k = 0; k < WEEK_DAYS - 1; k++) CHECK_INT(row.markers[k].size, 4);
   for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
     OpeningFrame f;
-    opening_frame(&f, &row, &month, MONTH_NAME_WIDTH, progress);
+    opening_frame(&f, &row, &month, s_metrics->month_name_width, progress, s_metrics);
     check_opening_frame(&f);
     check_first_day(&f, &row, days, month.count, progress);
   }

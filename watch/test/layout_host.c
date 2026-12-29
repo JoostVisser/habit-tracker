@@ -11,6 +11,7 @@ static const Glyphs TEXT = {11, 4}; // names and streak
 #define LETTER_ABOVE 9
 #define LETTER_HALF_WIDTH 7 // of the widest day letter
 
+static const Metrics *s_metrics = &METRICS_NORMAL;
 // Today's place in the strip. main() runs the checks for each.
 static int s_today_column = ROW_TODAY;
 
@@ -27,6 +28,10 @@ static void check_celebration_frames(void);
 static void check_disc_on_screen(const Marker *m);
 static Frame celebration_frame(int count, int selected, int32_t elapsed, int32_t duration);
 static int lift(int count, int i, int32_t ms);
+
+static Layout at_rest(int count, int selected, Header header) {
+  return layout_at_rest(count, selected, header, s_metrics);
+}
 
 static bool in_circle(int x, int y) {
   int dx = x - CENTER, dy = y - CENTER;
@@ -104,8 +109,8 @@ static void check_selected_at_rest(const Frame *f, int selected) {
   CHECK(row->bottom - (row->bar_y + BAR_HEIGHT) >= 3);
   // The name and the streak stay clear of the markers below them.
   CHECK(row->markers[6].top - (row->name_baseline + TEXT.below) >= 2);
-  CHECK_INT(row->bottom - row->top, SELECTED_HEIGHT);
-  CHECK(row->top >= SAFE_TOP && row->bottom <= SAFE_BOTTOM);
+  CHECK_INT(row->bottom - row->top, s_metrics->selected_height);
+  CHECK(row->top >= SAFE_TOP && row->bottom <= s_metrics->safe_bottom);
   for (int column = 0; column < WEEK_DAYS; column++) {
     const Marker *m = &row->markers[ROW_TODAY + column - s_today_column];
     CHECK(m->shown && m->letter);
@@ -144,7 +149,7 @@ static void check_moves(int count, Header header) {
   for (int a = 0; a < count; a++) {
     for (int b = a - 1; b <= a + 1; b += 2) {
       if (b < 0 || b >= count) continue;
-      Layout from = layout_at_rest(count, a, header), to = layout_at_rest(count, b, header);
+      Layout from = at_rest(count, a, header), to = at_rest(count, b, header);
       Frame frame, rest;
       for (int s = 0; s < 5; s++) {
         layout_frame(&frame, &from, &to, steps[s], header, s_today_column);
@@ -163,7 +168,7 @@ static void check_moves(int count, Header header) {
 }
 
 static Frame rest_frame(int count, int selected, Header header) {
-  Layout layout = layout_at_rest(count, selected, header);
+  Layout layout = at_rest(count, selected, header);
   Frame frame;
   layout_frame(&frame, &layout, &layout, PROGRESS_ONE, header, s_today_column);
   return frame;
@@ -233,8 +238,8 @@ static void check_title(void) {
   for (int count = 1; count <= 3; count++) {
     for (int selected = 0; selected < count; selected++) {
       for (int next = selected == 0 ? 0 : selected - 1; next <= selected + 1 && next < count; next++) {
-        Layout from = layout_at_rest(count, selected, HEADER_DOTS);
-        Layout to = layout_at_rest(count, next, HEADER_DOTS);
+        Layout from = at_rest(count, selected, HEADER_DOTS);
+        Layout to = at_rest(count, next, HEADER_DOTS);
         for (int32_t progress = 0; progress <= PROGRESS_ONE; progress += PROGRESS_ONE / 32) {
           Frame f;
           layout_frame(&f, &from, &to, progress, HEADER_DOTS, s_today_column);
@@ -243,7 +248,8 @@ static void check_title(void) {
           CHECK_INT(f.rows[0].top, top);
           CHECK_INT(f.header_dots[0].top, top - 22);
           CHECK_INT(f.title_baseline, top - 33);
-          CHECK_INT(f.rows[count - 1].bottom, top + SELECTED_HEIGHT + (count - 1) * (ROW_HEIGHT + ROW_GAP));
+          int closed = (count - 1) * (s_metrics->row_height + ROW_GAP);
+          CHECK_INT(f.rows[count - 1].bottom, top + closed + s_metrics->selected_height);
           check_title_in_circle(&f);
         }
       }
@@ -268,7 +274,7 @@ static void check_ten(void) {
     CHECK_INT(f.header_line.top, 40);
     CHECK_INT(f.header_line.width, 10);
   }
-  Layout from = layout_at_rest(10, 8, HEADER_DOTS), to = layout_at_rest(10, 9, HEADER_DOTS);
+  Layout from = at_rest(10, 8, HEADER_DOTS), to = at_rest(10, 9, HEADER_DOTS);
   Frame f;
   layout_frame(&f, &from, &to, PROGRESS_ONE / 2, HEADER_DOTS, s_today_column);
   CHECK_INT(f.header_line.left, (f.header_dots[8].left + f.header_dots[9].left) / 2);
@@ -292,12 +298,12 @@ static void check_staying_dots(void) {
       if (count == 5 && selected == 4) CHECK_INT(f.rows[0].bottom, 46);
       if (count >= 5 && selected == count - 1) {
         CHECK_INT(selected - first, 3); // three closed rows above the last habit
-        CHECK_INT(f.rows[selected].bottom, SAFE_BOTTOM);
+        CHECK_INT(f.rows[selected].bottom, s_metrics->safe_bottom);
       }
       if (selected < count - 1) CHECK(f.rows[selected + 1].shown);
       for (int next = selected - 1; next <= selected + 1; next += 2) {
         if (next < 0 || next >= count) continue;
-        Layout from = layout_at_rest(count, selected, HEADER_DOTS), to = layout_at_rest(count, next, HEADER_DOTS);
+        Layout from = at_rest(count, selected, HEADER_DOTS), to = at_rest(count, next, HEADER_DOTS);
         for (int32_t progress = 0; progress <= PROGRESS_ONE; progress += PROGRESS_ONE / 32) {
           layout_frame(&f, &from, &to, progress, HEADER_DOTS, s_today_column);
           check_staying_frame(&f, &open);
@@ -316,8 +322,8 @@ static void check_header_line(void) {
       CHECK_INT(rest.header_line.left, rest.header_dots[selected].left);
       for (int next = selected - 1; next <= selected + 1; next += 2) {
         if (next < 0 || next >= count) continue;
-        Layout from = layout_at_rest(count, selected, HEADER_DOTS);
-        Layout to = layout_at_rest(count, next, HEADER_DOTS);
+        Layout from = at_rest(count, selected, HEADER_DOTS);
+        Layout to = at_rest(count, next, HEADER_DOTS);
         int start = rest.header_dots[selected].left, end = rest.header_dots[next].left;
         Frame f;
         for (int32_t progress = 0; progress <= PROGRESS_ONE; progress += PROGRESS_ONE / 32) {
@@ -332,7 +338,7 @@ static void check_header_line(void) {
         // A press during this tween ends it: the next one starts with the line under this dot.
         for (int after = next - 1; after <= next + 1; after++) {
           if (after < 0 || after >= count) continue;
-          Layout then = layout_at_rest(count, after, HEADER_DOTS);
+          Layout then = at_rest(count, after, HEADER_DOTS);
           layout_frame(&f, &to, &then, 0, HEADER_DOTS, s_today_column);
           check_line_place(&f, next);
           CHECK_INT(f.header_line.left, end);
@@ -531,8 +537,8 @@ static void check_date_moves(void) {
   Frame f;
   for (int count = 2; count <= SLOTS; count++) {
     for (int selected = 1; selected < count; selected++) {
-      Layout from = layout_at_rest(count, selected - 1, HEADER_DATE);
-      Layout to = layout_at_rest(count, selected, HEADER_DATE);
+      Layout from = at_rest(count, selected - 1, HEADER_DATE);
+      Layout to = at_rest(count, selected, HEADER_DATE);
       int date = from.date_baseline;
       for (int32_t progress = 0; progress <= PROGRESS_ONE; progress += PROGRESS_ONE / 16) {
         layout_frame(&f, &from, &to, progress, HEADER_DATE, s_today_column);
@@ -546,7 +552,7 @@ static void check_date_moves(void) {
     }
   }
   // Six habits, from the fourth to the fifth: halfway, the date is half out.
-  Layout from = layout_at_rest(6, 3, HEADER_DATE), to = layout_at_rest(6, 4, HEADER_DATE);
+  Layout from = at_rest(6, 3, HEADER_DATE), to = at_rest(6, 4, HEADER_DATE);
   layout_frame(&f, &from, &to, PROGRESS_ONE / 2, HEADER_DATE, s_today_column);
   CHECK(f.date_scrolling);
   CHECK_INT(f.date_baseline, 18);
@@ -560,8 +566,8 @@ static void check_streak(void) {
       CHECK(rest_frame(count, a, HEADER_DOTS).rows[a].streak);
       for (int b = a - 1; b <= a + 1; b += 2) {
         if (b < 0 || b >= count) continue;
-        Layout from = layout_at_rest(count, a, HEADER_DOTS);
-        Layout to = layout_at_rest(count, b, HEADER_DOTS);
+        Layout from = at_rest(count, a, HEADER_DOTS);
+        Layout to = at_rest(count, b, HEADER_DOTS);
         for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
           Frame f;
           layout_frame(&f, &from, &to, progress, HEADER_DOTS, s_today_column);
@@ -576,7 +582,7 @@ static void check_streak(void) {
     }
   }
   // Down from the first habit to the second.
-  Layout from = layout_at_rest(5, 0, HEADER_DOTS), to = layout_at_rest(5, 1, HEADER_DOTS);
+  Layout from = at_rest(5, 0, HEADER_DOTS), to = at_rest(5, 1, HEADER_DOTS);
   const struct { int percent; bool first; bool second; } steps[] = {
       {0, true, false},   {10, true, false},  {30, false, false}, {50, false, false},
       {75, false, false}, {85, false, true},  {100, false, true}};
@@ -624,7 +630,7 @@ static void check_specks_in_moves(int count, Header header) {
   for (int a = 0; a < count; a++) {
     for (int b = a - 1; b <= a + 1; b++) {
       if (b < 0 || b >= count) continue;
-      Layout from = layout_at_rest(count, a, header), to = layout_at_rest(count, b, header);
+      Layout from = at_rest(count, a, header), to = at_rest(count, b, header);
       for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
         Frame frame;
         layout_frame(&frame, &from, &to, progress, header, s_today_column);
@@ -653,7 +659,7 @@ static void check_specks(void) {
   check_sizes(&f.rows[3], (int[ROW_DAYS]){4, 4, 4, 10, 10, 10, 14});
 
   // The four oldest days come in halfway, as specks.
-  Layout from = layout_at_rest(4, 1, HEADER_DOTS), to = layout_at_rest(4, 0, HEADER_DOTS);
+  Layout from = at_rest(4, 1, HEADER_DOTS), to = at_rest(4, 0, HEADER_DOTS);
   layout_frame(&f, &from, &to, 511, HEADER_DOTS, s_today_column);
   layout_specks(&f, &overview);
   check_sizes(&f.rows[0], (int[ROW_DAYS]){0, 0, 0, 0, 4, 4, 14});
@@ -717,7 +723,7 @@ static void check_week(void) {
 // Row to row: a day keeps its side of the others in every frame, and one goes straight from its dot
 // (or, for a day without one, from the nearest dot) to its column, by the row's own progress.
 static void check_day_moves(void) {
-  Layout from = layout_at_rest(5, 1, HEADER_DOTS), to = layout_at_rest(5, 2, HEADER_DOTS);
+  Layout from = at_rest(5, 1, HEADER_DOTS), to = at_rest(5, 2, HEADER_DOTS);
   Frame closed = rest_frame(5, 1, HEADER_DOTS), f;
   for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
     layout_frame(&f, &from, &to, progress, HEADER_DOTS, s_today_column);
@@ -745,7 +751,7 @@ static void check_last_7_days(void) {
       for (int a = 0; a < count; a++) {
         for (int b = a - 1; b <= a + 1; b++) {
           if (b < 0 || b >= count) continue;
-          Layout from = layout_at_rest(count, a, header), to = layout_at_rest(count, b, header);
+          Layout from = at_rest(count, a, header), to = at_rest(count, b, header);
           for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
             Frame frame;
             layout_frame(&frame, &from, &to, progress, header, s_today_column);

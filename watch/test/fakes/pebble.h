@@ -70,6 +70,8 @@ typedef struct {
   uint8_t argb;
 } GColor;
 
+typedef struct Font *GFont;
+
 typedef struct GContext GContext;
 typedef struct Layer Layer;
 typedef void (*LayerUpdateProc)(struct Layer *layer, GContext *ctx);

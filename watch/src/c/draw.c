@@ -38,6 +38,7 @@ typedef struct {
   int16_t width;
 } SpacedText;
 
+static const Metrics *s_metrics;
 static const Overview *s_overview;
 static RowStyle s_styles[SLOTS];
 static SpacedText s_title_line, s_date_line;
@@ -78,9 +79,10 @@ static void fill_edge_span(GBitmap *fb, int y, int left, int right, uint8_t argb
 static void fill_circle_span(GBitmap *fb, int y, int left, int right, int radius, uint8_t argb);
 static void fill_span(GBitmap *fb, int y, int left, int right, uint8_t argb);
 
-void draw_init(void) {
-  s_text = (Font){fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD), 18};
-  s_small = (Font){fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD), 14};
+void draw_init(const Metrics *metrics) {
+  s_metrics = metrics;
+  s_text = (Font){gothic_bold(metrics->text_size), metrics->text_size};
+  s_small = (Font){gothic_bold(metrics->small_size), metrics->small_size};
   s_title = (Font){fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_PIXEL_32)), 32};
   for (int y = 0; y < SCREEN_SIZE; y++) {
     s_inner[y] = (uint8_t)half_width(y, EDGE_RADIUS - OUTLINE);
@@ -91,6 +93,11 @@ void draw_init(void) {
 
 void draw_deinit(void) {
   fonts_unload_custom_font(s_title.font);
+}
+
+GFont gothic_bold(int size) {
+  if (size == 24) return fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD);
+  return fonts_get_system_font(size == 18 ? FONT_KEY_GOTHIC_18_BOLD : FONT_KEY_GOTHIC_14_BOLD);
 }
 
 static void fill_disc_insets(void) {
@@ -114,7 +121,8 @@ void draw_set_overview(const Overview *overview) {
     RowStyle *style = &s_styles[i];
     style->color = hue_argb(overview->habits[i].color);
     int name_width = text_width(overview->habits[i].name, s_text.font);
-    style->name_width = (int16_t)(name_width < MONTH_NAME_WIDTH ? name_width : MONTH_NAME_WIDTH);
+    int widest = s_metrics->month_name_width;
+    style->name_width = (int16_t)(name_width < widest ? name_width : widest);
     format_streak(overview->habits[i].streak, style->streak);
     style->streak_width = (int16_t)text_width(style->streak, s_text.font);
   }
@@ -366,7 +374,7 @@ void draw_month(GContext *ctx, int row, const Month *from, const Month *to, bool
   draw_month_name(ctx, row, CENTER - s_styles[row].name_width / 2, MONTH_NAME_BASELINE);
   draw_month_line(ctx, named->title, MONTH_TITLE_BASELINE);
   draw_month_letters(ctx, to);
-  draw_month_line(ctx, notice ? notice : named->summary, MONTH_SUMMARY_BASELINE);
+  draw_month_line(ctx, notice ? notice : named->summary, s_metrics->month_summary_baseline);
 }
 
 void draw_opening(GContext *ctx, const Frame *list, int row, const Month *month, int32_t progress,
@@ -374,7 +382,8 @@ void draw_opening(GContext *ctx, const Frame *list, int row, const Month *month,
   static OpeningFrame frame;
   const OverviewHabit *habit = &s_overview->habits[row];
   draw_frame(ctx, list, NULL);
-  opening_frame(&frame, &list->rows[row], month, s_styles[row].name_width, progress);
+  opening_frame(&frame, &list->rows[row], month, s_styles[row].name_width, progress,
+                s_metrics);
   GBitmap *fb = graphics_capture_frame_buffer(ctx);
   if (!fb) return;
   fill_round(fb, frame.top, frame.bottom, frame.radius, s_styles[row].color);
@@ -390,7 +399,7 @@ void draw_opening(GContext *ctx, const Frame *list, int row, const Month *month,
   if (frame.title) draw_month_line(ctx, month->title, MONTH_TITLE_BASELINE);
   if (frame.letters) draw_month_letters(ctx, month);
   if (frame.summary) {
-    draw_month_line(ctx, notice ? notice : month->summary, MONTH_SUMMARY_BASELINE);
+    draw_month_line(ctx, notice ? notice : month->summary, s_metrics->month_summary_baseline);
   }
 }
 

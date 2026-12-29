@@ -5,16 +5,14 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "metrics.h"
 #include "overview.h"
 
 #define SCREEN_SIZE 260
 #define CENTER 130
 #define EDGE_RADIUS 124 // the list stays inside this circle, except the triangles and a hopping dot
 #define SAFE_TOP 46
-#define SAFE_BOTTOM 214
 #define STRIP_WIDTH 176
-#define ROW_HEIGHT 28
-#define SELECTED_HEIGHT 66
 #define ROW_GAP 4
 #define HEADER_LINE_HEIGHT 2
 #define BAR_WIDTH 18
@@ -34,6 +32,7 @@
 // the circle, or above `rows_from`, so a tween slides them behind that edge instead of dropping
 // them.
 typedef struct {
+  const Metrics *metrics;
   int count;
   int selected;
   int16_t title_baseline;
@@ -95,9 +94,9 @@ typedef struct {
   int8_t hidden_below;
 } Frame;
 
-Layout layout_at_rest(int count, int selected, Header header);
+Layout layout_at_rest(int count, int selected, Header header, const Metrics *metrics);
 // The frame at `progress` (0 to PROGRESS_ONE, eased) from one layout to another with the same
-// count and header. What can't be interpolated switches halfway. `today_column` is today's place in
+// count, header and metrics. What can't be interpolated switches halfway. `today_column` is today's place in
 // the selected row's strip, 0 to 6; the days that fall outside the strip don't show there.
 void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t progress,
                   Header header, int today_column);

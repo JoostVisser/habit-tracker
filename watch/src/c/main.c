@@ -7,6 +7,7 @@
 #include "draw.h"
 #include "hzlog.h"
 #include "layout.h"
+#include "metrics.h"
 #include "overview.h"
 #include "persist_store.h"
 #include "progress.h"
@@ -45,6 +46,7 @@ _Static_assert(HABITZ_DEMO_DAYS >= 60 && HABITZ_DEMO_DAYS <= 1500, "60 to 1500 d
 static Window *s_window;
 static Layer *s_screen;
 
+static const Metrics *s_metrics;
 static State s_state;
 
 static Layout s_from; // equal to s_to unless a tween runs
@@ -106,19 +108,20 @@ static void show_notice(const char *text);
 static void clear_notice(void *data);
 
 int main(void) {
+  s_metrics = &METRICS_NORMAL;
   state_start(&s_state, local_habit_day());
   if (load_store()) {
     init();
     app_event_loop();
     deinit();
   } else {
-    storage_error_run();
+    storage_error_run(s_metrics);
   }
   update_glance();
 }
 
 static void init(void) {
-  draw_init();
+  draw_init(s_metrics);
 
   s_window = window_create();
   window_set_background_color(s_window, GColorBlack);
@@ -270,7 +273,8 @@ static void carry_out(Press press, int step, Stopwatch pressed) {
     case PRESS_NOTHING:
       break;
     case PRESS_SELECTED:
-      s_to = layout_at_rest(s_state.overview.count, s_state.selected, s_state.store.header);
+      s_to = layout_at_rest(s_state.overview.count, s_state.selected, s_state.store.header,
+                            s_metrics);
       begin_tween(MOVING, step > 0 ? TWEEN_DOWN : TWEEN_UP, pressed);
       break;
     case PRESS_LEVEL:
@@ -429,7 +433,7 @@ static void rebuild(void) {
 
 static void show_at_rest(void) {
   draw_set_overview(&s_state.overview);
-  s_to = layout_at_rest(s_state.overview.count, s_state.selected, s_state.store.header);
+  s_to = layout_at_rest(s_state.overview.count, s_state.selected, s_state.store.header, s_metrics);
   s_from = s_to;
   layer_mark_dirty(s_screen);
   if (s_state.in_month) show_month();
