@@ -537,6 +537,7 @@ static void check_larger_month(void) {
   CHECK_INT(METRICS_LARGER.month_name_baseline, 40);
   CHECK_INT(METRICS_LARGER.month_name_width, 120);
   CHECK_INT(METRICS_LARGER.line_size, 24);
+  CHECK_INT(METRICS_LARGER.line_above, 14);
   CHECK_INT(METRICS_LARGER.month_summary_baseline, METRICS_REGULAR.month_summary_baseline);
   CHECK_INT(METRICS_LARGER.month_text_half_width, METRICS_REGULAR.month_text_half_width);
   CHECK_INT(METRICS_LARGER.widest_line, METRICS_REGULAR.widest_line);

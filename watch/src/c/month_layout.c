@@ -53,7 +53,7 @@ void opening_frame(OpeningFrame *frame, const RowFrame *row, const Month *month,
   }
   if (progress <= GROW_FROM) return;
   grow_days(frame, month, (progress - GROW_FROM) * PROGRESS_ONE / (PROGRESS_ONE - GROW_FROM));
-  int above = metrics->text_above, reach = metrics->month_text_half_width;
+  int above = metrics->line_above, reach = metrics->month_text_half_width;
   frame->title = text_shows(frame, MONTH_TITLE_BASELINE, above, reach);
   frame->letters = text_shows(frame, MONTH_LETTERS_BASELINE, above, LETTERS_HALF_WIDTH);
   frame->summary = text_shows(frame, metrics->month_summary_baseline, above, reach);

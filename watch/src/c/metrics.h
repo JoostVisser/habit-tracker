@@ -5,10 +5,10 @@
 
 typedef struct {
   // Fonts: Gothic Bold.
-  int16_t text_size;    // names, cut with "…" where they don't fit
+  int16_t name_size;    // names, cut with "…" where they don't fit
   int16_t line_size;    // streaks, messages and the month's other texts
   int16_t small_size;   // the date and the day letters
-  int16_t text_above;   // how far a line's capitals reach above their baseline
+  int16_t line_above;   // how far a line's capitals reach above their baseline
   int16_t letters_above; // the day letters' box, from their baseline
   int16_t widest_line;  // a centred line wider than this is drawn in the small font
 

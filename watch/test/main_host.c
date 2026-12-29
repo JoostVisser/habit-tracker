@@ -1605,6 +1605,7 @@ static void unreadable_and_larger(void) {
   text_size = PreferredContentSizeExtraLarge;
 }
 
+// Only which sizes the screen gets: storage_error.c, which draws it, isn't part of this test.
 static void check_error_screen(const Metrics *metrics, int line) {
   CHECK_INT(shown.view, STORAGE_ERROR);
   CHECK(shown.metrics == metrics);
@@ -1624,9 +1625,9 @@ static void larger_error_screen(void) {
   check_error_screen(&METRICS_LARGER, 24);
 }
 
-static void check_sizes(const Metrics *metrics, int text, int small, int closed, int selected) {
+static void check_sizes(const Metrics *metrics, int name, int small, int closed, int selected) {
   CHECK(shown.metrics == metrics);
-  CHECK_INT(shown.metrics->text_size, text);
+  CHECK_INT(shown.metrics->name_size, name);
   CHECK_INT(shown.metrics->small_size, small);
   CHECK_INT(shown.list.rows[0].bottom - shown.list.rows[0].top, selected);
   CHECK_INT(shown.list.rows[1].bottom - shown.list.rows[1].top, closed);

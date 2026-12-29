@@ -25,7 +25,7 @@ static const uint8_t HUES[PALETTE_COUNT] = {
     GColorScreaminGreenARGB8, GColorTiffanyBlueARGB8, GColorPictonBlueARGB8,
     GColorLavenderIndigoARGB8, GColorBrilliantRoseARGB8};
 
-static Font s_text;  // names
+static Font s_name;  // names
 static Font s_line;  // streaks, messages and the month's other texts
 static Font s_small; // the date and the day letters
 static Font s_title;
@@ -94,7 +94,7 @@ void draw_init(const Metrics *metrics) {
 
 static void draw_set_metrics(const Metrics *metrics) {
   s_metrics = metrics;
-  s_text = (Font){gothic_bold(metrics->text_size), metrics->text_size};
+  s_name = (Font){gothic_bold(metrics->name_size), metrics->name_size};
   s_line = (Font){gothic_bold(metrics->line_size), metrics->line_size};
   s_small = (Font){gothic_bold(metrics->small_size), metrics->small_size};
 }
@@ -131,7 +131,7 @@ void draw_set_overview(const Overview *overview) {
   for (int i = 0; i < overview->count; i++) {
     RowStyle *style = &s_styles[i];
     style->color = hue_argb(overview->habits[i].color);
-    int name_width = text_width(overview->habits[i].name, s_text.font);
+    int name_width = text_width(overview->habits[i].name, s_name.font);
     int widest = s_metrics->month_name_width;
     style->name_width = (int16_t)(name_width < widest ? name_width : widest);
     format_streak(overview->habits[i].streak, style->streak);
@@ -296,9 +296,9 @@ static void draw_row_text(GContext *ctx, const RowFrame *row, int index) {
     }
   }
   if (name_right > row->name_x) {
-    draw_line(ctx, s_overview->habits[index].name, s_text.font,
-              GRect(row->name_x, row->name_baseline - s_text.size, name_right - row->name_x,
-                    s_text.size + 6),
+    draw_line(ctx, s_overview->habits[index].name, s_name.font,
+              GRect(row->name_x, row->name_baseline - s_name.size, name_right - row->name_x,
+                    s_name.size + 6),
               GTextAlignmentLeft, row->filled ? GColorBlackARGB8 : GColorWhiteARGB8);
   }
   for (int k = 0; k < ROW_DAYS; k++) {
@@ -445,8 +445,8 @@ static void draw_edit_frame(GBitmap *fb, const Marker *frame) {
 }
 
 static void draw_month_name(GContext *ctx, int row, int x, int baseline) {
-  draw_line(ctx, s_overview->habits[row].name, s_text.font,
-            GRect(x, baseline - s_text.size, s_styles[row].name_width, s_text.size + 6),
+  draw_line(ctx, s_overview->habits[row].name, s_name.font,
+            GRect(x, baseline - s_name.size, s_styles[row].name_width, s_name.size + 6),
             GTextAlignmentCenter, GColorBlackARGB8);
 }
 

@@ -505,9 +505,9 @@ What the spike ([report](spike-alloy-or-c.md)) showed for each question asked be
 ## Screen design
 
 As settled on the real watch. Only "This week", the specks in the list, a selected day before the habit's
-first one, a month with only specks and the larger text size have been on the emulator only. Sizes are in
-screen pixels on the 260×260 round screen. Three with slashes, such as 28/32/38 px, are for the smaller,
-regular and larger text size.
+first one, a month with only specks and the larger text size (28 px names) have been on the emulator only.
+The regular one (24 px) has run on the real watch. Sizes are in screen pixels on the 260×260 round screen.
+Three with slashes, such as 28/32/38 px, are for the smaller, regular and larger text size.
 
 ### Fonts
 
@@ -606,8 +606,8 @@ read", "Not restored, try again", "Reopen app to restore", "Close and reopen the
 One habit's month, over the whole screen in its colour, all else black. Holding Select on a habit
 opens it.
 
-- From the top: the name (cut to 134/124/120 px with "…", which most 24-character names need), the month's
-  name, the day letters, the days and a line of text.
+- From the top: the name (cut to 134/124/120 px with "…", which most 24-character names need, and at
+  regular and larger shorter ones too), the month's name, the day letters, the days and a line of text.
 - Weeks start on Monday, Saturday or Sunday, as the [settings page](#the-page) says, and the day letters go
   along. They have the week strip's columns and are 21 px apart. A month takes 4 to 6 of them.
 - A day is the same circle as in the list, 10 px and today 14 px. A day before the habit's first one

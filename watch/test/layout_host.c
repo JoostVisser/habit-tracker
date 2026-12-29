@@ -5,7 +5,7 @@
 typedef struct {
   const Metrics *metrics;
   // How far the letters reach above and below their baseline.
-  int text_above; // the names'
+  int name_above;
   int text_below;
   int letter_above;
   int date_half;    // of "WED 30 MAR", the widest
@@ -84,7 +84,7 @@ static void check_frame(const Frame *f) {
     if (!row->shown) continue;
     if (i > 0 && f->rows[i - 1].shown) CHECK(row->top - f->rows[i - 1].bottom >= ROW_GAP);
     if (row->name_right > row->name_x) { // the streak's box ends here too
-      CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline - s_size->text_above));
+      CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline - s_size->name_above));
       CHECK(pixels_in_circle(row->name_x, row->name_right,
                              row->name_baseline + (row->filled ? s_size->text_below : 1)));
     }
@@ -145,7 +145,7 @@ static void check_collapsed_at_rest(const Frame *f) {
   for (int i = 0; i < f->count; i++) {
     const RowFrame *row = &f->rows[i];
     if (!row->shown || row->filled) continue;
-    CHECK(row->name_baseline - s_size->text_above - (row->top + 2) >= 2);
+    CHECK(row->name_baseline - s_size->name_above - (row->top + 2) >= 2);
     CHECK(row->bottom - 2 - (row->name_baseline + s_size->text_below) >= 2);
     CHECK(row->name_right <= row->markers[4].left - 8);
     for (int k = 4; k <= ROW_TODAY; k++) {
@@ -291,6 +291,9 @@ static void check_scrolling_larger(void) {
   for (int i = 0; i < 4; i++) CHECK(f.rows[i].shown);
   CHECK(f.rows[0].top >= LIST_EDGE_TOP && f.rows[3].bottom <= 240);
   CHECK(f.date_baseline <= CENTER - EDGE_RADIUS);
+
+  // An empty list's hint is where the regular size has it.
+  CHECK_INT(rest_frame(0, 0, HEADER_DOTS).hint_y, 168);
 
   // The name, and with it the streak.
   f = rest_frame(3, 0, HEADER_DOTS);

@@ -1,10 +1,10 @@
 #include "metrics.h"
 
 const Metrics METRICS_SMALLER = {
-    .text_size = 18,
+    .name_size = 18,
     .line_size = 18,
     .small_size = 14,
-    .text_above = 11,
+    .line_above = 11,
     .letters_above = 11,
     .widest_line = 260, // the screen's width: every line fits
     .row_height = 28,
@@ -24,10 +24,10 @@ const Metrics METRICS_SMALLER = {
 };
 
 const Metrics METRICS_REGULAR = {
-    .text_size = 24,
+    .name_size = 24,
     .line_size = 24,
     .small_size = 18,
-    .text_above = 14,
+    .line_above = 14,
     .letters_above = 13,
     .widest_line = 162, // what the circle leaves at the month's last line
     .row_height = 32,
@@ -49,10 +49,10 @@ const Metrics METRICS_REGULAR = {
 // Only the names are larger than at the regular size: a streak or a line of the month view would
 // take too much of the round screen.
 const Metrics METRICS_LARGER = {
-    .text_size = 28,
+    .name_size = 28,
     .line_size = 24,
     .small_size = 18,
-    .text_above = 14,
+    .line_above = 14,
     .letters_above = 13,
     .widest_line = 162,
     .row_height = 38, // with the selected one, three rows fill the list exactly
