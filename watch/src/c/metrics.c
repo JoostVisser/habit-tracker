@@ -20,3 +20,24 @@ const Metrics METRICS_NORMAL = {
     .month_text_half_width = 77, // "Streak 1365, best 1365" is 153 px
     .month_summary_baseline = 232,
 };
+
+const Metrics METRICS_LARGER = {
+    .text_size = 24,
+    .small_size = 18,
+    .text_above = 14,
+    .letters_above = 13,
+    .widest_line = 162, // what the circle leaves at the month's last line
+    .row_height = 32,
+    .selected_height = 72,
+    .safe_bottom = 212, // 4 px above a notice
+    .name_baseline = 24,
+    .markers_y = 42,
+    .letters_baseline = 21,
+    .bar_top = 23,
+    .title_count_max = 2,
+    .empty_date_baseline = 159,
+    .empty_hint_y = 168,
+    .month_name_width = 124,
+    .month_text_half_width = 81,
+    .month_summary_baseline = 231,
+};

@@ -65,6 +65,7 @@ static const char *s_notice;
 static AppTimer *s_notice_timer;
 static AppTimer *s_quiet_timer; // only during a restore
 
+static const Metrics *text_metrics(void);
 static void init(void);
 static void deinit(void);
 static void update_glance(void);
@@ -108,7 +109,7 @@ static void show_notice(const char *text);
 static void clear_notice(void *data);
 
 int main(void) {
-  s_metrics = &METRICS_NORMAL;
+  s_metrics = text_metrics();
   state_start(&s_state, local_habit_day());
   if (load_store()) {
     init();
@@ -118,6 +119,13 @@ int main(void) {
     storage_error_run(s_metrics);
   }
   update_glance();
+}
+
+// "Larger" in the watch's Text Size menu is extra large on the Round 2, and "Default" large. A change
+// counts from the next start.
+static const Metrics *text_metrics(void) {
+  bool larger = preferred_content_size() > PreferredContentSizeLarge;
+  return larger ? &METRICS_LARGER : &METRICS_NORMAL;
 }
 
 static void init(void) {

@@ -54,6 +54,7 @@ bool app_open;
 Shown shown = {.notice = ""};
 Buzzed buzzed;
 bool quiet_time;
+PreferredContentSize text_size = PreferredContentSizeLarge;
 AppMenu app_menu;
 Sent sent;
 
@@ -433,6 +434,10 @@ void vibes_enqueue_custom_pattern(VibePattern pattern) {
 
 bool quiet_time_is_active(void) {
   return quiet_time;
+}
+
+PreferredContentSize preferred_content_size(void) {
+  return text_size;
 }
 
 // Messages.

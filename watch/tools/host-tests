@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 out=build/host
 pure=(src/c/{days,store,archive,streaks,settings,overview,progress,metrics,layout,month,month_layout,state,stopwatch}.c)
-flags=(-std=c11 -Wall -Wextra -Werror -Isrc/c -Itest -Itest/fakes -I.)
+flags=(-std=c11 -O1 -Wall -Wextra -Werror -Isrc/c -Itest -Itest/fakes -I.)
 
 node tools/gen-cases.mjs "$out"
 failed=0

@@ -73,6 +73,7 @@ static void draw_edit_frame(GBitmap *fb, const Marker *frame);
 static void draw_month_name(GContext *ctx, int row, int x, int baseline);
 static void draw_month_letters(GContext *ctx, const Month *month);
 static void draw_month_line(GContext *ctx, const char *text, int baseline);
+static void draw_centered(GContext *ctx, const char *text, int baseline, uint8_t argb);
 static void draw_line(GContext *ctx, const char *text, GFont font, GRect box,
                       GTextAlignment alignment, uint8_t argb);
 static void fill_edge_span(GBitmap *fb, int y, int left, int right, uint8_t argb);
@@ -342,8 +343,7 @@ static void draw_notice(GContext *ctx, const Frame *frame, const char *notice) {
   }
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_rect(ctx, GRect(0, top, SCREEN_SIZE, NOTICE_Y + 15 - top), 0, GCornerNone);
-  draw_line(ctx, notice, s_text.font,
-            GRect(0, NOTICE_Y + 4 - s_text.size, SCREEN_SIZE, s_text.size + 6), GTextAlignmentCenter, GColorWhiteARGB8);
+  draw_centered(ctx, notice, NOTICE_Y + 4, GColorWhiteARGB8);
 }
 
 void draw_month(GContext *ctx, int row, const Month *from, const Month *to, bool earlier,
@@ -450,9 +450,15 @@ static void draw_month_letters(GContext *ctx, const Month *month) {
 }
 
 static void draw_month_line(GContext *ctx, const char *text, int baseline) {
-  draw_line(ctx, text, s_text.font,
-            GRect(0, baseline - s_text.size, SCREEN_SIZE, s_text.size + 6), GTextAlignmentCenter,
-            GColorBlackARGB8);
+  draw_centered(ctx, text, baseline, GColorBlackARGB8);
+}
+
+// In the small font when the circle has no room for the line in the text's own.
+static void draw_centered(GContext *ctx, const char *text, int baseline, uint8_t argb) {
+  bool fits = text_width(text, s_text.font) <= s_metrics->widest_line;
+  Font font = fits ? s_text : s_small;
+  draw_line(ctx, text, font.font, GRect(0, baseline - font.size, SCREEN_SIZE, font.size + 6),
+            GTextAlignmentCenter, argb);
 }
 
 static void draw_line(GContext *ctx, const char *text, GFont font, GRect box,

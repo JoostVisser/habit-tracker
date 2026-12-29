@@ -72,6 +72,7 @@ typedef struct {
 } Buzzed;
 extern Buzzed buzzed;
 extern bool quiet_time;
+extern PreferredContentSize text_size; // "Default" at first: Large on the Round 2
 
 // The test file, which has the storage, tells how many writes were done.
 int writes_done(void);

@@ -30,3 +30,4 @@ typedef struct {
 } Metrics;
 
 extern const Metrics METRICS_NORMAL;
+extern const Metrics METRICS_LARGER;

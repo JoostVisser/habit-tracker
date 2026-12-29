@@ -1,17 +1,26 @@
 #include "check.h"
 #include "layout.h"
 
-// How far a font's letters reach above and below the baseline.
+// What a text size gives, beside its metrics.
 typedef struct {
-  int above;
-  int below;
-} Glyphs;
+  const Metrics *metrics;
+  // How far the letters reach above and below their baseline.
+  int text_above;
+  int text_below;
+  int letter_above;
+  int date_half;    // of "WED 30 MAR", the widest
+  int whole_rows;   // that fit on the opening screen
+  int titled_rows;  // the most that leave room for the title
+  int bar_y;        // in the selected row, as the next one
+  int letters_baseline;
+} Size;
 
-static const Glyphs TEXT = {11, 4}; // names and streak
-#define LETTER_ABOVE 9
+static const Size NORMAL = {&METRICS_NORMAL, 11, 3, 9, 45, 5, 3, 59, 57};
+static const Size LARGER = {&METRICS_LARGER, 14, 4, 11, 48, 4, 2, 65, 63};
 #define LETTER_HALF_WIDTH 7 // of the widest day letter
 
-static const Metrics *s_metrics = &METRICS_NORMAL;
+// main() runs most checks for both.
+static const Size *s_size = &NORMAL;
 // Today's place in the strip. main() runs the checks for each.
 static int s_today_column = ROW_TODAY;
 
@@ -30,7 +39,7 @@ static Frame celebration_frame(int count, int selected, int32_t elapsed, int32_t
 static int lift(int count, int i, int32_t ms);
 
 static Layout at_rest(int count, int selected, Header header) {
-  return layout_at_rest(count, selected, header, s_metrics);
+  return layout_at_rest(count, selected, header, s_size->metrics);
 }
 
 static bool in_circle(int x, int y) {
@@ -71,10 +80,11 @@ static void check_frame(const Frame *f) {
     if (!row->shown) continue;
     if (i > 0 && f->rows[i - 1].shown) CHECK(row->top - f->rows[i - 1].bottom >= ROW_GAP);
     if (row->name_right > row->name_x) { // the streak's box ends here too
-      CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline - TEXT.above));
+      CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline - s_size->text_above));
       CHECK(pixels_in_circle(row->name_x, row->name_right,
-                             row->name_baseline + (row->filled ? TEXT.below - 1 : 1)));
+                             row->name_baseline + (row->filled ? s_size->text_below : 1)));
     }
+    if (!row->filled) CHECK(row->name_right <= row->markers[4].left - 8);
     if (row->bar) CHECK(row->bar_y + BAR_HEIGHT < row->bottom);
     for (int k = 0; k < ROW_DAYS; k++) {
       const Marker *m = &row->markers[k];
@@ -86,7 +96,7 @@ static void check_frame(const Frame *f) {
         int center = m->left + m->size / 2;
         CHECK(row->letters_baseline < row->bottom);
         CHECK(pixels_in_circle(center - LETTER_HALF_WIDTH, center + LETTER_HALF_WIDTH,
-                               row->letters_baseline - LETTER_ABOVE));
+                               row->letters_baseline - s_size->letter_above));
         CHECK(pixels_in_circle(center - LETTER_HALF_WIDTH, center + LETTER_HALF_WIDTH,
                                row->letters_baseline - 1));
       }
@@ -100,23 +110,23 @@ static void check_frame(const Frame *f) {
 static void check_selected_at_rest(const Frame *f, int selected) {
   const RowFrame *row = &f->rows[selected];
   CHECK(row->filled && row->bar);
-  CHECK_INT(row->bar_y - row->top, 59);
-  CHECK_INT(row->letters_baseline - row->top, 57);
+  CHECK_INT(row->bar_y - row->top, s_size->bar_y);
+  CHECK_INT(row->letters_baseline - row->top, s_size->letters_baseline);
   // Clear space between today's marker, its letter, its bar and the row's end.
-  int letter_top = row->letters_baseline - LETTER_ABOVE;
+  int letter_top = row->letters_baseline - s_size->letter_above;
   CHECK(letter_top - (row->markers[6].top + row->markers[6].size) >= 2);
   CHECK(row->bar_y - row->letters_baseline >= 2);
   CHECK(row->bottom - (row->bar_y + BAR_HEIGHT) >= 3);
   // The name and the streak stay clear of the markers below them.
-  CHECK(row->markers[6].top - (row->name_baseline + TEXT.below) >= 2);
-  CHECK_INT(row->bottom - row->top, s_metrics->selected_height);
-  CHECK(row->top >= SAFE_TOP && row->bottom <= s_metrics->safe_bottom);
+  CHECK(row->markers[6].top - (row->name_baseline + s_size->text_below) >= 3);
+  CHECK_INT(row->bottom - row->top, s_size->metrics->selected_height);
+  CHECK(row->top >= SAFE_TOP && row->bottom <= s_size->metrics->safe_bottom);
   for (int column = 0; column < WEEK_DAYS; column++) {
     const Marker *m = &row->markers[ROW_TODAY + column - s_today_column];
     CHECK(m->shown && m->letter);
     CHECK_INT(m->size, column == s_today_column ? 14 : 10);
     CHECK_INT(m->left, (strip_center_x2(column) - m->size) / 2);
-    CHECK(m->top - (row->name_baseline + TEXT.below) >= 2);
+    CHECK(m->top - (row->name_baseline + s_size->text_below) >= 3);
     CHECK(pixels_in_circle(m->left, m->left + m->size, m->top));
     CHECK(pixels_in_circle(m->left, m->left + m->size, m->top + m->size - 1));
   }
@@ -131,8 +141,8 @@ static void check_collapsed_at_rest(const Frame *f) {
   for (int i = 0; i < f->count; i++) {
     const RowFrame *row = &f->rows[i];
     if (!row->shown || row->filled) continue;
-    CHECK(row->name_baseline - TEXT.above - (row->top + 2) >= 2);
-    CHECK(row->bottom - 2 - (row->name_baseline + TEXT.below) >= 1);
+    CHECK(row->name_baseline - s_size->text_above - (row->top + 2) >= 2);
+    CHECK(row->bottom - 2 - (row->name_baseline + s_size->text_below) >= 2);
     CHECK(row->name_right <= row->markers[4].left - 8);
     for (int k = 4; k <= ROW_TODAY; k++) {
       const Marker *m = &row->markers[k];
@@ -145,16 +155,15 @@ static void check_collapsed_at_rest(const Frame *f) {
 }
 
 static void check_moves(int count, Header header) {
-  const int32_t steps[] = {0, PROGRESS_ONE / 4, PROGRESS_ONE / 2, 3 * PROGRESS_ONE / 4, PROGRESS_ONE};
   for (int a = 0; a < count; a++) {
     for (int b = a - 1; b <= a + 1; b += 2) {
       if (b < 0 || b >= count) continue;
       Layout from = at_rest(count, a, header), to = at_rest(count, b, header);
       Frame frame, rest;
-      for (int s = 0; s < 5; s++) {
-        layout_frame(&frame, &from, &to, steps[s], header, s_today_column);
+      for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
+        layout_frame(&frame, &from, &to, progress, header, s_today_column);
         check_frame(&frame);
-        if (s > 0) continue;
+        if (progress > 0) continue;
         layout_frame(&rest, &from, &from, PROGRESS_ONE, header, s_today_column);
         CHECK(memcmp(&frame, &rest, sizeof(rest)) == 0);
       }
@@ -212,30 +221,68 @@ static void check_scrolling(void) {
   CHECK_INT(m[6].left + 14, CENTER + half_width(162 + 5, EDGE_RADIUS) - 7);
 }
 
+// The same at the larger size: a row less fits, so it scrolls one habit earlier.
+static void check_scrolling_larger(void) {
+  static const int TOPS[] = {46, 122, 158, 194};
+  Frame f = rest_frame(6, 0, HEADER_DOTS);
+  for (int i = 0; i < 4; i++) {
+    CHECK_INT(f.rows[i].top, TOPS[i]);
+    CHECK_INT(f.rows[i].bottom, TOPS[i] + (i == 0 ? 72 : 32));
+  }
+  CHECK(!f.rows[4].shown);
+  CHECK_INT(f.hidden_above, NO_ROW);
+  CHECK_INT(f.hidden_below, 4);
+
+  f = rest_frame(6, 5, HEADER_DOTS);
+  CHECK(!f.rows[2].shown);
+  CHECK_INT(f.rows[3].top, 68);
+  CHECK_INT(f.rows[3].bottom, 100);
+  CHECK_INT(f.rows[4].top, 104);
+  CHECK_INT(f.rows[4].bottom, 136);
+  CHECK_INT(f.rows[5].top, 140);
+  CHECK_INT(f.rows[5].bottom, 212);
+  CHECK_INT(f.hidden_above, 2);
+  CHECK_INT(f.hidden_below, NO_ROW);
+
+  // The date stays for the first three.
+  for (int selected = 0; selected < 6; selected++) {
+    f = rest_frame(6, selected, HEADER_DATE);
+    CHECK_INT(f.date_baseline > CENTER - EDGE_RADIUS, selected < 3);
+    if (selected < 5) CHECK(f.rows[selected + 1].shown && f.rows[selected + 1].bottom <= 240);
+  }
+}
+
 // The first row's top on the opening screen, per header and number of habits.
 static void check_opening_rows(void) {
   static const int TOPS[HEADER_VALUES][SLOTS] = {
       [HEADER_DOTS] = {110, 94, 78, 52, 46, 46, 46, 46, 46, 46},
       [HEADER_DATE] = {110, 94, 78, 62, 46, 46, 46, 46, 46, 46},
   };
+  static const int LARGER_TOPS[HEADER_VALUES][SLOTS] = {
+      [HEADER_DOTS] = {107, 89, 68, 46, 46, 46, 46, 46, 46, 46},
+      [HEADER_DATE] = {107, 89, 71, 53, 46, 46, 46, 46, 46, 46},
+  };
+  const int fit = s_size->whole_rows;
   for (int header = 0; header < HEADER_VALUES; header++) {
     for (int count = 1; count <= SLOTS; count++) {
       Frame f = rest_frame(count, 0, (Header)header);
-      CHECK_INT(f.rows[0].top, TOPS[header][count - 1]);
+      CHECK_INT(f.rows[0].top, (s_size == &NORMAL ? TOPS : LARGER_TOPS)[header][count - 1]);
       int whole = 0;
       for (int i = 0; i < count; i++) whole += f.rows[i].shown;
-      CHECK_INT(whole, count < 5 ? count : 5);
-      CHECK_INT(f.hidden_below, count > 5 ? 5 : NO_ROW);
+      CHECK_INT(whole, count < fit ? count : fit);
+      CHECK_INT(f.hidden_below, count > fit ? fit : NO_ROW);
       CHECK(f.rows[whole - 1].bottom <= 240);
     }
   }
 }
 
-// Up to three habits: the large title above the dots. Nothing moves but the rows' heights and the
+// Up to three habits, or two at the larger size: the large title above the dots. Nothing moves but the rows' heights and the
 // line, and the list never scrolls.
 static void check_title(void) {
   static const int FIRST_ROW[] = {110, 94, 78};
-  for (int count = 1; count <= 3; count++) {
+  static const int LARGER_FIRST_ROW[] = {107, 89};
+  const int most = s_size->titled_rows;
+  for (int count = 1; count <= most; count++) {
     for (int selected = 0; selected < count; selected++) {
       for (int next = selected == 0 ? 0 : selected - 1; next <= selected + 1 && next < count; next++) {
         Layout from = at_rest(count, selected, HEADER_DOTS);
@@ -243,20 +290,20 @@ static void check_title(void) {
         for (int32_t progress = 0; progress <= PROGRESS_ONE; progress += PROGRESS_ONE / 32) {
           Frame f;
           layout_frame(&f, &from, &to, progress, HEADER_DOTS, s_today_column);
-          int top = FIRST_ROW[count - 1];
+          int top = (s_size == &NORMAL ? FIRST_ROW : LARGER_FIRST_ROW)[count - 1];
           CHECK(f.title && !f.date);
           CHECK_INT(f.rows[0].top, top);
           CHECK_INT(f.header_dots[0].top, top - 22);
           CHECK_INT(f.title_baseline, top - 33);
-          int closed = (count - 1) * (s_metrics->row_height + ROW_GAP);
-          CHECK_INT(f.rows[count - 1].bottom, top + closed + s_metrics->selected_height);
+          int closed = (count - 1) * (s_size->metrics->row_height + ROW_GAP);
+          CHECK_INT(f.rows[count - 1].bottom, top + closed + s_size->metrics->selected_height);
           check_title_in_circle(&f);
         }
       }
     }
   }
-  CHECK_INT(rest_frame(3, 2, HEADER_DOTS).rows[2].bottom, 208);
-  for (int count = 4; count <= SLOTS; count++) CHECK(!rest_frame(count, 0, HEADER_DOTS).title);
+  if (s_size == &NORMAL) CHECK_INT(rest_frame(3, 2, HEADER_DOTS).rows[2].bottom, 208);
+  for (int count = most + 1; count <= SLOTS; count++) CHECK(!rest_frame(count, 0, HEADER_DOTS).title);
   for (int count = 1; count <= SLOTS; count++) CHECK(!rest_frame(count, 0, HEADER_DATE).title);
 }
 
@@ -283,9 +330,10 @@ static void check_ten(void) {
 
 // The dots that stay: one place for every selection and in every frame, and no row reaches them.
 static void check_staying_dots(void) {
+  const int fit = s_size->whole_rows;
   for (int count = 1; count <= SLOTS; count++) {
     const Frame open = rest_frame(count, 0, HEADER_DOTS);
-    CHECK(count < 5 || open.header_dots[0].top == dots_top(count));
+    CHECK(count < fit || open.header_dots[0].top == dots_top(count));
     for (int selected = 0; selected < count; selected++) {
       Frame f = rest_frame(count, selected, HEADER_DOTS);
       check_staying_frame(&f, &open);
@@ -295,10 +343,10 @@ static void check_staying_dots(void) {
       CHECK(f.rows[first].top - (f.header_dots[0].top + dot_size(count)) >= 9);
       CHECK_INT(f.hidden_above, first - 1); // NO_ROW is -1
       // A hidden row goes no further than just out of sight, so a tween slides it at the list's pace.
-      if (count == 5 && selected == 4) CHECK_INT(f.rows[0].bottom, 46);
-      if (count >= 5 && selected == count - 1) {
-        CHECK_INT(selected - first, 3); // three closed rows above the last habit
-        CHECK_INT(f.rows[selected].bottom, s_metrics->safe_bottom);
+      if (count == fit && selected == fit - 1) CHECK_INT(f.rows[0].bottom, 46);
+      if (count >= fit && selected == count - 1) {
+        CHECK_INT(selected - first, fit - 2); // a row less than at the opening
+        CHECK_INT(f.rows[selected].bottom, s_size->metrics->safe_bottom);
       }
       if (selected < count - 1) CHECK(f.rows[selected + 1].shown);
       for (int next = selected - 1; next <= selected + 1; next += 2) {
@@ -359,22 +407,24 @@ static void check_line_place(const Frame *f, int row) {
   CHECK(pixels_in_circle(l->left, l->left + l->width, l->top));
   CHECK_INT(HEADER_LINE_HEIGHT, 2);
   int bottom = l->top + HEADER_LINE_HEIGHT;
-  if (f->count >= 5) CHECK(f->rows_from - bottom >= 4);
+  bool full = f->count >= s_size->whole_rows; // the first row starts at 46
+  if (full) CHECK(f->rows_from - bottom >= 4);
   for (int i = 0; i < f->count; i++) {
-    if (f->count < 5) CHECK(f->rows[i].top - bottom >= 4);
+    if (!full) CHECK(f->rows[i].top - bottom >= 4);
   }
 }
 
 static void check_staying_frame(const Frame *f, const Frame *open) {
+  bool full = f->count >= s_size->whole_rows;
   CHECK(memcmp(f->header_dots, open->header_dots, sizeof(f->header_dots)) == 0);
-  CHECK(f->title == (f->count <= 3) && !f->date);
+  CHECK(f->title == (f->count <= s_size->titled_rows) && !f->date);
   CHECK_INT(f->rows_from, 46); // draw.c clears everything above it
   for (int i = 0; i < f->count; i++) {
     CHECK_INT(f->rows[i].shown, f->rows[i].bottom > 46 && f->rows[i].top < CENTER + EDGE_RADIUS);
     // A short list's dots are lower, but its rows never come near them.
-    if (f->rows[i].shown) CHECK(f->rows[i].top >= f->header_dots[0].top + 12 || f->count >= 5);
+    if (f->rows[i].shown) CHECK(f->rows[i].top >= f->header_dots[0].top + 12 || full);
   }
-  if (f->count >= 5) CHECK(f->header_dots[0].top + dot_size(f->count) <= f->rows_from - 9);
+  if (full) CHECK(f->header_dots[0].top + dot_size(f->count) <= f->rows_from - 9);
 }
 
 #define CELEBRATION 1140 // ms
@@ -495,13 +545,13 @@ static void check_headers(Header header) {
   for (int count = 1; count <= SLOTS; count++) {
     for (int selected = 0; selected < count; selected++) {
       Frame f = rest_frame(count, selected, header);
-      CHECK_INT(f.title, header == HEADER_DOTS && count <= 3);
+      CHECK_INT(f.title, header == HEADER_DOTS && count <= s_size->titled_rows);
       CHECK_INT(f.date, header == HEADER_DATE);
       CHECK_INT(f.header_dots[0].shown, header == HEADER_DOTS);
       CHECK_INT(f.rows_from, header == HEADER_DOTS ? 46 : 0);
       if (header == HEADER_DOTS) {
         check_header_dots(&f);
-        if (count >= 5) CHECK_INT(f.header_dots[0].top, dots_top(count));
+        if (count >= s_size->whole_rows) CHECK_INT(f.header_dots[0].top, dots_top(count));
       } else if (f.date_scrolling) {
         CHECK(f.date_baseline <= CENTER - EDGE_RADIUS); // gone
       } else {
@@ -522,14 +572,14 @@ static void check_empty_list(void) {
     CHECK_INT(f.hidden_below, NO_ROW);
     check_date(&f);
     check_title_in_circle(&f);
-    CHECK(f.date_baseline - LETTER_ABOVE - f.title_baseline >= 10);
+    CHECK(f.date_baseline - s_size->letter_above - f.title_baseline >= 10);
     CHECK(f.hint_y - f.date_baseline >= 9);
   }
 }
 
 static void check_date(const Frame *f) {
-  const int half = 45; // of "WED 30 MAR", the widest
-  CHECK(pixels_in_circle(CENTER - half, CENTER + half, f->date_baseline - LETTER_ABOVE));
+  const int half = s_size->date_half;
+  CHECK(pixels_in_circle(CENTER - half, CENTER + half, f->date_baseline - s_size->letter_above));
 }
 
 // Through a tween the date moves one way and stays above the first row.
@@ -551,8 +601,9 @@ static void check_date_moves(void) {
       }
     }
   }
-  // Six habits, from the fourth to the fifth: halfway, the date is half out.
-  Layout from = at_rest(6, 3, HEADER_DATE), to = at_rest(6, 4, HEADER_DATE);
+  // Six habits, to the first one that scrolls: halfway, the date is half out.
+  int scrolls = s_size->whole_rows - 1;
+  Layout from = at_rest(6, scrolls - 1, HEADER_DATE), to = at_rest(6, scrolls, HEADER_DATE);
   layout_frame(&f, &from, &to, PROGRESS_ONE / 2, HEADER_DATE, s_today_column);
   CHECK(f.date_scrolling);
   CHECK_INT(f.date_baseline, 18);
@@ -575,7 +626,7 @@ static void check_streak(void) {
             const RowFrame *row = &f.rows[i];
             if (!row->shown || !row->streak) continue;
             CHECK(row->filled);
-            CHECK(row->markers[ROW_TODAY].top > row->name_baseline + TEXT.below);
+            CHECK(row->markers[ROW_TODAY].top > row->name_baseline + s_size->text_below);
           }
         }
       }
@@ -585,7 +636,7 @@ static void check_streak(void) {
   Layout from = at_rest(5, 0, HEADER_DOTS), to = at_rest(5, 1, HEADER_DOTS);
   const struct { int percent; bool first; bool second; } steps[] = {
       {0, true, false},   {10, true, false},  {30, false, false}, {50, false, false},
-      {75, false, false}, {85, false, true},  {100, false, true}};
+      {70, false, false}, {85, false, true},  {100, false, true}};
   for (int s = 0; s < 7; s++) {
     Frame f;
     layout_frame(&f, &from, &to, PROGRESS_ONE * steps[s].percent / 100, HEADER_DOTS, s_today_column);
@@ -765,19 +816,13 @@ static void check_last_7_days(void) {
   CHECK_INT(hash, 3618082433);
 }
 
-int main(void) {
-  check_last_7_days();
-  check_edge();
+static void check_size(const Size *size) {
+  s_size = size;
   for (int header = 0; header < HEADER_VALUES; header++) check_headers((Header)header);
-  check_scrolling();
   check_opening_rows();
   check_title();
-  check_ten();
   check_staying_dots();
   check_header_line();
-  check_wave();
-  check_starts();
-  check_one_dot();
   check_celebration_frames();
   check_empty_list();
   check_date_moves();
@@ -793,6 +838,20 @@ int main(void) {
     check_streak();
     check_day_moves();
   }
+  s_today_column = ROW_TODAY;
+}
+
+int main(void) {
+  check_last_7_days();
+  check_edge();
+  check_scrolling();
+  check_ten();
+  check_wave();
+  check_starts();
+  check_one_dot();
+  check_size(&NORMAL);
+  check_size(&LARGER);
+  check_scrolling_larger();
   CHECK_INT(ease_in_out(0, 250), 0);
   CHECK_INT(ease_in_out(125, 250), PROGRESS_ONE / 2);
   CHECK_INT(ease_in_out(250, 250), PROGRESS_ONE);
