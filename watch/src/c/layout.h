@@ -96,8 +96,8 @@ typedef struct {
 
 Layout layout_at_rest(int count, int selected, Header header, const Metrics *metrics);
 // The frame at `progress` (0 to PROGRESS_ONE, eased) from one layout to another with the same
-// count, header and metrics. What can't be interpolated switches halfway. `today_column` is today's place in
-// the selected row's strip, 0 to 6; the days that fall outside the strip don't show there.
+// count, header and metrics. What can't be interpolated switches halfway. `today_column` is today's
+// place in the selected row's strip, 0 to 6; the days that fall outside the strip don't show there.
 void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t progress,
                   Header header, int today_column);
 // Shrinks the rows' markers of days without a level to specks, around the same centre.

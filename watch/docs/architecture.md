@@ -662,7 +662,8 @@ its frames only read it.
   Until then the name keeps the width it has beside the streak.
 - Known: in "This week", early in the week, the dots of a row that isn't filled reach far to the left around
   halfway, and its name is cut shorter there for a frame or two. With today in the first column the narrowest
-  row leaves its name 37 px halfway; the same row has 112 px at that moment in "Last 7 days".
+  row leaves its name 37 px halfway (larger 41); the same row has 112 px (larger 116) at that moment in
+  "Last 7 days".
 - A press during a tween jumps to its end and starts the next. One with nowhere to go changes nothing,
   except that it ends the celebration.
 - Opening a month is one tween of 320 ms, over the list at rest. The row's colour grows to the whole

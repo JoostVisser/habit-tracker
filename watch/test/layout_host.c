@@ -224,6 +224,7 @@ static void check_scrolling(void) {
 // The same at the larger size: a row less fits, so it scrolls one habit earlier.
 static void check_scrolling_larger(void) {
   static const int TOPS[] = {46, 122, 158, 194};
+  s_size = &LARGER;
   Frame f = rest_frame(6, 0, HEADER_DOTS);
   for (int i = 0; i < 4; i++) {
     CHECK_INT(f.rows[i].top, TOPS[i]);
@@ -276,8 +277,8 @@ static void check_opening_rows(void) {
   }
 }
 
-// Up to three habits, or two at the larger size: the large title above the dots. Nothing moves but the rows' heights and the
-// line, and the list never scrolls.
+// Up to three habits, or two at the larger size: the large title above the dots. Nothing moves but
+// the rows' heights and the line, and the list never scrolls.
 static void check_title(void) {
   static const int FIRST_ROW[] = {110, 94, 78};
   static const int LARGER_FIRST_ROW[] = {107, 89};
