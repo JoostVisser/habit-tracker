@@ -476,6 +476,7 @@ function habitsPage() {
     var region = document.createElement('div');
     var first = items[0].$element[0];
     region.setAttribute('role', 'status');
+    region.setAttribute('aria-atomic', 'false'); // only the line that changed, not all of them again
     first.parentNode.insertBefore(region, first);
     items.forEach(function (item) { region.appendChild(item.$element[0]); });
   }

@@ -557,10 +557,13 @@ test('page: a text that is refused changes nothing in the bar', () => {
 
 test('page: Save with a checked backup still sends the settings, and restores nothing', () => {
   const env = fakePage(SEED_NAMES, 'text');
+  const values = () => SEED.map((_, i) => env.valuesOf(i));
+  const before = values();
   openRestore(env);
-  env.paste(textOf({}));
+  env.paste(textOf({ name: 'Walk' }));
   env.tap('Restore');
   assert.equal(env.save(), true);
+  assert.deepEqual(values(), before);
   assert.equal(env.location.href, 'page');
 });
 
@@ -665,6 +668,7 @@ test('page: the closed backup row says when the backup is missing or incomplete'
     assert.equal(env.isOpen('BackupHeading'), false);
     const note = env.row('BackupHeading').querySelector('.note');
     assert.equal(note && env.isSeen(note) ? note.textContent : null, word);
+    if (note) assert.equal(env.row('BackupHeading').querySelector('.unseen').textContent, ', '); // not for the eye
     // The button's name, for a screen reader.
     assert.equal(env.row('BackupHeading').textContent, word ? `Make a backup, ${word}` : 'Make a backup');
     assert.equal(env.row('RestoreHeading').textContent, 'Restore a backup');
@@ -878,6 +882,7 @@ test('page: a screen reader hears what the check found, from a region that is th
   const region = panel.children.find((child) => child.getAttribute('role') === 'status');
   const heard = () => [env.isSeen(region), region.textContent];
   assert.deepEqual(heard(), [true, '']);
+  assert.equal(region.getAttribute('aria-atomic'), 'false'); // a changed setting doesn't repeat the result
   env.tap('Restore');
   assert.deepEqual(heard(), [true, REFUSED]);
   env.paste(textOf({}));
