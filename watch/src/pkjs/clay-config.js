@@ -127,7 +127,7 @@ function buildConfig(seed, palette, nameMax) {
     ]
   });
   config.push({ type: 'heading', id: 'BackupsHeading', size: 3, defaultValue: 'Backup' });
-  // These two without message keys: Clay would send and store the text.
+  // These three without message keys: Clay would send and store the text.
   config.push({
     type: 'section',
     items: [
@@ -144,6 +144,19 @@ function buildConfig(seed, palette, nameMax) {
       { type: 'button', id: 'CopyBackup', defaultValue: 'Copy backup' },
       { type: 'text', id: 'BackupNote', defaultValue: '' }
     ]
+  });
+  config.push({
+    type: 'section',
+    items: [
+      { type: 'heading', id: 'SavedHeading', defaultValue: 'Saved backups' },
+      {
+        type: 'text',
+        id: 'SavedAbout',
+        defaultValue: 'Habitz saves a backup once a day, when you open it on your watch. They are on this ' +
+          'phone only, and go when you remove Habitz.'
+      },
+      { type: 'text', id: 'NotSaved', defaultValue: '' }
+    ].concat(savedCopy(0), savedCopy(1), { type: 'text', id: 'SavedText', defaultValue: '' })
   });
   config.push({
     type: 'section',
@@ -166,6 +179,16 @@ function buildConfig(seed, palette, nameMax) {
   });
   config.push({ type: 'submit', id: 'Save', defaultValue: 'Save' });
   return config;
+}
+
+// The place of one saved backup; the page fills it or hides it.
+function savedCopy(i) {
+  return [
+    { type: 'text', id: 'SavedCopy' + i, defaultValue: '' },
+    { type: 'button', id: 'CopySaved' + i, defaultValue: 'Copy' },
+    { type: 'button', id: 'RestoreSaved' + i, defaultValue: 'Restore' },
+    { type: 'text', id: 'SavedNote' + i, defaultValue: '' }
+  ];
 }
 
 // The steps of a day, for the eye only: the words after them say it.
