@@ -220,7 +220,7 @@ test('page: it opens on Habits, with a closed row for each habit', () => {
   assert.equal(env.shownText('WatchHeading'), '');
 
   env.showTab(1);
-  assert.deepEqual(seenRows(env), ['Make a backup', 'Restore a backup']);
+  assert.deepEqual(seenRows(env), ['Make a backup', 'Saved backups', 'Restore a backup']);
   assert.deepEqual(env.openRows(), []);
   assert.deepEqual([env.shownText('WatchHeading'), env.shownText('BackupsHeading')], ['Watch', 'Backup']);
   for (const key of ['Header', 'TextSize', 'WeekStart', 'ListDays']) {
@@ -283,11 +283,13 @@ test('page: a row that opens at the bottom is scrolled into view, its title neve
   }
 });
 
-test('page: the backup and the restore row are open one at a time, apart from the habits', () => {
+test('page: the three backup rows are open one at a time, apart from the habits', () => {
   const env = fakePage(SEED_NAMES, 'text');
   env.openRow('Heading2');
   openBackup(env);
   assert.deepEqual(env.openRows(), ['Heading2', 'BackupHeading']);
+  env.openRow('SavedHeading');
+  assert.deepEqual(env.openRows(), ['Heading2', 'SavedHeading']);
   env.openRow('RestoreHeading');
   assert.deepEqual(env.openRows(), ['Heading2', 'RestoreHeading']);
   env.openRow('RestoreHeading');
@@ -618,7 +620,7 @@ test('page: tabs, rows and choices have the roles and names that a screen reader
   }
   assert.equal(byId(env.nameField(0).getAttribute('aria-describedby')), env.items.NameNote0.$manipulatorTarget[0]);
   assert.deepEqual(env.all('textarea').map((area) => area.getAttribute('aria-label')),
-    ['Text of the backup', 'Text of the backup']);
+    Array(3).fill('Text of the backup'));
   assert.equal(env.all('.status')[0].getAttribute('role'), 'status');
 });
 
@@ -788,8 +790,8 @@ test('page: while a backup is being restored there is only that message', () => 
 
 test('page: a restore that failed opens its own row, with what to do next at the top', () => {
   for (const [restoreFailed, line] of [
-    ['late', 'The last restore didn\'t reach the watch. Nothing was changed. Paste the backup again to retry.'],
-    ['refused', 'The last restore failed. Nothing was changed. Paste the backup again to retry.']
+    ['late', 'The last restore didn\'t reach the watch. Nothing was changed. Restore the backup again to retry.'],
+    ['refused', 'The last restore failed. Nothing was changed. Restore the backup again to retry.']
   ]) {
     const env = fakePage(SEED_NAMES, textOf({}), undefined, { restoreFailed });
     assert.equal(chosenTab(env), 'Settings');
@@ -1137,6 +1139,146 @@ test('the sources copied into the page survive Clay\'s String.replace', () => {
   }
 });
 
+test('page: the saved backups are listed with what they are, and other places are hidden', () => {
+  const env = openSaved([copyOf(28, 'Newest, incomplete')]);
+  assert.deepEqual(env.savedCopies(), [['28 December 2026, 09:14', 'Newest, incomplete']]);
+  for (const id of ['SavedCopy1', 'CopySaved1', 'RestoreSaved1', 'SavedNote1', 'SavedText']) {
+    assert.equal(env.isSeen(env.items[id].$element[0]), false, id);
+  }
+
+  const both = openSaved([copyOf(28, 'Newest, incomplete'), copyOf(27, PREVIOUS)]);
+  assert.deepEqual(both.savedCopies(), [
+    ['28 December 2026, 09:14', 'Newest, incomplete'],
+    ['27 December 2026, 09:14', PREVIOUS]
+  ]);
+  assert.equal(both.isSeen(both.items.CopySaved1.$element[0]), true);
+  assert.equal(both.shownText('SavedAbout'), defaultOf('SavedAbout'));
+  assert.equal(both.items.CopySaved1.$manipulatorTarget[0].getAttribute('aria-label'), 'Copy, 27 December 2026, 09:14');
+  assert.equal(both.items.RestoreSaved0.$manipulatorTarget[0].getAttribute('aria-label'), 'Restore, 28 December 2026, 09:14');
+});
+
+test('page: when today\'s backup isn\'t saved, the closed row says so, and the open one what happens next', () => {
+  const again = 'Today\'s backup isn\'t saved. Habitz tries again the next time you open it on your watch.';
+  const byHand = ' To keep one now, use "Copy backup" under "Make a backup".';
+  for (const copies of [[], [copyOf(28, 'Newest, complete')]]) {
+    for (const [backup, line] of [['text', again + byHand], ['', again]]) {
+      const env = openSaved(copies, undefined, backup, { notSavedToday: true });
+      assert.equal(env.shownText('NotSaved'), line);
+      env.openRow('SavedHeading'); // closes it
+      assert.equal(env.shownText('NotSaved'), '');
+      const note = env.row('SavedHeading').querySelector('.note');
+      assert.deepEqual([note.textContent, env.isSeen(note)], ['Not saved today', true]);
+    }
+  }
+  const saved = openSaved([copyOf(28, 'Newest, complete')]);
+  assert.equal(saved.shownText('NotSaved'), '');
+  assert.equal(saved.row('SavedHeading').querySelector('.note'), null);
+});
+
+test('page: without saved backups it says when one is made, and has no buttons', () => {
+  const env = openSaved([]);
+  assert.deepEqual(env.savedCopies(), []);
+  assert.equal(env.shownText('SavedAbout'), 'There are no saved backups yet. One is made once a day, when you ' +
+    'open Habitz on your watch with the phone connected.');
+  const panel = env.items.SavedAbout.$element[0].parentNode;
+  assert.deepEqual(panel.querySelectorAll('button').filter(env.isSeen), []);
+});
+
+test('page: Copy on a saved backup copies that text and hides it again', () => {
+  const copies = [copyOf(28, 'Newest, complete'), copyOf(27, PREVIOUS, "100% $' \u{1F3C3}")];
+  const env = openSaved(copies);
+  env.tap('CopySaved1');
+  assert.deepEqual(env.copied, [copies[1].text]);
+  assert.deepEqual([env.shownText('SavedNote0'), env.shownText('SavedNote1')], ['', 'Copied']);
+  assert.equal(env.isSeen(env.savedArea()), false);
+  assert.equal(env.document.activeElement, env.items.CopySaved1.$manipulatorTarget[0]);
+  env.tap('CopySaved0');
+  assert.equal(env.copied[1], copies[0].text);
+  assert.deepEqual([env.shownText('SavedNote0'), env.shownText('SavedNote1')], ['Copied', '']);
+  assert.equal(env.status(), 'No changes');
+});
+
+test('page: when a saved backup can\'t be copied, its text stays, right below how to copy it', () => {
+  for (const copy of [() => false, () => { throw new Error('not allowed'); }]) {
+    const copies = [copyOf(28, 'Newest, incomplete'), copyOf(27, PREVIOUS)];
+    const env = openSaved(copies, copy);
+    env.tap('CopySaved0');
+    assert.equal(env.shownText('SavedNote0'), 'Hold the text below to copy it.');
+    assert.equal(env.isSeen(env.savedArea()), true);
+    assert.equal(env.savedArea().value, copies[0].text);
+    assert.equal(env.savedArea().readOnly, true);
+    const panel = env.items.SavedText.$element[0].parentNode;
+    const order = panel.querySelectorAll('p');
+    const at = (id) => order.indexOf(env.items[id].$manipulatorTarget[0]);
+    assert.equal(at('SavedText'), at('SavedNote0') + 1);
+    env.tap('CopySaved1');
+    assert.equal(env.savedArea().value, copies[1].text);
+    assert.equal(panel.querySelectorAll('p').indexOf(env.items.SavedText.$manipulatorTarget[0]),
+      panel.querySelectorAll('p').indexOf(env.items.SavedNote1.$manipulatorTarget[0]) + 1);
+    assert.equal(env.shownText('SavedNote0'), '');
+  }
+});
+
+test('page: Restore on a saved backup fills the restore row and checks it, and asks before it replaces', () => {
+  const env = openSaved([copyOf(28, 'Newest, complete'), copyOf(27, PREVIOUS, "100% $' x")]);
+  env.tap('RestoreSaved1');
+  assert.deepEqual(env.openRows(), ['RestoreHeading']);
+  assert.equal(env.restoreArea().value, copyOf(27, '', "100% $' x").text);
+  assert.equal(env.restoreNote(), 'Backup of 27 December 2026: 1 habit, 2 days done, the last on 18 December 2026.');
+  assert.equal(env.items.Restore.get(), 'Replace everything on the watch');
+  assert.equal(env.document.activeElement, env.row('RestoreHeading'));
+  assert.equal(env.scrolled.at(-1), 'Restore');
+  env.tap('Restore');
+  assert.equal(env.items.Restore.get(), 'Replace all habits and days?');
+  assert.equal(env.location.href, 'page');
+  env.tap('Restore');
+  const [, response] = env.location.href.match(/^back#(.*)$/);
+  assert.deepEqual(JSON.parse(decodeURIComponent(response)), { Import: copyOf(27, '', "100% $' x").text });
+});
+
+test('page: Restore on another saved backup takes the first one\'s question back', () => {
+  const env = openSaved([copyOf(28, 'Newest, incomplete'), copyOf(27, PREVIOUS)]);
+  env.tap('RestoreSaved0');
+  env.tap('Restore');
+  env.openRow('SavedHeading');
+  env.tap('RestoreSaved1');
+  assert.equal(env.items.Restore.get(), 'Replace everything on the watch');
+  assert.match(env.restoreNote(), /^Backup of 27 December/);
+  assert.equal(env.shownText('RestoreAskNote'), '');
+});
+
+test('page: a saved backup that fails its check doesn\'t leave the one before it to be put back', () => {
+  const env = openSaved([copyOf(28, 'Newest, incomplete'), { ...copyOf(27, PREVIOUS), text: 'Hello' }]);
+  env.tap('RestoreSaved0');
+  env.openRow('SavedHeading');
+  env.tap('RestoreSaved1');
+  assert.equal(env.items.Restore.get(), 'Check backup');
+  assert.match(env.restoreNote(), /^This isn't a Habitz backup/);
+});
+
+test('page: Restore on a saved backup is no unsaved change, and says when those will be lost', () => {
+  const env = openSaved([copyOf(28, 'Newest, complete')]);
+  env.tap('RestoreSaved0');
+  assert.equal(env.status(), 'No changes');
+  assert.equal(env.shownText('RestoreUnsaved'), '');
+
+  const changed = openSaved([copyOf(28, 'Newest, complete')]);
+  changed.type(0, 'Reading');
+  changed.tap('RestoreSaved0');
+  assert.equal(changed.status(), 'Unsaved changes');
+  assert.equal(changed.shownText('RestoreUnsaved'), 'Your unsaved changes will be lost.');
+  assert.equal(changed.save(), true);
+  assert.equal(changed.valuesOf(0)[0], 'Reading');
+  assert.equal(changed.location.href, 'page');
+});
+
+test('page: the saved backups are there when the watch didn\'t send its habits', () => {
+  const env = openSaved([copyOf(28, 'Newest, complete')], undefined, '');
+  assert.equal(env.savedCopies().length, 1);
+  env.tap('RestoreSaved0');
+  assert.equal(env.items.Restore.get(), 'Replace everything on the watch');
+});
+
 // Every rule of the page's look, a selector at a time: {selector, style: {property: value}}.
 function cssRules() {
   return [...PAGE_CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, selectors, declarations]) => {
@@ -1170,6 +1312,21 @@ function chosenTab(env) {
 function openBackup(env) {
   env.showTab(1);
   env.openRow('BackupHeading');
+}
+
+const PREVIOUS = 'Previous, complete: from before a reset, a restore or missing days';
+
+// A saved backup as the phone gives it, its text not yet encoded.
+function copyOf(day, kind, name = 'Read') {
+  return { title: `${day} December 2026, 09:14`, kind, text: textOf({ name }).replace('2026-12-28 09:14', `2026-12-${day} 09:14`) };
+}
+
+function openSaved(copies, copy, backup = 'text', userData = {}) {
+  const encoded = copies.map((one) => ({ ...one, text: encodeURIComponent(one.text) }));
+  const env = fakePage(SEED_NAMES, backup, copy, { copies: encoded, ...userData });
+  env.showTab(1);
+  env.openRow('SavedHeading');
+  return env;
 }
 
 function openRestore(env) {

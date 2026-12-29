@@ -1,6 +1,6 @@
 // Phone-side wiring: the Clay settings page and its message to the watch.
 // The logic is in settings.js, clay-config.js, habits-page.js, page-frame.js, backup-link.js,
-// backup-text.js and restore.js; the page's look is in page-style.js.
+// backup-text.js, backup-copies.js and restore.js; the page's look is in page-style.js.
 var Clay = require('@rebble/clay');
 var keys = require('message_keys');
 var settings = require('./settings');
@@ -11,9 +11,11 @@ var PAGE_CSS = require('./page-style').PAGE_CSS;
 var readBackup = require('./backup-text').readBackup;
 var missingLines = require('./backup-text').missingLines;
 var createLink = require('./backup-link').createLink;
+var createCopies = require('./backup-copies').createCopies;
 var restoring = require('./restore');
 
 var PAGE_WAIT_MS = 6000; // the phone app gives up on a page that isn't there within 10 s
+var BACKUP_DELAY_MS = 1000; // the watch app has started by then, or loaded the restored habits
 
 var clay = new Clay(buildConfig(settings.SEED, settings.PALETTE, settings.NAME_MAX), page.habitsPage, {
   autoHandleEvents: false
@@ -33,12 +35,16 @@ var link = createLink({
   keys: keys
 });
 
+var copies = createCopies({ storage: localStorage, now: now });
+
 var restore = restoring.createRestore({
   storage: localStorage,
   link: link,
   sender: sender,
   setSettings: function (values) { clay.setSettings(values); },
-  now: now
+  now: now,
+  makeBackupDue: copies.makeDue,
+  settled: backUpSoon
 });
 
 function now() {
@@ -58,7 +64,21 @@ Pebble.addEventListener('ready', function () {
   // A save that waits stays where it is meanwhile (restore.js).
   if (restore.isWaiting()) restore.resume();
   else sender.resendPending();
+  backUpSoon();
 });
+
+// Keeps a backup when one is due. Not while the watch is asked for something else: a page that waits
+// for its own backup would never open, and that one is kept too. And not while a restore waits: it
+// comes here again when it has ended.
+function backUpSoon() {
+  schedule(function () {
+    if (!copies.isDue() || restore.isWaiting() || link.isBusy()) return;
+    link.exportAll(function (error, text, backup) {
+      if (error) console.log('No backup: ' + error);
+      else copies.keep(text, backup);
+    });
+  }, BACKUP_DELAY_MS);
+}
 
 Pebble.addEventListener('appmessage', function (e) {
   link.received(e.payload);
@@ -73,25 +93,35 @@ Pebble.addEventListener('showConfiguration', function () {
   var own = ++opening;
   if (restore.isWaiting()) {
     if (!restore.isBusy()) restore.resume();
-    openPage('', []);
+    openPage('', [], false);
     return;
   }
   // Its `done` isn't called after stop(), or after a second exportAll().
   link.exportAll(function (error, text, backup) {
     if (error) console.log('No backup: ' + error);
+    // Only then: this morning's still has a habit that was removed by mistake this afternoon.
+    else if (copies.isDue()) copies.keep(text, backup);
     opening++; // ends the wait below
-    openPage(text || '', backup ? missingLines(backup) : []);
+    openPage(text || '', backup ? missingLines(backup) : [], copies.isDue() && !isWithoutHabits(backup));
+    if (error) backUpSoon();
   });
   schedule(function () {
     if (own !== opening) return;
     if (!restore.isBusy()) link.stop();
-    openPage('', []);
+    openPage('', [], copies.isDue());
+    backUpSoon(); // the page can have taken the place of one that was being made
   }, PAGE_WAIT_MS);
 });
 
-// backup: its text, or '' without one. missing: a line for each thing it lacks. While a backup goes back
-// to the watch the page only says so: what it shows would be the habits from before.
-function openPage(backup, missing) {
+// There is nothing to save then. Not so when it has habits that can't be read, or that it couldn't save.
+function isWithoutHabits(backup) {
+  return Boolean(backup) && backup.habits.length + backup.missing.length === 0 && !backup.unsaved;
+}
+
+// backup: its text, or '' without one. missing: a line for each thing it lacks. notSavedToday: whether the
+// phone should have kept one today and hasn't. While a backup goes back to the watch the page only says so:
+// what it shows would be the habits from before.
+function openPage(backup, missing, notSavedToday) {
   hasForm = !restore.isWaiting();
   // Set here, not as a Clay option: that is copied once, and usedSlots changes with each save.
   clay.meta.userData = {
@@ -103,6 +133,8 @@ function openPage(backup, missing) {
     usedSlots: settings.usedSlots(localStorage),
     backup: encodeURIComponent(backup), // Clay's String.replace and a "</script>" would break it
     backupMissing: missing,
+    copies: hasForm ? copies.list().map(encoded) : [],
+    notSavedToday: hasForm && notSavedToday,
     readBackup: readBackup,
     missingLines: missingLines,
     describeBackup: page.describeBackup,
@@ -110,6 +142,10 @@ function openPage(backup, missing) {
     restoreFailed: hasForm ? restore.takeFailure() : ''
   };
   Pebble.openURL(pageUrl());
+}
+
+function encoded(copy) {
+  return { title: copy.title, kind: copy.kind, text: encodeURIComponent(copy.text) };
 }
 
 // Clay reads its stored values while it makes the page: the names are escaped only for that moment.

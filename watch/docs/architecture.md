@@ -27,8 +27,8 @@ The page has two tabs, **Habits** and **Settings**, and one bar with **Save** be
 - Colour: one of the eight hue names of [0008](../../docs/decisions/0008-colors-are-hue-names.md), as dots.
 - "A day can be": "Done" (max level 1) or "Half or fully done" (max level 2).
 
-**Settings** has the settings of the watch, then "Make a backup" and "Restore a backup" as closed rows
-(see [Backup](#backup)). **Header** chooses what stands above the list on the watch: "Dots" (the default)
+**Settings** has the settings of the watch, then "Make a backup", "Saved backups" and "Restore a
+backup" as closed rows (see [Backup](#backup)). **Header** chooses what stands above the list on the watch: "Dots" (the default)
 or "None" (see [Header and scrolling](#header-and-scrolling)). **Text size** chooses "Auto" (the default),
 "Smaller", "Regular" or "Larger" (see [Fonts](#fonts)). The line below it is about the chosen one: how many
 habits fit on the screen, which also depends on the header chosen on the page, or that Auto follows the
@@ -108,7 +108,8 @@ Clay pastes its stored values into the page's script with `String.replace`, wher
 escaped (`escapeName` in `settings.js`), and `habits-page.js` undoes that when the page opens.
 
 "Make a backup" holds the text of the [backup](#backup) and a button that copies it, and "Restore a backup"
-a field to [put one back](#putting-a-backup-back). The page can't get anything from the watch once it is open, so the
+a field to [put one back](#putting-a-backup-back). "Saved backups" between them lists the
+[copies that the phone keeps](#saved-backups). The page can't get anything from the watch once it is open, so the
 phone makes the backup first, and the page opens when that is done, or after 6 s without one.
 
 When the backup lacks something, a line above **Copy backup** says what, and the introduction no longer
@@ -180,7 +181,8 @@ no habits and says that the last changes aren't saved.
 The settings page shows all habits with all their days as text, to copy and keep outside the watch
 ([0014](decisions/0014-backup-is-readable-text.md)), and puts such a text back in place of everything on
 the watch. The watch sends and takes its records, and the phone turns them into the text and back
-(`src/pkjs/backup-link.js`, `backup-records.js`, `backup-text.js`, `restore.js`).
+(`src/pkjs/backup-link.js`, `backup-records.js`, `backup-text.js`, `restore.js`). The phone also keeps
+[two of these texts](#saved-backups) by itself (`backup-copies.js`).
 
 ### The text
 
@@ -208,8 +210,9 @@ End of backup, 1 habit, 13 lines
 version 1's reader can't read gets another number in the first line. Until the first release in the
 store, a new line may still be added under number 1 when it may be left out: old texts stay readable.
 A build from before that line refuses a text that has it, and says which line it doesn't know.
-`Header` is `dots` or `none`. Texts from when the date was a header say `date`, which reads as `none`; such an
-older build refuses `none`.
+The other exception is one new value: `Header: none` came in place of `date` and stays under number 1 too,
+as nothing was released yet. `Header` is `dots` or `none`. Texts from when the date was a header say `date`,
+which reads as `none`; such an older build refuses `none`.
 
 - **A month is a line** with a mark for each of its days, in fives: `0`, `1` or `2` for the stored level,
   `.` for no day (before the habit's first one, or after its last), `?` for a day that can't be read. Every
@@ -279,13 +282,73 @@ doesn't fit goes without its `BackupResult`, and the phone gives up.
   `BackupState` does too, and the phone starts over, three runs at most. It also does when the
   records aren't those of the head's slots.
 - A question without an answer is sent again after 3 s, or 1 s after one that wasn't delivered, three times
-  in all. The page opens after 6 s, and that ends the export: a watch that doesn't answer at all gets two.
+  in all. The page opens after 6 s, and that ends an export for the page: a watch that doesn't answer at
+  all gets two. An automatic backup has no such limit.
   An answer to another question than the last one is ignored.
 - **The number of questions grows with the years,** and the 6 s don't: 6 for six habits with 1,100 days,
   and for ten habits about 5 after one year, 13 after five and 23 after ten. The time per question over
   Bluetooth still has to be measured on a phone; in the emulator, without Bluetooth, it is about 2 ms.
 
 When the storage can't be read, AppMessage stays closed and the page opens without a backup.
+
+### Saved backups
+
+The phone makes a backup by itself, so that nobody has to think of it. It keeps at most two texts in its
+localStorage (`src/pkjs/backup-copies.js`):
+
+- `habitz-backup-newest`: the last one.
+- `habitz-backup-previous`: the last one from before other habits (a reset, a fresh start or a restore), or from
+  before the first incomplete one. Without it the first backup of a watch that starts over, with its sample
+  habits, would replace the only one, and so would the first after a damaged block.
+
+Each is `{id, text}`, with the [id of the stored habits](#an-import). The date and whether it is complete
+(`missingLines`) come from the text itself.
+
+**When:** 1 s after the app starts, and 1 s after a restore ended, if one is due: `habitz-backup-day` isn't
+today, or the newest copy can't be read. A day starts at 04:00, as on the watch. A restore that arrived takes
+that day away before it is done, so the backup after it also comes when the app closes first.
+
+- It isn't made while a restore waits, or while the watch is asked for something else: an export for the page
+  that lost its place would never open that page.
+- The page's own backup is kept when one is due, and otherwise not: so this morning's still has a habit that
+  was removed by mistake this afternoon. A page opened during an automatic backup takes its place.
+- One that fails or is cut off leaves the copies as they are, and the next start of the app tries again. When
+  it was the page's, which stops after 6 s, the phone makes one by itself 1 s after the page opened.
+
+**What is kept:** only a text that `readBackup` accepts and that has a habit. One of other habits than `newest`
+is kept only once the watch has saved everything: until then their id can still change, and one reset would count
+as two and push the real habits out of `previous`. The backup stays due. The writes go in this order, as
+the app can close between them and each can fail:
+
+1. `newest` goes to `previous`, whatever is there, in two cases: the new one has another id, or it is incomplete
+   and `newest` is complete. Otherwise `previous` stays, also when `newest` can't be read.
+2. The new one goes to `newest`.
+3. The day. Until that is written the backup is still due, and doing all of it again gives the same.
+
+**On the page,** "Saved backups" lists them as "Newest" and "Previous", each with its date, whether it is
+complete, **Copy** and **Restore**; a text that is there twice only once. They are there also when the watch
+doesn't answer. Restore only fills in "Restore a backup" and checks it: the two taps there stay, and nothing goes
+to the watch before them.
+
+When a backup is still due as the page opens, after its own was tried, the row says "Not saved today", also
+while it is closed: the phone's storage is full, the watch gave no backup, or it hasn't saved its new habits yet.
+Opened, it says that the next start
+of the app tries again, and that **Copy backup** keeps one by hand if there is one to copy. It says nothing when
+the watch answers that it has no habits, as there is nothing to save, or while a restore waits. The automatic backup shows
+nothing by itself, on the watch or the phone.
+
+Known:
+
+- What is marked later on a day is in the next backup.
+- The copies are on this phone only. Removing Habitz from the phone may delete them, and an update of the app
+  should leave them; neither was tried on a phone.
+- The next such change, however much later, replaces the previous copy: a second wrong restore, or a reset after
+  damaged days, which leaves the last incomplete backup and not the complete one from before the damage. Accepted.
+- When meta can't be read at one start and can at the next, the id is 0 in between. A backup kept then counts as
+  other habits twice, and the previous copy is lost. It takes two failed reads in a row.
+- An app update puts nothing aside: when one changes days without visible damage, no older copy is left. Accepted.
+- Demo data keeps the id, so the first backup after `just watch phone-demo` replaces the newest copy, and nothing
+  puts that one aside. Copy a backup before it.
 
 ### Putting a backup back
 
@@ -347,8 +410,8 @@ it waits, it asks for the watch's head first:
 Whenever the phone drops a restore, also after the watch refused or couldn't save it, it sends give up, three
 times at most, so that the restore ends with a notice on the watch. A page opened meanwhile doesn't stop that:
 its export comes after it. The next page says it too, once, also when that message didn't arrive: it opens on
-"Restore a backup", with a line at its top that says to paste the backup again, as the phone has no text any
-more.
+"Restore a backup", with a line at its top that says to restore the backup again: the text of the restore
+itself is gone from the phone.
 
 The watch shows nothing in three cases:
 
@@ -365,9 +428,9 @@ five years up to 159 s. So only a large restore over a very bad connection, cut 
 dropped even when the app opens again at once.
 
 Once it has arrived the phone drops a save that still waits, notes that exactly the backup's slots are in
-use, gives the page the backup's names, colours, steps, header, week start, list's days and text size, and
-removes the text. Each step can be
-done again, so a stop halfway ends the same. A grey habit gets its slot's own colour on the page, which has
+use, gives the page the backup's names, colours, steps, header, week start, list's days and text size, makes a
+[backup](#saved-backups) due, and removes the text. Each step can be done again, so a stop halfway ends the
+same. A grey habit gets its slot's own colour on the page, which has
 no grey, and a next Save sends that. A save waits as long as the text is there, and is sent after all when
 the restore failed. A page opened meanwhile says only that a backup is being restored.
 
@@ -941,7 +1004,8 @@ default.
 
 **When the storage can't be read,** the app shows only a message, also when some habits could be read:
 "Storage can't be read" and three things to try, with reinstalling the app last, as that deletes the
-data. It stays until Back closes the app; the other buttons and 04:00 do nothing. That run saves
+data. The [saved backups](#saved-backups) go with it, so that step says to copy one from the settings first.
+It stays until Back closes the app; the other buttons and 04:00 do nothing. That run saves
 nothing and takes no settings: AppMessage stays closed, so the phone keeps a save (see
 [The phone's retry](#the-phones-retry)). The next start tries again.
 
@@ -983,8 +1047,9 @@ phone said that it wasn't restored.
 
 - What is on the other side is deleted at every start whose meta was read well: an import that was cut off,
   or the habits it replaced. When that fails, the next start tries again.
-- **The id** tells one set of stored habits from another: the import's, or the time of the first start. The
-  phone sees by it that an import arrived.
+- **The id** tells one set of stored habits from another: the import's, or the time of the first start. When
+  that start couldn't save it, the next one that finds a habit takes 0. The phone sees by it that an import
+  arrived.
 - An import isn't taken while a first launch still has something to save.
 - Known: when meta gets lost while both sides hold habits, which takes a failed clearing too, the storage
   can't be read any more, and there is no app to restore a backup with. Reinstalling is what is left.
