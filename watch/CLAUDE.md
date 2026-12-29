@@ -39,4 +39,5 @@ running". A new uv version there needs its new `checksum`.
 From `watch/`, run every command that touches the emulator through `tools/emu-own` (an emulator of
 your own, no window), one session at a time per checkout, and end with `tools/emu-own --stop` once
 no command still runs. Never the shared one, which the maintainer uses to look; never `--vnc`,
-`pebble kill` or `pebble wipe`.
+`pebble kill` or `pebble wipe`. `tools/emu-own tools/emu-touch tap|hold|swipe …` plays a touch there
+(a swipe over 2.5 s starts as a long press).

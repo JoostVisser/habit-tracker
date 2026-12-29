@@ -726,7 +726,11 @@ its frames only read it.
   - It doesn't play without a header, for a level set in the month view (today's too), for one
     that isn't saved, or when a settings message, a removal, 04:00 or a start leaves only full habits.
     Another habit that isn't saved doesn't stop it: every dot on screen is full.
-  - Any button going down, 04:00 and an applied settings message end it at once. A notice doesn't.
+  - Any button going down, a finger coming down, 04:00 and an applied settings message end it at once. A
+    notice doesn't.
+- A drag has no duration: each move of the finger draws the frame between the two nearest habits' layouts,
+  one habit per row height (32/36/42 px), after the first 10 px. Let go, the list settles on the
+  selected habit in 125 ms. A press or a new touch then jumps to its end, as with a tween.
 
 ### Buttons
 
@@ -754,6 +758,36 @@ its frames only read it.
   its buzz off, so Back within 180 ms of full can feel like half. Back within 200 ms of the three
   feels like a single buzz, within 400 ms like two.
 
+### Touch
+
+Everything can be done with the buttons alone; without touch, or with it switched off, nothing else
+changes. The app reads the raw touch events
+([0016](decisions/0016-touch-from-raw-events.md)); `gesture` makes gestures of them.
+
+| Gesture | In the list | In the month view |
+|---|---|---|
+| Tap: up within 300 ms | Selects another habit; steps today's level of the selected one, as Select does | Nothing |
+| Held for 500 ms | Opens the month of the habit under the finger, with a 40 ms buzz | Nothing |
+| Drag or swipe up, down | The list follows (see Motion); up is the next habit | From 30 px: up is a later month, down an earlier one |
+| Swipe right, from 30 px | Leaves the app, as Back does | As Back does |
+| Swipe left | Nothing | Nothing |
+
+- A finger may lie up to 10 px off in x or y for a tap or a long press. Further off, the direction is the
+  axis that is at least twice the other, and then it stays. A swipe counts where the finger ends, at any
+  speed.
+- **Only a tap on the selected habit changes a day,** and only when that habit was under the finger when
+  it came down, on the same day. While the rows move, a tap or a long press does nothing.
+- A drag selects the nearest habit. One of 30 px or more within 300 ms goes to the next habit, also when it
+  isn't halfway.
+- While editing, a swipe up or down also changes the month, and ends the editing. When there is no such
+  month, the editing goes on.
+- A button, 04:00, an applied settings message, a finished restore and a notification (the app loses the
+  focus) end the touch: the rest of it does nothing, and a dragged list goes to its selected habit. A
+  touch during the celebration only ends that.
+- The firmware can leave out the lift, when a notification comes, or report it at (0, 0): a lift counts at
+  the last position before it.
+- The storage error screen has no touch.
+
 ### App menu
 
 Under the app's name the watch's app menu shows how many habits are full today, "3 of 6", and "0 of
@@ -780,10 +814,11 @@ what was saved, shown and felt. Drawing isn't part of that.
 
 | Module in `src/c/` | What | Pure |
 |---|---|---|
-| `main.c` | The window, its buttons and motion; wires the other modules together | no |
-| `state` | What the app shows, and what a press changes in it | yes |
+| `main.c` | The window, its buttons, touch and motion; wires the other modules together | no |
+| `state` | What the app shows, and what a press or a touch changes in it | yes |
+| `gesture` | What a finger does: a tap, a drag or a swipe | yes |
 | `draw` | Draws a frame: shapes straight into the frame buffer, then the text | no |
-| `layout` | Positions: the layout at rest for a selection, and any frame between two | yes |
+| `layout` | Positions: the layout at rest for a selection, any frame between two, and the row at a point | yes |
 | `metrics` | The sizes that differ between the three text sizes: fonts, rows and what moves with them | yes |
 | `month` | One habit's month: how far back it goes and what shows of it | yes |
 | `month_layout` | Positions in the month view, and any frame of its opening | yes |
