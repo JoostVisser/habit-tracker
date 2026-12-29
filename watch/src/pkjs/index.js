@@ -113,9 +113,9 @@ Pebble.addEventListener('showConfiguration', function () {
   }, PAGE_WAIT_MS);
 });
 
-// There is nothing to save then. Not so when it has habits that can't be read.
+// There is nothing to save then. Not so when it has habits that can't be read, or that it couldn't save.
 function isWithoutHabits(backup) {
-  return Boolean(backup) && backup.habits.length + backup.missing.length === 0;
+  return Boolean(backup) && backup.habits.length + backup.missing.length === 0 && !backup.unsaved;
 }
 
 // backup: its text, or '' without one. missing: a line for each thing it lacks. notSavedToday: whether the

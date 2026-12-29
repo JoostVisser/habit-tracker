@@ -457,6 +457,13 @@ test('the page is told when today\'s backup isn\'t saved: no room for it, or no 
   unreadable.answer('030000');
   assert.equal(unreadable.userData().backupMissing.length, 1);
   assert.equal(unreadable.userData().notSavedToday, true);
+
+  const unsaved = loadPhone(); // the watch shows its first habits and could save none of them
+  unsaved.show();
+  const nothing = Buffer.from(headOf([]), 'hex');
+  nothing[12] = 1;
+  unsaved.answer(nothing.toString('hex'));
+  assert.equal(unsaved.userData().notSavedToday, true);
 });
 
 test('the page is told nothing when today\'s backup is saved, or none can be', () => {

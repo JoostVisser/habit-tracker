@@ -331,9 +331,10 @@ doesn't answer. Restore only fills in "Restore a backup" and checks it: the two 
 to the watch before them.
 
 When a backup is still due as the page opens, after its own was tried, the row says "Not saved today", also
-while it is closed: the phone's storage is full, or the watch gave no backup. Opened, it says that the next start
+while it is closed: the phone's storage is full, the watch gave no backup, or it hasn't saved its new habits yet.
+Opened, it says that the next start
 of the app tries again, and that **Copy backup** keeps one by hand if there is one to copy. It says nothing when
-the watch has no habits, as there is nothing to save, or while a restore waits. The automatic backup shows
+the watch answers that it has no habits, as there is nothing to save, or while a restore waits. The automatic backup shows
 nothing by itself, on the watch or the phone.
 
 Known:
@@ -343,6 +344,8 @@ Known:
   should leave them; neither was tried on a phone.
 - The next such change, however much later, replaces the previous copy: a second wrong restore, or a reset after
   damaged days, which leaves the last incomplete backup and not the complete one from before the damage. Accepted.
+- When meta can't be read at one start and can at the next, the id is 0 in between. A backup kept then counts as
+  other habits twice, and the previous copy is lost. It takes two failed reads in a row.
 - An app update puts nothing aside: when one changes days without visible damage, no older copy is left. Accepted.
 - Demo data keeps the id, so the first backup after `just watch phone-demo` replaces the newest copy, and nothing
   puts that one aside. Copy a backup before it.
