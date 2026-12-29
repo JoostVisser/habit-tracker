@@ -388,6 +388,7 @@ HZ1 error store key=<k> code=<n>
 HZ1 error glance code=<n>
 HZ1 error message code=<n>
 HZ1 error backup code=<n>
+HZ1 error font size=<n>
 ```
 
 - `n` counts tweens from 1 after each `start`; a Select is a tween of kind `select` with 1 frame,

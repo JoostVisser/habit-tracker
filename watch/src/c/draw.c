@@ -98,7 +98,9 @@ void draw_deinit(void) {
 
 GFont gothic_bold(int size) {
   if (size == 24) return fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD);
-  return fonts_get_system_font(size == 18 ? FONT_KEY_GOTHIC_18_BOLD : FONT_KEY_GOTHIC_14_BOLD);
+  if (size == 18) return fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD);
+  if (size != 14) APP_LOG(APP_LOG_LEVEL_ERROR, "HZ1 error font size=%d", size);
+  return fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD);
 }
 
 static void fill_disc_insets(void) {

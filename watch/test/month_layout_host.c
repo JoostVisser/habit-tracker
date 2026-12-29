@@ -15,7 +15,7 @@ static int s_widest = 153; // "Streak 1365, best 1365"
 static void use_larger(void) {
   s_metrics = &METRICS_LARGER;
   s_above = 14;
-  s_widest = 162; // a wider line gets the small font
+  s_widest = s_metrics->widest_line; // a wider line gets the small font
 }
 
 static bool in_circle(int left, int right, int top, int bottom, int radius) {
@@ -518,6 +518,7 @@ static void check_months_slide(void) {
 
 int main(void) {
   static const uint32_t OPENINGS[] = {3091617144, 2958196976, 1452025367};
+  CHECK(METRICS_NORMAL.widest_line >= SCREEN_SIZE); // no line gets the small font
   check_week_over_new_year();
   check_places();
   check_place_of_today();

@@ -504,7 +504,7 @@ static void wait_for_next(void) {
 // At the next start, or when the settings are opened, the phone goes on or gives it up.
 static void on_quiet(void *data) {
   s_quiet_timer = NULL;
-  show_notice("Reopen app to restore"); // no longer: a month's last line is 160 px wide
+  show_notice("Reopen app to restore"); // 163 px wide at 24 px: drawn in 18 px
 }
 
 // The habits that are stored now, as at a start: the list, on its first habit.
