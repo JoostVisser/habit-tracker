@@ -312,7 +312,8 @@ that day away before it is done, so the backup after it also comes when the app 
   that lost its place would never open that page.
 - The page's own backup is kept when one is due, and otherwise not: so this morning's still has a habit that
   was removed by mistake this afternoon. A page opened during an automatic backup takes its place.
-- One that fails or is cut off leaves the copies as they are, and the next start of the app tries again.
+- One that fails or is cut off leaves the copies as they are, and the next start of the app tries again. When
+  it was the page's, which stops after 6 s, the phone makes one by itself 1 s after the page opened.
 
 **What is kept:** only a text that `readBackup` accepts and that has a habit. The writes go in this order, as
 the app can close between them and each can fail:
@@ -323,7 +324,8 @@ the app can close between them and each can fail:
 3. The day. Until that is written the backup is still due, and doing all of it again gives the same.
 
 **On the page,** "Saved backups" lists them by date, a text that is there twice only once, each with **Copy**
-and **Restore**. They are there also when the watch doesn't answer. Restore only fills in "Restore a backup"
+and **Restore**. When only the write of `newest` failed, `complete` is the later of the two and is called the
+newest. They are there also when the watch doesn't answer. Restore only fills in "Restore a backup"
 and checks it: the two taps there stay, and nothing goes to the watch before them.
 
 Known:
@@ -332,6 +334,8 @@ Known:
 - The copies are on this phone only. An update of the app leaves them, and removing Habitz from the
   phone deletes them.
 - An app update soon after a fresh start replaces the copy from before that start.
+- So does a second change of habits in a row: two wrong restores within minutes, or restoring the sample
+  habits after a reset. Accepted.
 - Demo data keeps the id, so the first backup after `just watch phone-demo` replaces the newest and the
   complete copy. Copy a backup before it.
 

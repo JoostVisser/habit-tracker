@@ -128,12 +128,12 @@ test('without a watch the page opens after 6 s, without a backup, and a late ans
   assert.equal(phone.opened(), 0);
   phone.wait(1);
   assert.equal(phone.opened(), 1);
+  assert.equal(phone.asked.length, 2); // at 0 s and 3 s
   assert.equal(phone.userData().backup, '');
   assert.deepEqual(phone.userData().backupMissing, []);
   phone.answer(shared.headAnswer);
   phone.wait(20000);
   assert.equal(phone.opened(), 1);
-  assert.equal(phone.asked.length, 2); // at 0 s and 3 s, and none after the page is there
 });
 
 test('when no message can be delivered the page opens without a backup', () => {
@@ -149,6 +149,44 @@ test('when no message can be delivered the page opens without a backup', () => {
   assert.equal(phone.asked.length, 3);
   phone.wait(20000);
   assert.equal(phone.opened(), 1);
+});
+
+test('a page that opens without its backup leaves the day\'s to the phone, which makes it 1 s later', () => {
+  const slow = (phone) => phone.wait(6000);
+  const undelivered = (phone) => {
+    for (let i = 0; i < 3; i++) {
+      phone.nack();
+      phone.wait(1000);
+    }
+  };
+  for (const fail of [slow, undelivered]) {
+    const phone = loadPhone();
+    phone.ready();
+    phone.wait(1000); // the automatic backup runs, and the page's takes its place
+    phone.show();
+    fail(phone);
+    assert.equal(phone.opened(), 1);
+    phone.asked.length = 0;
+    phone.wait(999);
+    assert.deepEqual(phone.steps(), []);
+    phone.wait(1);
+    assert.deepEqual(phone.steps(), [1]);
+    phone.answerExport(shared.recordsAnswer);
+    assert.equal(readBackup(phone.copy('newest').text).backup.habits.length, 2);
+    phone.asked.length = 0;
+    phone.wait(60000);
+    assert.deepEqual([phone.opened(), phone.steps()], [1, []]);
+  }
+});
+
+test('with a copy of today, a page that opens without its backup asks nothing more', () => {
+  const phone = loadPhone();
+  phone.openPage(shared.recordsAnswer);
+  phone.show();
+  phone.wait(6000);
+  phone.asked.length = 0;
+  phone.wait(60000);
+  assert.deepEqual(phone.steps(), []);
 });
 
 test('a second tap on Settings while the watch is still sending opens one page', () => {

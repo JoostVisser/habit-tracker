@@ -111,6 +111,17 @@ test('without room for it the copies stay, nothing is thrown, and a backup is st
   assert.equal(phone.copies.isDue(), true);
 });
 
+test('when only the write of the newest failed, the complete one is called the newest', () => {
+  for (const [marks, kind] of [['2001', 'Older, complete'], ['20?1', 'Older, incomplete']]) {
+    const phone = start();
+    const old = phone.keep(26, { marks });
+    phone.failFrom(2);
+    const text = phone.keep(27);
+    assert.deepEqual([phone.text(NEWEST), phone.text(COMPLETE)], [old, text]);
+    assert.deepEqual(phone.copies.list().map((copy) => [copy.text, copy.kind]), [[text, 'Newest, complete'], [old, kind]]);
+  }
+});
+
 test('a copy that can\'t be read isn\'t listed, never becomes the one from before, and makes a backup due', () => {
   const cutOff = JSON.stringify({ version: APP_VERSION, id: 77, text: textOf(27).split('\n').slice(0, -1).join('\n') });
   for (const damaged of ['{', 'null', '{}', '7', cutOff]) {

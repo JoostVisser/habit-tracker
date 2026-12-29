@@ -103,11 +103,13 @@ Pebble.addEventListener('showConfiguration', function () {
     else if (copies.isDue()) copies.keep(text, backup);
     opening++; // ends the wait below
     openPage(text || '', backup ? missingLines(backup) : []);
+    if (error) backUpSoon();
   });
   schedule(function () {
     if (own !== opening) return;
     if (!restore.isBusy()) link.stop();
     openPage('', []);
+    backUpSoon(); // the page can have taken the place of one that was being made
   }, PAGE_WAIT_MS);
 });
 

@@ -60,10 +60,14 @@ function createCopies(deps) {
   // For the page: {title, kind, text} each, and one that is there twice only once.
   function list() {
     var newest = read(NEWEST);
+    var complete = read(COMPLETE);
+    // When only the write of the newest failed.
+    var isOld = newest && complete && complete.backup.made > newest.backup.made;
     var copies = [
-      [newest, newest && isComplete(newest.backup) ? 'Newest, complete' : 'Newest, incomplete'],
-      [read(COMPLETE), 'Last complete one'],
-      [read(BEFORE), 'From before an update, a restore or a fresh start']
+      [isOld ? complete : newest, 'Newest, ' + stateOf(isOld ? complete : newest)],
+      [complete, 'Last complete one'],
+      [read(BEFORE), 'From before an update, a restore or a fresh start'],
+      [newest, 'Older, ' + stateOf(newest)]
     ];
     var texts = [];
     return copies.filter(function (one) {
@@ -102,6 +106,10 @@ function createCopies(deps) {
 
 function isComplete(backup) {
   return missingLines(backup).length === 0;
+}
+
+function stateOf(copy) {
+  return copy && isComplete(copy.backup) ? 'complete' : 'incomplete';
 }
 
 // '2026-12-28 09:14' as '28 December 2026, 09:14'.
