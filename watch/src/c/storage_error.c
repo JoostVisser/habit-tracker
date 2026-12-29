@@ -16,7 +16,7 @@ static const char STEPS[] =
 static const char STEP_3_NOTE[] =
     "This deletes your data,\n"
     "so first copy a backup\n"
-    "from Settings";
+    "on your phone";
 
 static GFont s_font;
 

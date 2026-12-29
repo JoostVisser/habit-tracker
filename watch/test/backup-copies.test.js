@@ -10,7 +10,7 @@ const PREVIOUS = 'habitz-backup-previous';
 const DAY = 'habitz-backup-day';
 const DAMAGED = { marks: '20?1' };
 const OTHER = { id: 99 }; // habits, after a reset, a fresh start or a restore
-const FROM = ': from before a reset, a restore or damaged days';
+const FROM = ': from before a reset, a restore or missing days';
 
 test('the first backup is the newest, and there is no previous one', () => {
   const phone = start();

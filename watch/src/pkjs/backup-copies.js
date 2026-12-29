@@ -1,5 +1,5 @@
 // The backups that the phone keeps by itself, in its own storage: the newest one, and the last one from
-// before other habits or damaged days. Pure CommonJS with no Pebble globals, like settings.js. The rules
+// before other habits or missing days. Pure CommonJS with no Pebble globals, like settings.js. The rules
 // are in docs/architecture.md, Saved backups.
 var readBackup = require('./backup-text').readBackup;
 var missingLines = require('./backup-text').missingLines;
@@ -48,7 +48,7 @@ function createCopies(deps) {
     var copies = [];
     if (newest) copies.push(shown(newest, 'Newest, ', ''));
     if (previous && !(newest && newest.text === previous.text)) {
-      copies.push(shown(previous, 'Previous, ', ': from before a reset, a restore or damaged days'));
+      copies.push(shown(previous, 'Previous, ', ': from before a reset, a restore or missing days'));
     }
     return copies;
   }

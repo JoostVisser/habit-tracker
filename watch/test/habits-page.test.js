@@ -1296,7 +1296,7 @@ function openBackup(env) {
   env.openRow('BackupHeading');
 }
 
-const PREVIOUS = 'Previous, complete: from before a reset, a restore or damaged days';
+const PREVIOUS = 'Previous, complete: from before a reset, a restore or missing days';
 
 // A saved backup as the phone gives it, its text not yet encoded.
 function copyOf(day, kind, name = 'Read') {
