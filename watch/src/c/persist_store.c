@@ -25,8 +25,8 @@ static bool s_load_failed;
 // The slots where the load found no record, and nothing is written yet. A lookup that failed looks
 // the same.
 static uint16_t s_not_seen;
-// The habits, the header and the week start as storage holds them: the days that leave a window are in
-// here and not in the habit to write.
+// The habits and the four choices as storage holds them: the days that leave a window are in here and
+// not in the habit to write.
 static Store s_saved;
 static int32_t s_state; // persist_state
 // The slots whose habit was removed while storage still has some of it.

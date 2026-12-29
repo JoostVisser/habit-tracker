@@ -1,4 +1,4 @@
-// The sizes that depend on the watch's text size: fonts, rows, and what has to move for them. Pure:
+// The sizes that depend on the app's text size: fonts, rows, and what has to move for them. Pure:
 // screen pixels. The rest of the geometry is the same at every size (layout.h, month_layout.h).
 #pragma once
 #include <stdint.h>

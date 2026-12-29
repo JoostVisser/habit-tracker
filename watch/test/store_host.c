@@ -197,8 +197,8 @@ static void check_meta_codec(void) {
     check_meta(&meta, HEADER_DATE, 1, 0x7a1b2c3d, WEEK_FROM_SUNDAY, LIST_THIS_WEEK, TEXT_LARGER);
   }
 
-  // Earlier builds' nine bytes, without a text size, eight, without the list's days, seven, without a week start, and two: the
-  // first place, without an id.
+  // Earlier builds' nine bytes, without a text size, eight, without the list's days, seven, without a
+  // week start, and two: the first place, without an id.
   CHECK(decode_meta(&meta, bytes, 9));
   check_meta(&meta, HEADER_DATE, 1, 0x7a1b2c3d, WEEK_FROM_SUNDAY, LIST_THIS_WEEK, TEXT_AUTO);
   CHECK(decode_meta(&meta, bytes, 8));

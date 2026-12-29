@@ -206,6 +206,7 @@ End of backup, 1 habit, 13 lines
 **The format is for good:** people keep these texts, so an app must go on reading version 1. A change that
 version 1's reader can't read gets another number in the first line. Until the first release in the
 store, a new line may still be added under number 1 when it may be left out: old texts stay readable.
+A build from before that line refuses a text that has it, and says which line it doesn't know.
 
 - **A month is a line** with a mark for each of its days, in fives: `0`, `1` or `2` for the stored level,
   `.` for no day (before the habit's first one, or after its last), `?` for a day that can't be read. Every
@@ -609,7 +610,7 @@ read", "Not restored, try again", "Reopen app to restore", "Close and reopen the
 - The selected row stays between 46 and 214/212/212 px from the top, where the screen is wide
   enough for its week strip. When the next selection would leave that band, or the row
   after it wouldn't show whole, the list scrolls. Below the dots it scrolls by whole rows, so the
-  selected row keeps its height on the screen until the last habit, which stands lower. Below the date it
+  selected row keeps its place on the screen until the last habit, which stands lower. Below the date it
   scrolls just far enough.
 - No row shows above 46 px: rows that scroll off slide behind that line, clear of the dots, or
   behind the round edge at the bottom. A small triangle at the top or bottom edge, in the colour of
