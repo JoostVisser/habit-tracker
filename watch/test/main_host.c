@@ -63,6 +63,15 @@ static void finger_held_opens_the_month(void);
 static void finger_held_too_short_or_moved(void);
 static void finger_held_in_quiet_time(void);
 static void taps_in_the_month(void);
+static void drag_follows_the_finger(void);
+static void drag_let_go_between_habits(void);
+static void quick_drag_moves_one_habit(void);
+static void drag_to_both_ends(void);
+static void drag_with_one_habit(void);
+static void drags_change_nothing(void);
+static void drag_during_a_move(void);
+static void drag_from_an_opened_row(void);
+static void interrupted_drag(void);
 static void swipe_right_is_back(void);
 static void other_swipes_do_nothing(void);
 static void swipes_change_the_month(void);
@@ -209,6 +218,10 @@ static int row_y(int row);
 static void tap_row(int row);
 static void swipe(int across, int up_down, uint32_t ms);
 static void check_ends_touch(int (*interrupt)(void));
+static void check_list_rests_on(int row);
+static int notification(void);
+static int next_day(void);
+static int rename_water(void);
 static void go_to_month(void);
 static void fill_all_but_journal(void);
 static void send_name(int slot, const char *name);
@@ -245,6 +258,15 @@ int main(void) {
   RUN(finger_held_too_short_or_moved);
   RUN(finger_held_in_quiet_time);
   RUN(taps_in_the_month);
+  RUN(drag_follows_the_finger);
+  RUN(drag_let_go_between_habits);
+  RUN(quick_drag_moves_one_habit);
+  RUN(drag_to_both_ends);
+  RUN(drag_with_one_habit);
+  RUN(drags_change_nothing);
+  RUN(drag_during_a_move);
+  RUN(drag_from_an_opened_row);
+  RUN(interrupted_drag);
   RUN(swipe_right_is_back);
   RUN(other_swipes_do_nothing);
   RUN(swipes_change_the_month);
@@ -698,6 +720,190 @@ static void taps_in_the_month(void) {
     press(SELECT);
     frames = shown.frames;
   }
+}
+
+static void drag_follows_the_finger(void) {
+  int frames = shown.frames;
+  touch_down(130, 150);
+  touch_move(130, 140);
+  CHECK_INT(shown.frames, frames);
+  touch_move(130, 139);
+  CHECK_INT(shown.row, READ);
+  int top = shown.list.rows[MEDITATE].top;
+  touch_move(130, 130);
+  CHECK(shown.list.rows[MEDITATE].top < top);
+  touch_move(130, 123);
+  CHECK_INT(shown.row, READ);
+  touch_move(130, 122);
+  CHECK_INT(shown.row, MEDITATE);
+  touch_move(130, 104);
+  check_list_rests_on(MEDITATE);
+  frames = shown.frames;
+  wait_ms(2000); // still down, longer than a long press
+  CHECK_INT(shown.frames, frames);
+  touch_move(130, 68);
+  check_list_rests_on(STRETCH);
+  touch_move(130, 140);
+  check_list_rests_on(READ);
+  touch_up();
+  wait_ms(1000);
+  check_list_rests_on(READ);
+}
+
+static void drag_let_go_between_habits(void) {
+  static const int ENDS[][2] = {{125, READ}, {118, MEDITATE}};
+  for (int i = 0; i < 2; i++) {
+    touch_down(130, 150);
+    wait_ms(400);
+    touch_move(130, ENDS[i][0]);
+    touch_up();
+    int frames = shown.frames;
+    CHECK_INT(shown.row, ENDS[i][1]);
+    wait_ms(60);
+    CHECK_INT(shown.row, ENDS[i][1]); // no flash of the other one
+    CHECK(shown.frames > frames);
+    wait_ms(90); // its 125 ms, and a frame
+    check_list_rests_on(ENDS[i][1]);
+    frames = shown.frames;
+    wait_ms(1000);
+    CHECK_INT(shown.frames, frames);
+  }
+  press(DOWN);
+  wait_ms(1000);
+  check_list_rests_on(STRETCH);
+}
+
+static void quick_drag_moves_one_habit(void) {
+  send_text_size(TEXT_LARGER); // 30 px isn't halfway there
+  swipe(0, -30, 400);
+  wait_ms(1000);
+  check_list_rests_on(READ);
+  swipe(0, -30, 200);
+  wait_ms(1000);
+  check_list_rests_on(MEDITATE);
+  swipe(0, 30, 400);
+  wait_ms(1000);
+  check_list_rests_on(MEDITATE);
+  swipe(0, 30, 200);
+  wait_ms(1000);
+  check_list_rests_on(READ);
+  swipe(0, 30, 200);
+  wait_ms(1000);
+  check_list_rests_on(READ);
+
+  // Fast at first, but then the finger lies still, also for just over a second.
+  touch_down(130, 130);
+  wait_ms(100);
+  touch_move(130, 100);
+  wait_ms(1150);
+  touch_up();
+  wait_ms(1000);
+  check_list_rests_on(READ);
+}
+
+static void drag_to_both_ends(void) {
+  swipe(0, -400, 500);
+  wait_ms(1000);
+  check_list_rests_on(WATER);
+  swipe(0, 400, 500);
+  wait_ms(1000);
+  check_list_rests_on(READ);
+}
+
+static void drag_with_one_habit(void) {
+  for (int slot = 1; slot < SAMPLE_HABITS; slot++) send_name(slot, "");
+  int frames = shown.frames;
+  swipe(0, -100, 100);
+  swipe(0, 100, 500);
+  wait_ms(1000);
+  CHECK_INT(shown.frames, frames);
+  check_list_rests_on(READ);
+}
+
+static void drags_change_nothing(void) {
+  for (int header = 0; header < HEADER_VALUES; header++) {
+    for (int size = TEXT_SMALLER; size <= TEXT_LARGER; size++) {
+      send_header(header);
+      send_text_size(size);
+      int writes = s_writes;
+      for (int distance = -240; distance <= 240; distance += 24) {
+        if (distance == 0) continue; // a tap, or a long press
+        for (int ms = 100; ms <= 900; ms += 400) {
+          swipe(0, distance, (uint32_t)ms);
+          wait_ms(200);
+          CHECK_INT(shown.view, LIST);
+        }
+      }
+      CHECK_INT(s_writes, writes);
+    }
+  }
+  CHECK_INT(buzzed.started, 0);
+}
+
+static void drag_during_a_move(void) {
+  press(DOWN);
+  wait_ms(50);
+  touch_down(130, 150);
+  touch_move(130, 104);
+  check_list_rests_on(STRETCH);
+  touch_up();
+  // And while the last one settles.
+  swipe(0, -30, 100);
+  touch_down(130, 150);
+  touch_move(130, 104);
+  touch_up();
+  wait_ms(1000);
+  check_list_rests_on(NO_SOCIAL_MEDIA);
+}
+
+// The month opens from the row the drag ended on, and what it shows is that habit's.
+static void drag_from_an_opened_row(void) {
+  swipe(0, -46, 500);
+  wait_ms(1000);
+  check_list_rests_on(MEDITATE);
+  go_to_month();
+  CHECK_INT(shown.row, MEDITATE);
+  press(BACK);
+  touch_down(130, 150); // while it closes
+  touch_move(130, 104);
+  touch_up();
+  wait_ms(1000);
+  check_list_rests_on(STRETCH);
+  press(SELECT);
+  CHECK_INT(stored_level(STRETCH, december(18)), 1);
+}
+
+static void interrupted_drag(void) {
+  int (*const interrupts[])(void) = {notification, next_day, rename_water};
+  for (int i = 0; i < 3; i++) {
+    touch_down(130, 150);
+    touch_move(130, 118); // past halfway
+    CHECK_INT(shown.row, i + 1);
+    interrupts[i]();
+    check_list_rests_on(i + 1);
+    touch_move(130, 60);
+    touch_up();
+    wait_ms(1000);
+    check_list_rests_on(i + 1);
+  }
+  // A button goes on from the habit that shows.
+  touch_down(130, 150);
+  touch_move(130, 118);
+  press(DOWN);
+  touch_move(130, 60);
+  touch_up();
+  wait_ms(1000);
+  check_list_rests_on(WATER);
+  // Select steps the habit that shows, and nothing after it moves the list.
+  touch_down(130, 100);
+  touch_move(130, 132);
+  int writes = s_writes;
+  press(SELECT);
+  touch_move(130, 200);
+  touch_up();
+  wait_ms(1000);
+  check_list_rests_on(NO_SOCIAL_MEDIA);
+  CHECK_INT(s_writes, writes + 1);
 }
 
 static void swipe_right_is_back(void) {
@@ -2327,6 +2533,16 @@ static void swipe(int across, int up_down, uint32_t ms) {
     touch_move(CENTER + across * i / 10, CENTER + up_down * i / 10);
   }
   touch_up();
+}
+
+static void check_list_rests_on(int row) {
+  Layout layout = layout_at_rest(shown.overview.count, row, HEADER_DOTS, shown.metrics);
+  Frame frame;
+  layout_frame(&frame, &layout, &layout, PROGRESS_ONE, HEADER_DOTS, shown.overview.today_column);
+  CHECK_INT(shown.view, LIST);
+  CHECK_INT(shown.row, row);
+  for (int i = 0; i < frame.count; i++) CHECK_INT(shown.list.rows[i].top, frame.rows[i].top);
+  CHECK_INT(shown.list.header_line.left, frame.header_line.left);
 }
 
 // Whatever a touch would still become after `interrupt`, which gives the row that is then selected, it
