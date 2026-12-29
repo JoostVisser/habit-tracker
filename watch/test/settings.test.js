@@ -30,7 +30,7 @@ test('toMessage on the Clay defaults gives the seed slots and Format 1', () => {
 test('Header is sent as 0 or 1, and left out when the page has no value', () => {
   const header = (value) => toMessage({ Header: { value } }, KEYS, ALL_USED)[10149];
   assert.deepEqual(['0', '1', 0, 1].map(header), [0, 1, 0, 1]);
-  assert.deepEqual(['2', '', null, undefined, 'date'].map(header), Array(5).fill(undefined));
+  assert.deepEqual(['2', '', null, undefined, 'none'].map(header), Array(5).fill(undefined));
   assert.ok(!(10149 in toMessage({}, KEYS, ALL_USED)));
 });
 
@@ -172,7 +172,7 @@ test('buildConfig: a line on top, ten habit sections with name, colour, steps, R
     ['radiogroup', 'Header', 'Header', '0']);
   assert.deepEqual(header.options, [
     { label: 'Dots', value: '0' },
-    { label: 'Date', value: '1' }
+    { label: 'None', value: '1' }
   ]);
   assert.deepEqual([textSize.type, textSize.messageKey, textSize.label, textSize.defaultValue],
     ['radiogroup', 'TextSize', 'Text size', '0']);

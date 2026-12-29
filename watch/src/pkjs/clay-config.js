@@ -85,7 +85,7 @@ function buildConfig(seed, palette, nameMax) {
         defaultValue: '0',
         options: [
           { label: 'Dots', value: '0' },
-          { label: 'Date', value: '1' }
+          { label: 'None', value: '1' }
         ]
       },
       {

@@ -19,7 +19,7 @@ const MINUTE = 60000;
 const NOW = Date.parse('2026-12-28T09:14:00Z');
 const BACKUP = `Habitz backup 1
 Made: 2026-12-20 09:14
-Header: date
+Header: none
 Week starts on: Sunday
 List: this week
 Text size: larger
@@ -68,6 +68,13 @@ test('a restore sends begin, the parts from 0 and the end, and the page then has
   assert.equal(page.TextSize, '3');
   assert.equal(phone.storage.getItem('habitz-import'), null);
   assert.equal(phone.restore.takeFailure(), '');
+});
+
+test('a text with the date as header, from an earlier build, gives none on the watch and on the page', () => {
+  const phone = start();
+  phone.restore.start(BACKUP.replace('Header: none', 'Header: date'));
+  assert.equal(phone.watch.header, 1);
+  assert.equal(phone.stored('clay-settings').Header, '1');
 });
 
 test('a text from before these choices gives Monday, the last 7 days and Auto, on the watch and on the page', () => {

@@ -209,14 +209,14 @@ static void check_format(void) {
   CHECK_INT(s_keys[40].size, 151);
   CHECK_INT(s_writes, 2);
 
-  store.header = HEADER_DATE;
+  store.header = HEADER_NONE;
   CHECK(persist_save_meta(&store));
   CHECK_INT(s_keys[3].size, META_BYTES);
   CHECK_INT(s_keys[3].bytes[0], 3);
   CHECK_INT(s_keys[3].bytes[1], 1);
   static Store read;
   CHECK_INT(persist_load(&read, TODAY), LOADED);
-  CHECK_INT(read.header, HEADER_DATE);
+  CHECK_INT(read.header, HEADER_NONE);
   CHECK_INT(read.mask, 1);
 }
 
@@ -455,7 +455,7 @@ static void check_meta_lost(void) {
   put_records();
   persist_load(&store, TODAY);
   store.mask &= (uint16_t)~1;
-  store.header = HEADER_DATE;
+  store.header = HEADER_NONE;
   CHECK(persist_save(&store, 1));
   CHECK(persist_save_meta(&store));
   s_writes = 0;
@@ -467,7 +467,7 @@ static void check_meta_lost(void) {
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   CHECK(persist_all_saved());
   check_habits(&store, 0x3e);
-  CHECK_INT(store.header, HEADER_DATE);
+  CHECK_INT(store.header, HEADER_NONE);
 
   // Not readable, or its read fails: left as it is.
   for (int damaged = 0; damaged < 2; damaged++) {
@@ -561,7 +561,7 @@ static void check_first_launch_with_failing_write(void) {
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   CHECK(!persist_all_saved());
   CHECK_INT(s_writes, 5);
-  store.header = HEADER_DATE;
+  store.header = HEADER_NONE;
   CHECK(!persist_save_meta(&store));
   CHECK(persist_save(&store, 1));
   CHECK(!persist_save(&store, 4));
@@ -571,7 +571,7 @@ static void check_first_launch_with_failing_write(void) {
   s_writes = 0;
   CHECK(persist_save(&store, 1));
   check_writes(40, 42, 3);
-  CHECK_INT(s_keys[3].bytes[1], HEADER_DATE);
+  CHECK_INT(s_keys[3].bytes[1], HEADER_NONE);
   CHECK(persist_all_saved());
 
   s_failing_write = 40;
@@ -592,7 +592,7 @@ static void check_first_launch_without_storage(void) {
   s_writes_left = 0;
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   CHECK(!persist_all_saved());
-  store.header = HEADER_DATE;
+  store.header = HEADER_NONE;
   CHECK(!persist_save_meta(&store));
   habit_set_level(&store.habits[0], TODAY, 2);
   CHECK(!persist_save(&store, 1));
@@ -706,12 +706,12 @@ static void check_failed_writes(void) {
 
   // And a failed header.
   s_failing_write = 3;
-  store.header = HEADER_DATE;
+  store.header = HEADER_NONE;
   CHECK(!persist_save_meta(&store));
   s_failing_write = -1;
   CHECK(persist_save(&store, 1));
   CHECK_INT(persist_load(&read, TODAY), LOADED);
-  CHECK_INT(read.header, HEADER_DATE);
+  CHECK_INT(read.header, HEADER_NONE);
 }
 
 // A save answers for the habits it was asked for, and one that can't be saved holds back nothing else.
@@ -729,13 +729,13 @@ static void check_one_unsaved_habit(void) {
   CHECK(!persist_save(&store, 3));
   CHECK(!persist_all_saved());
 
-  store.header = HEADER_DATE;
+  store.header = HEADER_NONE;
   s_writes = 0;
   CHECK(persist_save_meta(&store));
   check_writes(3, 0, 0);
   CHECK(!persist_all_saved());
   CHECK_INT(persist_load(&read, TODAY), LOADED);
-  CHECK_INT(read.header, HEADER_DATE);
+  CHECK_INT(read.header, HEADER_NONE);
   CHECK_INT(habit_level(&read.habits[0], TODAY), 1);
   CHECK_INT(habit_level(&read.habits[1], TODAY), 1);
 }
@@ -745,7 +745,7 @@ static void check_unsaved_header(void) {
   static Store store;
   persist_load(&store, TODAY);
   s_failing_write = 3;
-  store.header = HEADER_DATE;
+  store.header = HEADER_NONE;
   CHECK(!persist_save_meta(&store));
   CHECK(persist_save(&store, 1));
   CHECK(!persist_all_saved());
@@ -841,7 +841,7 @@ static void check_choices(void) {
   s_keys[3].size = 9;
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   CHECK_INT(store.mask, 1);
-  CHECK_INT(store.header, HEADER_DATE);
+  CHECK_INT(store.header, HEADER_NONE);
   CHECK_INT(store.week_start, WEEK_FROM_SUNDAY);
   CHECK_INT(store.list_days, LIST_THIS_WEEK);
   CHECK_INT(store.text_size, TEXT_AUTO);
@@ -849,12 +849,12 @@ static void check_choices(void) {
   CHECK(persist_all_saved());
 }
 
-// A settings message with a ninth and a tenth habit and the date header, then a restart.
+// A settings message with a ninth and a tenth habit and no header, then a restart.
 static void check_ten_after_restart(void) {
   memset(s_keys, 0, sizeof(s_keys));
   static Store store, read;
   CHECK_INT(persist_load(&store, TODAY), LOADED);
-  SettingsMessage message = {.has_format = true, .format = 1, .has_header = true, .header = HEADER_DATE};
+  SettingsMessage message = {.has_format = true, .format = 1, .has_header = true, .header = HEADER_NONE};
   for (int i = 6; i < SLOTS; i++) message.slots[i].name = "Floss";
   SettingsResult result = settings_apply(&store, &message, TODAY);
   CHECK(persist_save(&store, result.touched));
@@ -862,7 +862,7 @@ static void check_ten_after_restart(void) {
   CHECK(persist_exists(48) && persist_exists(49) && !persist_exists(50));
   CHECK_INT(persist_load(&read, TODAY), LOADED);
   CHECK_INT(read.mask, 0x3ff);
-  CHECK_INT(read.header, HEADER_DATE);
+  CHECK_INT(read.header, HEADER_NONE);
   CHECK(memcmp(&read, &store, sizeof(store)) == 0);
 
   // Saving the same settings again changes nothing, but writes what failed the first time.
@@ -1502,10 +1502,10 @@ static void check_short_meta(void) {
   static Store store;
   empty_storage();
   put_records();
-  s_keys[3].bytes[1] = HEADER_DATE;
+  s_keys[3].bytes[1] = HEADER_NONE;
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   check_habits(&store, 0x3f);
-  CHECK_INT(store.header, HEADER_DATE);
+  CHECK_INT(store.header, HEADER_NONE);
   CHECK_INT(persist_id(), 0);
   CHECK_INT(s_writes, 0);
   CHECK(persist_all_saved());
@@ -1537,7 +1537,7 @@ static ImportResult finish_import(uint8_t header, uint8_t week_start, uint8_t li
               .text_size = text_size});
 }
 
-// The whole backup: that habit in slot 0 with its three blocks, the date as header, Sunday, this week
+// The whole backup: that habit in slot 0 with its three blocks, no header, Sunday, this week
 // and the larger text. Stops at what goes wrong.
 static ImportResult import_backup(uint32_t id) {
   Habit habit = imported_habit();
@@ -1553,14 +1553,14 @@ static ImportResult import_backup(uint32_t id) {
     result = persist_import_block(0, block, days);
   }
   if (result != IMPORT_DONE) return result;
-  return finish_import(HEADER_DATE, WEEK_FROM_SUNDAY, LIST_THIS_WEEK, TEXT_LARGER, id);
+  return finish_import(HEADER_NONE, WEEK_FROM_SUNDAY, LIST_THIS_WEEK, TEXT_LARGER, id);
 }
 
 static void check_imported(const Store *store, uint32_t id) {
   Habit expected = imported_habit();
   CHECK_INT(store->mask, 1);
   CHECK_INT(store->unreadable, 0);
-  CHECK_INT(store->header, HEADER_DATE);
+  CHECK_INT(store->header, HEADER_NONE);
   CHECK_INT(store->week_start, WEEK_FROM_SUNDAY);
   CHECK_INT(store->list_days, LIST_THIS_WEEK);
   CHECK_INT(store->text_size, TEXT_LARGER);
@@ -1590,7 +1590,7 @@ static void check_import(void) {
   const uint32_t keys[IMPORT_WRITES] = {50, 20553, 20554, 20555, 3};
   CHECK_INT(s_writes, IMPORT_WRITES);
   for (int i = 0; i < IMPORT_WRITES; i++) CHECK_INT(s_written[i], keys[i]);
-  const uint8_t meta[] = {3, HEADER_DATE, 1, 0x78, 0x56, 0x34, 0x12, WEEK_FROM_SUNDAY, LIST_THIS_WEEK,
+  const uint8_t meta[] = {3, HEADER_NONE, 1, 0x78, 0x56, 0x34, 0x12, WEEK_FROM_SUNDAY, LIST_THIS_WEEK,
                           TEXT_LARGER};
   CHECK_INT(s_keys[3].size, sizeof(meta));
   CHECK(memcmp(s_keys[3].bytes, meta, sizeof(meta)) == 0);
@@ -1722,7 +1722,7 @@ static void check_restart_after_doubtful_switch(void) {
   empty_storage();
   put_records();
   persist_load(&store, TODAY);
-  store.header = HEADER_DATE;
+  store.header = HEADER_NONE;
   s_failing_write = 3;
   CHECK(!persist_save_meta(&store));
   s_write_failures = 1;
@@ -1731,7 +1731,7 @@ static void check_restart_after_doubtful_switch(void) {
   CHECK(persist_save(&store, 0));
   CHECK(persist_all_saved());
   CHECK_INT(persist_load(&store, TODAY), LOADED);
-  CHECK_INT(store.header, HEADER_DATE);
+  CHECK_INT(store.header, HEADER_NONE);
   check_habits(&store, 0x3f);
 }
 
@@ -2029,7 +2029,7 @@ static void check_first_launch_id(void) {
   CHECK_INT(persist_id(), 1797580800);
 }
 
-// Over ten habits with archives, one of them unreadable, and the date as header. One Select on the
+// Over ten habits with archives, one of them unreadable, and no header. One Select on the
 // first habit then finishes the day.
 static void check_demo(int days, int archives) {
   static Store store, samples;
@@ -2040,7 +2040,7 @@ static void check_demo(int days, int archives) {
     CHECK(press(&store, i, TODAY - 1000));
     CHECK(press(&store, i, TODAY - 600));
   }
-  store.header = HEADER_DATE;
+  store.header = HEADER_NONE;
   CHECK(persist_save_meta(&store));
   s_keys[45].size = 1;
 

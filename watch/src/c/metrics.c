@@ -2,6 +2,7 @@
 
 const Metrics METRICS_SMALLER = {
     .name_size = 18,
+    .name_above = 11,
     .line_size = 18,
     .small_size = 14,
     .line_above = 11,
@@ -19,12 +20,14 @@ const Metrics METRICS_SMALLER = {
     .empty_hint_y = 169,
     .month_name_baseline = 37,
     .month_name_width = 134,
+    .month_title_baseline = 63,
     .month_text_half_width = 77, // "Streak 1365, best 1365" is 153 px
     .month_summary_baseline = 232,
 };
 
 const Metrics METRICS_REGULAR = {
     .name_size = 24,
+    .name_above = 14,
     .line_size = 24,
     .small_size = 18,
     .line_above = 14,
@@ -42,6 +45,7 @@ const Metrics METRICS_REGULAR = {
     .empty_hint_y = 168,
     .month_name_baseline = 37,
     .month_name_width = 124,
+    .month_title_baseline = 61, // away from the day letters: nearly midway between them and the name
     .month_text_half_width = 81,
     .month_summary_baseline = 231,
 };
@@ -50,6 +54,7 @@ const Metrics METRICS_REGULAR = {
 // take too much of the round screen.
 const Metrics METRICS_LARGER = {
     .name_size = 28,
+    .name_above = 18,
     .line_size = 24,
     .small_size = 18,
     .line_above = 14,
@@ -62,11 +67,13 @@ const Metrics METRICS_LARGER = {
     .markers_y = 51,
     .letters_baseline = 21,
     .bar_top = 23,
+    .names_go_first = true,
     .title_count_max = 2,
     .empty_date_baseline = 159,
     .empty_hint_y = 168,
     .month_name_baseline = 40,
     .month_name_width = 120,
+    .month_title_baseline = 63,
     .month_text_half_width = 81,
     .month_summary_baseline = 231,
 };

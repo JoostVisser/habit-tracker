@@ -4,7 +4,6 @@
 #define MARKER_RING 2
 #define MARKER_SIZE_MAX 14
 #define HEADER_LETTER_SPACING 1
-#define NAME_TO_STREAK 6
 #define NOTICE_Y 226
 
 // The Pebble font engine puts the baseline `size` px below a text box's top.
@@ -15,7 +14,8 @@ typedef struct {
 
 typedef struct {
   uint8_t color;
-  int16_t name_width; // in the month view, where it is cut to fit
+  int16_t name_width;
+  int16_t month_name_width; // in the month view, where it is cut to fit
   int16_t streak_width;
   char streak[STREAK_TEXT_SIZE];
 } RowStyle;
@@ -66,12 +66,11 @@ static void draw_triangle(GBitmap *fb, bool up, uint8_t color);
 static void draw_header(GContext *ctx, const Frame *frame);
 static void draw_spaced(GContext *ctx, const SpacedText *line, int baseline, uint8_t argb);
 static void draw_notice(GContext *ctx, const Frame *frame, const char *notice);
-static void cut_date_to_edge(GContext *ctx, int bottom);
 static void fill_round(GBitmap *fb, int top, int bottom, int radius, uint8_t color);
 static void draw_month_days(GBitmap *fb, const Month *month, const Marker days[MONTH_DAYS_MAX],
                             int max_level);
 static void draw_edit_frame(GBitmap *fb, const Marker *frame);
-static void draw_month_name(GContext *ctx, int row, int x, int baseline);
+static void draw_month_name(GContext *ctx, int row, int x, int width, int baseline);
 static void draw_month_letters(GContext *ctx, const Month *month);
 static void draw_month_line(GContext *ctx, const char *text, int baseline);
 static void draw_centered(GContext *ctx, const char *text, int baseline, uint8_t argb);
@@ -131,7 +130,8 @@ void draw_set_overview(const Overview *overview) {
     style->color = hue_argb(overview->habits[i].color);
     int name_width = text_width(overview->habits[i].name, s_name.font);
     int widest = s_metrics->month_name_width;
-    style->name_width = (int16_t)(name_width < widest ? name_width : widest);
+    style->name_width = (int16_t)name_width;
+    style->month_name_width = (int16_t)(name_width < widest ? name_width : widest);
     format_streak(overview->habits[i].streak, style->streak);
     style->streak_width = (int16_t)text_width(style->streak, s_line.font);
   }
@@ -155,8 +155,9 @@ static uint8_t hue_argb(const char *hue) {
   return index == COLOR_UNKNOWN ? GColorLightGrayARGB8 : HUES[index];
 }
 
+// On one line, however long: in a narrower box a wide name would wrap and measure less.
 static int text_width(const char *text, GFont font) {
-  return graphics_text_layout_get_content_size(text, font, GRect(0, 0, SCREEN_SIZE, 40),
+  return graphics_text_layout_get_content_size(text, font, GRect(0, 0, 4 * SCREEN_SIZE, 40),
                                                GTextOverflowModeFill, GTextAlignmentLeft).w;
 }
 
@@ -179,11 +180,6 @@ void draw_frame(GContext *ctx, const Frame *frame, const char *notice) {
   draw_triangles(fb, frame);
   graphics_release_frame_buffer(ctx, fb);
   draw_header(ctx, frame);
-  if (frame->count == 0) {
-    draw_line(ctx, "Add habits in Settings", s_line.font,
-              GRect(0, frame->hint_y, SCREEN_SIZE, s_line.size + 6), GTextAlignmentCenter,
-              GColorLightGrayARGB8);
-  }
   if (notice) draw_notice(ctx, frame, notice);
 }
 
@@ -283,7 +279,8 @@ static void draw_triangle(GBitmap *fb, bool up, uint8_t color) {
 static void draw_row_text(GContext *ctx, const RowFrame *row, int index) {
   const RowStyle *style = &s_styles[index];
   int name_right = row->name_right;
-  if (row->filled && style->streak_width > 0) {
+  if (row->filled && style->streak_width > 0 &&
+      layout_shows_streak(row, style->name_width, style->streak_width, s_metrics)) {
     int streak_left = row->name_right - style->streak_width;
     name_right = streak_left - NAME_TO_STREAK;
     if (row->streak && streak_left > row->name_x) {
@@ -311,10 +308,11 @@ static void draw_row_text(GContext *ctx, const RowFrame *row, int index) {
 
 static void draw_header(GContext *ctx, const Frame *frame) {
   if (frame->title) draw_spaced(ctx, &s_title_line, frame->title_baseline, GColorWhiteARGB8);
-  int bottom = frame->date_baseline + 1;
-  if (!frame->date || bottom <= CENTER - EDGE_RADIUS) return;
+  if (frame->count > 0) return;
   draw_spaced(ctx, &s_date_line, frame->date_baseline, GColorLightGrayARGB8);
-  if (frame->date_scrolling) cut_date_to_edge(ctx, bottom);
+  draw_line(ctx, "Add habits in Settings", s_line.font,
+            GRect(0, frame->hint_y, SCREEN_SIZE, s_line.size + 6), GTextAlignmentCenter,
+            GColorLightGrayARGB8);
 }
 
 static void draw_spaced(GContext *ctx, const SpacedText *line, int baseline, uint8_t argb) {
@@ -326,18 +324,6 @@ static void draw_spaced(GContext *ctx, const SpacedText *line, int baseline, uin
               GTextAlignmentLeft, argb);
     x += line->advances[i];
   }
-}
-
-// Scrolling away, the date slides behind the edge circle like the rows do.
-static void cut_date_to_edge(GContext *ctx, int bottom) {
-  GBitmap *fb = graphics_capture_frame_buffer(ctx);
-  if (!fb) return;
-  for (int y = 0; y < bottom; y++) {
-    int edge = half_width(y, EDGE_RADIUS);
-    fill_span(fb, y, 0, CENTER - edge, GColorBlackARGB8);
-    fill_span(fb, y, CENTER + edge, SCREEN_SIZE, GColorBlackARGB8);
-  }
-  graphics_release_frame_buffer(ctx, fb);
 }
 
 // In place of the list's last row, which it covers whole, wherever that starts. The selected row
@@ -379,8 +365,9 @@ void draw_month(GContext *ctx, int row, const Month *from, const Month *to, bool
   graphics_release_frame_buffer(ctx, fb);
 
   const Month *named = progress * 2 < PROGRESS_ONE ? from : to;
-  draw_month_name(ctx, row, CENTER - s_styles[row].name_width / 2, s_metrics->month_name_baseline);
-  draw_month_line(ctx, named->title, MONTH_TITLE_BASELINE);
+  int name_width = s_styles[row].month_name_width;
+  draw_month_name(ctx, row, CENTER - name_width / 2, name_width, s_metrics->month_name_baseline);
+  draw_month_line(ctx, named->title, s_metrics->month_title_baseline);
   draw_month_letters(ctx, to);
   draw_month_line(ctx, notice ? notice : named->summary, s_metrics->month_summary_baseline);
 }
@@ -390,7 +377,7 @@ void draw_opening(GContext *ctx, const Frame *list, int row, const Month *month,
   static OpeningFrame frame;
   const OverviewHabit *habit = &s_overview->habits[row];
   draw_frame(ctx, list, NULL);
-  opening_frame(&frame, &list->rows[row], month, s_styles[row].name_width, progress,
+  opening_frame(&frame, &list->rows[row], month, s_styles[row].month_name_width, progress,
                 s_metrics);
   GBitmap *fb = graphics_capture_frame_buffer(ctx);
   if (!fb) return;
@@ -403,8 +390,8 @@ void draw_opening(GContext *ctx, const Frame *list, int row, const Month *month,
   }
   graphics_release_frame_buffer(ctx, fb);
 
-  draw_month_name(ctx, row, frame.name_x, frame.name_baseline);
-  if (frame.title) draw_month_line(ctx, month->title, MONTH_TITLE_BASELINE);
+  draw_month_name(ctx, row, frame.name_x, frame.name_width, frame.name_baseline);
+  if (frame.title) draw_month_line(ctx, month->title, s_metrics->month_title_baseline);
   if (frame.letters) draw_month_letters(ctx, month);
   if (frame.summary) {
     draw_month_line(ctx, notice ? notice : month->summary, s_metrics->month_summary_baseline);
@@ -442,10 +429,12 @@ static void draw_edit_frame(GBitmap *fb, const Marker *frame) {
   }
 }
 
-static void draw_month_name(GContext *ctx, int row, int x, int baseline) {
+static void draw_month_name(GContext *ctx, int row, int x, int width, int baseline) {
+  // Cut to its row's room it starts where it did there.
+  bool cut = width < s_styles[row].month_name_width;
   draw_line(ctx, s_overview->habits[row].name, s_name.font,
-            GRect(x, baseline - s_name.size, s_styles[row].name_width, s_name.size + 6),
-            GTextAlignmentCenter, GColorBlackARGB8);
+            GRect(x, baseline - s_name.size, width, s_name.size + 6),
+            cut ? GTextAlignmentLeft : GTextAlignmentCenter, GColorBlackARGB8);
 }
 
 static void draw_month_letters(GContext *ctx, const Month *month) {

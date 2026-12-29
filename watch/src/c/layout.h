@@ -15,12 +15,13 @@
 #define STRIP_WIDTH 176
 #define ROW_GAP 4
 #define HEADER_LINE_HEIGHT 2
+#define NAME_TO_STREAK 6
 #define BAR_WIDTH 18
 #define BAR_HEIGHT 3
 #define TRIANGLE_WIDTH 12
 #define TRIANGLE_HEIGHT 7
 #define TRIANGLE_UP_Y 3     // its point, near the screen's edge
-#define TRIANGLE_DOWN_Y 251 // its point
+#define TRIANGLE_DOWN_Y 256 // its point, as near the edge
 #define PROGRESS_ONE 1024
 #define NO_ROW (-1)
 // The days' diameters. Even, so that a ring's inside splits exactly in half.
@@ -28,18 +29,17 @@
 #define DOT_TODAY 14
 #define SPECK 4 // a day without a level
 
-// A selection's layout at rest. Rows and a date that are scrolled off sit wholly outside
-// the circle, or above `rows_from`, so a tween slides them behind that edge instead of dropping
-// them.
+// A selection's layout at rest. Rows that are scrolled off sit wholly outside the circle, or above
+// `rows_from`, so a tween slides them behind that edge instead of dropping them.
 typedef struct {
   const Metrics *metrics;
   int count;
   int selected;
   int16_t title_baseline;
-  int16_t date_baseline;
   int16_t dots_y;       // the header's dots
   int16_t rows_from;    // see Frame
   int16_t first_top;    // the first row's top, before `push`
+  int16_t name_room;    // see RowFrame: the selected row's
   int16_t push[SLOTS];  // extra distance that takes a hidden row out of sight
   int8_t hidden_above;  // the hidden row nearest to the top edge, or NO_ROW
   int8_t hidden_below;
@@ -73,6 +73,8 @@ typedef struct {
   int16_t name_right; // where the name must end; the streak, when there is one, ends here and
                       // takes its width from the name, also while it is hidden
   int16_t name_baseline; // the streak's too
+  int16_t name_room;  // of the filled row: what its name and streak share once nothing moves
+  int16_t name_keeps; // of the filled row: the least a cut name has beside a streak
   int16_t letters_baseline;
   int16_t bar_y;
   Marker markers[ROW_DAYS]; // by day, today at ROW_TODAY
@@ -81,14 +83,12 @@ typedef struct {
 typedef struct {
   int count;
   bool title; // above a few habits' dots, and above an empty list, with the date
-  bool date;
-  bool date_scrolling; // it is on its way out, behind the edge
   Marker header_dots[SLOTS]; // by habit
   HeaderLine header_line;
   int16_t rows_from; // no row shows above this line; 0 when only the edge cuts them
   int16_t title_baseline;
-  int16_t date_baseline;
-  int16_t hint_y; // the text box of an empty list's hint
+  int16_t date_baseline; // an empty list's
+  int16_t hint_y;        // the text box of an empty list's hint
   RowFrame rows[SLOTS];
   int8_t hidden_above; // the row whose colour the triangle takes, or NO_ROW
   int8_t hidden_below;
@@ -105,6 +105,10 @@ void layout_specks(Frame *frame, const Overview *overview);
 // Lifts the header's dots for the celebration, at `elapsed` of `duration`: a wave from left to
 // right, then two hops together. The line below them stays.
 void layout_celebrate(Frame *frame, int32_t elapsed, int32_t duration);
+// Whether the streak of the filled row shows beside its name, or gives way to it. `name_width` is the whole
+// name's.
+bool layout_shows_streak(const RowFrame *row, int name_width, int streak_width,
+                         const Metrics *metrics);
 // Ease-in-out cubic of elapsed / duration, 0 to PROGRESS_ONE.
 int32_t ease_in_out(int32_t elapsed, int32_t duration);
 

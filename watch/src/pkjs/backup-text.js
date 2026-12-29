@@ -1,7 +1,7 @@
 // A backup as text: the habits with all their days, to keep outside the watch and to change by hand.
 // The format is in docs/architecture.md, Backup; it can't change for texts that people have.
 //
-// A backup: {made: '2026-12-28 09:14', header: 'dots' or 'date', weekStart: 0 for Monday, 5 for
+// A backup: {made: '2026-12-28 09:14', header: 'dots' or 'none', weekStart: 0 for Monday, 5 for
 // Saturday or 6 for Sunday, listDays: 0 for the last 7 days or 1 for this week, textSize: 0 for auto,
 // 1 for smaller, 2 for regular or 3 for larger, habits: [...], missing: [slots of the habits that can't
 // be read], unsaved: whether the watch has changes that aren't in here}. A habit:
@@ -174,7 +174,10 @@ function readBackup(text) {
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(match[2])) return 'There is no such time.';
       return set(backup, 'made', match[1] + ' ' + match[2]);
     }
-    if ((match = line.match(/^Header: (dots|date)$/))) return set(backup, 'header', match[1]);
+    // The date was a header until it gave way to none.
+    if ((match = line.match(/^Header: (dots|none|date)$/))) {
+      return set(backup, 'header', match[1] === 'date' ? 'none' : match[1]);
+    }
     if ((match = line.match(/^Week starts on:(.*)$/))) return readWeekStart(match[1].trim());
     if ((match = line.match(/^List:(.*)$/))) return readList(match[1].trim());
     if ((match = line.match(/^Text size:(.*)$/))) return readTextSize(match[1].trim());

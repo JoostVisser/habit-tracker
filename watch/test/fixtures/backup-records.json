@@ -1,7 +1,7 @@
 {
   "about": "Two habits and an older block, as the watch stores them and as its answers to the phone hold them. Read by backup_host.c and backup-link.test.js, so that both sides keep the same layout.",
   "today": "2026-12-18",
-  "header": "date",
+  "header": "none",
   "weekStart": 6,
   "listDays": 1,
   "textSize": 3,

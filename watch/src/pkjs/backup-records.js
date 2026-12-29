@@ -26,7 +26,7 @@ var COUNT_MAX = 65535; // of days in a streak, in two bytes
 function readHead(head) {
   if (head.length !== HEAD_BYTES || head[0] !== HEAD_VERSION) throw new Error('unknown head');
   return {
-    header: head[1] === 1 ? 'date' : 'dots',
+    header: head[1] === 1 ? 'none' : 'dots',
     habits: u16(head, 4),
     missing: u16(head, 6),
     id: u16(head, 8) + 65536 * u16(head, 10),
@@ -151,7 +151,7 @@ function toParts(records) {
 // of records, the week start, the list's days and the text size. backup: what readBackup gives.
 function toEnd(backup, records) {
   var slots = records.reduce(function (mask, record) { return mask | (1 << record.slot); }, 0);
-  return [backup.header === 'date' ? 1 : 0].concat(bytesOf(slots), bytesOf(records.length), backup.weekStart,
+  return [backup.header === 'none' ? 1 : 0].concat(bytesOf(slots), bytesOf(records.length), backup.weekStart,
     backup.listDays, backup.textSize);
 }
 

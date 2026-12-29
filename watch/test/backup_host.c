@@ -98,7 +98,7 @@ int main(void) {
 // The bytes that the phone's test reads as well: habits, an older block and the head.
 static void check_shared_records(void) {
   empty_storage();
-  put(3, (const uint8_t[]){3, HEADER_DATE, 0, 0, 0, 0, 0, WEEK_FROM_SUNDAY, LIST_THIS_WEEK,
+  put(3, (const uint8_t[]){3, HEADER_NONE, 0, 0, 0, 0, 0, WEEK_FROM_SUNDAY, LIST_THIS_WEEK,
                          TEXT_LARGER}, META_BYTES);
   for (int i = 0; i < STORED_HABIT_COUNT; i++) {
     const StoredHabit *stored = &STORED_HABITS[i];
@@ -138,7 +138,7 @@ static void check_head(void) {
   CHECK_INT(s_answer.request.run, 77);
   CHECK_INT(s_answer.request.at, 0);
   CHECK_INT(s_answer.next, 1);
-  const uint8_t head[] = {1, HEADER_DATE, TODAY & 0xff, TODAY >> 8, 0x3f, 0, 0, 0,
+  const uint8_t head[] = {1, HEADER_NONE, TODAY & 0xff, TODAY >> 8, 0x3f, 0, 0, 0,
                           0x00, 0xe8, 0x24, 0x6b, // the id: the time of the first start
                           0, WEEK_FROM_MONDAY, LIST_LAST_DAYS, TEXT_AUTO};
   CHECK_INT(s_answer.size, sizeof(head));
@@ -670,7 +670,7 @@ static int add_block(uint8_t *data, int size, int slot, int block) {
 }
 
 static void end_import(int32_t run, int32_t at, uint16_t slots, int records) {
-  const uint8_t end[] = {HEADER_DATE, (uint8_t)(slots & 0xff), (uint8_t)(slots >> 8), (uint8_t)records, 0,
+  const uint8_t end[] = {HEADER_NONE, (uint8_t)(slots & 0xff), (uint8_t)(slots >> 8), (uint8_t)records, 0,
                          WEEK_FROM_SUNDAY, LIST_THIS_WEEK, TEXT_LARGER};
   tell(BACKUP_END, run, at, end, sizeof(end));
 }
@@ -759,10 +759,10 @@ static void choose_text_size(int text_size) {
   CHECK(persist_save_meta(&s_store));
 }
 
-// A slot's name and colour as the settings page changes them; slot -1: the date as the header.
+// A slot's name and colour as the settings page changes them; slot -1: no header.
 static void settings(int slot, const char *name, const char *color) {
   if (slot < 0) {
-    s_store.header = HEADER_DATE;
+    s_store.header = HEADER_NONE;
     CHECK(persist_save_meta(&s_store));
     return;
   }

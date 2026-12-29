@@ -127,7 +127,7 @@ function setUsedSlots(storage, slots) {
 // clay.setSettings. A grey habit gets its slot's own colour: the page has no grey.
 function pageValues(backup) {
   var values = {
-    Header: backup.header === 'date' ? '1' : '0',
+    Header: backup.header === 'none' ? '1' : '0',
     WeekStart: String(backup.weekStart),
     ListDays: String(backup.listDays),
     TextSize: String(backup.textSize)
