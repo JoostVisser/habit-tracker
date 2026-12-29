@@ -55,6 +55,30 @@ static void another_day_under_select(void);
 static void removed_habit_under_select(void);
 static void buttons_without_habits(void);
 
+static void tap_selects_and_checks_in(void);
+static void quick_taps_each_count(void);
+static void taps_beside_the_rows(void);
+static void tap_while_the_list_moves(void);
+static void finger_held_opens_the_month(void);
+static void finger_held_too_short_or_moved(void);
+static void finger_held_in_quiet_time(void);
+static void taps_in_the_month(void);
+static void swipe_right_is_back(void);
+static void other_swipes_do_nothing(void);
+static void swipes_change_the_month(void);
+static void swipes_while_editing(void);
+static void touch_ends_celebration(void);
+static void button_ends_a_touch(void);
+static void new_day_ends_a_touch(void);
+static void message_ends_a_touch(void);
+static void restore_ends_a_touch(void);
+static void lost_focus_ends_a_touch(void);
+static void tap_under_a_held_select(void);
+static void tap_during_a_restore(void);
+static void touches_without_habits(void);
+static void touches_that_do_not_count(void);
+static void touch_after_leaving(void);
+
 static void failed_write_is_told(void);
 static void notice_starts_again(void);
 static void no_new_day_before_the_old_one_is_stored(void);
@@ -181,6 +205,10 @@ static void check_strip(int today_column, const char *sizes);
 static void store_habit(int slot, const Habit *habit);
 static void store_samples(void);
 static void press_times(ButtonId button, int times);
+static int row_y(int row);
+static void tap_row(int row);
+static void swipe(int across, int up_down, uint32_t ms);
+static void check_ends_touch(int (*interrupt)(void));
 static void go_to_month(void);
 static void fill_all_but_journal(void);
 static void send_name(int slot, const char *name);
@@ -192,6 +220,8 @@ static void send_header(int32_t header);
 static void select_unsaved_read(void);
 static void check_saved(const char *buzz);
 static void check_not_saved(const char *notice, int buzzes);
+
+static int32_t s_import_run = 5000; // the watch ignores one that it has done
 
 int main(void) {
   RUN(select_saves_then_buzzes);
@@ -206,6 +236,30 @@ int main(void) {
   RUN(another_day_under_select);
   RUN(removed_habit_under_select);
   RUN(buttons_without_habits);
+
+  RUN(tap_selects_and_checks_in);
+  RUN(quick_taps_each_count);
+  RUN(taps_beside_the_rows);
+  RUN(tap_while_the_list_moves);
+  RUN(finger_held_opens_the_month);
+  RUN(finger_held_too_short_or_moved);
+  RUN(finger_held_in_quiet_time);
+  RUN(taps_in_the_month);
+  RUN(swipe_right_is_back);
+  RUN(other_swipes_do_nothing);
+  RUN(swipes_change_the_month);
+  RUN(swipes_while_editing);
+  RUN(touch_ends_celebration);
+  RUN(button_ends_a_touch);
+  RUN(new_day_ends_a_touch);
+  RUN(message_ends_a_touch);
+  RUN(restore_ends_a_touch);
+  RUN(lost_focus_ends_a_touch);
+  RUN(tap_under_a_held_select);
+  RUN(tap_during_a_restore);
+  RUN(touches_without_habits);
+  RUN(touches_that_do_not_count);
+  RUN(touch_after_leaving);
 
   RUN(failed_write_is_told);
   RUN(notice_starts_again);
@@ -504,6 +558,376 @@ static void buttons_without_habits(void) {
   CHECK_INT(s_writes, writes);
   CHECK_INT(buzzed.started, 0);
   CHECK_STR(shown.notice, "");
+}
+
+// Touch in the list. At the start Read is at 46 to 118, Meditate at 122 to 154, Stretch at 158 to 190.
+
+static void tap_selects_and_checks_in(void) {
+  int writes = s_writes;
+  tap(130, 138);
+  wait_ms(1000);
+  CHECK_INT(shown.row, MEDITATE);
+  CHECK_INT(s_writes, writes);
+  CHECK_INT(buzzed.started, 0);
+
+  tap_row(READ);
+  wait_ms(1000);
+  CHECK_INT(shown.row, READ);
+  CHECK_INT(s_writes, writes);
+  tap(130, 80);
+  CHECK_INT(s_writes, writes + 1);
+  CHECK_INT(stored_level(READ, december(18)), 2);
+  CHECK_INT(buzzed.started, 1);
+  check_saved("180");
+}
+
+static void quick_taps_each_count(void) {
+  tap(130, 80);
+  wait_ms(50);
+  tap(130, 80);
+  CHECK_INT(stored_level(READ, december(18)), 0);
+  CHECK(!buzzed.running);
+  tap(130, 80);
+  CHECK_INT(stored_level(READ, december(18)), 1);
+  check_saved("60");
+}
+
+static void taps_beside_the_rows(void) {
+  static const int PLACES[][2] = {{130, 120}, {130, 30}, {20, 60}, {130, 235}};
+  int writes = s_writes, frames = shown.frames;
+  for (int i = 0; i < 4; i++) {
+    tap(PLACES[i][0], PLACES[i][1]);
+    wait_ms(1000);
+    touch_down(PLACES[i][0], PLACES[i][1]);
+    wait_ms(1000);
+    touch_up();
+  }
+  CHECK_INT(s_writes, writes);
+  CHECK_INT(shown.frames, frames);
+  CHECK_INT(buzzed.started, 0);
+}
+
+static void tap_while_the_list_moves(void) {
+  int writes = s_writes;
+  tap(130, 138);
+  wait_ms(100);
+  tap(130, 138);
+  wait_ms(1000);
+  CHECK_INT(shown.row, MEDITATE);
+  CHECK_INT(s_writes, writes);
+  // Nor does a finger that came down then open a month.
+  press(DOWN);
+  touch_down(130, 138);
+  wait_ms(1000);
+  touch_up();
+  CHECK_INT(shown.view, LIST);
+}
+
+static void finger_held_opens_the_month(void) {
+  int writes = s_writes;
+  touch_down(130, 170);
+  wait_ms(499);
+  CHECK_INT(shown.view, LIST);
+  CHECK_INT(shown.row, READ);
+  wait_ms(2);
+  CHECK_INT(shown.view, OPENING);
+  CHECK_INT(shown.row, STRETCH);
+  CHECK(shown.list.rows[STRETCH].filled);
+  CHECK_INT(buzzed.started, 1);
+  CHECK_STR(buzzed.pattern, "40");
+  wait_ms(400);
+  CHECK_INT(shown.view, MONTH);
+  CHECK_STR(shown.month.title, "December");
+  touch_move(130, 60);
+  touch_up();
+  wait_ms(1000);
+  CHECK_INT(shown.view, MONTH);
+  CHECK_STR(shown.month.title, "December");
+  CHECK_INT(shown.month.edited, NO_DAY);
+  press(BACK);
+  wait_ms(1000);
+  CHECK_INT(shown.view, LIST);
+  CHECK_INT(shown.row, STRETCH);
+  CHECK_INT(s_writes, writes);
+  CHECK_INT(buzzed.started, 1);
+}
+
+static void finger_held_too_short_or_moved(void) {
+  int writes = s_writes, frames = shown.frames;
+  for (int row = READ; row <= MEDITATE; row++) {
+    touch_down(130, row_y(row));
+    wait_ms(400);
+    touch_up();
+    wait_ms(1000);
+
+    touch_down(130, row_y(row));
+    wait_ms(300);
+    touch_move(141, row_y(row));
+    wait_ms(1000);
+    touch_move(130, row_y(row));
+    touch_up();
+    wait_ms(1000);
+  }
+  CHECK_INT(shown.frames, frames);
+  CHECK_INT(s_writes, writes);
+  CHECK_INT(buzzed.started, 0);
+}
+
+static void finger_held_in_quiet_time(void) {
+  quiet_time = true;
+  touch_down(130, 170);
+  wait_ms(1000);
+  touch_up();
+  CHECK_INT(shown.view, MONTH);
+  CHECK_INT(buzzed.started, 0);
+}
+
+static void taps_in_the_month(void) {
+  go_to_month();
+  int writes = s_writes, frames = shown.frames, buzzes = buzzed.started;
+  for (int editing = 0; editing < 2; editing++) {
+    tap(130, 138);
+    wait_ms(1000);
+    touch_down(130, 138);
+    wait_ms(1000);
+    touch_up();
+    wait_ms(1000);
+    CHECK_INT(shown.frames, frames);
+    CHECK_INT(s_writes, writes);
+    CHECK_INT(buzzed.started, buzzes);
+    press(SELECT);
+    frames = shown.frames;
+  }
+}
+
+static void swipe_right_is_back(void) {
+  int writes = s_writes;
+  go_to_month();
+  swipe(29, 0, 100);
+  wait_ms(1000);
+  CHECK_INT(shown.view, MONTH);
+  swipe(30, 0, 100);
+  wait_ms(1000);
+  CHECK_INT(shown.view, LIST);
+
+  go_to_month();
+  press(SELECT);
+  CHECK_INT(shown.month.edited, 17);
+  swipe(60, 0, 100);
+  wait_ms(1000);
+  CHECK_INT(shown.view, MONTH);
+  CHECK_INT(shown.month.edited, NO_DAY);
+  press(UP); // it is the month's button again
+  CHECK_STR(shown.month.title, "November");
+  swipe(60, 0, 100);
+  wait_ms(1000);
+  CHECK_INT(shown.view, LIST);
+
+  swipe(29, 0, 100);
+  CHECK(app_open);
+  swipe(30, 0, 100);
+  CHECK(!app_open);
+  CHECK_INT(s_writes, writes);
+}
+
+static void other_swipes_do_nothing(void) {
+  int writes = s_writes, frames = shown.frames;
+  swipe(-60, 0, 100);
+  swipe(40, 25, 100);
+  wait_ms(1000);
+  CHECK_INT(shown.frames, frames);
+  go_to_month();
+  frames = shown.frames;
+  swipe(-60, 0, 100);
+  swipe(40, 25, 100);
+  swipe(0, 29, 100);
+  wait_ms(1000);
+  CHECK_INT(shown.frames, frames);
+  CHECK(app_open);
+  CHECK_INT(s_writes, writes);
+}
+
+static void swipes_change_the_month(void) {
+  int writes = s_writes;
+  go_to_month();
+  int frames = shown.frames;
+  swipe(0, -30, 100);
+  wait_ms(1000);
+  CHECK_INT(shown.frames, frames);
+  swipe(0, 30, 100);
+  CHECK(shown.earlier);
+  wait_ms(1000);
+  CHECK_STR(shown.month.title, "November");
+  swipe(0, -30, 1000); // at any speed
+  CHECK(!shown.earlier);
+  wait_ms(1000);
+  CHECK_STR(shown.month.title, "December");
+
+  // A held button goes on when no editing ended.
+  button_down(UP);
+  swipe(0, -60, 100);
+  wait_ms(300);
+  CHECK_STR(shown.month.title, "November");
+  wait_ms(400);
+  button_up(UP);
+  CHECK(strcmp(shown.month.title, "November") != 0);
+  CHECK_INT(s_writes, writes);
+}
+
+static void swipes_while_editing(void) {
+  int writes = s_writes;
+  go_to_month();
+  press(SELECT);
+  int frames = shown.frames;
+  swipe(0, -60, 100);
+  wait_ms(1000);
+  CHECK_INT(shown.frames, frames);
+  CHECK_INT(shown.month.edited, 17);
+
+  swipe(0, 60, 100);
+  wait_ms(1000);
+  CHECK_STR(shown.month.title, "November");
+  CHECK_INT(shown.month.edited, NO_DAY);
+  press(UP);
+  wait_ms(1000);
+  CHECK_STR(shown.month.title, "October");
+  hold(UP, 650); // steps at 0 and 400 ms, and the next at 700: the months' pace
+  wait_ms(1000);
+  CHECK_STR(shown.month.title, "August");
+  CHECK_INT(s_writes, writes);
+}
+
+static void touch_ends_celebration(void) {
+  fill_all_but_journal();
+  for (int touch = 0; touch < 3; touch++) { // a tap, a long press and a drag
+    press(SELECT);
+    if (touch > 0) press_times(SELECT, 2); // cleared, half and full again
+    wait_ms(60);
+    CHECK(shown.hopping);
+    int writes = s_writes, buzzes = buzzed.started;
+    touch_down(130, row_y(JOURNAL));
+    CHECK(!shown.hopping);
+    wait_ms(touch == 1 ? 600 : 100);
+    if (touch == 2) touch_move(130, 60);
+    touch_up();
+    wait_ms(1000);
+    CHECK_INT(shown.view, LIST);
+    CHECK_INT(shown.row, JOURNAL);
+    CHECK_INT(s_writes, writes);
+    CHECK_INT(buzzed.started, buzzes);
+    CHECK_INT(stored_level(JOURNAL, december(18)), 2);
+  }
+}
+
+static int press_down_or_up(void) {
+  int other = shown.row == 0 ? 1 : 0;
+  press(other == 1 ? DOWN : UP);
+  return other;
+}
+
+static void button_ends_a_touch(void) {
+  check_ends_touch(press_down_or_up);
+}
+
+static int next_day(void) {
+  static int day = 18;
+  set_clock(december(++day), 12, 0, 0);
+  return shown.row;
+}
+
+static void new_day_ends_a_touch(void) {
+  check_ends_touch(next_day);
+}
+
+static int rename_water(void) {
+  send_name(WATER, "Tea");
+  return shown.row;
+}
+
+static void message_ends_a_touch(void) {
+  check_ends_touch(rename_water);
+}
+
+static int restore_again(void) {
+  s_import_run++;
+  restore_two();
+  return shown.row;
+}
+
+static void restore_ends_a_touch(void) {
+  check_ends_touch(restore_again);
+}
+
+static int notification(void) {
+  lose_focus();
+  return shown.row;
+}
+
+static void lost_focus_ends_a_touch(void) {
+  check_ends_touch(notification);
+}
+
+// What Select went down on isn't there any more, as after Down.
+static void tap_under_a_held_select(void) {
+  int writes = s_writes;
+  button_down(SELECT);
+  tap(130, 138);
+  wait_ms(100);
+  button_up(SELECT);
+  wait_ms(1000);
+  CHECK_INT(shown.view, LIST);
+  CHECK_INT(shown.row, MEDITATE);
+  CHECK_INT(s_writes, writes);
+}
+
+static void tap_during_a_restore(void) {
+  send_import(2, 0, NULL, 0);
+  tap(130, 80);
+  CHECK_INT(stored_level(READ, december(18)), 2);
+  check_saved("180");
+}
+
+static void touches_without_habits(void) {
+  for (int slot = 0; slot < SAMPLE_HABITS; slot++) send_name(slot, "");
+  CHECK_INT(shown.overview.count, 0);
+  int writes = s_writes;
+  for (int y = 10; y < SCREEN_SIZE; y += 40) tap(130, y);
+  touch_down(130, 138);
+  wait_ms(1000);
+  touch_up();
+  swipe(0, 100, 100);
+  swipe(0, -100, 100);
+  wait_ms(1000);
+  CHECK_INT(shown.view, LIST);
+  CHECK_INT(s_writes, writes);
+  CHECK_INT(buzzed.started, 0);
+  swipe(40, 0, 100);
+  CHECK(!app_open);
+}
+
+static void touches_that_do_not_count(void) {
+  int writes = s_writes;
+  touch_ignored = true;
+  tap(130, 80);
+  tap(130, 138);
+  swipe(60, 0, 100);
+  wait_ms(1000);
+  CHECK(app_open);
+  CHECK_INT(shown.row, READ);
+  CHECK_INT(s_writes, writes);
+}
+
+// The window slides away for a moment, and the touches still come.
+static void touch_after_leaving(void) {
+  int writes = s_writes;
+  swipe(60, 0, 100);
+  CHECK(!app_open);
+  tap(130, 80);
+  touch_down(130, 80);
+  wait_ms(1000);
+  touch_up();
+  CHECK_INT(s_writes, writes);
+  CHECK_INT(buzzed.started, 0);
 }
 
 static void failed_write_is_told(void) {
@@ -1639,6 +2063,7 @@ static void unreadable_storage(void) {
 static void error_screen_only(void) {
   CHECK_INT(shown.view, STORAGE_ERROR);
   CHECK_INT(s_writes, 0);
+  CHECK(!touch_listened);
   menu_has_no_text();
 }
 
@@ -1883,6 +2308,53 @@ static void store_samples(void) {
   for (int i = 0; i < SAMPLE_HABITS; i++) store_habit(i, &store.habits[i]);
 }
 
+// The middle of a row in the last frame.
+static int row_y(int row) {
+  const RowFrame *r = &shown.list.rows[row];
+  CHECK(r->shown);
+  return (r->top + r->bottom) / 2;
+}
+
+static void tap_row(int row) {
+  tap(CENTER, row_y(row));
+}
+
+// From the middle of the screen, in 10 steps.
+static void swipe(int across, int up_down, uint32_t ms) {
+  touch_down(CENTER, CENTER);
+  for (int i = 1; i <= 10; i++) {
+    wait_ms(ms / 10);
+    touch_move(CENTER + across * i / 10, CENTER + up_down * i / 10);
+  }
+  touch_up();
+}
+
+// Whatever a touch would still become after `interrupt`, which gives the row that is then selected, it
+// does nothing; the next one works.
+static void check_ends_touch(int (*interrupt)(void)) {
+  for (int rest = 0; rest < 4; rest++) { // a long press, a tap, a swipe up and one to the right
+    touch_down(CENTER, row_y(shown.row == 0 ? 1 : 0));
+    wait_ms(rest == 1 ? 50 : 200);
+    int selected = interrupt();
+    int writes = s_writes, buzzes = buzzed.started;
+    if (rest == 0) wait_ms(700);
+    if (rest == 2) touch_move(CENTER, CENTER - 100);
+    if (rest == 3) touch_move(CENTER + 60, CENTER);
+    wait_ms(30);
+    touch_up();
+    wait_ms(1000);
+    CHECK(app_open);
+    CHECK_INT(shown.view, LIST);
+    CHECK_INT(shown.row, selected);
+    CHECK_INT(s_writes, writes);
+    CHECK_INT(buzzed.started, buzzes);
+  }
+  int other = shown.row == 0 ? 1 : 0;
+  tap_row(other);
+  wait_ms(1000);
+  CHECK_INT(shown.row, other);
+}
+
 static void press_times(ButtonId button, int times) {
   for (int i = 0; i < times; i++) press(button);
 }
@@ -1949,7 +2421,7 @@ static void restore_two(void) {
 
 static void send_import(int step, int32_t at, const void *data, int size) {
   add_number(MESSAGE_KEY_BackupStep, TUPLE_INT, 4, step);
-  add_number(MESSAGE_KEY_BackupRun, TUPLE_INT, 4, 5000);
+  add_number(MESSAGE_KEY_BackupRun, TUPLE_INT, 4, s_import_run);
   add_number(MESSAGE_KEY_BackupAt, TUPLE_INT, 4, at);
   if (size > 0) add_field(MESSAGE_KEY_BackupData, TUPLE_BYTE_ARRAY, data, (size_t)size);
   send_message();

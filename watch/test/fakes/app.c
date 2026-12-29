@@ -6,6 +6,7 @@
 #include "storage_error.h"
 
 #define PRESS_MS 40
+#define TAP_FAKE_MS 100
 #define REPEAT_AFTER_MS 400 // the firmware's
 #define DAY_S 86400
 #define TIMERS 2000
@@ -54,6 +55,8 @@ bool app_open;
 Shown shown = {.notice = ""};
 Buzzed buzzed;
 bool quiet_time;
+bool touch_ignored;
+bool touch_listened;
 PreferredContentSize text_size = PreferredContentSizeLarge;
 AppMenu app_menu;
 Sent sent;
@@ -68,6 +71,9 @@ static const Metrics *s_metrics; // the last that draw_set_metrics got
 
 static ClickConfigProvider s_configure;
 static Button s_buttons[NUM_BUTTONS];
+
+static TouchServiceHandler s_on_touch;
+static AppFocusHandler s_on_focus;
 
 static uint64_t s_uptime;  // in ms; timers and buttons count in it
 static int64_t s_clock_ms; // since 1970, in UTC
@@ -89,6 +95,7 @@ static void add_tuple(DictionaryIterator *message, uint32_t key, TupleType type,
                       size_t length);
 static DictionaryResult write_field(DictionaryIterator *iter, uint32_t key, TupleType type,
                                     const void *value, size_t length);
+static void send_touch(TouchEventType type, int x, int y);
 static void draw(void);
 static void show(View view, const char *notice);
 static bool is_hopping(const Frame *frame);
@@ -115,6 +122,10 @@ Window *window_stack_pop(bool animated) {
   (void)animated;
   app_open = false;
   return &s_window;
+}
+
+Window *window_stack_get_top_window(void) {
+  return app_open ? &s_window : NULL;
 }
 
 void storage_error_run(const Metrics *metrics) {
@@ -212,6 +223,57 @@ static ClickRecognizerRef recognizer(ButtonId button) {
 
 ButtonId click_recognizer_get_button_id(ClickRecognizerRef recognizer) {
   return (ButtonId)((Button *)recognizer - s_buttons);
+}
+
+// Touch.
+
+void touch_service_subscribe(TouchServiceHandler handler, void *context) {
+  if (context) stop_test("the fake has no context for touch");
+  s_on_touch = handler;
+  touch_listened = true;
+}
+
+void touch_service_unsubscribe(void) {
+  s_on_touch = NULL;
+}
+
+void app_focus_service_subscribe(AppFocusHandler handler) {
+  s_on_focus = handler;
+}
+
+void app_focus_service_unsubscribe(void) {
+  s_on_focus = NULL;
+}
+
+void tap(int x, int y) {
+  touch_down(x, y);
+  wait_ms(TAP_FAKE_MS);
+  touch_up();
+}
+
+void touch_down(int x, int y) {
+  send_touch(TouchEvent_Touchdown, x, y);
+}
+
+void touch_move(int x, int y) {
+  send_touch(TouchEvent_PositionUpdate, x, y);
+}
+
+void touch_up(void) {
+  send_touch(TouchEvent_Liftoff, 0, 0);
+}
+
+static void send_touch(TouchEventType type, int x, int y) {
+  if (!s_on_touch) return;
+  TouchEvent event = {
+      .type = type, .non_navigational = touch_ignored, .x = (int16_t)x, .y = (int16_t)y};
+  s_on_touch(&event, NULL);
+  draw();
+}
+
+void lose_focus(void) {
+  if (s_on_focus) s_on_focus(false);
+  draw();
 }
 
 // The screen: a frame is drawn only after layer_mark_dirty, and of a layer in the window.

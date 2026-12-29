@@ -25,6 +25,19 @@ void hold(ButtonId button, uint32_t ms);
 // A quick one, of 40 ms.
 void press(ButtonId button);
 
+// A finger on the screen. Nothing comes of it unless the app listens to touch, and it still does while
+// its window slides away.
+void touch_down(int x, int y);
+void touch_move(int x, int y);
+// Reported at (0, 0), as the firmware can do.
+void touch_up(void);
+// A quick one, of 100 ms.
+void tap(int x, int y);
+extern bool touch_ignored;  // set it: the touches don't count as navigation
+extern bool touch_listened; // the app has listened to touch
+// A notification covers the app; from then on the touches are its own.
+void lose_focus(void);
+
 // Jumps to a time on a calendar day (a day number). Timers don't notice.
 void set_clock(int32_t date, int hour, int minute, int second);
 

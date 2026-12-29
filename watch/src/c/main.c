@@ -5,6 +5,7 @@
 #include "backup.h"
 #include "backup_message.h"
 #include "draw.h"
+#include "gesture.h"
 #include "hzlog.h"
 #include "layout.h"
 #include "metrics.h"
@@ -27,7 +28,7 @@ _Static_assert(HABITZ_DEMO_DAYS >= 60 && HABITZ_DEMO_DAYS <= 1500, "60 to 1500 d
 #define OPEN_MS (TWEEN_MS * 32 / 25) // from a row to its month, and back
 #define CELEBRATE_MS (TWEEN_MS * 114 / 25) // the header's dots hopping, on a finished day
 #define FRAME_MS 33
-#define HOLD_OPEN_MS 500 // Select held, before the month opens
+#define HOLD_OPEN_MS 500 // Select or a finger held, before the month opens
 // Between the steps of a held Up or Down; the firmware waits 400 ms before the first one.
 #define HOLD_ROW_MS 150
 #define HOLD_DAY_MS 100 // while editing
@@ -40,8 +41,13 @@ _Static_assert(HABITZ_DEMO_DAYS >= 60 && HABITZ_DEMO_DAYS <= 1500, "60 to 1500 d
 #define BUZZ_HALF_MS 60
 #define BUZZ_FULL_MS 180
 #define BUZZ_NOT_SAVED_MS 100 // each of three buzzes, and the pauses between them
+#define BUZZ_OPENED_MS 40 // not felt on a watch yet
 #define INBOX_BYTES 1024 // the largest settings message is 866 B (docs/architecture.md)
 #define OUTBOX_BYTES 636 // the largest answer to a backup message is 634 B; always available
+
+#define NO_SLOT (-1)
+
+static const Saver SAVER = {.settle = persist_settle, .save = persist_save};
 
 static Window *s_window;
 static Layer *s_screen;
@@ -61,6 +67,12 @@ typedef enum { STILL, MOVING, LEVEL_CHANGE, OPENING, CLOSING, MONTH_CHANGE, CELE
 static Motion s_motion;
 static Stopwatch s_since_press; // of the running tween's button
 static AppTimer *s_frame_timer;
+
+static Touch s_touch;
+static Stopwatch s_since_touch;
+static AppTimer *s_hold_timer; // while the finger is down, for HOLD_OPEN_MS at most
+static int s_touched_slot;     // the habit under the finger when it came down, or NO_SLOT
+static int32_t s_touched_day;  // the day it was then
 
 static const char *s_notice;
 static AppTimer *s_notice_timer;
@@ -83,6 +95,16 @@ static void on_select_held(ClickRecognizerRef recognizer, void *context);
 static void on_up_or_down(ClickRecognizerRef recognizer, void *context);
 static void on_back(ClickRecognizerRef recognizer, void *context);
 static void stop_celebrating(void);
+
+static void on_touch(const TouchEvent *event, void *context);
+static void on_touch_down(int x, int y);
+static int slot_at(int x, int y);
+static void on_touch_held(void *data);
+static void on_touch_up(void);
+static void swipe_month(int step, Stopwatch pressed);
+static void on_focus(bool in_focus);
+static void cancel_touch(void);
+
 static void carry_out(Press press, int step, Stopwatch pressed);
 static void show_month(void);
 static void set_buttons(void);
@@ -95,7 +117,7 @@ static int32_t motion_ms(void);
 static void draw_view(GContext *ctx, int32_t elapsed, int32_t duration);
 static void next_frame(void *data);
 static Stopwatch start_now(void);
-static uint32_t since_press(void);
+static uint32_t time_since(Stopwatch *moment);
 static void rebuild(void);
 static const Metrics *chosen_metrics(void);
 static void show_at_rest(void);
@@ -145,6 +167,8 @@ static void init(void) {
   rebuild();
   window_stack_push(s_window, true);
 
+  touch_service_subscribe(on_touch, NULL);
+  app_focus_service_subscribe(on_focus);
   tick_timer_service_subscribe(MINUTE_UNIT, on_minute);
   app_message_register_inbox_received(on_message);
   AppMessageResult opened = app_message_open(INBOX_BYTES, OUTBOX_BYTES);
@@ -156,6 +180,9 @@ static void init(void) {
 }
 
 static void deinit(void) {
+  cancel_touch();
+  touch_service_unsubscribe();
+  app_focus_service_unsubscribe();
   tick_timer_service_unsubscribe();
   layer_destroy(s_screen);
   window_destroy(s_window);
@@ -242,23 +269,26 @@ static void configure_buttons(void *context) {
 }
 
 static void on_select_down(ClickRecognizerRef recognizer, void *context) {
+  cancel_touch();
   stop_celebrating();
   state_select_down(&s_state);
 }
 
 static void on_select(ClickRecognizerRef recognizer, void *context) {
-  static const Saver SAVER = {.settle = persist_settle, .save = persist_save};
   Stopwatch pressed = start_now();
+  cancel_touch();
   carry_out(state_select(&s_state, &SAVER), 0, pressed);
 }
 
 static void on_select_held(ClickRecognizerRef recognizer, void *context) {
   Stopwatch pressed = start_now();
+  cancel_touch();
   carry_out(state_hold_select(&s_state), 0, pressed);
 }
 
 static void on_up_or_down(ClickRecognizerRef recognizer, void *context) {
   Stopwatch pressed = start_now();
+  cancel_touch();
   stop_celebrating();
   int step = click_recognizer_get_button_id(recognizer) == BUTTON_ID_DOWN ? 1 : -1;
   carry_out(state_up_or_down(&s_state, step), step, pressed);
@@ -266,6 +296,7 @@ static void on_up_or_down(ClickRecognizerRef recognizer, void *context) {
 
 static void on_back(ClickRecognizerRef recognizer, void *context) {
   Stopwatch pressed = start_now();
+  cancel_touch();
   stop_celebrating();
   carry_out(state_back(&s_state), 0, pressed);
 }
@@ -277,7 +308,100 @@ static void stop_celebrating(void) {
   layer_mark_dirty(s_screen);
 }
 
-// `step`: -1 after Up, 1 after Down, else 0. The save is already done; the buzz comes last.
+// The touch service goes on when the window is gone, until the app ends.
+static void on_touch(const TouchEvent *event, void *context) {
+  if (event->non_navigational || window_stack_get_top_window() != s_window) return;
+  switch (event->type) {
+    case TouchEvent_Touchdown:
+      on_touch_down(event->x, event->y);
+      break;
+    case TouchEvent_PositionUpdate:
+      gesture_move(&s_touch, event->x, event->y);
+      break;
+    case TouchEvent_Liftoff:
+      on_touch_up();
+      break;
+  }
+}
+
+// A touch that ends the celebration does nothing else.
+static void on_touch_down(int x, int y) {
+  cancel_touch(); // one whose lift never came
+  if (s_motion == CELEBRATING) {
+    stop_celebrating();
+    return;
+  }
+  gesture_down(&s_touch, x, y);
+  s_since_touch = start_now();
+  s_touched_slot = slot_at(x, y);
+  s_touched_day = s_state.today;
+  s_hold_timer = app_timer_register(HOLD_OPEN_MS, on_touch_held, NULL);
+}
+
+// None while the rows move: the finger was meant for another place.
+static int slot_at(int x, int y) {
+  static Frame frame;
+  bool stands_still = s_motion == STILL || s_motion == LEVEL_CHANGE;
+  if (s_state.in_month || !stands_still) return NO_SLOT;
+  layout_frame(&frame, &s_to, &s_to, PROGRESS_ONE, s_state.store.header,
+               s_state.overview.today_column);
+  int row = layout_row_at(&frame, x, y);
+  return row == NO_ROW ? NO_SLOT : s_state.overview.habits[row].id;
+}
+
+// Runs for every touch, also one that moves: the stopwatch needs a reading in the first second.
+static void on_touch_held(void *data) {
+  s_hold_timer = NULL;
+  time_since(&s_since_touch);
+  if (!s_touch.still) return;
+  Stopwatch pressed = start_now();
+  Press press = state_hold(&s_state, s_touched_slot, s_touched_day);
+  if (press.result == PRESS_OPENED) cancel_touch();
+  carry_out(press, 0, pressed);
+}
+
+static void on_touch_up(void) {
+  Stopwatch pressed = start_now();
+  Gesture gesture = gesture_up(&s_touch, time_since(&s_since_touch));
+  cancel_touch();
+  int selected = s_state.selected;
+  Press press;
+  switch (gesture.kind) {
+    case GESTURE_TAP:
+      press = state_tap(&s_state, s_touched_slot, s_touched_day, &SAVER);
+      carry_out(press, s_state.selected - selected, pressed);
+      break;
+    case GESTURE_SWIPE_RIGHT:
+      carry_out(state_back(&s_state), 0, pressed);
+      break;
+    case GESTURE_DRAG_END:
+      // The months follow the finger: up brings the later one.
+      if (gesture.swipe != 0) swipe_month(-gesture.swipe, pressed);
+      break;
+    default:
+      break;
+  }
+}
+
+static void swipe_month(int step, Stopwatch pressed) {
+  bool was_editing = state_editing(&s_state);
+  carry_out(state_swipe_month(&s_state, step), step, pressed);
+  if (was_editing && !state_editing(&s_state)) set_buttons();
+}
+
+// A notification keeps the lift to itself: without this, its touch would become a long press.
+static void on_focus(bool in_focus) {
+  if (!in_focus) cancel_touch();
+}
+
+// What is left of the touch does nothing.
+static void cancel_touch(void) {
+  gesture_cancel(&s_touch);
+  if (s_hold_timer) app_timer_cancel(s_hold_timer);
+  s_hold_timer = NULL;
+}
+
+// `step`: below 0 when it goes up or to an earlier month, above 0 for the other way, else 0. The save is already done; the buzz comes last.
 static void carry_out(Press press, int step, Stopwatch pressed) {
   if (press.result != PRESS_NOTHING && press.result != PRESS_LEAVE) end_tween(true);
   if (press.notice) show_notice(press.notice);
@@ -298,7 +422,7 @@ static void carry_out(Press press, int step, Stopwatch pressed) {
       begin_tween(CELEBRATING, TWEEN_HOP, pressed);
       break;
     case PRESS_OPENED:
-      show_month();
+      show_at_rest(); // a finger can open the month of another row
       set_buttons();
       begin_tween(OPENING, TWEEN_OPEN, pressed);
       break;
@@ -347,10 +471,12 @@ static void play_buzz(Buzz buzz) {
   static const uint32_t FULL[] = {BUZZ_FULL_MS};
   static const uint32_t NOT_SAVED[] = {BUZZ_NOT_SAVED_MS, BUZZ_NOT_SAVED_MS, BUZZ_NOT_SAVED_MS,
                                       BUZZ_NOT_SAVED_MS, BUZZ_NOT_SAVED_MS};
+  static const uint32_t OPENED[] = {BUZZ_OPENED_MS};
   static const VibePattern PATTERNS[] = {
       [BUZZ_HALF] = {.durations = HALF, .num_segments = ARRAY_LENGTH(HALF)},
       [BUZZ_FULL] = {.durations = FULL, .num_segments = ARRAY_LENGTH(FULL)},
       [BUZZ_NOT_SAVED] = {.durations = NOT_SAVED, .num_segments = ARRAY_LENGTH(NOT_SAVED)},
+      [BUZZ_OPENED] = {.durations = OPENED, .num_segments = ARRAY_LENGTH(OPENED)},
   };
   vibes_cancel();
   if (buzz == BUZZ_NONE || quiet_time_is_active()) return;
@@ -375,12 +501,12 @@ static void end_tween(bool cut) {
 }
 
 static void draw_screen(Layer *layer, GContext *ctx) {
-  uint32_t start = since_press();
+  uint32_t start = time_since(&s_since_press);
   bool moves = s_motion != STILL && s_motion != LEVEL_CHANGE;
   int32_t duration = motion_ms();
   int32_t elapsed = moves ? (int32_t)start : duration;
   draw_view(ctx, elapsed, duration);
-  uint32_t drawn = since_press() - start;
+  uint32_t drawn = time_since(&s_since_press) - start;
 
   if (s_motion == STILL) return;
   hz_frame(start, drawn);
@@ -424,11 +550,11 @@ static Stopwatch start_now(void) {
   return stopwatch_start((int32_t)seconds, ms);
 }
 
-static uint32_t since_press(void) {
+static uint32_t time_since(Stopwatch *moment) {
   time_t seconds;
   uint16_t ms;
   time_ms(&seconds, &ms);
-  return stopwatch_read(&s_since_press, (int32_t)seconds, ms);
+  return stopwatch_read(moment, (int32_t)seconds, ms);
 }
 
 static void next_frame(void *data) {
@@ -466,6 +592,7 @@ static void show_at_rest(void) {
 static void on_minute(struct tm *local, TimeUnits changed) {
   int32_t today = local_habit_day();
   if (today == s_state.today) return;
+  cancel_touch();
   end_tween(true);
   s_state.today = today;
   rebuild();
@@ -484,6 +611,7 @@ static void on_message(DictionaryIterator *message, void *context) {
     }
     return;
   }
+  cancel_touch();
   end_tween(true);
   persist_save(&s_state.store, result.touched);
   if (result.meta_changed) persist_save_meta(&s_state.store);
@@ -524,6 +652,7 @@ static void on_quiet(void *data) {
 
 // The habits that are stored now, as at a start: the list, on its first habit.
 static void show_restored(void) {
+  cancel_touch();
   end_tween(true);
   state_start(&s_state, s_state.today);
   show_notice("Backup restored"); // a notice of the load goes before it

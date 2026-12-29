@@ -2,11 +2,15 @@
 
 #include <string.h>
 
+#define NO_ROW (-1)
+
 static bool is_as_pressed(const State *state);
 static Press step_level(State *state, int32_t day, const Saver *saver);
 static bool finishes_day(const State *state);
 static Press start_editing(State *state);
 static Press too_early(const State *state);
+static Press open_month(State *state);
+static int touched_row(const State *state, int slot, int32_t day);
 static Press refused(const char *notice);
 
 void state_start(State *state, int32_t today) {
@@ -47,6 +51,10 @@ Press state_select(State *state, const Saver *saver) {
 
 Press state_hold_select(State *state) {
   if (!is_as_pressed(state)) return (Press){.result = PRESS_NOTHING};
+  return open_month(state);
+}
+
+static Press open_month(State *state) {
   state->in_month = true;
   state->view = month_view(state->today);
   return (Press){.result = PRESS_OPENED};
@@ -118,6 +126,42 @@ Press state_back(State *state) {
   state->view = month_view(state->today);
   state->in_month = false;
   return (Press){.result = PRESS_CLOSED};
+}
+
+Press state_tap(State *state, int slot, int32_t day, const Saver *saver) {
+  int row = touched_row(state, slot, day);
+  if (row == NO_ROW) return (Press){.result = PRESS_NOTHING};
+  if (row == state->selected) return step_level(state, day, saver);
+  state->selected = row;
+  return (Press){.result = PRESS_SELECTED};
+}
+
+Press state_hold(State *state, int slot, int32_t day) {
+  int row = touched_row(state, slot, day);
+  if (row == NO_ROW) return (Press){.result = PRESS_NOTHING};
+  state->selected = row;
+  Press press = open_month(state);
+  press.has_buzz = true;
+  press.buzz = BUZZ_OPENED;
+  return press;
+}
+
+static int touched_row(const State *state, int slot, int32_t day) {
+  if (state->in_month || day != state->today) return NO_ROW;
+  for (int i = 0; i < state->overview.count; i++) {
+    if (state->overview.habits[i].id == slot) return i;
+  }
+  return NO_ROW;
+}
+
+Press state_swipe_month(State *state, int step) {
+  if (!state->in_month) return (Press){.result = PRESS_NOTHING};
+  MonthView view = {.first = state->view.first, .edited = NO_DAY};
+  if (!month_move(&view, state_habit(state), state->today, step)) {
+    return (Press){.result = PRESS_NOTHING};
+  }
+  state->view = view;
+  return (Press){.result = PRESS_MONTH};
 }
 
 bool state_editing(const State *state) {

@@ -66,6 +66,16 @@ Press state_up_or_down(State *state, int step);
 // Undoes one thing: editing, then the month, then the app.
 Press state_back(State *state);
 
+// Touch in the list: `slot` was under the finger when it came down (-1 for none), on `day`. Both do
+// nothing in a month, on another day, or when the habit is gone.
+// Steps the level of the selected habit and saves it; selects another one.
+Press state_tap(State *state, int slot, int32_t day, const Saver *saver);
+// Selects the habit and opens today's month.
+Press state_hold(State *state, int slot, int32_t day);
+// One month earlier (-1) or later (1), also while editing, which it ends. Editing goes on when there
+// is no such month.
+Press state_swipe_month(State *state, int step);
+
 bool state_editing(const State *state);
 // The selected habit's slot; -1 without habits.
 int state_slot(const State *state);

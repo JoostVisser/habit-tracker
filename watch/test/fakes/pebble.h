@@ -116,7 +116,29 @@ void window_set_click_config_provider(Window *window, ClickConfigProvider click_
 struct Layer *window_get_root_layer(const Window *window);
 void window_stack_push(Window *window, bool animated);
 Window *window_stack_pop(bool animated);
+Window *window_stack_get_top_window(void);
 void app_event_loop(void);
+
+// Touch
+typedef enum TouchEventType {
+  TouchEvent_Touchdown,
+  TouchEvent_Liftoff,
+  TouchEvent_PositionUpdate,
+} TouchEventType;
+
+typedef struct TouchEvent {
+  TouchEventType type : 8;
+  bool non_navigational;
+  int16_t x;
+  int16_t y;
+} TouchEvent;
+typedef void (*TouchServiceHandler)(const TouchEvent *event, void *context);
+typedef void (*AppFocusHandler)(bool in_focus);
+
+void touch_service_subscribe(TouchServiceHandler handler, void *context);
+void touch_service_unsubscribe(void);
+void app_focus_service_subscribe(AppFocusHandler handler);
+void app_focus_service_unsubscribe(void);
 
 // Buzzes
 typedef struct {
