@@ -6,7 +6,7 @@
 #define LIST_BOTTOM 240
 // Where a whole row starts at the earliest and ends at the latest.
 #define ROWS_TOP (LIST_TOP - 2)
-#define ROWS_BOTTOM (LIST_BOTTOM + 2)
+#define ROWS_BOTTOM (LIST_BOTTOM + 3)
 #define HEADER_HEIGHT 32
 
 #define HEADER_LINE_GAP 3 // from the dots to the line below them
@@ -109,14 +109,12 @@ static int top_below_dots(int count, const Metrics *metrics) {
 }
 
 // The same without dots: what shows whole on the opening screen is centred on it. A list with room to
-// spare is higher when it would scroll for its last habit there. One that fills the screen at smaller
-// is a pixel higher, clear of the triangle below.
+// spare is higher when it would scroll for its last habit there.
 static int top_without_header(int count, const Metrics *metrics) {
   int others = (LIST_BOTTOM - ROWS_TOP - metrics->selected_height) / (metrics->row_height + ROW_GAP);
-  int whole = min(count, 1 + others);
-  int height = rows_height(whole, metrics);
-  int lowest = (count <= others ? metrics->safe_bottom : ROWS_BOTTOM) - height;
-  return min((SCREEN_SIZE - height) / 2, lowest);
+  int height = rows_height(min(count, 1 + others), metrics);
+  int centered = (SCREEN_SIZE - height) / 2;
+  return count <= others ? min(centered, metrics->safe_bottom - height) : centered;
 }
 
 static int rows_height(int count, const Metrics *metrics) {

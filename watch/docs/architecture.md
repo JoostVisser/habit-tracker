@@ -671,20 +671,19 @@ read", "Not restored, try again", "Reopen app to restore", "Close and reopen the
 - The opening screen shows 5/4/3 habits whole. At larger, three rows fill the list below the dots
   exactly, so a list of three never scrolls there.
 - With "None" chosen on the settings page nothing stands above the list: no title, dots or line. One habit
-  more shows whole, 6/5/4, from the opening screen on. Those rows are in the middle of the screen, from 22
-  to 238 px at regular and from 26 to 234 at larger. At smaller they are a pixel higher, from 16 to 242, clear
-  of the triangle below them. A shorter list is in the middle too, or higher when it would have to move there
-  for its last habit: five habits at smaller, four at regular and three at larger start at 20, 32 and 46 px,
-  and stay in place.
+  more shows whole, 6/5/4, from the opening screen on. Those rows are in the middle of the screen, from
+  17 to 243 px at smaller, 22 to 238 at regular and 26 to 234 at larger. A shorter list is in the middle too,
+  or higher when it would have to move there for its last habit: five habits at smaller, four at regular and
+  three at larger start at 20, 32 and 46 px, and stay in place.
 - A selected row whose name and streak don't both fit keeps the streak and cuts the name with "…", with two
   exceptions. At larger a name that fits the line without the streak shows whole, and the streak goes, on
   every row and with either header: "Morning walk" loses "365 days" in the first row. Only a name that is
   too long even alone is cut there, beside its streak.
-- The other is the first row without a header, high in the circle: selected, it has 96/120/138 px for its
+- The other is the first row without a header, high in the circle: selected, it has 98/120/138 px for its
   name and its streak in a long list. The streak shows if the whole name fits beside it, or if a cut name
   keeps 64 px. Otherwise the name has the whole line.
 - Both go by what the row has at rest, so the streak doesn't come and go while the list moves.
-- Known: once another habit is selected, the first row without a header has about 53 px for its name at
+- Known: once another habit is selected, the first row without a header has about 56 px for its name at
   smaller, so "Meditate" is cut there. The lowest row cuts names the same way.
 - Without habits, the title and the date show above "Add habits in Settings", whatever the choice.
 - The selected row stays between 46 and 214/212/212 px from the top, where the screen is wide
@@ -693,7 +692,7 @@ read", "Not restored, try again", "Reopen app to restore", "Close and reopen the
   the selected row keeps its place on the screen until the last habit, which stands lower.
 - Below the dots no row shows above 46 px: rows that scroll off slide behind that line, clear of the dots.
   Without a header they slide behind the round edge, as they do at the bottom. A small triangle at the top or
-  bottom edge, in the colour of the nearest hidden habit, points to them.
+  bottom edge, its point 3 px from it, in the colour of the nearest hidden habit, points to them.
 
 ### Month view
 
@@ -702,7 +701,7 @@ opens it.
 
 - From the top: the name (cut to 134/124/120 px with "…", which most 24-character names need, and at
   regular and larger shorter ones too), the month's name, the day letters, the days and a line of text.
-  The month's name has its baseline at 63/60/63 px: at regular that is nearly midway between
+  The month's name has its baseline at 63/61/63 px: at regular that is nearly midway between
   the name and the day letters.
 - Weeks start on Monday, Saturday or Sunday, as the [settings page](#the-page) says, and the day letters go
   along. They have the week strip's columns and are 21 px apart. A month takes 4 to 6 of them.

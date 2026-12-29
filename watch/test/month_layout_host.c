@@ -158,8 +158,8 @@ static void check_inside_circle(int week_start) {
   // The month stands nearer to its days than to the name.
   int above_month = s_metrics->month_title_baseline - name;
   int below_month = MONTH_LETTERS_BASELINE - s_metrics->month_title_baseline;
-  CHECK_INT(above_month, s_metrics == &METRICS_SMALLER ? 26 : 23);
-  CHECK_INT(below_month, s_metrics == &METRICS_REGULAR ? 21 : 18);
+  CHECK_INT(above_month, s_metrics == &METRICS_SMALLER ? 26 : s_metrics == &METRICS_REGULAR ? 24 : 23);
+  CHECK_INT(below_month, s_metrics == &METRICS_REGULAR ? 20 : 18);
   // Only its comma, in the middle, reaches below the baseline.
   int baseline = s_metrics->month_summary_baseline;
   CHECK(in_circle(CENTER - s_widest / 2, CENTER + (s_widest + 1) / 2, baseline - s_above,
@@ -388,7 +388,7 @@ static void check_opening_name(void) {
   OpeningFrame f;
   RowFrame row = selected_row(SLOTS, 0, HEADER_NONE);
   opening_frame(&f, &row, &month, full, 0, s_metrics);
-  CHECK_INT(f.name_width, s_metrics == &METRICS_SMALLER ? 96 : full);
+  CHECK_INT(f.name_width, s_metrics == &METRICS_SMALLER ? 98 : full);
 }
 
 static void check_week_days(const OpeningFrame *f, const RowFrame *row, const Month *month,
