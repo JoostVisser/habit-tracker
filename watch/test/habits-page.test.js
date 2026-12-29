@@ -654,7 +654,7 @@ test('page: a whole backup has no such lines, and its introduction stays', () =>
   assert.equal(env.items.BackupAbout.get(), defaultOf('BackupAbout'));
 });
 
-test('page: the closed backup row says when the backup is missing or incomplete', () => {
+test('page: the closed backup row says when the backup is not available or incomplete', () => {
   const lines = ['Habit 3 can\'t be read.'];
   for (const [backup, backupMissing, word] of [['', [], 'Not available'], ['text', lines, 'Incomplete'], ['text', [], null]]) {
     const env = fakePage(SEED_NAMES, backup, undefined, { backupMissing });
