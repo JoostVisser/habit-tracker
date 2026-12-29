@@ -521,6 +521,7 @@ test('page: a checked backup changes nothing in the bar, on both tabs', () => {
   openRestore(env);
   env.paste(textOf({}));
   env.tap('Restore');
+  assert.match(env.restoreNote(), /^Backup of /); // the text was accepted
   assert.equal(env.status(), 'No changes');
   env.showTab(0);
   assert.equal(env.status(), 'No changes');
