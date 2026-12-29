@@ -28,11 +28,11 @@ LoadResult persist_load(Store *store, int32_t today);
 // unreadable slot is left alone. False when one of these isn't saved. What an earlier save couldn't
 // write is tried again too, but doesn't count here.
 bool persist_save(const Store *store, uint16_t slots);
-// The header, the week start and the list's days, with the side in use and its id. Also over a meta
-// that can't be read: the id is 0 then. False when it isn't saved: on a first launch it also waits for
-// every habit.
+// The header, the week start, the list's days and the text size, with the side in use and its id. Also
+// over a meta that can't be read: the id is 0 then. False when it isn't saved: on a first launch it
+// also waits for every habit.
 bool persist_save_meta(const Store *store);
-// Storage holds all of the store, the header, the week start and the list's days too.
+// Storage holds all of the store, those four choices too.
 bool persist_all_saved(void);
 // Tries again what this slot's last save couldn't write. While it is false the habit's window may
 // not move: levels that would leave it aren't stored yet, and the archive takes only stored ones.
@@ -43,7 +43,7 @@ ArchiveRead persist_read_archive(int slot, int32_t block, uint8_t days[DAYS_BYTE
 // The same after a second try when the block can't be read. A block that was found and then isn't is
 // ARCHIVE_UNKNOWN.
 ArchiveRead persist_read_block(int slot, int32_t block, uint8_t days[DAYS_BYTES]);
-// The habits and these three choices as storage holds them, without what isn't saved yet.
+// The habits and these four choices as storage holds them, without what isn't saved yet.
 const Store *persist_saved(void);
 // Changes when a habit is added or removed in storage, for another one of these choices, and at a
 // load; not for a habit's days or settings.

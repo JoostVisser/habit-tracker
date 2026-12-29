@@ -101,7 +101,7 @@ test('a grey habit, a name of 48 bytes and steps stay as they are', () => {
 // Through the text, as a restore goes.
 function roundTrip(records) {
   const { habits, missing } = toHabits(records, PALETTE);
-  const { backup } = readBackup(writeBackup({ made: '2026-12-28 09:14', header: 'dots', weekStart: 0, listDays: 0, habits, missing }));
+  const { backup } = readBackup(writeBackup({ made: '2026-12-28 09:14', header: 'dots', weekStart: 0, listDays: 0, textSize: 0, habits, missing }));
   return toRecords(backup, PALETTE);
 }
 

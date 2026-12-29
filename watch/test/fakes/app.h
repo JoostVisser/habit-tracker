@@ -33,6 +33,8 @@ void add_text(uint32_t key, const char *text);
 // An integer of 1, 2 or 4 bytes.
 void add_number(uint32_t key, TupleType type, int bytes, int64_t value);
 void add_field(uint32_t key, TupleType type, const void *value, size_t length);
+// Of the fields so far.
+int message_size(void);
 void send_message(void);
 
 // What the app sent to the phone.
@@ -49,7 +51,7 @@ typedef enum { NOTHING, LIST, OPENING, MONTH, STORAGE_ERROR } View; // OPENING: 
 
 // The last frame that was drawn. A change that isn't followed by a redraw doesn't get here.
 typedef struct {
-  const Metrics *metrics; // what the drawing got at the start
+  const Metrics *metrics; // what it was drawn with
   View view;
   int frames; // drawn since the start
   const char *notice; // "" for none

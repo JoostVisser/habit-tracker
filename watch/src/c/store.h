@@ -1,8 +1,8 @@
 // The habits and their last year of check-ins, in memory and as the bytes written to storage. Pure.
 //
 // Records, little-endian:
-//   meta      9 B: u8 version, u8 header, u8 side in use, u32 id of what is stored there, u8 week start,
-//             u8 list days
+//   meta     10 B: u8 version, u8 header, u8 side in use, u32 id of what is stored there, u8 week start,
+//             u8 list days, u8 text size
 //   habit   103 + n B: u8 version, u8 colour, u8 max level, u16 anchor day, u16 start day,
 //             u16 carry, u16 longest before, 92 B days, name (UTF-8, n bytes)
 //   days     368 two-bit levels; day d sits in place d % 368
@@ -27,7 +27,7 @@
 
 #define DAYS_BYTES (RING_SLOTS / 4)
 #define STORE_VERSION 3
-#define META_BYTES 9
+#define META_BYTES 10
 #define HABIT_FIXED_BYTES (11 + DAYS_BYTES)
 #define HABIT_BYTES_MAX (HABIT_FIXED_BYTES + NAME_BYTES)
 
@@ -41,6 +41,9 @@ typedef enum { WEEK_FROM_MONDAY = 0, WEEK_FROM_SATURDAY = 5, WEEK_FROM_SUNDAY = 
 // The days of the list's selected habit: the last seven, or the week that today is in.
 typedef enum { LIST_LAST_DAYS, LIST_THIS_WEEK, LIST_VALUES } ListDays;
 
+// The app's text size: the watch's own, or always the same one (metrics.h).
+typedef enum { TEXT_AUTO, TEXT_SMALLER, TEXT_REGULAR, TEXT_LARGER, TEXT_VALUES } TextSize;
+
 // What storage keeps besides the habits.
 typedef struct {
   uint8_t header; // a Header
@@ -48,6 +51,7 @@ typedef struct {
   uint32_t id;    // tells one set of stored habits from another; 0 for one from before there were ids
   uint8_t week_start; // a WeekStart
   uint8_t list_days;  // a ListDays
+  uint8_t text_size;  // a TextSize
 } Meta;
 
 typedef struct {
@@ -68,6 +72,7 @@ typedef struct {
   uint8_t header;      // a Header
   uint8_t week_start;  // a WeekStart
   uint8_t list_days;   // a ListDays
+  uint8_t text_size;   // a TextSize
   Habit habits[SLOTS];
 } Store;
 
@@ -108,7 +113,7 @@ bool is_week_start(int32_t day);
 void encode_meta(const Meta *meta, uint8_t out[META_BYTES]);
 // False for another version, size or side. An earlier build's two bytes, version and header, are side
 // 0 with id 0. What a shorter one lacks, and an unknown value, gives that choice's default: HEADER_DOTS,
-// WEEK_FROM_MONDAY, LIST_LAST_DAYS. Bytes after the last one are a later build's.
+// WEEK_FROM_MONDAY, LIST_LAST_DAYS, TEXT_AUTO. Bytes after the last one are a later build's.
 bool decode_meta(Meta *meta, const uint8_t *in, int size);
 // Returns the number of bytes written.
 int encode_habit(const Habit *habit, uint8_t out[HABIT_BYTES_MAX]);

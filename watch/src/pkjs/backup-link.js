@@ -182,6 +182,7 @@ function createLink(deps) {
     backup.header = job.head.header;
     backup.weekStart = job.head.weekStart;
     backup.listDays = job.head.listDays;
+    backup.textSize = job.head.textSize;
     backup.unsaved = job.head.unsaved;
     return text.writeBackup(backup);
   }

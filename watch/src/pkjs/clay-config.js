@@ -90,6 +90,19 @@ function buildConfig(seed, palette, nameMax) {
       },
       {
         type: 'radiogroup',
+        messageKey: 'TextSize',
+        label: 'Text size',
+        defaultValue: '0',
+        options: [
+          { label: 'Auto', value: '0' },
+          { label: 'Smaller', value: '1' },
+          { label: 'Regular', value: '2' },
+          { label: 'Larger', value: '3' }
+        ]
+      },
+      { type: 'text', id: 'TextSizeNote', defaultValue: '' },
+      {
+        type: 'radiogroup',
         messageKey: 'WeekStart',
         label: 'Week starts on',
         defaultValue: '0',

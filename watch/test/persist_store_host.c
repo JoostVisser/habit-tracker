@@ -36,7 +36,7 @@ static void put_version_2_records(void);
 static void check_failed_writes(void);
 static void check_one_unsaved_habit(void);
 static void check_unsaved_header(void);
-static void check_week_choices(void);
+static void check_choices(void);
 static ImportResult import_backup(uint32_t id);
 static void check_ten_after_restart(void);
 static void check_first_archived_day(void);
@@ -107,7 +107,7 @@ int main(void) {
   check_failed_writes();
   check_one_unsaved_habit();
   check_unsaved_header();
-  check_week_choices();
+  check_choices();
   check_ten_after_restart();
   check_first_archived_day();
   check_undone_day_leaves();
@@ -758,28 +758,32 @@ static void check_unsaved_header(void) {
 
 #define IMPORT_ID 0x12345678
 
-// The week start and the list's days: saved, tried again, and kept by whatever else writes meta.
-static void check_week_choices(void) {
+// The week start, the list's days and the text size: saved, tried again, and kept by whatever else writes meta.
+static void check_choices(void) {
   static Store store;
   empty_storage();
   put_records();
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   CHECK_INT(store.week_start, WEEK_FROM_MONDAY); // two bytes of meta
   CHECK_INT(store.list_days, LIST_LAST_DAYS);
+  CHECK_INT(store.text_size, TEXT_AUTO);
   s_failing_write = 3;
   store.week_start = WEEK_FROM_SATURDAY;
   store.list_days = LIST_THIS_WEEK;
+  store.text_size = TEXT_SMALLER;
   int32_t state = persist_state();
   CHECK(!persist_save_meta(&store));
   CHECK_INT(persist_state(), state);
   CHECK_INT(persist_saved()->week_start, WEEK_FROM_MONDAY);
   CHECK_INT(persist_saved()->list_days, LIST_LAST_DAYS);
+  CHECK_INT(persist_saved()->text_size, TEXT_AUTO);
   s_failing_write = -1;
   CHECK(persist_save(&store, 1)); // a habit's save writes it too
   CHECK(persist_all_saved());
   CHECK(persist_state() != state);
   CHECK_INT(persist_saved()->week_start, WEEK_FROM_SATURDAY);
   CHECK_INT(persist_saved()->list_days, LIST_THIS_WEEK);
+  CHECK_INT(persist_saved()->text_size, TEXT_SMALLER);
   // The list's days alone, there and back.
   for (int list = LIST_LAST_DAYS; list < LIST_VALUES; list++) {
     state = persist_state();
@@ -787,6 +791,18 @@ static void check_week_choices(void) {
     CHECK(persist_save_meta(&store));
     CHECK(persist_state() != state);
     CHECK_INT(s_keys[3].bytes[8], list);
+  }
+  // And the text size alone: one write each.
+  const uint8_t sizes[] = {TEXT_AUTO, TEXT_REGULAR, TEXT_LARGER, TEXT_SMALLER};
+  for (int i = 0; i < 4; i++) {
+    state = persist_state();
+    s_writes = 0;
+    store.text_size = sizes[i];
+    CHECK(persist_save_meta(&store));
+    CHECK_INT(s_writes, 1);
+    CHECK(persist_state() != state);
+    CHECK_INT(s_keys[3].size, META_BYTES);
+    CHECK_INT(s_keys[3].bytes[9], sizes[i]);
   }
 
   // An import whose last write fails writes the old meta again.
@@ -796,24 +812,41 @@ static void check_week_choices(void) {
   CHECK_INT(import_backup(IMPORT_ID), IMPORT_NOT_SAVED);
   CHECK_INT(s_keys[3].bytes[7], WEEK_FROM_SATURDAY);
   CHECK_INT(s_keys[3].bytes[8], LIST_THIS_WEEK);
+  CHECK_INT(s_keys[3].bytes[9], TEXT_SMALLER);
   // And when that failed too, the next import does, before it empties the other side.
   empty_storage();
   put_records();
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   store.week_start = WEEK_FROM_SATURDAY;
   store.list_days = LIST_THIS_WEEK;
+  store.text_size = TEXT_SMALLER;
   CHECK(persist_save_meta(&store));
   s_failing_write = 3;
   CHECK_INT(import_backup(IMPORT_ID), IMPORT_NOT_SAVED);
-  put(3, (const uint8_t[]){3, 1, 1, 0x78, 0x56, 0x34, 0x12, WEEK_FROM_SUNDAY, LIST_THIS_WEEK}, META_BYTES);
+  put(3, (const uint8_t[]){3, 1, 1, 0x78, 0x56, 0x34, 0x12, WEEK_FROM_SUNDAY, LIST_THIS_WEEK,
+                               TEXT_LARGER}, META_BYTES);
   s_failing_write = -1;
   CHECK_INT(persist_import_begin(), IMPORT_DONE);
   CHECK_INT(s_keys[3].bytes[7], WEEK_FROM_SATURDAY);
   CHECK_INT(s_keys[3].bytes[8], LIST_THIS_WEEK);
+  CHECK_INT(s_keys[3].bytes[9], TEXT_SMALLER);
   CHECK_INT(persist_load(&store, TODAY), LOADED);
   CHECK_INT(store.week_start, WEEK_FROM_SATURDAY);
   CHECK_INT(store.list_days, LIST_THIS_WEEK);
+  CHECK_INT(store.text_size, TEXT_SMALLER);
   check_habits(&store, 0x3f);
+
+  // Nine bytes, from before there was a text size: every other choice, the side and the id stay.
+  CHECK_INT(import_backup(IMPORT_ID), IMPORT_DONE);
+  s_keys[3].size = 9;
+  CHECK_INT(persist_load(&store, TODAY), LOADED);
+  CHECK_INT(store.mask, 1);
+  CHECK_INT(store.header, HEADER_DATE);
+  CHECK_INT(store.week_start, WEEK_FROM_SUNDAY);
+  CHECK_INT(store.list_days, LIST_THIS_WEEK);
+  CHECK_INT(store.text_size, TEXT_AUTO);
+  CHECK_INT(persist_id(), IMPORT_ID);
+  CHECK(persist_all_saved());
 }
 
 // A settings message with a ninth and a tenth habit and the date header, then a restart.
@@ -1497,13 +1530,15 @@ static ImportResult import_habit(int slot, const Habit *habit) {
   return persist_import_habit(slot, bytes, size);
 }
 
-static ImportResult finish_import(uint8_t header, uint8_t week_start, uint8_t list_days, uint32_t id) {
+static ImportResult finish_import(uint8_t header, uint8_t week_start, uint8_t list_days,
+                                  uint8_t text_size, uint32_t id) {
   return persist_import_finish(
-      &(Meta){.header = header, .id = id, .week_start = week_start, .list_days = list_days});
+      &(Meta){.header = header, .id = id, .week_start = week_start, .list_days = list_days,
+              .text_size = text_size});
 }
 
-// The whole backup: that habit in slot 0 with its three blocks, the date as header, Sunday and this week.
-// Stops at what goes wrong.
+// The whole backup: that habit in slot 0 with its three blocks, the date as header, Sunday, this week
+// and the larger text. Stops at what goes wrong.
 static ImportResult import_backup(uint32_t id) {
   Habit habit = imported_habit();
   uint8_t days[DAYS_BYTES];
@@ -1517,7 +1552,8 @@ static ImportResult import_backup(uint32_t id) {
     }
     result = persist_import_block(0, block, days);
   }
-  return result == IMPORT_DONE ? finish_import(HEADER_DATE, WEEK_FROM_SUNDAY, LIST_THIS_WEEK, id) : result;
+  if (result != IMPORT_DONE) return result;
+  return finish_import(HEADER_DATE, WEEK_FROM_SUNDAY, LIST_THIS_WEEK, TEXT_LARGER, id);
 }
 
 static void check_imported(const Store *store, uint32_t id) {
@@ -1527,6 +1563,7 @@ static void check_imported(const Store *store, uint32_t id) {
   CHECK_INT(store->header, HEADER_DATE);
   CHECK_INT(store->week_start, WEEK_FROM_SUNDAY);
   CHECK_INT(store->list_days, LIST_THIS_WEEK);
+  CHECK_INT(store->text_size, TEXT_LARGER);
   CHECK(memcmp(&store->habits[0], &expected, sizeof(expected)) == 0);
   check_levels(store, LONG_AGO, TODAY, 1);
   CHECK_INT(persist_id(), id);
@@ -1553,7 +1590,8 @@ static void check_import(void) {
   const uint32_t keys[IMPORT_WRITES] = {50, 20553, 20554, 20555, 3};
   CHECK_INT(s_writes, IMPORT_WRITES);
   for (int i = 0; i < IMPORT_WRITES; i++) CHECK_INT(s_written[i], keys[i]);
-  const uint8_t meta[] = {3, HEADER_DATE, 1, 0x78, 0x56, 0x34, 0x12, WEEK_FROM_SUNDAY, LIST_THIS_WEEK};
+  const uint8_t meta[] = {3, HEADER_DATE, 1, 0x78, 0x56, 0x34, 0x12, WEEK_FROM_SUNDAY, LIST_THIS_WEEK,
+                          TEXT_LARGER};
   CHECK_INT(s_keys[3].size, sizeof(meta));
   CHECK(memcmp(s_keys[3].bytes, meta, sizeof(meta)) == 0);
 
@@ -1639,12 +1677,13 @@ static void check_import_meta_fails(void) {
   CHECK(!persist_all_saved());
   s_failing_write = -1;
   // As if the failed write did arrive.
-  put(3, (const uint8_t[]){3, 1, 1, 0x78, 0x56, 0x34, 0x12, WEEK_FROM_SUNDAY, LIST_THIS_WEEK}, META_BYTES);
+  put(3, (const uint8_t[]){3, 1, 1, 0x78, 0x56, 0x34, 0x12, WEEK_FROM_SUNDAY, LIST_THIS_WEEK,
+                               TEXT_LARGER}, META_BYTES);
   s_writes = 0;
   habit_set_level(&store.habits[0], TODAY, 2);
   CHECK(persist_save(&store, 1));
   check_writes(40, 3, 0);
-  const uint8_t meta[] = {3, HEADER_DOTS, 0, 0, 0, 0, 0, WEEK_FROM_MONDAY, LIST_LAST_DAYS};
+  const uint8_t meta[] = {3, HEADER_DOTS, 0, 0, 0, 0, 0, WEEK_FROM_MONDAY, LIST_LAST_DAYS, TEXT_AUTO};
   CHECK(memcmp(s_keys[3].bytes, meta, sizeof(meta)) == 0);
   CHECK(persist_all_saved());
   CHECK_INT(persist_load(&store, TODAY), LOADED);
@@ -1667,7 +1706,8 @@ static void check_restart_after_doubtful_switch(void) {
     CHECK_INT(persist_all_saved(), failures == 1);
     if (failures == 2) { // known: with that write failing too, storage names what arrived last
       CHECK_INT(s_keys[3].bytes[2], 0);
-      put(3, (const uint8_t[]){3, 1, 1, 0x78, 0x56, 0x34, 0x12, WEEK_FROM_SUNDAY, LIST_THIS_WEEK}, META_BYTES); // the second one didn't arrive
+      put(3, (const uint8_t[]){3, 1, 1, 0x78, 0x56, 0x34, 0x12, WEEK_FROM_SUNDAY, LIST_THIS_WEEK,
+                               TEXT_LARGER}, META_BYTES); // the second one didn't arrive
       CHECK_INT(persist_load(&store, TODAY), LOADED);
       check_imported(&store, IMPORT_ID);
       continue;
@@ -1704,7 +1744,8 @@ static void check_import_after_doubtful_switch(void) {
   persist_load(&store, TODAY);
   s_failing_write = 3;
   CHECK_INT(import_backup(IMPORT_ID), IMPORT_NOT_SAVED);
-  put(3, (const uint8_t[]){3, 1, 1, 0x78, 0x56, 0x34, 0x12, WEEK_FROM_SUNDAY, LIST_THIS_WEEK}, META_BYTES);
+  put(3, (const uint8_t[]){3, 1, 1, 0x78, 0x56, 0x34, 0x12, WEEK_FROM_SUNDAY, LIST_THIS_WEEK,
+                               TEXT_LARGER}, META_BYTES);
   CHECK_INT(persist_import_begin(), IMPORT_NOT_SAVED);
   CHECK_INT(side_records(0), 6);
   CHECK_INT(side_records(1), 4);
@@ -1756,7 +1797,8 @@ static void check_second_side_in_use(void) {
   // Another header keeps the place, the id and the other choices.
   store.header = HEADER_DOTS;
   CHECK(persist_save_meta(&store));
-  const uint8_t meta[] = {3, HEADER_DOTS, 1, 0x78, 0x56, 0x34, 0x12, WEEK_FROM_SUNDAY, LIST_THIS_WEEK};
+  const uint8_t meta[] = {3, HEADER_DOTS, 1, 0x78, 0x56, 0x34, 0x12, WEEK_FROM_SUNDAY, LIST_THIS_WEEK,
+                          TEXT_LARGER};
   CHECK(memcmp(s_keys[3].bytes, meta, sizeof(meta)) == 0);
 
   // A new habit, one that can't be read and one that the load missed.
@@ -1925,10 +1967,11 @@ static void check_import_refused(void) {
   CHECK_INT(persist_import_block(0, 56, days), IMPORT_REFUSED);
   CHECK_INT(persist_import_block(SLOTS, 53, days), IMPORT_REFUSED);
   CHECK_INT(persist_import_block(1, 53, days), IMPORT_REFUSED);
-  CHECK_INT(finish_import(HEADER_VALUES, WEEK_FROM_MONDAY, LIST_LAST_DAYS, IMPORT_ID), IMPORT_REFUSED);
-  CHECK_INT(finish_import(HEADER_DOTS, 3, LIST_LAST_DAYS, IMPORT_ID), IMPORT_REFUSED);
-  CHECK_INT(finish_import(HEADER_DOTS, WEEK_FROM_MONDAY, LIST_VALUES, IMPORT_ID), IMPORT_REFUSED);
-  CHECK_INT(finish_import(HEADER_DOTS, WEEK_FROM_MONDAY, LIST_LAST_DAYS, 0), IMPORT_REFUSED);
+  CHECK_INT(finish_import(HEADER_VALUES, WEEK_FROM_MONDAY, LIST_LAST_DAYS, TEXT_AUTO, IMPORT_ID), IMPORT_REFUSED);
+  CHECK_INT(finish_import(HEADER_DOTS, 3, LIST_LAST_DAYS, TEXT_AUTO, IMPORT_ID), IMPORT_REFUSED);
+  CHECK_INT(finish_import(HEADER_DOTS, WEEK_FROM_MONDAY, LIST_VALUES, TEXT_AUTO, IMPORT_ID), IMPORT_REFUSED);
+  CHECK_INT(finish_import(HEADER_DOTS, WEEK_FROM_MONDAY, LIST_LAST_DAYS, TEXT_VALUES, IMPORT_ID), IMPORT_REFUSED);
+  CHECK_INT(finish_import(HEADER_DOTS, WEEK_FROM_MONDAY, LIST_LAST_DAYS, TEXT_AUTO, 0), IMPORT_REFUSED);
   CHECK_INT(s_writes, 1);
 
   s_missed = 3;
@@ -1937,7 +1980,7 @@ static void check_import_refused(void) {
   s_writes = 0;
   CHECK_INT(persist_import_begin(), IMPORT_NOT_SAVED);
   CHECK_INT(persist_import_habit(0, bytes, size), IMPORT_NOT_SAVED);
-  CHECK_INT(finish_import(HEADER_DOTS, WEEK_FROM_MONDAY, LIST_LAST_DAYS, IMPORT_ID), IMPORT_NOT_SAVED);
+  CHECK_INT(finish_import(HEADER_DOTS, WEEK_FROM_MONDAY, LIST_LAST_DAYS, TEXT_AUTO, IMPORT_ID), IMPORT_NOT_SAVED);
   CHECK_INT(s_writes, 0);
 }
 

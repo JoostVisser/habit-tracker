@@ -52,7 +52,7 @@ static void check_answer(int result, int32_t next, BackupEvent event);
 static int add_habit(uint8_t *data, int size, int slot, const char *name);
 static int add_block(uint8_t *data, int size, int slot, int block);
 static void end_import(int32_t run, int32_t at, uint16_t slots, int records);
-static void check_old_habits(void);
+static void check_old_habits(int text_size);
 static void ask(int32_t step, int32_t at);
 static Record record(int index);
 static int count_records(void);
@@ -64,6 +64,7 @@ static void set_level(int slot, int32_t day, int level);
 static void settings(int slot, const char *name, const char *color);
 static void choose_week_start(int week_start);
 static void choose_list_days(int list_days);
+static void choose_text_size(int text_size);
 
 time_t fake_time(time_t *tloc) {
   (void)tloc; // persist_store.c passes none
@@ -97,7 +98,8 @@ int main(void) {
 // The bytes that the phone's test reads as well: habits, an older block and the head.
 static void check_shared_records(void) {
   empty_storage();
-  put(3, (const uint8_t[]){3, HEADER_DATE, 0, 0, 0, 0, 0, WEEK_FROM_SUNDAY, LIST_THIS_WEEK}, META_BYTES);
+  put(3, (const uint8_t[]){3, HEADER_DATE, 0, 0, 0, 0, 0, WEEK_FROM_SUNDAY, LIST_THIS_WEEK,
+                         TEXT_LARGER}, META_BYTES);
   for (int i = 0; i < STORED_HABIT_COUNT; i++) {
     const StoredHabit *stored = &STORED_HABITS[i];
     Habit habit = {.color = color_index(stored->color), .max_level = (uint8_t)stored->max_level,
@@ -138,7 +140,7 @@ static void check_head(void) {
   CHECK_INT(s_answer.next, 1);
   const uint8_t head[] = {1, HEADER_DATE, TODAY & 0xff, TODAY >> 8, 0x3f, 0, 0, 0,
                           0x00, 0xe8, 0x24, 0x6b, // the id: the time of the first start
-                          0, WEEK_FROM_MONDAY, LIST_LAST_DAYS};
+                          0, WEEK_FROM_MONDAY, LIST_LAST_DAYS, TEXT_AUTO};
   CHECK_INT(s_answer.size, sizeof(head));
   CHECK(memcmp(s_answer.data, head, sizeof(head)) == 0);
 }
@@ -266,6 +268,9 @@ static void check_state(void) {
   choose_list_days(LIST_THIS_WEEK);
   CHECK(persist_state() != state);
   state = persist_state();
+  choose_text_size(TEXT_SMALLER);
+  CHECK(persist_state() != state);
+  state = persist_state();
   persist_save_meta(&s_store); // the same ones
   CHECK_INT(persist_state(), state);
   ask(BACKUP_READ, 1);
@@ -369,7 +374,7 @@ typedef struct {
   int sizes[PARTS_MAX];
   int count;
   int records;
-  uint8_t head[15];
+  uint8_t head[16];
 } Export;
 
 static void export(Export *out) {
@@ -397,9 +402,11 @@ static void check_export_restored(void) {
   settings(-1, NULL, NULL);
   choose_week_start(WEEK_FROM_SATURDAY);
   choose_list_days(LIST_THIS_WEEK);
+  choose_text_size(TEXT_LARGER);
   export(&before);
   CHECK_INT(before.head[13], WEEK_FROM_SATURDAY);
   CHECK_INT(before.head[14], LIST_THIS_WEEK);
+  CHECK_INT(before.head[15], TEXT_LARGER);
   CHECK(before.count > 1);
 
   start();
@@ -411,7 +418,7 @@ static void check_export_restored(void) {
     check_answer(BACKUP_OK, i + 1, BACKUP_NO_EVENT);
   }
   const uint8_t end[] = {before.head[1], before.head[4], before.head[5], (uint8_t)before.records, 0,
-                         before.head[13], before.head[14]};
+                         before.head[13], before.head[14], before.head[15]};
   tell(BACKUP_END, IMPORT, before.count, end, sizeof(end));
   check_answer(BACKUP_OK, BACKUP_NO_NEXT, BACKUP_RESTORED);
   CHECK_INT(persist_load(&s_store, TODAY), LOADED);
@@ -419,6 +426,7 @@ static void check_export_restored(void) {
   CHECK(memcmp(before.head, after.head, 8) == 0);
   CHECK_INT(after.head[13], WEEK_FROM_SATURDAY);
   CHECK_INT(after.head[14], LIST_THIS_WEEK);
+  CHECK_INT(after.head[15], TEXT_LARGER);
   CHECK_INT(after.head[8] | after.head[9] << 8, IMPORT);
   CHECK_INT(after.records, before.records);
   CHECK(memcmp(before.data, after.data, sizeof(before.data)) == 0);
@@ -464,9 +472,10 @@ static void check_parts_in_order(void) {
 static void check_import_refused(void) {
   enum { LONG_NAME, SLOT_10, TWICE, TWICE_LATER, NO_HABIT, OTHER_BLOCK, CUT_SHORT, NO_LENGTH, SHORT_BLOCK,
          LONG_BLOCK, UNREADABLE, NOTHING, TOO_MANY, OTHER_SLOTS, OTHER_HEADER, OTHER_WEEK_START,
-         OTHER_LIST, SHORT_END, PROBLEMS };
+         OTHER_LIST, OTHER_TEXT_SIZE, SHORT_END, PROBLEMS };
   for (int problem = 0; problem < PROBLEMS; problem++) {
     start();
+    choose_text_size(TEXT_LARGER);
     uint8_t data[2 * BACKUP_DATA_BYTES];
     int size = add_habit(data, 0, 0, "Read");
     tell(BACKUP_BEGIN, IMPORT, 0, NULL, 0);
@@ -492,15 +501,16 @@ static void check_import_refused(void) {
     if (problem == NOTHING) size = 0;
     if (problem == TOO_MANY) end_import(IMPORT, 1, 1, 2);
     else if (problem == OTHER_SLOTS) end_import(IMPORT, 1, 3, 1);
-    else if (problem == OTHER_HEADER) tell(BACKUP_END, IMPORT, 1, (uint8_t[]){HEADER_VALUES, 1, 0, 1, 0, 0, 0}, 7);
-    else if (problem == OTHER_WEEK_START) tell(BACKUP_END, IMPORT, 1, (uint8_t[]){0, 1, 0, 1, 0, 3, 0}, 7);
-    else if (problem == OTHER_LIST) tell(BACKUP_END, IMPORT, 1, (uint8_t[]){0, 1, 0, 1, 0, 0, 2}, 7);
-    else if (problem == SHORT_END) tell(BACKUP_END, IMPORT, 1, (uint8_t[]){0, 1, 0, 1, 0, 0}, 6); // #38's
+    else if (problem == OTHER_HEADER) tell(BACKUP_END, IMPORT, 1, (uint8_t[]){HEADER_VALUES, 1, 0, 1, 0, 0, 0, 0}, 8);
+    else if (problem == OTHER_WEEK_START) tell(BACKUP_END, IMPORT, 1, (uint8_t[]){0, 1, 0, 1, 0, 3, 0, 0}, 8);
+    else if (problem == OTHER_LIST) tell(BACKUP_END, IMPORT, 1, (uint8_t[]){0, 1, 0, 1, 0, 0, 2, 0}, 8);
+    else if (problem == OTHER_TEXT_SIZE) tell(BACKUP_END, IMPORT, 1, (uint8_t[]){0, 1, 0, 1, 0, 0, 0, TEXT_VALUES}, 8);
+    else if (problem == SHORT_END) tell(BACKUP_END, IMPORT, 1, (uint8_t[]){0, 1, 0, 1, 0, 0, 0}, 7); // the build's before it
     else tell(BACKUP_PART, IMPORT, problem == TWICE_LATER, data, size);
     check_answer(BACKUP_REFUSED, BACKUP_NO_NEXT, BACKUP_NOT_RESTORED);
     end_import(IMPORT, 1, 1, 1);
     check_answer(BACKUP_REFUSED, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
-    check_old_habits();
+    check_old_habits(TEXT_LARGER);
   }
 
   // No habits at all, and numbers that aren't an import's.
@@ -514,7 +524,7 @@ static void check_import_refused(void) {
     tell(BACKUP_PART, id, 0, NULL, 0);
     check_answer(BACKUP_REFUSED, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
   }
-  check_old_habits();
+  check_old_habits(TEXT_AUTO);
 }
 
 // The answer to `end` got lost: the import arrived, and it isn't done a second time.
@@ -576,7 +586,7 @@ static void check_import_not_saved(void) {
     s_failing_write = -1;
     end_import(IMPORT, 1, 1, 2);
     check_answer(BACKUP_REFUSED, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
-    check_old_habits();
+    check_old_habits(TEXT_AUTO);
   }
 }
 
@@ -598,7 +608,7 @@ static void check_given_up(void) {
     CHECK_INT(s_writes, 0);
     end_import(IMPORT, 1, 1, 1);
     check_answer(BACKUP_REFUSED, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
-    check_old_habits();
+    check_old_habits(TEXT_AUTO);
   }
 
   // Not when another one goes on, nor when this one is what is stored.
@@ -661,15 +671,16 @@ static int add_block(uint8_t *data, int size, int slot, int block) {
 
 static void end_import(int32_t run, int32_t at, uint16_t slots, int records) {
   const uint8_t end[] = {HEADER_DATE, (uint8_t)(slots & 0xff), (uint8_t)(slots >> 8), (uint8_t)records, 0,
-                         WEEK_FROM_SUNDAY, LIST_THIS_WEEK};
+                         WEEK_FROM_SUNDAY, LIST_THIS_WEEK, TEXT_LARGER};
   tell(BACKUP_END, run, at, end, sizeof(end));
 }
 
 // The sample habits are still what is stored.
-static void check_old_habits(void) {
+static void check_old_habits(int text_size) {
   Store samples;
   store_seed(&samples, TODAY);
   samples.header = HEADER_DOTS;
+  samples.text_size = (uint8_t)text_size;
   CHECK_INT(persist_load(&s_store, TODAY), LOADED);
   CHECK(memcmp(&s_store, &samples, sizeof(samples)) == 0);
 }
@@ -740,6 +751,11 @@ static void choose_week_start(int week_start) {
 
 static void choose_list_days(int list_days) {
   s_store.list_days = (uint8_t)list_days;
+  CHECK(persist_save_meta(&s_store));
+}
+
+static void choose_text_size(int text_size) {
+  s_store.text_size = (uint8_t)text_size;
   CHECK(persist_save_meta(&s_store));
 }
 

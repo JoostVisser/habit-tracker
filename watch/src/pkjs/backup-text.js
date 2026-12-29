@@ -2,9 +2,9 @@
 // The format is in docs/architecture.md, Backup; it can't change for texts that people have.
 //
 // A backup: {made: '2026-12-28 09:14', header: 'dots' or 'date', weekStart: 0 for Monday, 5 for
-// Saturday or 6 for Sunday, listDays: 0 for the last 7 days or 1 for this week, habits: [...],
-// missing: [slots of the habits that can't be read], unsaved: whether the watch has changes that aren't
-// in here}. A habit:
+// Saturday or 6 for Sunday, listDays: 0 for the last 7 days or 1 for this week, textSize: 0 for auto,
+// 1 for smaller, 2 for regular or 3 for larger, habits: [...], missing: [slots of the habits that can't
+// be read], unsaved: whether the watch has changes that aren't in here}. A habit:
 // {slot, name, color: a hue name or 'grey', maxLevel, start: the day it was added, first: the day of the
 // first mark, marks: '0', '1', '2', '?' (can't be read) or '.' (no day) per day, window: the first day of
 // its last year, carry and best: the run that ends just before that day, and the longest one up to
@@ -13,10 +13,12 @@
 var DAY_MS = 86400000;
 var WEEK_STARTS = { 0: 'Monday', 5: 'Saturday', 6: 'Sunday' };
 var LISTS = ['last 7 days', 'this week'];
+var TEXT_SIZES = ['auto', 'smaller', 'regular', 'larger'];
 
 function writeBackup(backup) {
   var parts = [['Habitz backup 1', 'Made: ' + backup.made, 'Header: ' + backup.header,
-    'Week starts on: ' + WEEK_STARTS[backup.weekStart], 'List: ' + LISTS[backup.listDays]]];
+    'Week starts on: ' + WEEK_STARTS[backup.weekStart], 'List: ' + LISTS[backup.listDays],
+    'Text size: ' + TEXT_SIZES[backup.textSize]]];
   if (backup.unsaved) {
     parts[0].push('Last changes: not saved', '# The watch couldn\'t save them, so they aren\'t in here.');
   }
@@ -117,6 +119,7 @@ function readBackup(text) {
   var COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'grey'];
   var WEEK_STARTS = { Monday: 0, Saturday: 5, Sunday: 6 };
   var LISTS = ['last 7 days', 'this week'];
+  var TEXT_SIZES = ['auto', 'smaller', 'regular', 'larger'];
   var SLOTS = 10;
   var COUNT_MAX = 65535; // the watch keeps a streak in two bytes
   var DAY_MAX = 65535; // and a day: 1970-01-01 to 2149-06-06
@@ -149,6 +152,7 @@ function readBackup(text) {
   if (!backup.header) return { error: 'The backup has no "Header" line.', line: lines[0].number };
   if (!('weekStart' in backup)) backup.weekStart = WEEK_STARTS.Monday; // an older text
   if (!('listDays' in backup)) backup.listDays = 0; // and here
+  if (!('textSize' in backup)) backup.textSize = 0; // and here
   for (var k = 0; k < backup.habits.length; k++) {
     var lacking = lacks(backup.habits[k]);
     if (lacking) return { error: 'This habit has no "' + lacking + '" line.', line: backup.habits[k].line };
@@ -173,6 +177,7 @@ function readBackup(text) {
     if ((match = line.match(/^Header: (dots|date)$/))) return set(backup, 'header', match[1]);
     if ((match = line.match(/^Week starts on:(.*)$/))) return readWeekStart(match[1].trim());
     if ((match = line.match(/^List:(.*)$/))) return readList(match[1].trim());
+    if ((match = line.match(/^Text size:(.*)$/))) return readTextSize(match[1].trim());
     if ((match = line.match(/^Last changes:(.*)$/))) return readUnsaved(match[1].trim());
     if ((match = line.match(/^Missing: habit (\d+)$/))) return readMissing(Number(match[1]));
     if ((match = line.match(/^Habit (\d+):/))) {
@@ -199,6 +204,11 @@ function readBackup(text) {
   function readList(days) {
     if (LISTS.indexOf(days) < 0) return 'The list has the "last 7 days" or "this week".';
     return set(backup, 'listDays', LISTS.indexOf(days));
+  }
+
+  function readTextSize(size) {
+    if (TEXT_SIZES.indexOf(size) < 0) return 'The text size is auto, smaller, regular or larger.';
+    return set(backup, 'textSize', TEXT_SIZES.indexOf(size));
   }
 
   function readUnsaved(value) {

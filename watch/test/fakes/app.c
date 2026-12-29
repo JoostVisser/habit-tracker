@@ -63,6 +63,8 @@ static Layer s_layer;
 static Window s_window = {.root = &s_root};
 static bool s_dirty;
 static Overview s_overview; // what the next frame reads
+static bool s_overview_stale;
+static const Metrics *s_metrics; // the last that draw_set_metrics got
 
 static ClickConfigProvider s_configure;
 static Button s_buttons[NUM_BUTTONS];
@@ -265,13 +267,19 @@ static void draw(void) {
 
 // In the place of draw.c.
 
-void draw_init(const Metrics *metrics) {
-  shown.metrics = metrics;
+void draw_init(void) {}
+
+// Like the fonts in draw.c, the overview's widths are of the metrics before it.
+void draw_set_metrics(const Metrics *metrics) {
+  s_metrics = metrics;
+  s_overview_stale = true;
 }
 
 void draw_deinit(void) {}
 
 void draw_set_overview(const Overview *overview) {
+  if (!s_metrics) stop_test("an overview is measured without metrics");
+  s_overview_stale = false;
   s_overview = *overview;
 }
 
@@ -308,6 +316,8 @@ void draw_opening(GContext *ctx, const Frame *list, int row, const Month *month,
 }
 
 static void show(View view, const char *notice) {
+  if (s_overview_stale) stop_test("a frame is drawn with widths of other metrics");
+  shown.metrics = s_metrics;
   shown.view = view;
   shown.frames++;
   shown.notice = notice ? notice : "";
@@ -467,6 +477,10 @@ static void add_tuple(DictionaryIterator *message, uint32_t key, TupleType type,
   tuple->length = (uint16_t)length;
   memcpy(tuple->value->data, value, length);
   message->size += sizeof(Tuple) + length;
+}
+
+int message_size(void) {
+  return MESSAGE_HEADER_BYTES + (int)s_message.size;
 }
 
 // One that doesn't fit in the inbox is dropped. A message is gone once the app has handled it: a

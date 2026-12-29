@@ -223,7 +223,7 @@ test('page: it opens on Habits, with a closed row for each habit', () => {
   assert.deepEqual(seenRows(env), ['Make a backup', 'Restore a backup']);
   assert.deepEqual(env.openRows(), []);
   assert.deepEqual([env.shownText('WatchHeading'), env.shownText('BackupsHeading')], ['Watch', 'Backup']);
-  for (const key of ['Header', 'WeekStart', 'ListDays']) {
+  for (const key of ['Header', 'TextSize', 'WeekStart', 'ListDays']) {
     assert.equal(env.isSeen(env.items[key].$element[0]), true);
   }
   assert.deepEqual([env.shownText('AddHabit'), env.shownText('BackupAbout')], ['', '']);
@@ -237,9 +237,9 @@ test('page: it has its own look, and marks the chosen button of each group', () 
   const marked = () => env.items.WatchHeading.$element[0].parentNode.querySelectorAll('.segments')
     .flatMap((group) => group.querySelectorAll('label').filter((label) => label.classList.contains('on')))
     .map((label) => label.querySelector('input').getAttribute('value'));
-  assert.deepEqual(marked(), ['0', '0', '0']);
+  assert.deepEqual(marked(), ['0', '0', '0', '0']);
   env.choose('WeekStart', '6');
-  assert.deepEqual(marked(), ['0', '6', '0']);
+  assert.deepEqual(marked(), ['0', '0', '6', '0']);
 });
 
 test('page: one habit is open at a time, and a second tap closes it', () => {
@@ -549,7 +549,7 @@ test('page: a text that is refused changes nothing in the bar', () => {
 test('page: Save with a checked backup still sends the settings, and restores nothing', () => {
   const env = fakePage(SEED_NAMES, 'text');
   const habits = () => SEED.map((_, i) => env.valuesOf(i));
-  const settings = () => ['Header', 'WeekStart', 'ListDays'].map((key) => env.items[key].get());
+  const settings = () => ['Header', 'TextSize', 'WeekStart', 'ListDays'].map((key) => env.items[key].get());
   const before = habits();
   openRestore(env);
   env.choose('WeekStart', '6');
@@ -557,13 +557,13 @@ test('page: Save with a checked backup still sends the settings, and restores no
   env.tap('Restore');
   assert.equal(env.save(), true);
   assert.deepEqual(habits(), before);
-  assert.deepEqual(settings(), ['0', '6', '0']); // the choice made here, not the backup's
+  assert.deepEqual(settings(), ['0', '0', '6', '0']); // the choice made here, not the backup's
   assert.equal(env.location.href, 'page');
 });
 
 test('what counts as a change: a habit without a name and a removed one do, a space around a name doesn\'t', () => {
   const read = { name: 'Read', color: 'purple', steps: '2' };
-  const settings = { Header: '0', WeekStart: '0', ListDays: '0' };
+  const settings = { Header: '0', TextSize: '0', WeekStart: '0', ListDays: '0' };
   const changes = createChanges({ habits: [read, null], settings });
   const NONE = { habits: false, settings: false };
   const HABITS = { habits: true, settings: false };
@@ -575,7 +575,7 @@ test('what counts as a change: a habit without a name and a removed one do, a sp
   assert.deepEqual(changes({ habits: [{ ...read, steps: '1' }, null], settings }), HABITS);
   assert.deepEqual(changes({ habits: [null, null], settings }), HABITS);
   assert.deepEqual(changes({ habits: [read, { name: '', color: 'red', steps: '1' }], settings }), HABITS);
-  for (const [key, value] of [['Header', '1'], ['WeekStart', '6'], ['ListDays', '1']]) {
+  for (const [key, value] of [['Header', '1'], ['TextSize', '3'], ['WeekStart', '6'], ['ListDays', '1']]) {
     assert.deepEqual(changes({ habits: [read, null], settings: { ...settings, [key]: value } }),
       { habits: false, settings: true });
   }
@@ -611,7 +611,7 @@ test('page: tabs, rows and choices have the roles and names that a screen reader
   }
   assert.equal(new Set(ids).size, 4);
 
-  for (const [key, name] of [['Color[0]', 'Colour'], ['MaxLevel[0]', 'A day can be'], ['Header', 'Header'],
+  for (const [key, name] of [['Color[0]', 'Colour'], ['MaxLevel[0]', 'A day can be'], ['Header', 'Header'], ['TextSize', 'Text size'],
     ['WeekStart', 'Week starts on'], ['ListDays', 'Days in the list']]) {
     const group = env.items[key].$element[0].querySelector('.radio-group');
     assert.deepEqual([group.getAttribute('role'), group.getAttribute('aria-label')], ['radiogroup', name]);
@@ -697,7 +697,7 @@ test('page: a text that isn\'t a backup is refused, with its line when it has on
   env.paste(textOf({}).replace('.2', '.3'));
   assert.equal(env.items.RestoreNote.hidden, true); // until it is checked
   env.tap('Restore');
-  assert.equal(env.restoreNote(), 'Line 12: A day is 0, 1, 2, . or ?.\nCorrect it, or paste another backup.');
+  assert.equal(env.restoreNote(), 'Line 13: A day is 0, 1, 2, . or ?.\nCorrect it, or paste another backup.');
   assert.equal(env.items.Restore.get(), 'Check backup');
   env.paste(textOf({ habits: [] }));
   env.tap('Restore');
@@ -986,6 +986,48 @@ test('page: the example strip follows the week settings at once', () => {
   assert.deepEqual(drawn(), ['WTFSSMT', 6, 0, `${LABEL}Last 7 days`]);
 });
 
+test('page: the text size starts on Auto, with a note right below it', () => {
+  const env = fakePage(SEED_NAMES);
+  const card = env.items.TextSize.$element[0].parentNode;
+  const place = (key) => card.children.indexOf(env.items[key].$element[0]);
+  env.showTab(1);
+  assert.equal(env.items.TextSize.get(), '0');
+  assert.deepEqual([place('TextSize'), place('TextSizeNote')], [place('Header') + 1, place('Header') + 2]);
+  assert.equal(env.items.TextSizeNote.$element[0].classList.contains('hint'), true); // small and grey
+  assert.equal(env.shownText('TextSizeNote'), 'Follows your watch\'s own Text Size.');
+});
+
+test('page: the note is about the chosen text size, with the header chosen too', () => {
+  const AUTO = 'Follows your watch\'s own Text Size.';
+  const upTo = (count) => `Up to ${count} habits on the screen.`;
+  const env = fakePage(SEED_NAMES);
+  env.showTab(1);
+  for (const [Header, notes] of [['0', [AUTO, upTo(5), upTo(4), upTo(3)]], ['1', [AUTO, upTo(6), upTo(5), upTo(4)]]]) {
+    notes.forEach((note, size) => {
+      const TextSize = String(size);
+      env.choose('Header', Header === '0' ? '1' : '0');
+      env.choose('TextSize', TextSize);
+      env.choose('Header', Header);
+      assert.equal(env.shownText('TextSizeNote'), note); // on a tap on the header
+      env.choose('TextSize', TextSize === '0' ? '1' : '0');
+      env.choose('TextSize', TextSize);
+      assert.equal(env.shownText('TextSizeNote'), note); // and on the size
+      const saved = fakePage(SEED_NAMES, '', undefined, {}, { Header, TextSize });
+      saved.showTab(1);
+      assert.equal(saved.shownText('TextSizeNote'), note);
+    });
+  }
+});
+
+test('page: another text size alone is an unsaved change of the settings', () => {
+  const env = fakePage(SEED_NAMES);
+  assert.equal(env.status(), 'No changes');
+  env.choose('TextSize', '1');
+  assert.equal(env.status(), 'Unsaved changes');
+  env.choose('TextSize', '0');
+  assert.equal(env.status(), 'No changes');
+});
+
 test('page: a line under the strip says that it is an example, once for a screen reader', () => {
   const env = fakePage(SEED_NAMES);
   const card = env.items.WeekStrip.$element[0].parentNode;
@@ -1118,7 +1160,7 @@ function textOf({ name = 'Read', marks = '2001', unsaved = false, missing = [], 
   const first = 20805 - marks.length + 1;
   const habit = { slot: 0, name, color: 'purple', maxLevel: 2, start: first, first, marks,
     window: 20805 - 364, carry: 0, best: 0 };
-  return writeBackup({ made: '2026-12-28 09:14', header: 'dots', weekStart: 0, listDays: 0, habits: habits || [habit], missing, unsaved });
+  return writeBackup({ made: '2026-12-28 09:14', header: 'dots', weekStart: 0, listDays: 0, textSize: 0, habits: habits || [habit], missing, unsaved });
 }
 
 function chosenTab(env) {

@@ -153,6 +153,15 @@ static void sizes_are_smaller(void);
 static void sizes_are_regular(void);
 static void sizes_are_larger(void);
 static void text_size_changes_while_open(void);
+static void smaller_text_chosen(void);
+static void smaller_text_chosen_before(void);
+static void larger_text_chosen_in_the_month(void);
+static void larger_text_restarted_at_smaller(void);
+static void smaller_text_on_a_larger_watch(void);
+static void other_text_sizes_change_nothing(void);
+static void text_size_not_saved(void);
+static void restored_text_size(void);
+static void unreadable_with_a_choice(void);
 static void select_and_close(void);
 static void menu_has_the_count(void);
 static void select_unsaved_and_close(void);
@@ -162,8 +171,10 @@ static int32_t december(int day);
 static int stored_level(int slot, int32_t day);
 static int stored_week_start(void);
 static int stored_list_days(void);
+static int stored_text_size(void);
 static void send_week_start(int week_start);
 static void send_list_days(int list_days);
+static void send_text_size(int choice);
 static void check_strip(int today_column, const char *sizes);
 static void store_habit(int slot, const Habit *habit);
 static void store_samples(void);
@@ -272,13 +283,22 @@ int main(void) {
   RUN_WITH(two_damaged_records, two_unreadable_habits);
   run((Test){"unreadable_storage", unreadable_storage, NULL, error_screen_only});
   run((Test){"smaller_error_screen", unreadable_and_smaller, NULL, smaller_error_screen});
-  run((Test){"regular_error_screen", unreadable_storage, NULL, regular_error_screen});
+  // The choice can't be read either.
+  run((Test){"regular_error_screen", unreadable_with_a_choice, NULL, regular_error_screen});
   run((Test){"larger_error_screen", unreadable_and_larger, NULL, larger_error_screen});
   RUN(sizes_are_regular);
   RUN_WITH(text_size_smallest, sizes_are_smaller);
   RUN_WITH(text_size_smaller, sizes_are_smaller);
   RUN_WITH(text_size_larger, sizes_are_larger);
   RUN(text_size_changes_while_open);
+  RUN(smaller_text_chosen);
+  RUN_WITH(smaller_text_chosen_before, sizes_are_smaller);
+  RUN(larger_text_chosen_in_the_month);
+  RUN_WITH(larger_text_restarted_at_smaller, sizes_are_larger);
+  RUN_WITH(text_size_larger, smaller_text_on_a_larger_watch);
+  RUN(other_text_sizes_change_nothing);
+  RUN(text_size_not_saved);
+  RUN_WITH(text_size_smaller, restored_text_size);
   RUN_CLOSED(select_and_close, menu_has_the_count);
   RUN_CLOSED(select_unsaved_and_close, menu_has_no_text);
   return checks_done("main");
@@ -1216,7 +1236,7 @@ static void another_habit_is_saved_while_a_removal_waits(void) {
   CHECK_INT(stored_level(STRETCH, december(18)), 0);
 }
 
-// All ten habits, with the longest names and colours: 855 bytes.
+// All ten habits, with the longest names and colours: 866 bytes.
 static void largest_message(void) {
   char names[SLOTS][NAME_BYTES + 1];
   add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1);
@@ -1229,9 +1249,12 @@ static void largest_message(void) {
   add_number(MESSAGE_KEY_Header, TUPLE_INT, 4, 1);
   add_number(MESSAGE_KEY_WeekStart, TUPLE_INT, 4, WEEK_FROM_SUNDAY);
   add_number(MESSAGE_KEY_ListDays, TUPLE_INT, 4, LIST_THIS_WEEK);
+  add_number(MESSAGE_KEY_TextSize, TUPLE_INT, 4, TEXT_LARGER);
+  CHECK_INT(message_size(), 866);
   send_message();
   CHECK_INT(stored_week_start(), WEEK_FROM_SUNDAY);
   CHECK_INT(stored_list_days(), LIST_THIS_WEEK);
+  CHECK_INT(stored_text_size(), TEXT_LARGER);
   CHECK_INT(shown.overview.count, SLOTS);
   for (int i = 0; i < SLOTS; i++) {
     CHECK_STR(shown.overview.habits[i].name, names[i]);
@@ -1660,6 +1683,94 @@ static void text_size_changes_while_open(void) {
   sizes_are_regular();
 }
 
+// The text size chosen on the settings page.
+
+static void smaller_text_chosen(void) {
+  sizes_are_regular();
+  int writes = s_writes;
+  send_text_size(TEXT_SMALLER);
+  sizes_are_smaller();
+  CHECK_INT(stored_text_size(), TEXT_SMALLER);
+  CHECK_INT(s_writes, writes + 1);
+  CHECK_STR(shown.notice, "");
+  send_text_size(TEXT_REGULAR);
+  sizes_are_regular();
+}
+
+static void store_text_size(int choice) {
+  store_samples();
+  uint8_t bytes[META_BYTES];
+  encode_meta(&(Meta){.header = HEADER_DOTS, .text_size = (uint8_t)choice}, bytes);
+  put(KEY_HEADER, bytes, sizeof(bytes));
+}
+
+static void smaller_text_chosen_before(void) {
+  store_text_size(TEXT_SMALLER);
+}
+
+static void larger_text_chosen_in_the_month(void) {
+  go_to_month();
+  send_text_size(TEXT_LARGER);
+  CHECK_INT(shown.view, MONTH);
+  CHECK_STR(shown.month.title, "December");
+  CHECK(shown.metrics == &METRICS_LARGER);
+  press(BACK);
+  wait_ms(1000);
+  CHECK_INT(shown.view, LIST);
+  sizes_are_larger();
+}
+
+static void larger_text_restarted_at_smaller(void) {
+  store_text_size(TEXT_LARGER);
+  text_size = PreferredContentSizeMedium;
+}
+
+static void smaller_text_on_a_larger_watch(void) {
+  send_text_size(TEXT_SMALLER);
+  sizes_are_smaller();
+  send_text_size(TEXT_AUTO);
+  CHECK_INT(stored_text_size(), TEXT_AUTO);
+  sizes_are_larger();
+}
+
+static void other_text_sizes_change_nothing(void) {
+  send_text_size(TEXT_SMALLER);
+  int writes = s_writes;
+  const int others[] = {TEXT_VALUES, -1, 255, TEXT_SMALLER};
+  for (int i = 0; i < 4; i++) send_text_size(others[i]);
+  add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1); // without the key
+  send_message();
+  CHECK_INT(s_writes, writes);
+  CHECK_INT(stored_text_size(), TEXT_SMALLER);
+  sizes_are_smaller();
+}
+
+// The next save of anything writes it.
+static void text_size_not_saved(void) {
+  s_failing_write = KEY_HEADER;
+  send_text_size(TEXT_SMALLER);
+  sizes_are_smaller();
+  CHECK_STR(shown.notice, "Not saved");
+  CHECK_INT(stored_text_size(), TEXT_AUTO);
+  s_failing_write = -1;
+  press(SELECT);
+  CHECK_INT(stored_text_size(), TEXT_SMALLER);
+}
+
+static void restored_text_size(void) {
+  sizes_are_smaller();
+  restore_two();
+  CHECK_STR(shown.notice, "Backup restored");
+  CHECK_INT(stored_text_size(), TEXT_LARGER);
+  CHECK_INT(shown.view, LIST);
+  sizes_are_larger();
+}
+
+static void unreadable_with_a_choice(void) {
+  store_text_size(TEXT_SMALLER);
+  s_unopened = true;
+}
+
 static void select_and_close(void) {
   press(SELECT);
   press(BACK);
@@ -1712,6 +1823,13 @@ static int stored_list_days(void) {
   Meta meta;
   if (!decode_meta(&meta, s_keys[KEY_HEADER].bytes, s_keys[KEY_HEADER].size)) return -1;
   return meta.list_days;
+}
+
+// The same for the text size.
+static int stored_text_size(void) {
+  Meta meta;
+  if (!decode_meta(&meta, s_keys[KEY_HEADER].bytes, s_keys[KEY_HEADER].size)) return -1;
+  return meta.text_size;
 }
 
 static void store_habit(int slot, const Habit *habit) {
@@ -1788,7 +1906,7 @@ static void restore_two(void) {
   send_import(2, 0, NULL, 0);
   send_import(3, 0, data, size);
   send_import(4, 1, (const uint8_t[]){HEADER_DOTS, 1 << STRETCH | 1 << WATER, 0, 2, 0, WEEK_FROM_SUNDAY,
-                                  LIST_THIS_WEEK}, 7);
+                                  LIST_THIS_WEEK, TEXT_LARGER}, 8);
 }
 
 static void send_import(int step, int32_t at, const void *data, int size) {
@@ -1814,6 +1932,12 @@ static void send_week_start(int week_start) {
 static void send_list_days(int list_days) {
   add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1);
   add_number(MESSAGE_KEY_ListDays, TUPLE_INT, 4, list_days);
+  send_message();
+}
+
+static void send_text_size(int choice) {
+  add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1);
+  add_number(MESSAGE_KEY_TextSize, TUPLE_INT, 4, choice);
   send_message();
 }
 

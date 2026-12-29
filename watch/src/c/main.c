@@ -40,12 +40,13 @@ _Static_assert(HABITZ_DEMO_DAYS >= 60 && HABITZ_DEMO_DAYS <= 1500, "60 to 1500 d
 #define BUZZ_HALF_MS 60
 #define BUZZ_FULL_MS 180
 #define BUZZ_NOT_SAVED_MS 100 // each of three buzzes, and the pauses between them
-#define INBOX_BYTES 1024 // the largest settings message is 855 B (docs/architecture.md)
+#define INBOX_BYTES 1024 // the largest settings message is 866 B (docs/architecture.md)
 #define OUTBOX_BYTES 636 // the largest answer to a backup message is 634 B; always available
 
 static Window *s_window;
 static Layer *s_screen;
 
+static const Metrics *s_watch_metrics; // of the watch's own text size, at the start
 static const Metrics *s_metrics;
 static State s_state;
 
@@ -65,7 +66,7 @@ static const char *s_notice;
 static AppTimer *s_notice_timer;
 static AppTimer *s_quiet_timer; // only during a restore
 
-static const Metrics *text_metrics(void);
+static const Metrics *watch_metrics(void);
 static void init(void);
 static void deinit(void);
 static void update_glance(void);
@@ -96,6 +97,7 @@ static void next_frame(void *data);
 static Stopwatch start_now(void);
 static uint32_t since_press(void);
 static void rebuild(void);
+static const Metrics *chosen_metrics(void);
 static void show_at_rest(void);
 
 static void on_minute(struct tm *local, TimeUnits changed);
@@ -109,21 +111,21 @@ static void show_notice(const char *text);
 static void clear_notice(void *data);
 
 int main(void) {
-  s_metrics = text_metrics();
+  s_watch_metrics = watch_metrics();
   state_start(&s_state, local_habit_day());
   if (load_store()) {
     init();
     app_event_loop();
     deinit();
   } else {
-    storage_error_run(s_metrics);
+    storage_error_run(s_watch_metrics); // the chosen size can't be read
   }
   update_glance();
 }
 
 // The watch's Text Size menu: on the Round 2 "Smaller" is medium, "Default" large and "Larger" extra
 // large. A change counts from the next start.
-static const Metrics *text_metrics(void) {
+static const Metrics *watch_metrics(void) {
   PreferredContentSize size = preferred_content_size();
   if (size <= PreferredContentSizeMedium) return &METRICS_SMALLER;
   if (size == PreferredContentSizeLarge) return &METRICS_REGULAR;
@@ -131,7 +133,7 @@ static const Metrics *text_metrics(void) {
 }
 
 static void init(void) {
-  draw_init(s_metrics);
+  draw_init();
 
   s_window = window_create();
   window_set_background_color(s_window, GColorBlack);
@@ -436,9 +438,20 @@ static void next_frame(void *data) {
 
 // After every change to the store or the day, with no tween running.
 static void rebuild(void) {
+  s_metrics = chosen_metrics();
+  draw_set_metrics(s_metrics);
   bool closed_month = state_refresh(&s_state);
   show_at_rest();
   if (closed_month) set_buttons();
+}
+
+static const Metrics *chosen_metrics(void) {
+  switch (s_state.store.text_size) {
+    case TEXT_SMALLER: return &METRICS_SMALLER;
+    case TEXT_REGULAR: return &METRICS_REGULAR;
+    case TEXT_LARGER: return &METRICS_LARGER;
+    default: return s_watch_metrics;
+  }
 }
 
 static void show_at_rest(void) {
