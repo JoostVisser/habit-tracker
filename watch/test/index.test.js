@@ -432,6 +432,51 @@ test('without an answer the page still lists the copies', () => {
   assert.equal(phone.userData().copies.length, 1);
 });
 
+test('the page is told when today\'s backup isn\'t saved: no room for it, or no answer from the watch', () => {
+  const full = loadPhone(copiedOn('2026-12-20'));
+  full.fill();
+  full.openPage(shared.recordsAnswer);
+  assert.equal(full.userData().notSavedToday, true);
+  assert.notEqual(full.text(), '');
+
+  const silent = loadPhone(copiedOn('2026-12-20'));
+  silent.show();
+  silent.wait(6000);
+  assert.equal(silent.userData().notSavedToday, true);
+
+  const failed = loadPhone(copiedOn('2026-12-20'));
+  failed.show();
+  failed.answer(''); // no head in it
+  assert.deepEqual([failed.opened(), failed.userData().notSavedToday], [1, true]);
+
+  const unreadable = loadPhone(); // the watch has a habit, and none that can be read
+  unreadable.show();
+  const head = Buffer.from(headOf([]), 'hex');
+  head.writeUInt16LE(1, 6);
+  unreadable.answer(head.toString('hex'), 1);
+  unreadable.answer('030000');
+  assert.equal(unreadable.userData().backupMissing.length, 1);
+  assert.equal(unreadable.userData().notSavedToday, true);
+});
+
+test('the page is told nothing when today\'s backup is saved, or none can be', () => {
+  const phone = loadPhone();
+  phone.openPage(shared.recordsAnswer); // in time
+  assert.equal(phone.userData().notSavedToday, false);
+  phone.fill();
+  phone.openPage(habitRecord('Other')); // already there
+  assert.equal(phone.userData().notSavedToday, false);
+  phone.show();
+  phone.wait(6000);
+  assert.deepEqual([phone.text(), phone.userData().notSavedToday], ['', false]);
+
+  assert.equal(loadPhone().open().notSavedToday, false); // no habits on the watch
+
+  const restoring = loadPhone({ ...copiedOn('2026-12-20'), ...waitingImport() });
+  restoring.show();
+  assert.deepEqual([restoring.userData().restoring, restoring.userData().notSavedToday], [true, false]);
+});
+
 test('after a restore a backup is made at once, and the one from before it is kept', () => {
   const phone = loadPhone();
   phone.openPage(shared.recordsAnswer);
@@ -551,6 +596,7 @@ function habitRecord(name) {
 // ready() starts the app, closeWith(response) closes the page with this answer, answerAll() is the watch
 // that takes every message of a restore, steps() what the asked messages are, text() the page's backup.
 // answerExport(records, id) is a watch that sends its habits, copy(name) a saved backup, storage() all of it.
+// After fill() the storage has no room for anything.
 // show() only taps Settings: answer(data, next) is then the watch's answer to the last question
 // (asked: all of them), and wait(ms) runs the timers.
 function loadPhone(stored = {}, loadClay = null) {
@@ -562,6 +608,7 @@ function loadPhone(stored = {}, loadClay = null) {
   let timers = [];
   let time = 0;
   let nackLast;
+  let isFull = false;
   let clay;
 
   class FakeClay {
@@ -594,7 +641,10 @@ function loadPhone(stored = {}, loadClay = null) {
     },
     localStorage: {
       getItem: (k) => (store.has(k) ? store.get(k) : null),
-      setItem: (k, v) => store.set(k, String(v)),
+      setItem(k, v) {
+        if (isFull) throw new Error('no room');
+        store.set(k, String(v));
+      },
       removeItem: (k) => store.delete(k)
     },
     // As a browser's: it only runs as a plain function.
@@ -673,6 +723,7 @@ function loadPhone(stored = {}, loadClay = null) {
     answerExport,
     copy: (name) => JSON.parse(store.get(`habitz-backup-${name}`) || 'null'),
     storage: () => Object.fromEntries(store),
+    fill: () => { isFull = true; },
     opened: () => opened.length,
     address: () => opened.at(-1),
     meta: () => page().meta,

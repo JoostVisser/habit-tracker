@@ -1157,6 +1157,24 @@ test('page: the saved backups are listed with what they are, and other places ar
   assert.equal(both.items.RestoreSaved0.$manipulatorTarget[0].getAttribute('aria-label'), 'Restore, 28 December 2026, 09:14');
 });
 
+test('page: when today\'s backup isn\'t saved, the closed row says so, and the open one what happens next', () => {
+  const again = 'Today\'s backup isn\'t saved. Habitz tries again the next time you open it on your watch.';
+  const byHand = ' To keep one now, use "Copy backup" under "Make a backup".';
+  for (const copies of [[], [copyOf(28, 'Newest, complete')]]) {
+    for (const [backup, line] of [['text', again + byHand], ['', again]]) {
+      const env = openSaved(copies, undefined, backup, { notSavedToday: true });
+      assert.equal(env.shownText('NotSaved'), line);
+      env.openRow('SavedHeading'); // closes it
+      assert.equal(env.shownText('NotSaved'), '');
+      const note = env.row('SavedHeading').querySelector('.note');
+      assert.deepEqual([note.textContent, env.isSeen(note)], ['Not saved today', true]);
+    }
+  }
+  const saved = openSaved([copyOf(28, 'Newest, complete')]);
+  assert.equal(saved.shownText('NotSaved'), '');
+  assert.equal(saved.row('SavedHeading').querySelector('.note'), null);
+});
+
 test('page: without saved backups it says when one is made, and has no buttons', () => {
   const env = openSaved([]);
   assert.deepEqual(env.savedCopies(), []);
@@ -1303,9 +1321,9 @@ function copyOf(day, kind, name = 'Read') {
   return { title: `${day} December 2026, 09:14`, kind, text: textOf({ name }).replace('2026-12-28 09:14', `2026-12-${day} 09:14`) };
 }
 
-function openSaved(copies, copy, backup = 'text') {
+function openSaved(copies, copy, backup = 'text', userData = {}) {
   const encoded = copies.map((one) => ({ ...one, text: encodeURIComponent(one.text) }));
-  const env = fakePage(SEED_NAMES, backup, copy, { copies: encoded });
+  const env = fakePage(SEED_NAMES, backup, copy, { copies: encoded, ...userData });
   env.showTab(1);
   env.openRow('SavedHeading');
   return env;

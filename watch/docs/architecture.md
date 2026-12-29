@@ -328,11 +328,17 @@ complete, **Copy** and **Restore**; a text that is there twice only once. They a
 doesn't answer. Restore only fills in "Restore a backup" and checks it: the two taps there stay, and nothing goes
 to the watch before them.
 
+When a backup is still due as the page opens, after its own was tried, the row says "Not saved today", also
+while it is closed: the phone's storage is full, or the watch gave no backup. Opened, it says that the next start
+of the app tries again, and that **Copy backup** keeps one by hand if there is one to copy. It says nothing when
+the watch has no habits, as there is nothing to save, or while a restore waits. The automatic backup shows
+nothing by itself, on the watch or the phone.
+
 Known:
 
 - What is marked later on a day is in the next backup.
-- The copies are on this phone only. An update of the app leaves them, and removing Habitz from the
-  phone deletes them.
+- The copies are on this phone only. Removing Habitz from the phone may delete them, and an update of the app
+  should leave them; neither was tried on a phone.
 - The next such change, however much later, replaces the previous copy: a second wrong restore, or a reset after
   damaged days, which leaves the last incomplete backup and not the complete one from before the damage. Accepted.
 - An app update puts nothing aside: when one changes days without visible damage, no older copy is left. Accepted.

@@ -154,7 +154,8 @@ function buildConfig(seed, palette, nameMax) {
         id: 'SavedAbout',
         defaultValue: 'Habitz saves a backup once a day, when you open it on your watch. They are on this ' +
           'phone only, and go when you remove Habitz.'
-      }
+      },
+      { type: 'text', id: 'NotSaved', defaultValue: '' }
     ].concat(savedCopy(0), savedCopy(1), { type: 'text', id: 'SavedText', defaultValue: '' })
   });
   config.push({

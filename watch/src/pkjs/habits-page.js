@@ -40,6 +40,8 @@ function habitsPage() {
   };
   var NO_COPIES = 'There are no saved backups yet. One is made once a day, when you open Habitz on your ' +
     'watch with the phone connected.';
+  var NOT_SAVED = 'Today\'s backup isn\'t saved. Habitz tries again the next time you open it on your watch.';
+  var COPY_BY_HAND = ' To keep one now, use "Copy backup" under "Make a backup".';
   var ABOUT_RESTORE_ONLY = 'Paste the text of a backup here. It replaces every habit and day on the ' +
     'watch. This can\'t be undone.'; // without a current backup to copy first
   var CHANGES_LOST = 'Your unsaved changes will be lost.';
@@ -56,6 +58,7 @@ function habitsPage() {
     var habits = showHabits(sections, frame, update);
     var backup = showBackup(decodeURIComponent(userData.backup), userData.backupMissing, frame.backupRow);
     var restore = showRestore(frame.restoreRow, update);
+    showNotSaved(userData.notSavedToday, userData.backup !== '', frame.savedRow);
     showCopies(userData.copies, restore.fill);
     var changesOf = userData.createChanges(state());
     document.addEventListener('input', update, true);
@@ -133,7 +136,7 @@ function habitsPage() {
     help.classList.add('help');
     var backupRows = frame.createRows();
     frame.backupRow = backupRows.add(clayConfig.getItemById('BackupHeading'));
-    backupRows.add(clayConfig.getItemById('SavedHeading'));
+    frame.savedRow = backupRows.add(clayConfig.getItemById('SavedHeading'));
     frame.restoreRow = backupRows.add(clayConfig.getItemById('RestoreHeading'));
 
     watch.classList.remove('section');
@@ -148,7 +151,7 @@ function habitsPage() {
     var stripNote = elementOf('WeekStripNote');
     stripNote.classList.add('hint');
     stripNote.setAttribute('aria-hidden', 'true'); // the strip's label says which day
-    ['TopNote', 'BackupUnsaved', 'RestoreUnsaved'].forEach(function (id) {
+    ['TopNote', 'BackupUnsaved', 'NotSaved', 'RestoreUnsaved'].forEach(function (id) {
       elementOf(id).classList.add('warn');
     });
     elementOf('AddHabit').classList.add('add');
@@ -427,6 +430,15 @@ function habitsPage() {
       if (unsaved) unsavedNote.show();
       else unsavedNote.hide();
     }
+  }
+
+  // Says that the phone has no backup of today, also in a word while the row is closed. canCopy: whether
+  // "Make a backup" has one.
+  function showNotSaved(notSavedToday, canCopy, row) {
+    var item = clayConfig.getItemById('NotSaved');
+    if (!notSavedToday) return item.hide();
+    item.set(NOT_SAVED + (canCopy ? COPY_BY_HAND : ''));
+    row.addNote('Not saved today');
   }
 
   // The backups that the phone saved: {title, kind, text: encoded} each, two at most. restoreText(text)

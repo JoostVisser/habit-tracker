@@ -33,7 +33,7 @@ function fakePage(names, backup = '', copy = () => true, userData = {}, values =
       createChanges: fromSource(frame.createChanges), weekStrip: fromSource(frame.weekStrip),
       createHabitSlots: fromSource(page.createHabitSlots),
       describeBackup: fromSource(page.describeBackup), usedSlots: SEED.map((_, i) => Boolean(names[i])),
-      backup: encodeURIComponent(backup), backupMissing: [], copies: [], readBackup, missingLines,
+      backup: encodeURIComponent(backup), backupMissing: [], copies: [], notSavedToday: false, readBackup, missingLines,
       restoring: false, restoreFailed: '', ...userData } },
     getItemById: (id) => items[id],
     getItemByMessageKey: (key) => byKey[key],

@@ -93,7 +93,7 @@ Pebble.addEventListener('showConfiguration', function () {
   var own = ++opening;
   if (restore.isWaiting()) {
     if (!restore.isBusy()) restore.resume();
-    openPage('', []);
+    openPage('', [], false);
     return;
   }
   // Its `done` isn't called after stop(), or after a second exportAll().
@@ -102,20 +102,26 @@ Pebble.addEventListener('showConfiguration', function () {
     // Only then: this morning's still has a habit that was removed by mistake this afternoon.
     else if (copies.isDue()) copies.keep(text, backup);
     opening++; // ends the wait below
-    openPage(text || '', backup ? missingLines(backup) : []);
+    openPage(text || '', backup ? missingLines(backup) : [], copies.isDue() && !isWithoutHabits(backup));
     if (error) backUpSoon();
   });
   schedule(function () {
     if (own !== opening) return;
     if (!restore.isBusy()) link.stop();
-    openPage('', []);
+    openPage('', [], copies.isDue());
     backUpSoon(); // the page can have taken the place of one that was being made
   }, PAGE_WAIT_MS);
 });
 
-// backup: its text, or '' without one. missing: a line for each thing it lacks. While a backup goes back
-// to the watch the page only says so: what it shows would be the habits from before.
-function openPage(backup, missing) {
+// There is nothing to save then. Not so when it has habits that can't be read.
+function isWithoutHabits(backup) {
+  return Boolean(backup) && backup.habits.length + backup.missing.length === 0;
+}
+
+// backup: its text, or '' without one. missing: a line for each thing it lacks. notSavedToday: whether the
+// phone should have kept one today and hasn't. While a backup goes back to the watch the page only says so:
+// what it shows would be the habits from before.
+function openPage(backup, missing, notSavedToday) {
   hasForm = !restore.isWaiting();
   // Set here, not as a Clay option: that is copied once, and usedSlots changes with each save.
   clay.meta.userData = {
@@ -128,6 +134,7 @@ function openPage(backup, missing) {
     backup: encodeURIComponent(backup), // Clay's String.replace and a "</script>" would break it
     backupMissing: missing,
     copies: hasForm ? copies.list().map(encoded) : [],
+    notSavedToday: hasForm && notSavedToday,
     readBackup: readBackup,
     missingLines: missingLines,
     describeBackup: page.describeBackup,
