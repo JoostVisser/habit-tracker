@@ -71,7 +71,7 @@ typedef struct {
   View view;
   int frames; // drawn since the start
   const char *notice; // "" for none
-  int row; // the selected habit's
+  int row; // the selected habit's; NO_ROW when no header shows it and it is out of view
   Overview overview;
   Frame list;    // not in MONTH
   bool hopping;  // a dot in the list's header is off its place

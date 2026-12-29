@@ -1,4 +1,7 @@
+#include <stdlib.h>
+
 #include "check.h"
+#include "gesture.h"
 #include "layout.h"
 
 // What a text size gives, beside its metrics.
@@ -14,11 +17,12 @@ typedef struct {
   int bar_y;        // in the selected row, as the next one
   int letters_baseline;
   int rows_at_end; // that show with the last of a long list selected
+  int small_rows;  // that fit below the dots when none of them is selected
 } Size;
 
-static const Size SMALLER = {&METRICS_SMALLER, 11, 3, 9, 45, 5, 3, 59, 57, 4};
-static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 48, 4, 2, 65, 63, 3};
-static const Size LARGER = {&METRICS_LARGER, 18, 4, 11, 48, 3, 2, 74, 72, 3};
+static const Size SMALLER = {&METRICS_SMALLER, 11, 3, 9, 45, 5, 3, 59, 57, 4, 6};
+static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 48, 4, 2, 65, 63, 3, 5};
+static const Size LARGER = {&METRICS_LARGER, 18, 4, 11, 48, 3, 2, 74, 72, 3, 4};
 #define LETTER_HALF_WIDTH 7 // of the widest day letter
 #define LIST_EDGE_TOP 8 // a whole row starts here at the earliest
 #define LIST_EDGE_BOTTOM 243 // and ends here at the latest
@@ -27,6 +31,8 @@ static const Size LARGER = {&METRICS_LARGER, 18, 4, 11, 48, 3, 2, 74, 72, 3};
 static const Size *s_size = &SMALLER;
 // Today's place in the strip. main() runs the checks for each.
 static int s_today_column = ROW_TODAY;
+// check_frame() looks at a list that a finger scrolled.
+static bool s_scrolled;
 
 static void check_staying_frame(const Frame *f, const Frame *open);
 static void check_line_place(const Frame *f, int row);
@@ -36,6 +42,10 @@ static void check_row_span(const Frame *f, int row, int top, int bottom);
 static void check_whole_rows(const Frame *f, int from, int count);
 static Frame rest_frame(int count, int selected, Header header);
 static void check_room_in_a_move(int count, int a, int b, Header header);
+static void check_place(const Layout *place, Header header);
+static int off_middle(const RowFrame *row);
+static void check_drag_frames(const Layout *place, Header header);
+static int height_of(int row, int selected);
 static bool shows_streak(const RowFrame *row, int name_width, int streak_width);
 static int dot_size(int count);
 static int dots_top(int count);
@@ -91,10 +101,12 @@ static void check_frame(const Frame *f, Header header) {
     if (row->name_right > row->name_x) { // the streak's box ends here too
       CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline - s_size->name_above));
       // Without a header, a selected row of the smaller size that slides off the bottom may lose a pixel
-      // of its letters there: black on black.
+      // of its letters there: black on black. One that a finger scrolls there loses a bit more, up to
+      // 2 px above the baseline, at the ends of its line.
       bool slides_off = s_size == &SMALLER && header == HEADER_NONE &&
                         row->bottom > CENTER + EDGE_RADIUS;
       int below = row->filled ? s_size->text_below - slides_off : 1;
+      if (s_scrolled && row->filled && row->bottom > CENTER + EDGE_RADIUS) below = -2;
       CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline + below));
     }
     if (!row->filled) CHECK(row->name_right <= row->markers[4].left - 8);
@@ -1083,42 +1095,236 @@ static void check_selected_above_notice(void) {
   }
 }
 
-static void check_drag(int count, int start, int distance, int from, int px, int nearest) {
-  Layout layout = at_rest(count, start, HEADER_DOTS);
-  ListDrag drag = layout_drag(&layout, distance);
-  int pitch = s_size->metrics->row_height + ROW_GAP;
-  CHECK_INT(drag.from, from);
-  CHECK_INT(drag.to, from < count - 1 ? from + 1 : from);
-  CHECK_INT(drag.progress, px * PROGRESS_ONE / pitch);
-  CHECK_INT(drag.nearest, nearest);
+// The next place to rest further down the list, or the same at its end.
+static int next_place(const Layout *layout) {
+  return layout_drag(layout, -TOUCH_SLOP - 1).to;
 }
 
-static void check_drags(void) {
-  s_size = &REGULAR; // 36 px a habit
-  for (int distance = -10; distance <= 10; distance++) check_drag(6, 2, distance, 2, 0, 2);
-  check_drag(6, 0, -11, 0, 1, 0);
-  check_drag(6, 0, -27, 0, 17, 0);
-  check_drag(6, 0, -28, 0, 18, 1);
-  check_drag(6, 0, -46, 1, 0, 1);
-  check_drag(6, 2, 11, 1, 35, 2);
-  check_drag(6, 2, 28, 1, 18, 2); // halfway shows the lower one, whichever way it goes
-  check_drag(6, 2, 29, 1, 17, 1);
-  check_drag(6, 2, 46, 1, 0, 1);
-  check_drag(6, 0, -400, 5, 0, 5);
-  check_drag(6, 5, 400, 0, 0, 0);
-  check_drag(6, 0, 400, 0, 0, 0);
-  check_drag(1, 0, -400, 0, 0, 0);
-  check_drag(1, 0, 400, 0, 0, 0);
-  s_size = &SMALLER;
-  check_drag(6, 0, -26, 0, 16, 1);
-  s_size = &LARGER;
-  check_drag(6, 0, -30, 0, 20, 0);
-  check_drag(6, 0, -31, 0, 21, 1);
+static int first_place(const Layout *layout) {
+  return layout_drag(layout, 2000).from;
+}
 
-  // Without habits there is nothing to go to.
-  Layout empty = at_rest(0, 0, HEADER_DOTS);
-  ListDrag drag = layout_drag(&empty, -100);
-  CHECK(drag.from == 0 && drag.to == 0 && drag.progress == 0 && drag.nearest == 0);
+static void check_drag(const Layout *start, int distance, int from, int to, int px) {
+  ListDrag drag = layout_drag(start, distance);
+  CHECK_INT(drag.from, from);
+  CHECK_INT(drag.to, to);
+  CHECK_INT(drag.progress, from == to ? 0 : px * PROGRESS_ONE / (from - to));
+  CHECK_INT(drag.nearest, 2 * px >= from - to ? to : from);
+}
+
+// Six habits below the dots, the first one selected: 76 px on, the other five are whole in view, and that
+// is the end.
+static void check_drags(void) {
+  s_size = &REGULAR;
+  Layout start = at_rest(6, 0, HEADER_DOTS);
+  for (int distance = -10; distance <= 400; distance++) check_drag(&start, distance, 46, -30, 0);
+  check_drag(&start, -11, 46, -30, 1);
+  check_drag(&start, -47, 46, -30, 37);
+  check_drag(&start, -48, 46, -30, 38);
+  check_drag(&start, -85, 46, -30, 75);
+  check_drag(&start, -86, -30, -30, 0);
+  check_drag(&start, -400, -30, -30, 0);
+  Layout end = layout_scrolled(&start, -30);
+  Frame f;
+  layout_frame(&f, &end, &end, PROGRESS_ONE, HEADER_DOTS, s_today_column);
+  check_whole_rows(&f, 1, 5);
+  check_row_span(&f, 5, 190, 222);
+  check_drag(&end, -400, -30, -30, 0);
+  check_drag(&end, 15, 46, -30, 71);
+  check_drag(&end, 400, 46, -30, 0);
+
+  // With the last one selected it stands a bit further than that, and a drag doesn't go back to there.
+  end = at_rest(6, 5, HEADER_DOTS);
+  CHECK_INT(end.first_top, -40);
+  check_drag(&end, 12, -26, -40, 12);
+  check_drag(&end, 24, -26, -40, 0);
+  check_drag(&end, 400, 46, 10, 0);
+  end = layout_scrolled(&end, -26);
+  check_drag(&end, -400, -26, -26, 0);
+
+  // A list in view as a whole has one place, and an empty one too.
+  for (int count = 0; count <= 3; count++) {
+    Layout whole = at_rest(count, 0, HEADER_DOTS);
+    CHECK(layout_shows_all(&whole));
+    CHECK_INT(layout_drag(&whole, -400).progress, 0);
+    CHECK_INT(layout_drag(&whole, -400).nearest, layout_drag(&whole, 400).nearest);
+  }
+  CHECK_INT(layout_middle_row(&(Layout){.metrics = &METRICS_REGULAR}), NO_ROW);
+}
+
+// Every place to rest, with every row selected: whole rows, right below each other, one more than now
+// where the selected one is out of view.
+static void check_places(int count, int selected, Header header) {
+  Layout rest = at_rest(count, selected, header);
+  Layout place = layout_scrolled(&rest, first_place(&rest));
+  CHECK_INT(place.first_top, at_rest(count, 0, header).first_top);
+  bool found = false;
+  for (int steps = 0; steps <= count; steps++) {
+    if (place.first_top == rest.first_top) {
+      found = true;
+      CHECK(memcmp(&place, &rest, sizeof(rest)) == 0);
+    }
+    check_place(&place, header);
+    int next = next_place(&place);
+    if (next == place.first_top) break;
+    CHECK(next < place.first_top);
+    if (!layout_shows_all(&place)) check_drag_frames(&place, header);
+    place = layout_scrolled(&place, next);
+  }
+  // The selection's own layout is one of them, except that the last one's can be past the end.
+  if (!found) {
+    CHECK_INT(selected, count - 1);
+    CHECK(rest.first_top < place.first_top);
+    check_drag_frames(&rest, header);
+  }
+  // The end: the last row is in view, as low as a row stands on the opening screen at most, and one
+  // place earlier it wasn't.
+  CHECK_INT(next_place(&place), place.first_top);
+  CHECK(layout_shows(&place, count - 1));
+  Frame opening = rest_frame(SLOTS, 0, header), f;
+  layout_frame(&f, &place, &place, PROGRESS_ONE, header, s_today_column);
+  int fit = s_size->whole_rows + (header == HEADER_NONE);
+  CHECK(f.rows[count - 1].bottom <= opening.rows[fit - 1].bottom);
+  if (layout_shows_all(&place)) return;
+  Layout earlier = layout_scrolled(&place, layout_drag(&place, TOUCH_SLOP + 1).from);
+  CHECK(!layout_shows(&earlier, count - 1));
+}
+
+static void check_place(const Layout *place, Header header) {
+  Frame f;
+  layout_frame(&f, place, place, PROGRESS_ONE, header, s_today_column);
+  check_frame(&f, header);
+  check_collapsed_at_rest(&f);
+  int first = NO_ROW, whole = 0;
+  for (int i = 0; i < f.count; i++) {
+    CHECK_INT(f.rows[i].shown, layout_shows(place, i));
+    if (!f.rows[i].shown) continue;
+    if (first == NO_ROW) first = i;
+    whole++;
+  }
+  check_whole_rows(&f, first, whole);
+  if (header == HEADER_DOTS) {
+    CHECK(f.rows[first].top >= SAFE_TOP);
+    check_line_place(&f, place->selected);
+  }
+  CHECK_INT(f.hidden_above, first - 1); // NO_ROW is -1
+  CHECK_INT(f.hidden_below, first + whole < f.count ? first + whole : NO_ROW);
+  CHECK_INT(layout_shows_all(place), whole == f.count);
+  if (f.hidden_above != NO_ROW) CHECK(f.rows[first].top >= TRIANGLE_UP_Y + TRIANGLE_HEIGHT + 3);
+  if (f.hidden_below != NO_ROW) {
+    CHECK(f.rows[first + whole - 1].bottom + 3 <= TRIANGLE_DOWN_Y - TRIANGLE_HEIGHT + 1);
+  }
+  // Further on in a long list, past the selected row.
+  if (place->selected < first && f.hidden_below != NO_ROW) {
+    CHECK_INT(whole, s_size->small_rows + (header == HEADER_NONE));
+  }
+
+  int middle = layout_middle_row(place);
+  CHECK(f.rows[middle].shown);
+  for (int i = 0; i < f.count; i++) {
+    if (f.rows[i].shown) CHECK(off_middle(&f.rows[middle]) <= off_middle(&f.rows[i]));
+  }
+}
+
+static int off_middle(const RowFrame *row) {
+  return abs((row->top + row->bottom) / 2 - CENTER);
+}
+
+// From one place to the next every pixel of the finger is one of the list; only a row that comes from or
+// goes to where it doesn't show moves differently. The selected one stays tall and filled.
+static void check_drag_frames(const Layout *place, Header header) {
+  ListDrag back = layout_drag(place, TOUCH_SLOP + 1); // past the end there is only a way back
+  bool past = next_place(place) == place->first_top;
+  int next_top = past ? back.from : next_place(place), way = past ? -1 : 1;
+  Layout next = layout_scrolled(place, next_top);
+  Frame start, f;
+  layout_frame(&start, place, place, PROGRESS_ONE, header, s_today_column);
+  for (int px = 0; px <= way * (place->first_top - next_top); px++) {
+    ListDrag drag = layout_drag(place, -way * (TOUCH_SLOP + px));
+    Layout from = layout_scrolled(place, drag.from), to = layout_scrolled(place, drag.to);
+    layout_frame(&f, &from, &to, drag.progress, header, s_today_column);
+    check_frame(&f, header);
+    for (int i = 0; i < f.count; i++) {
+      const RowFrame *row = &f.rows[i];
+      if (layout_shows(place, i) && layout_shows(&next, i)) {
+        CHECK(row->shown);
+        CHECK_INT(row->top, start.rows[i].top - way * px);
+      }
+      if (row->shown) CHECK_INT(row->filled, i == place->selected);
+      if (row->shown) CHECK_INT(row->bottom - row->top, height_of(i, place->selected));
+    }
+    if (header == HEADER_DOTS) check_line_place(&f, place->selected);
+    if (f.rows[place->selected].shown) CHECK(f.rows[place->selected].name_room > 0);
+  }
+}
+
+static int height_of(int row, int selected) {
+  return row == selected ? s_size->metrics->selected_height : s_size->metrics->row_height;
+}
+
+// From every place to every selection's own layout: a tap, Up, Down, and Select out of view.
+static void check_moves_from_places(int count, int selected, Header header) {
+  Layout rest = at_rest(count, selected, header);
+  Layout place = layout_scrolled(&rest, first_place(&rest));
+  for (int steps = 0; steps <= count; steps++) {
+    for (int b = 0; b < count; b++) {
+      if (b != selected && !layout_shows(&place, b)) continue;
+      Layout to = at_rest(count, b, header);
+      for (int32_t progress = 0; progress <= PROGRESS_ONE; progress += 16) {
+        Frame f;
+        layout_frame(&f, &place, &to, progress, header, s_today_column);
+        check_frame(&f, header);
+      }
+    }
+    place = layout_scrolled(&place, next_place(&place));
+  }
+}
+
+static void check_scrolled(void) {
+  s_scrolled = true;
+  for (int header = 0; header < HEADER_VALUES; header++) {
+    for (int count = 1; count <= SLOTS; count++) {
+      for (int selected = 0; selected < count; selected++) {
+        check_places(count, selected, (Header)header);
+        check_moves_from_places(count, selected, (Header)header);
+      }
+    }
+  }
+  s_scrolled = false;
+}
+
+// Ten habits without a header, the first one selected and then scrolled out of view.
+static void check_one_more_row(void) {
+  s_size = &LARGER;
+  Layout layout = at_rest(10, 0, HEADER_NONE);
+  layout = layout_scrolled(&layout, next_place(&layout));
+  Frame f;
+  layout_frame(&f, &layout, &layout, PROGRESS_ONE, HEADER_NONE, s_today_column);
+  check_whole_rows(&f, 1, 5);
+  check_row_span(&f, 1, 26, 64);
+  check_row_span(&f, 5, 194, 232);
+  CHECK_INT(layout_middle_row(&layout), 3);
+  CHECK_INT(f.hidden_above, 0);
+  CHECK_INT(f.hidden_below, 6);
+}
+
+// It covers a selected row that is scrolled to the bottom, and starts at the end of any other.
+static void check_notice_top(void) {
+  s_size = &REGULAR;
+  Frame f = rest_frame(6, 0, HEADER_DOTS); // Journal: 194 to 226
+  CHECK_INT(layout_notice_top(&f), 194);
+  f = rest_frame(6, 5, HEADER_DOTS); // Water: 140 to 212
+  CHECK_INT(layout_notice_top(&f), 212);
+  s_size = &SMALLER;
+  f = rest_frame(6, 5, HEADER_DOTS); // 148 to 214
+  CHECK_INT(layout_notice_top(&f), 214);
+
+  s_size = &REGULAR;
+  Layout layout = at_rest(10, 4, HEADER_NONE);
+  layout = layout_scrolled(&layout, first_place(&layout));
+  layout_frame(&f, &layout, &layout, PROGRESS_ONE, HEADER_NONE, s_today_column);
+  check_row_span(&f, 4, 166, 238);
+  CHECK_INT(layout_notice_top(&f), 212);
 }
 
 static void check_size(const Size *size) {
@@ -1139,6 +1345,7 @@ static void check_size(const Size *size) {
   check_empty_list();
   check_specks();
   check_week();
+  check_scrolled();
   for (s_today_column = 0; s_today_column < WEEK_DAYS; s_today_column++) {
     for (int header = 0; header < HEADER_VALUES; header++) {
       for (int count = 1; count <= SLOTS; count++) {
@@ -1167,6 +1374,8 @@ int main(void) {
   check_scrolling_larger();
   check_row_at();
   check_drags();
+  check_one_more_row();
+  check_notice_top();
   CHECK_INT(ease_in_out(0, 250), 0);
   CHECK_INT(ease_in_out(125, 250), PROGRESS_ONE / 2);
   CHECK_INT(ease_in_out(250, 250), PROGRESS_ONE);

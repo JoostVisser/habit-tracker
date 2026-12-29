@@ -26,7 +26,7 @@ _Static_assert(HABITZ_DEMO_DAYS >= 60 && HABITZ_DEMO_DAYS <= 1500, "60 to 1500 d
 #define TWEEN_MS 250
 #endif
 #define OPEN_MS (TWEEN_MS * 32 / 25) // from a row to its month, and back
-#define SETTLE_MS (TWEEN_MS / 2) // from where a drag ended to the selected habit
+#define SETTLE_MS (TWEEN_MS / 2) // from where a drag ended to whole rows
 #define CELEBRATE_MS (TWEEN_MS * 114 / 25) // the header's dots hopping, on a finished day
 #define FRAME_MS 33
 #define HOLD_OPEN_MS 500 // Select or a finger held, before the month opens
@@ -73,7 +73,7 @@ typedef enum {
   MONTH_CHANGE,
   CELEBRATING,
   DRAGGING, // the list is where the finger has it: no timer, a frame for each move
-  SETTLING, // after that, to the selected habit
+  SETTLING, // after that, to whole rows
 } Motion;
 static Motion s_motion;
 static Stopwatch s_since_press; // of the running tween's button
@@ -84,6 +84,7 @@ static Stopwatch s_since_touch;
 static AppTimer *s_hold_timer; // while the finger is down, for HOLD_OPEN_MS at most
 static int s_touched_slot;     // the habit under the finger when it came down, or NO_SLOT
 static int32_t s_touched_day;  // the day it was then
+static bool s_touched_notice;  // it came down on a notice
 static bool s_select_is_down;  // in the list, and its release or hold can still act
 static bool s_covered;         // by a notification: the touches are its own
 
@@ -91,7 +92,7 @@ static Layout s_drag_start; // the list when the drag began
 static ListDrag s_drag;
 static int32_t s_settle_from; // the progress where it was let go
 
-static const char *s_notice;
+static const char *s_notice; // or NULL
 static AppTimer *s_notice_timer;
 static AppTimer *s_quiet_timer; // only during a restore
 
@@ -116,10 +117,11 @@ static void stop_celebrating(void);
 
 static void on_touch(const TouchEvent *event, void *context);
 static void on_touch_down(int x, int y);
-static int slot_at(int x, int y);
+static void find_touched(int x, int y);
 static void on_touch_held(void *data);
 static void on_touch_move(int x, int y);
 static void drag_list(int distance);
+static Press tap_list(void);
 static void on_touch_up(void);
 static void settle_list(const Gesture *gesture, Stopwatch pressed);
 static void swipe_month(int step, Stopwatch pressed);
@@ -144,6 +146,7 @@ static uint32_t time_since(Stopwatch *moment);
 static void rebuild(void);
 static const Metrics *chosen_metrics(void);
 static void show_at_rest(void);
+static void show_levels(void);
 static Layout rest_layout(int row);
 
 static void on_minute(struct tm *local, TimeUnits changed);
@@ -295,9 +298,11 @@ static void configure_buttons(void *context) {
 }
 
 static void on_select_down(ClickRecognizerRef recognizer, void *context) {
+  Stopwatch pressed = start_now();
   cancel_touch();
   stop_celebrating();
-  state_select_down(&s_state);
+  int step = s_state.selected <= s_to.hidden_above ? -1 : 1;
+  carry_out(state_select_down(&s_state, layout_shows(&s_to, s_state.selected)), step, pressed);
   s_select_is_down = true;
 }
 
@@ -322,7 +327,10 @@ static void on_up_or_down(ClickRecognizerRef recognizer, void *context) {
   cancel_touch();
   stop_celebrating();
   int step = click_recognizer_get_button_id(recognizer) == BUTTON_ID_DOWN ? 1 : -1;
-  carry_out(state_up_or_down(&s_state, step), step, pressed);
+  bool in_view = s_state.in_month || layout_shows(&s_to, s_state.selected);
+  Press press = in_view ? state_up_or_down(&s_state, step)
+                        : state_step_from(&s_state, layout_middle_row(&s_to), step);
+  carry_out(press, step, pressed);
 }
 
 static void on_back(ClickRecognizerRef recognizer, void *context) {
@@ -366,20 +374,22 @@ static void on_touch_down(int x, int y) {
   }
   gesture_down(&s_touch, x, y);
   s_since_touch = start_now();
-  s_touched_slot = slot_at(x, y);
-  s_touched_day = s_state.today;
+  find_touched(x, y);
   s_hold_timer = app_timer_register(HOLD_OPEN_MS, on_touch_held, NULL);
 }
 
-// None while the rows move: the finger was meant for another place.
-static int slot_at(int x, int y) {
+// No habit while the rows move: the finger was meant for another place.
+static void find_touched(int x, int y) {
   static Frame frame;
+  s_touched_slot = NO_SLOT;
+  s_touched_day = s_state.today;
   bool stands_still = s_motion == STILL || s_motion == LEVEL_CHANGE;
-  if (s_state.in_month || !stands_still) return NO_SLOT;
+  if (s_state.in_month || !stands_still) return;
   layout_frame(&frame, &s_to, &s_to, PROGRESS_ONE, s_state.store.header,
                s_state.overview.today_column);
   int row = layout_row_at(&frame, x, y);
-  return row == NO_ROW ? NO_SLOT : s_state.overview.habits[row].id;
+  if (row != NO_ROW) s_touched_slot = s_state.overview.habits[row].id;
+  s_touched_notice = s_notice && y >= layout_notice_top(&frame);
 }
 
 // Runs for every touch, also one that moves: the stopwatch needs a reading in the first second.
@@ -399,17 +409,17 @@ static void on_touch_move(int x, int y) {
   if (gesture.kind == GESTURE_DRAG && !s_state.in_month) drag_list(gesture.distance);
 }
 
+// Only the list moves: the selection stays, also out of view.
 static void drag_list(int distance) {
-  if (s_state.overview.count < 2) return;
   if (s_motion != DRAGGING) {
+    if (layout_shows_all(&s_to)) return;
     end_tween(true);
     s_drag_start = s_to;
     s_motion = DRAGGING;
   }
   s_drag = layout_drag(&s_drag_start, distance);
-  s_from = rest_layout(s_drag.from);
-  s_to = rest_layout(s_drag.to);
-  s_state.selected = s_drag.nearest;
+  s_from = layout_scrolled(&s_drag_start, s_drag.from);
+  s_to = layout_scrolled(&s_drag_start, s_drag.to);
   layer_mark_dirty(s_screen);
 }
 
@@ -421,7 +431,7 @@ static void on_touch_up(void) {
   Press press;
   switch (gesture.kind) {
     case GESTURE_TAP:
-      press = state_tap(&s_state, s_touched_slot, s_touched_day, &SAVER);
+      press = tap_list();
       carry_out(press, s_state.selected - selected, pressed);
       break;
     case GESTURE_SWIPE_RIGHT:
@@ -439,22 +449,30 @@ static void on_touch_up(void) {
   }
 }
 
-// On the nearest habit, or on the next one when a quick drag hasn't got halfway to it.
-static void settle_list(const Gesture *gesture, Stopwatch pressed) {
-  int row = s_drag.nearest;
-  if (gesture->quick && row == s_drag_start.selected) {
-    row = gesture->swipe < 0 ? s_drag.to : s_drag.from;
+// On a notice the selected habit is hidden, when it is scrolled there: no level changes unseen.
+static Press tap_list(void) {
+  if (s_touched_notice && s_touched_slot == state_slot(&s_state)) {
+    return (Press){.result = PRESS_NOTHING};
   }
-  s_state.selected = row;
+  return state_tap(&s_state, s_touched_slot, s_touched_day, &SAVER);
+}
+
+// At the nearest place to rest, or at the next one when a quick drag hasn't got halfway to it.
+static void settle_list(const Gesture *gesture, Stopwatch pressed) {
+  int top = s_drag.nearest;
+  if (gesture->quick && top == s_drag_start.first_top) {
+    top = gesture->swipe < 0 ? s_drag.to : s_drag.from;
+  }
   if (s_drag.progress == 0) {
     end_tween(false);
     return;
   }
-  if (row == s_drag.from) { // back
-    s_from = s_to;
-    s_to = rest_layout(row);
+  if (top == s_drag.from) { // back
+    Layout next = s_to;
+    s_to = s_from;
+    s_from = next;
   }
-  s_settle_from = row == s_drag.from ? PROGRESS_ONE - s_drag.progress : s_drag.progress;
+  s_settle_from = top == s_drag.from ? PROGRESS_ONE - s_drag.progress : s_drag.progress;
   s_motion = SETTLING;
   s_since_press = pressed;
   layer_mark_dirty(s_screen);
@@ -467,11 +485,13 @@ static void swipe_month(int step, Stopwatch pressed) {
 }
 
 // A notification keeps the lift to itself: without this, its touch would become a long press. It can
-// keep Select's release too.
+// keep Select's release too. The list a finger was dragging goes back to its selected habit.
 static void on_will_focus(bool in_focus) {
   if (in_focus) return; // it still slides away
   s_covered = true;
+  bool was_dragging = s_motion == DRAGGING;
   cancel_touch();
+  if (was_dragging) show_at_rest();
   s_select_is_down = false;
 }
 
@@ -480,7 +500,7 @@ static void on_did_focus(bool in_focus) {
   if (in_focus) s_covered = false;
 }
 
-// What is left of the touch does nothing. A dragged list goes to the habit that shows as selected.
+// What is left of the touch does nothing. A dragged list goes to the nearest place to rest.
 static void cancel_touch(void) {
   gesture_cancel(&s_touch);
   stop_hold_timer();
@@ -507,11 +527,11 @@ static void carry_out(Press press, int step, Stopwatch pressed) {
       begin_tween(MOVING, step > 0 ? TWEEN_DOWN : TWEEN_UP, pressed);
       break;
     case PRESS_LEVEL:
-      show_at_rest();
+      show_levels();
       begin_tween(LEVEL_CHANGE, TWEEN_SELECT, pressed);
       break;
     case PRESS_FINISHED:
-      show_at_rest();
+      show_levels();
       begin_tween(CELEBRATING, TWEEN_HOP, pressed);
       break;
     case PRESS_OPENED:
@@ -586,7 +606,7 @@ static void begin_tween(Motion motion, TweenKind kind, Stopwatch pressed) {
 // The next tween starts from where this one would have ended.
 static void end_tween(bool cut) {
   if (s_motion == STILL) return;
-  if (s_motion == DRAGGING) s_to = rest_layout(s_state.selected);
+  if (s_motion == DRAGGING) s_to = layout_scrolled(&s_drag_start, s_drag.nearest);
   s_motion = STILL;
   if (s_frame_timer) app_timer_cancel(s_frame_timer);
   s_frame_timer = NULL;
@@ -678,9 +698,14 @@ static const Metrics *chosen_metrics(void) {
 }
 
 static void show_at_rest(void) {
-  draw_set_overview(&s_state.overview);
   s_to = rest_layout(s_state.selected);
   s_from = s_to;
+  show_levels();
+}
+
+// The list stays where it is.
+static void show_levels(void) {
+  draw_set_overview(&s_state.overview);
   layer_mark_dirty(s_screen);
   if (s_state.in_month) show_month();
 }

@@ -329,12 +329,7 @@ static void draw_spaced(GContext *ctx, const SpacedText *line, int baseline, uin
 // In place of the list's last row, which it covers whole, wherever that starts. The selected row
 // stays clear of it.
 static void draw_notice(GContext *ctx, const Frame *frame, const char *notice) {
-  int top = NOTICE_Y - 14;
-  for (int i = 0; i < frame->count; i++) {
-    const RowFrame *row = &frame->rows[i];
-    if (!row->shown || row->top >= top || row->bottom <= top) continue;
-    top = row->filled ? row->bottom : row->top;
-  }
+  int top = layout_notice_top(frame);
   graphics_context_set_fill_color(ctx, GColorBlack);
   graphics_fill_rect(ctx, GRect(0, top, SCREEN_SIZE, NOTICE_Y + 15 - top), 0, GCornerNone);
   draw_centered(ctx, notice, NOTICE_Y + 4, GColorWhiteARGB8);

@@ -728,18 +728,30 @@ its frames only read it.
     Another habit that isn't saved doesn't stop it: every dot on screen is full.
   - Any button going down, a finger coming down, 04:00 and an applied settings message end it at once. A
     notice doesn't.
-- A drag has no duration: each move of the finger draws the frame between the two nearest habits' layouts,
-  one habit per row height (32/36/42 px), after the first 10 px. Let go, the list settles on the
-  selected habit in 125 ms. A press or a new drag then jumps to its end, as with a tween.
+- A drag scrolls the list and leaves the selection alone: the selected row stays tall, also half out of
+  view. It has no duration: each move of the finger draws a frame, pixel for pixel after the first 10 px.
+  Let go, the list settles in 125 ms. A press or a new drag then jumps to its end, as with a tween.
+  - It rests only where every row is whole or hidden: with some habit's row where the first one stands on the
+    opening screen. The first such place is the opening screen, the last one the first where the last
+    habit is whole in view. A list that shows whole doesn't move.
+  - The last habit, when selected, stands 14 to 42 px further than that end in a list that scrolls. A drag there only
+    goes back.
+  - Between two places the frame is the tween's between two layouts. So a row that comes into view slides
+    from behind the edge, a bit faster than the finger, and the triangles switch halfway.
+  - With the selected row out of view one more row fits: 6/5/4 below the dots, 7/6/5 without a header.
+    Scrolled to the bottom, the selected row can be too low in the circle for all its day letters: those that
+    don't fit don't show.
 
 ### Buttons
 
 - The app opens on the first habit.
-- Up and Down move the selection on the press. Held, they go on after 400 ms (the firmware's delay),
+- Up and Down move the selection on the press. With the selected habit scrolled out of view (see Touch) they
+  start from the row nearest to the middle of the screen. Held, they go on after 400 ms (the firmware's delay),
   a row every 150 ms, and stop at the ends of the list.
 - Select steps today's level on the release. Held for 500 ms it opens the habit's month instead, and
   its release then does nothing. Both do nothing when Up, Down, 04:00 or a settings message has put
-  another habit or day under Select since the press.
+  another habit or day under Select since the press. With the selected habit out of view as Select goes
+  down, the list goes back to it at once, and neither does anything: no level changes unseen.
 - Any button that goes down during the celebration (see Motion) ends it and still does its own job.
   Select ends it when it goes down, before its release or hold acts.
 - In the month view Up and Down change the month. Held, they go on every 300 ms.
@@ -768,7 +780,7 @@ changes. The app reads the raw touch events
 |---|---|---|
 | Tap: up within 300 ms | Selects another habit; steps today's level of the selected one, as Select does | Nothing |
 | Held for 500 ms | Opens the month of the habit under the finger, with a 40 ms buzz | Nothing |
-| Drag or swipe up, down | The list follows (see Motion); up is the next habit | From 30 px: up is a later month, down an earlier one |
+| Drag or swipe up, down | Scrolls the list (see Motion); the selection stays | From 30 px: up is a later month, down an earlier one |
 | Swipe right, from 30 px | Leaves the app, as Back does | As Back does |
 | Swipe left | Nothing | Nothing |
 
@@ -778,17 +790,21 @@ changes. The app reads the raw touch events
   side isn't a swipe right.
 - **Only a tap on the selected habit changes a day,** and only when that habit was under the finger when
   it came down, on the same day. While the rows move, a tap or a long press does nothing.
-- A drag selects the nearest habit. One of 30 px or more within 300 ms goes to the next habit, also when it
-  isn't halfway.
+- A drag never changes the selection or a day. Let go, the list goes to the nearest place to rest. A drag of
+  30 px or more within 300 ms goes at least one place on, also when it isn't halfway. It doesn't coast.
+- A tap on another habit, Up, Down, or Select out of view brings the list to where it stands for the selected
+  habit. A tap or Select on the selected habit leaves it where it is. A month closes to the habit's own place.
 - While editing, a swipe up or down also changes the month, and ends the editing. When there is no such
   month, the editing goes on.
 - A button, 04:00, an applied settings message, a finished restore and a notification (the app loses the
-  focus) end the touch: the rest of it does nothing, and a dragged list goes to its selected habit. A
-  touch during the celebration only ends that.
+  focus) end the touch: the rest of it does nothing. After a button a dragged list is at the
+  nearest place to rest, and the button acts from there; after the others it is back at its selected habit.
+  Without a finger on it a scrolled list stays where it is under a notification. A touch during the
+  celebration only ends that.
 - A touch that starts while Select is held in the list, or while a notification covers the app or
   still slides away, does nothing until it lifts. Select then acts as without it.
 - A notice doesn't stop a touch: a tap on it selects the habit hidden under it, and a long press opens that
-  habit's month. It never checks one in, as a notice never covers the selected row.
+  habit's month. It never checks one in: when the selected row is scrolled under the notice, a tap there does nothing.
 - The firmware can leave out the lift, when a notification comes, or report it at (0, 0): a lift counts at
   the last position before it.
 - The storage error screen has no touch.

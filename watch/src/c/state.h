@@ -55,14 +55,17 @@ bool state_refresh(State *state);
 
 // Select went down in the list. What it does waits for `state_select` (its release) or
 // `state_hold_select`, and by then another button, 04:00 or a settings message can have put another
-// habit or day under it: both then do nothing.
-void state_select_down(State *state);
+// habit or day under it: both then do nothing. So they do when the selected habit was scrolled out of
+// view (not `in_view`) as it went down: that only selects it again, for the list to go back to it.
+Press state_select_down(State *state, bool in_view);
 // In the list and while editing it steps the level and saves it; in the month it starts editing.
 Press state_select(State *state, const Saver *saver);
 // Opens today's month.
 Press state_hold_select(State *state);
 // -1 for Up, 1 for Down: a habit, a month, or a day while editing.
 Press state_up_or_down(State *state, int step);
+// The same in the list, from the habit in `row` instead of the selected one.
+Press state_step_from(State *state, int row, int step);
 // Undoes one thing: editing, then the month, then the app.
 Press state_back(State *state);
 

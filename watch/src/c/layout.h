@@ -24,13 +24,16 @@
 #define TRIANGLE_DOWN_Y 256 // its point, as near the edge
 #define PROGRESS_ONE 1024
 #define NO_ROW (-1)
+#define NOTICE_TOP 212 // a notice covers the list from here at the latest, or from a selected row's end
+#define NOTICE_TEXT_TOP 214
 // The days' diameters. Even, so that a ring's inside splits exactly in half.
 #define DOT_PAST 10
 #define DOT_TODAY 14
 #define SPECK 4 // a day without a level
 
-// A selection's layout at rest. Rows that are scrolled off sit wholly outside the circle, or above
-// `rows_from`, so a tween slides them behind that edge instead of dropping them.
+// The list at rest: where its selection puts it, or where a finger scrolled it to. Rows that are
+// scrolled off sit wholly outside the circle, or above `rows_from`, so a tween slides them behind that
+// edge instead of dropping them.
 typedef struct {
   const Metrics *metrics;
   int count;
@@ -38,8 +41,10 @@ typedef struct {
   int16_t title_baseline;
   int16_t dots_y;       // the header's dots
   int16_t rows_from;    // see Frame
+  int16_t opening_top;  // the first row's top on the opening screen
   int16_t first_top;    // the first row's top, before `push`
   int16_t name_room;    // see RowFrame: the selected row's
+  int16_t name_keeps;
   int16_t push[SLOTS];  // extra distance that takes a hidden row out of sight
   int8_t hidden_above;  // the hidden row nearest to the top edge, or NO_ROW
   int8_t hidden_below;
@@ -100,19 +105,31 @@ Layout layout_at_rest(int count, int selected, Header header, const Metrics *met
 // place in the selected row's strip, 0 to 6; the days that fall outside the strip don't show there.
 void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t progress,
                   Header header, int today_column);
-// Where a drag of the list is: between two neighbours' layouts at rest, `progress` of the way.
+// Where a drag of the list is: between two places to rest, `progress` of the way. The places are the first
+// row's tops at which some habit is where the list starts on the opening screen, up to the one where the
+// last habit is whole in view. The last habit's own layout, when it is selected, is a bit further.
 typedef struct {
-  int from; // the habit above
-  int to;   // the one below; the same at the end of the list
+  int from;
+  int to; // the next one, further down the list; the same at its end
   int32_t progress; // 0 up to PROGRESS_ONE, not included
-  int nearest; // the one that shows as selected
+  int nearest;
 } ListDrag;
 // The list follows the finger from a layout at rest: `distance` px from where it came down (below 0
-// is up), one habit per row height, the next one when it goes up, after the first TOUCH_SLOP px. It
-// stops at both ends.
+// is up), after the first TOUCH_SLOP px. It stops at both ends.
 ListDrag layout_drag(const Layout *start, int distance);
+// The same list, with the same row selected, at rest at one of those places.
+Layout layout_scrolled(const Layout *layout, int first_top);
+// Whether a row shows in a layout at rest; it is whole then.
+bool layout_shows(const Layout *layout, int row);
+// Whether they all do.
+bool layout_shows_all(const Layout *layout);
+// The row nearest to the middle of the screen in a layout at rest, which has habits.
+int layout_middle_row(const Layout *layout);
 // The row at a pixel, or NO_ROW: beside the rows, in a gap, or outside the edge circle.
 int layout_row_at(const Frame *frame, int x, int y);
+// Where a notice over the bottom of the list starts: no row is half under it, except a selected one that
+// is scrolled there.
+int layout_notice_top(const Frame *frame);
 // Shrinks the rows' markers of days without a level to specks, around the same centre.
 void layout_specks(Frame *frame, const Overview *overview);
 // Lifts the header's dots for the celebration, at `elapsed` of `duration`: a wave from left to

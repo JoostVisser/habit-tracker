@@ -45,6 +45,9 @@ typedef struct {
 static int top_below_dots(int count, const Metrics *metrics);
 static int top_without_header(int count, const Metrics *metrics);
 static int rows_height(int count, const Metrics *metrics);
+static void place_rows(Layout *layout, int first_top, Header header);
+static int row_top(const Layout *layout, int row);
+static int height_at_rest(const Layout *layout, int row);
 static int name_half_width(int line);
 static int16_t row_height(const Layout *from, const Layout *to, int row, int32_t progress);
 static void push_hidden_rows(Layout *layout);
@@ -55,6 +58,8 @@ static void marker_frame(Marker *marker, int k, int column, int center_y, int do
                          int32_t expansion, bool filled);
 static int dot_center_x2(int k, int dots_right);
 static int dot_size(int k);
+static int last_first_row(const Layout *layout);
+static int scrolled_top(const Layout *layout, int row);
 static HeaderDots header_dots(int count);
 static void place_header_dots(Frame *frame, int top);
 static int hop_height(int32_t ms);
@@ -95,10 +100,8 @@ Layout layout_at_rest(int count, int selected, Header header, const Metrics *met
     int rows = (opening_top - top + pitch - 1) / pitch;
     top = opening_top - rows * pitch;
   }
-  layout.first_top = (int16_t)top;
-  int line = top + selected * pitch + metrics->row_height / 2;
-  layout.name_room = (int16_t)(2 * (name_half_width(line) - NAME_INSET));
-  push_hidden_rows(&layout);
+  layout.opening_top = (int16_t)opening_top;
+  place_rows(&layout, top, header);
   return layout;
 }
 
@@ -124,30 +127,47 @@ static int rows_height(int count, const Metrics *metrics) {
   return metrics->selected_height + (count - 1) * (metrics->row_height + ROW_GAP);
 }
 
+static void place_rows(Layout *layout, int first_top, Header header) {
+  layout->first_top = (int16_t)first_top;
+  int top = row_top(layout, layout->selected);
+  int line = top + layout->metrics->row_height / 2;
+  layout->name_room = (int16_t)(2 * (name_half_width(line) - NAME_INSET));
+  // Also for another row that is scrolled up to there.
+  bool is_high = layout->selected == 0 || top < SAFE_TOP;
+  layout->name_keeps = header == HEADER_NONE && is_high ? NAME_KEEPS : 0;
+  push_hidden_rows(layout);
+}
+
+// Before `push`.
+static int row_top(const Layout *layout, int row) {
+  int grown = row > layout->selected ? layout->metrics->selected_height - layout->metrics->row_height : 0;
+  return layout->first_top + row * (layout->metrics->row_height + ROW_GAP) + grown;
+}
+
+static int height_at_rest(const Layout *layout, int row) {
+  return row == layout->selected ? layout->metrics->selected_height : layout->metrics->row_height;
+}
+
 static void push_hidden_rows(Layout *layout) {
-  const Metrics *metrics = layout->metrics;
-  int tops[SLOTS];
-  int top = layout->first_top;
   for (int i = 0; i < layout->count; i++) {
-    int height = i == layout->selected ? metrics->selected_height : metrics->row_height;
-    tops[i] = top;
-    if (!row_fits(layout, top, height)) {
+    int top = row_top(layout, i);
+    if (!row_fits(layout, top, height_at_rest(layout, i))) {
       if (top < CENTER) {
         layout->hidden_above = (int8_t)i;
       } else if (layout->hidden_below == NO_ROW) {
         layout->hidden_below = (int8_t)i;
       }
     }
-    top += height + ROW_GAP;
   }
   // Every row beyond the nearest hidden one moves with it, so they never overlap.
   if (layout->hidden_above != NO_ROW) {
-    int outside = max(layout->rows_from, CENTER - EDGE_RADIUS) - metrics->row_height;
-    int push = min(0, outside - tops[layout->hidden_above]);
+    int outside = max(layout->rows_from, CENTER - EDGE_RADIUS) -
+                  height_at_rest(layout, layout->hidden_above);
+    int push = min(0, outside - row_top(layout, layout->hidden_above));
     for (int i = 0; i <= layout->hidden_above; i++) layout->push[i] = (int16_t)push;
   }
   if (layout->hidden_below != NO_ROW) {
-    int push = max(0, CENTER + EDGE_RADIUS - tops[layout->hidden_below]);
+    int push = max(0, CENTER + EDGE_RADIUS - row_top(layout, layout->hidden_below));
     for (int i = layout->hidden_below; i < layout->count; i++) layout->push[i] = (int16_t)push;
   }
 }
@@ -192,8 +212,12 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
     row_frame(&frame->rows[i], metrics, top + push, height, expansion, i == nearest->selected,
               today_column);
     if (i == nearest->selected) {
-      frame->rows[i].name_room = nearest->name_room;
-      frame->rows[i].name_keeps = i == 0 && header == HEADER_NONE ? NAME_KEEPS : 0;
+      // One that a finger scrolls out of view keeps what it had.
+      const Layout *other = switched ? from : to;
+      const Layout *seen =
+          other->selected == i && !layout_shows(nearest, i) ? other : nearest;
+      frame->rows[i].name_room = seen->name_room;
+      frame->rows[i].name_keeps = seen->name_keeps;
     }
     if (frame->rows[i].bottom <= frame->rows_from) frame->rows[i].shown = false;
     top += height + ROW_GAP;
@@ -358,14 +382,62 @@ int32_t ease_in_out(int32_t elapsed, int32_t duration) {
 }
 
 ListDrag layout_drag(const Layout *start, int distance) {
-  int pitch = start->metrics->row_height + ROW_GAP;
   int moved = distance < 0 ? min(0, distance + TOUCH_SLOP) : max(0, distance - TOUCH_SLOP);
-  int last = max(0, start->count - 1);
-  int at = max(0, min(start->selected * pitch - moved, last * pitch));
-  ListDrag drag = {.from = at / pitch, .progress = at % pitch * PROGRESS_ONE / pitch};
-  drag.to = min(drag.from + 1, last);
-  drag.nearest = is_switched(drag.progress) ? drag.to : drag.from;
-  return drag;
+  int end = last_first_row(start);
+  int lowest = min(scrolled_top(start, end), start->first_top);
+  int top = max(lowest, min(start->first_top + moved, start->opening_top));
+  if (top == lowest) return (ListDrag){.from = lowest, .to = lowest, .nearest = lowest};
+  int row = 0;
+  while (row < end && scrolled_top(start, row + 1) >= top) row++;
+  int from = scrolled_top(start, row);
+  int to = row < end ? scrolled_top(start, row + 1) : lowest;
+  int32_t progress = (from - top) * PROGRESS_ONE / (from - to);
+  return (ListDrag){.from = from,
+                    .to = to,
+                    .progress = progress,
+                    .nearest = is_switched(progress) ? to : from};
+}
+
+// The row that is the first one in view at the end of the list: as soon as the last one is whole.
+static int last_first_row(const Layout *layout) {
+  int height = rows_height(layout->count, layout->metrics);
+  int row = 0;
+  while (scrolled_top(layout, row) + height > ROWS_BOTTOM) row++;
+  return row;
+}
+
+// The first row's top when `row` is the first one in view.
+static int scrolled_top(const Layout *layout, int row) {
+  return layout->opening_top - (row_top(layout, row) - layout->first_top);
+}
+
+Layout layout_scrolled(const Layout *layout, int first_top) {
+  Layout scrolled = *layout;
+  scrolled.hidden_above = NO_ROW;
+  scrolled.hidden_below = NO_ROW;
+  memset(scrolled.push, 0, sizeof(scrolled.push));
+  place_rows(&scrolled, first_top, layout->rows_from > 0 ? HEADER_DOTS : HEADER_NONE);
+  return scrolled;
+}
+
+bool layout_shows(const Layout *layout, int row) {
+  return row > layout->hidden_above && (layout->hidden_below == NO_ROW || row < layout->hidden_below);
+}
+
+bool layout_shows_all(const Layout *layout) {
+  return layout->hidden_above == NO_ROW && layout->hidden_below == NO_ROW;
+}
+
+int layout_middle_row(const Layout *layout) {
+  int nearest = NO_ROW, least = SCREEN_SIZE;
+  for (int i = 0; i < layout->count; i++) {
+    int off = row_top(layout, i) + height_at_rest(layout, i) / 2 - CENTER;
+    if (off < 0) off = -off;
+    if (!layout_shows(layout, i) || off >= least) continue;
+    nearest = i;
+    least = off;
+  }
+  return nearest;
 }
 
 int layout_row_at(const Frame *frame, int x, int y) {
@@ -376,6 +448,20 @@ int layout_row_at(const Frame *frame, int x, int y) {
     if (row->shown && y >= row->top && y < row->bottom) return i;
   }
   return NO_ROW;
+}
+
+int layout_notice_top(const Frame *frame) {
+  int top = NOTICE_TOP;
+  for (int i = 0; i < frame->count; i++) {
+    const RowFrame *row = &frame->rows[i];
+    if (!row->shown || row->top >= top || row->bottom <= top) continue;
+    if (!row->filled) {
+      top = row->top;
+    } else if (row->bottom <= NOTICE_TEXT_TOP) {
+      top = row->bottom;
+    }
+  }
+  return top;
 }
 
 bool clip_to_edge(int y, int *left, int *right) {

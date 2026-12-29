@@ -32,6 +32,8 @@ static void check_no_habits(void);
 static void check_finishes_day(void);
 static void check_finishes_day_beside_unsaved(void);
 static void check_selection_ends(void);
+static void check_select_out_of_view(void);
+static void check_step_from(void);
 static void check_hold_opens_todays_month(void);
 static void check_hold_starts_afresh(void);
 static void check_editing_steps(void);
@@ -76,6 +78,8 @@ int main(void) {
   check_finishes_day();
   check_finishes_day_beside_unsaved();
   check_selection_ends();
+  check_select_out_of_view();
+  check_step_from();
   check_hold_opens_todays_month();
   check_hold_starts_afresh();
   check_editing_steps();
@@ -200,13 +204,13 @@ static void check_too_old(void) {
 // Another habit or another day came under Select while it was down.
 static void check_select_as_pressed(void) {
   start();
-  state_select_down(&s_state);
+  state_select_down(&s_state, true);
   state_up_or_down(&s_state, DOWN);
   CHECK_INT(release_select().result, PRESS_NOTHING);
   CHECK_INT(state_hold_select(&s_state).result, PRESS_NOTHING);
 
   start();
-  state_select_down(&s_state);
+  state_select_down(&s_state, true);
   new_day(december(19));
   Press press = release_select();
   CHECK_INT(press.result, PRESS_NOTHING);
@@ -280,6 +284,34 @@ static void check_selection_ends(void) {
   CHECK_INT(state_slot(&s_state), WATER);
   CHECK_INT(state_up_or_down(&s_state, UP).result, PRESS_SELECTED);
   CHECK_INT(state_slot(&s_state), NO_SOCIAL_MEDIA);
+}
+
+// It only brings the list back; the next press is an ordinary one.
+static void check_select_out_of_view(void) {
+  start();
+  Press press = state_select_down(&s_state, false);
+  CHECK_INT(press.result, PRESS_SELECTED);
+  CHECK(!press.has_buzz);
+  CHECK_INT(release_select().result, PRESS_NOTHING);
+  CHECK_INT(state_hold_select(&s_state).result, PRESS_NOTHING);
+  CHECK_INT(state_slot(&s_state), READ);
+  CHECK_INT(s_saved, 0);
+  CHECK(!s_state.in_month);
+  CHECK_INT(state_select_down(&s_state, true).result, PRESS_NOTHING);
+  CHECK_INT(release_select().result, PRESS_LEVEL);
+}
+
+static void check_step_from(void) {
+  start();
+  CHECK_INT(state_step_from(&s_state, JOURNAL, DOWN).result, PRESS_SELECTED);
+  CHECK_INT(state_slot(&s_state), NO_SOCIAL_MEDIA);
+  CHECK_INT(state_step_from(&s_state, STRETCH, UP).result, PRESS_SELECTED);
+  CHECK_INT(state_slot(&s_state), MEDITATE);
+  // At an end of the list it goes to that row, and also to the selected one, which was out of view.
+  CHECK_INT(state_step_from(&s_state, WATER, DOWN).result, PRESS_SELECTED);
+  CHECK_INT(state_slot(&s_state), WATER);
+  CHECK_INT(state_step_from(&s_state, NO_SOCIAL_MEDIA, DOWN).result, PRESS_SELECTED);
+  CHECK_INT(state_slot(&s_state), WATER);
 }
 
 static void check_hold_opens_todays_month(void) {
@@ -433,7 +465,7 @@ static void check_tap_not_allowed(void) {
 static void check_finger_held(void) {
   start();
   // A Select that is still down stays without effect.
-  state_select_down(&s_state);
+  state_select_down(&s_state, true);
   Press press = state_hold(&s_state, WATER, december(18));
   CHECK_INT(press.result, PRESS_OPENED);
   CHECK(press.has_buzz);
@@ -505,7 +537,7 @@ static Press select_row(int row) {
 }
 
 static Press press_select(void) {
-  if (!s_state.in_month) state_select_down(&s_state);
+  if (!s_state.in_month) state_select_down(&s_state, true);
   return release_select();
 }
 
@@ -514,7 +546,7 @@ static Press release_select(void) {
 }
 
 static Press hold_select(void) {
-  state_select_down(&s_state);
+  state_select_down(&s_state, true);
   return state_hold_select(&s_state);
 }
 

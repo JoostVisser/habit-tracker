@@ -370,6 +370,7 @@ void draw_frame(GContext *ctx, const Frame *frame, const char *notice) {
   for (int i = 0; i < frame->count; i++) {
     if (frame->rows[i].filled) shown.row = i;
   }
+  if (frame->header_line.shown) shown.row = frame->header_line.row; // also when its row is out of view
 }
 
 void draw_month(GContext *ctx, int row, const Month *from, const Month *to, bool earlier,

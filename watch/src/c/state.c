@@ -37,9 +37,10 @@ bool state_refresh(State *state) {
   return true;
 }
 
-void state_select_down(State *state) {
-  state->pressed_slot = state_slot(state);
+Press state_select_down(State *state, bool in_view) {
+  state->pressed_slot = in_view ? state_slot(state) : -1;
   state->pressed_day = state->today;
+  return (Press){.result = in_view ? PRESS_NOTHING : PRESS_SELECTED};
 }
 
 Press state_select(State *state, const Saver *saver) {
@@ -109,8 +110,14 @@ Press state_up_or_down(State *state, int step) {
     if (!moved) return (Press){.result = PRESS_NOTHING};
     return (Press){.result = state->view.first == first ? PRESS_DAY : PRESS_MONTH};
   }
-  int selected = state->selected + step;
-  if (selected < 0 || selected >= state->overview.count) return (Press){.result = PRESS_NOTHING};
+  return state_step_from(state, state->selected, step);
+}
+
+// From another row there is always somewhere to go: at an end of the list, to that row itself.
+Press state_step_from(State *state, int row, int step) {
+  int selected = row + step;
+  if (selected < 0 || selected >= state->overview.count) selected = row;
+  if (selected == row && row == state->selected) return (Press){.result = PRESS_NOTHING};
   state->selected = selected;
   return (Press){.result = PRESS_SELECTED};
 }
