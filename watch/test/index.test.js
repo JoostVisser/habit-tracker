@@ -184,7 +184,7 @@ test('a Save after a backup sends and stores what it did before', () => {
   phone.close(names(['Read']));
   assert.deepEqual(phone.sent, plain.sent);
   assert.deepEqual(phone.stored(), plain.stored());
-  assert.ok(Object.keys(phone.stored()).every((key) => /^(Name|Color|MaxLevel)\[\d+\]$|^(Header|WeekStart|ListDays)$/.test(key)));
+  assert.ok(Object.keys(phone.stored()).every((key) => /^(Name|Color|MaxLevel)\[\d+\]$|^(Header|TextSize|WeekStart|ListDays)$/.test(key)));
 });
 
 test('the page\'s address stays under 1,000,000 characters, with ten habits and a backup of ten years', () => {
@@ -195,7 +195,7 @@ test('the page\'s address stays under 1,000,000 characters, with ten habits and 
   const last = 20805; // 18 December 2026
   const habits = Array.from({ length: 10 }, (_, slot) => ({ slot, name: "$'</script>".repeat(2), color: 'purple',
     maxLevel: 2, start: last - 3652, first: last - 3652, marks: '2'.repeat(3653), window: last - 364, carry: 0, best: 0 }));
-  const backup = writeBackup({ made: '2026-12-28 09:14', header: 'dots', weekStart: 0, listDays: 0, habits,
+  const backup = writeBackup({ made: '2026-12-28 09:14', header: 'dots', weekStart: 0, listDays: 0, textSize: 0, habits,
     missing: [], unsaved: false });
   assert.equal(readBackup(backup).backup.habits.length, 10);
   assert.ok(backup.length > 50000);
@@ -235,7 +235,7 @@ test('a restore goes to the watch, and through the real Clay leaves no text in i
     phone.answerAll();
     assert.deepEqual(phone.steps(), [2, 3, 4]);
     assert.deepEqual(phone.sent, []);
-    assert.deepEqual(Object.keys(phone.stored()).length, 33);
+    assert.deepEqual(Object.keys(phone.stored()).length, 34);
     const page = phone.openPage(shared.recordsAnswer);
     assert.equal(page.settings['Name[3]'], shared.habits[1].name);
     assert.equal(page.settings['Name[1]'], '');

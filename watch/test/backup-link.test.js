@@ -24,6 +24,7 @@ test('the bytes the watch makes become its habits and days', () => {
   assert.equal(backup.header, shared.header);
   assert.equal(backup.weekStart, shared.weekStart);
   assert.equal(backup.listDays, shared.listDays);
+  assert.equal(backup.textSize, shared.textSize);
   assert.deepEqual(backup.missing, []);
   assert.equal(backup.habits.length, shared.habits.length);
   shared.habits.forEach((stored, i) => {
@@ -211,15 +212,15 @@ test('a backup without a habit that the watch has is never given: it starts over
   }
 });
 
-test('each week start and list is in the text, and in the end of an import of it', () => {
-  for (const [weekStart, listDays] of [[0, 0], [5, 0], [6, 0], [0, 1], [6, 1]]) {
-    const { backup } = readBackup(exported(habit(0), { weekStart, listDays }));
-    assert.deepEqual([backup.weekStart, backup.listDays], [weekStart, listDays]);
+test('each week start, list and text size is in the text, and in the end of an import of it', () => {
+  for (const [weekStart, listDays, textSize] of [[0, 0, 0], [5, 0, 1], [6, 0, 2], [0, 1, 3], [6, 1, 0]]) {
+    const { backup } = readBackup(exported(habit(0), { weekStart, listDays, textSize }));
+    assert.deepEqual([backup.weekStart, backup.listDays, backup.textSize], [weekStart, listDays, textSize]);
     const { link, asked } = start();
     link.importAll(5000, backup, () => {});
     link.received(answer(asked.at(-1), { next: 0 }));
     link.received(answer(asked.at(-1), { next: 1 }));
-    assert.deepEqual(asked.at(-1).BackupData, [0, 1, 0, 1, 0, weekStart, listDays]);
+    assert.deepEqual(asked.at(-1).BackupData, [0, 1, 0, 1, 0, weekStart, listDays, textSize]);
   }
 });
 
@@ -350,10 +351,10 @@ function answer(message, { data, next = -1, state = 0, result = 1 }) {
   return data && data.length ? { ...payload, BackupData: data } : payload;
 }
 
-function head({ slots = [0], missing = [], unsaved = 0, weekStart = 0, listDays = 0 } = {}) {
+function head({ slots = [0], missing = [], unsaved = 0, weekStart = 0, listDays = 0, textSize = 0 } = {}) {
   const mask = (list) => list.reduce((bits, slot) => bits | (1 << slot), 0);
   const u16 = (value) => [value & 255, value >> 8];
-  return [1, 0, 69, 81, ...u16(mask(slots)), ...u16(mask(missing)), 0, 0, 0, 0, unsaved, weekStart, listDays];
+  return [1, 0, 69, 81, ...u16(mask(slots)), ...u16(mask(missing)), 0, 0, 0, 0, unsaved, weekStart, listDays, textSize];
 }
 
 // Its record, in a window that ends on 18 December 2026.

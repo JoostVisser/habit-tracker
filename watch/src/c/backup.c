@@ -6,8 +6,9 @@
 #include "persist_store.h"
 
 #define HEAD_VERSION 1
-#define HEAD_BYTES 15
-#define END_BYTES 7 // the header, the slots, the number of records, the week start and the list's days
+#define HEAD_BYTES 16
+// The header, the slots, the number of records, the week start, the list's days and the text size.
+#define END_BYTES 8
 // A cursor after the head is 1 + 256 * slot + part: part 0 is the habit's record, 1 + b its block b.
 #define PARTS 256
 #define LAST_CURSOR (PARTS * SLOTS)
@@ -92,6 +93,7 @@ static void add_head(BackupAnswer *answer, int32_t today) {
   head[12] = !persist_all_saved();
   head[13] = saved->week_start;
   head[14] = saved->list_days;
+  head[15] = saved->text_size;
 }
 
 // Returns the cursor of the first record that didn't fit.
@@ -243,7 +245,7 @@ static ImportResult finish(const uint8_t *data, int size) {
     return IMPORT_REFUSED;
   }
   Meta meta = {.header = data[0], .id = (uint32_t)s_import.id, .week_start = data[5],
-               .list_days = data[6]};
+               .list_days = data[6], .text_size = data[7]};
   ImportResult result = persist_import_finish(&meta);
   if (result == IMPORT_DONE) s_import.id = 0;
   return result;

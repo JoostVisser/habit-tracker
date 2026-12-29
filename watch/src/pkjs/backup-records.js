@@ -10,7 +10,7 @@ var NO_BLOCK = 4;
 var PART_BYTES = 560; // the most that a message holds
 
 var HEAD_VERSION = 1;
-var HEAD_BYTES = 15;
+var HEAD_BYTES = 16;
 var HABIT_VERSION = 3;
 var NAME_AT = 103; // in a habit's bytes, after its days
 var DAYS_AT = 11;
@@ -22,7 +22,7 @@ var COUNT_MAX = 65535; // of days in a streak, in two bytes
 
 // The first answer: the header above the watch's list, which slots have a habit (a bit each) and which
 // can't be read, the id of what is stored, whether something isn't saved, the weekday that a week starts
-// on and the list's days. Throws when it can't be right.
+// on, the list's days and the text size. Throws when it can't be right.
 function readHead(head) {
   if (head.length !== HEAD_BYTES || head[0] !== HEAD_VERSION) throw new Error('unknown head');
   return {
@@ -32,7 +32,8 @@ function readHead(head) {
     id: u16(head, 8) + 65536 * u16(head, 10),
     unsaved: head[12] !== 0,
     weekStart: head[13],
-    listDays: head[14]
+    listDays: head[14],
+    textSize: head[15]
   };
 }
 
@@ -147,11 +148,11 @@ function toParts(records) {
 }
 
 // The bytes of its last message, by which the watch checks what came: the header, the slots, the number
-// of records, the week start and the list's days. backup: what readBackup gives.
+// of records, the week start, the list's days and the text size. backup: what readBackup gives.
 function toEnd(backup, records) {
   var slots = records.reduce(function (mask, record) { return mask | (1 << record.slot); }, 0);
   return [backup.header === 'date' ? 1 : 0].concat(bytesOf(slots), bytesOf(records.length), backup.weekStart,
-    backup.listDays);
+    backup.listDays, backup.textSize);
 }
 
 // As if the watch had set these days itself (store.c, habit_set_level): the last one, or the end of the

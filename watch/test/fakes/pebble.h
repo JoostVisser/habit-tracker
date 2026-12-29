@@ -153,7 +153,8 @@ enum {
   MESSAGE_KEY_BackupResult = 10156,
   MESSAGE_KEY_BackupData = 10157,
   MESSAGE_KEY_WeekStart = 10158,
-  MESSAGE_KEY_ListDays = 10159
+  MESSAGE_KEY_ListDays = 10159,
+  MESSAGE_KEY_TextSize = 10160
 };
 
 typedef enum {

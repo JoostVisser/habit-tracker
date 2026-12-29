@@ -49,7 +49,6 @@ static uint8_t s_inner[SCREEN_SIZE];
 // Empty pixels on the left of each row of a disc, by diameter.
 static uint8_t s_disc_inset[MARKER_SIZE_MAX + 1][MARKER_SIZE_MAX];
 
-static void draw_set_metrics(const Metrics *metrics);
 static void fill_disc_insets(void);
 static SpacedText space_text(const char *text, Font font);
 static uint8_t hue_argb(const char *hue);
@@ -82,8 +81,7 @@ static void fill_edge_span(GBitmap *fb, int y, int left, int right, uint8_t argb
 static void fill_circle_span(GBitmap *fb, int y, int left, int right, int radius, uint8_t argb);
 static void fill_span(GBitmap *fb, int y, int left, int right, uint8_t argb);
 
-void draw_init(const Metrics *metrics) {
-  draw_set_metrics(metrics);
+void draw_init(void) {
   s_title = (Font){fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_PIXEL_32)), 32};
   for (int y = 0; y < SCREEN_SIZE; y++) {
     s_inner[y] = (uint8_t)half_width(y, EDGE_RADIUS - OUTLINE);
@@ -92,7 +90,7 @@ void draw_init(const Metrics *metrics) {
   s_title_line = space_text("Habitz", s_title);
 }
 
-static void draw_set_metrics(const Metrics *metrics) {
+void draw_set_metrics(const Metrics *metrics) {
   s_metrics = metrics;
   s_name = (Font){gothic_bold(metrics->name_size), metrics->name_size};
   s_line = (Font){gothic_bold(metrics->line_size), metrics->line_size};

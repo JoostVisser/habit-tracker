@@ -218,6 +218,34 @@ int main(void) {
   CHECK(!settings_apply(&store, &m, TODAY).meta_changed);
   CHECK_INT(store.list_days, LIST_THIS_WEEK);
 
+  // And the text size.
+  const int32_t sizes[] = {TEXT_SMALLER, TEXT_REGULAR, TEXT_LARGER, TEXT_AUTO, TEXT_LARGER};
+  for (int i = 0; i < 5; i++) {
+    m = message();
+    m.has_text_size = true;
+    m.text_size = sizes[i];
+    r = settings_apply(&store, &m, TODAY);
+    CHECK(r.meta_changed);
+    CHECK_INT(r.touched, 0);
+    CHECK_INT(store.text_size, sizes[i]);
+    CHECK_INT(store.list_days, LIST_THIS_WEEK);
+  }
+  const int32_t no_sizes[] = {TEXT_VALUES, -1, 256, TEXT_LARGER};
+  for (int i = 0; i < 4; i++) {
+    m.text_size = no_sizes[i];
+    CHECK(!settings_apply(&store, &m, TODAY).meta_changed);
+    CHECK_INT(store.text_size, TEXT_LARGER);
+  }
+  // The rest of a message with an unknown size is applied.
+  m.text_size = TEXT_VALUES;
+  m.has_list_days = true;
+  m.list_days = LIST_LAST_DAYS;
+  CHECK(settings_apply(&store, &m, TODAY).meta_changed);
+  CHECK_INT(store.list_days, LIST_LAST_DAYS);
+  m = message();
+  CHECK(!settings_apply(&store, &m, TODAY).meta_changed);
+  CHECK_INT(store.text_size, TEXT_LARGER);
+
   // Names are cut to 48 bytes without splitting a character: 47 bytes, then a two-byte é.
   store = seed;
   m = message();

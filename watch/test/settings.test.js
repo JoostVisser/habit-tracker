@@ -23,7 +23,8 @@ test('toMessage on the Clay defaults gives the seed slots and Format 1', () => {
   assert.equal(msg[10149], 0); // the page without a stored Header shows Dots
   assert.equal(msg[10158], 0); // nor Week starts on: Monday
   assert.equal(msg[10159], 0); // and Last 7 days
-  assert.equal(Object.keys(msg).length, 34);
+  assert.equal(msg[10160], 0); // and Auto
+  assert.equal(Object.keys(msg).length, 35);
 });
 
 test('Header is sent as 0 or 1, and left out when the page has no value', () => {
@@ -47,6 +48,13 @@ test('the list\'s days are sent as 0 or 1, and left out when the page has no val
   assert.ok(!(10159 in toMessage({}, KEYS, ALL_USED)));
 });
 
+test('the text size is sent as 0 to 3, and left out when the page has no value', () => {
+  const size = (value) => toMessage({ TextSize: { value } }, KEYS, ALL_USED)[10160];
+  assert.deepEqual(['0', '1', '2', '3', 3].map(size), [0, 1, 2, 3, 3]);
+  assert.deepEqual(['4', '-1', '', null, undefined, 'Larger'].map(size), Array(6).fill(undefined));
+  assert.ok(!(10160 in toMessage({}, KEYS, ALL_USED)));
+});
+
 test('an empty slot is sent only when the watch may hold a habit there', () => {
   const values = Object.fromEntries(SEED.map((_, i) => [`Name[${i}]`, { value: '' }]));
   const used = SEED.map((_, i) => i === 2 || i === 9);
@@ -55,18 +63,19 @@ test('an empty slot is sent only when the watch may hold a habit there', () => {
   assert.deepEqual([msg[10102], msg[10109]], ['', '']);
 });
 
-test('the largest message is 855 bytes, within the watch\'s inbox', () => {
-  const values = { Header: { value: '1' }, WeekStart: { value: '6' }, ListDays: { value: '1' } };
+test('the largest message is 866 bytes, within the watch\'s inbox', () => {
+  const values = { Header: { value: '1' }, WeekStart: { value: '6' }, ListDays: { value: '1' },
+    TextSize: { value: '3' } };
   SEED.forEach((_, i) => {
     values[`Name[${i}]`] = { value: 'é'.repeat(24) };
     values[`Color[${i}]`] = { value: 'yellow' };
     values[`MaxLevel[${i}]`] = { value: '2' };
   });
   const msg = toMessage(values, KEYS, ALL_USED);
-  assert.equal(Object.keys(msg).length, 34);
+  assert.equal(Object.keys(msg).length, 35);
   const bytes = 1 + Object.values(msg).reduce((sum, value) =>
     sum + 7 + (typeof value === 'string' ? Buffer.byteLength(value) + 1 : 4), 0);
-  assert.equal(bytes, 855);
+  assert.equal(bytes, 866);
   const main = readFileSync(`${__dirname}/../src/c/main.c`, 'utf8');
   assert.ok(bytes <= Number(main.match(/#define INBOX_BYTES (\d+)/)[1]));
 });
@@ -122,7 +131,7 @@ test('steps "2" and "1" pass, anything else is 1; an unknown colour is the slot 
   assert.deepEqual([msg[10116], msg[10122], msg[10117]], ['purple', 'red', 'pink']);
 });
 
-test('buildConfig: a line on top, ten habit sections with name, colour, steps, Remove and their lines, then Add, the help, Header, week start, list and its example, Backup and Restore, Save', () => {
+test('buildConfig: a line on top, ten habit sections with name, colour, steps, Remove and their lines, then Add, the help, Header, text size and its line, week start, list and its example, Backup and Restore, Save', () => {
   const [top, ...config] = buildConfig(SEED, PALETTE);
   assert.deepEqual([top.type, top.id], ['text', 'TopNote']);
   const sections = config.slice(0, 10);
@@ -155,7 +164,7 @@ test('buildConfig: a line on top, ten habit sections with name, colour, steps, R
   assert.deepEqual(restore.map((item) => item.id),
     ['RestoreHeading', 'RestoreAbout', 'RestoreText', 'RestoreNote', 'RestoreUnsaved', 'Restore', 'RestoreAskNote']);
   assert.ok(backup.concat(restore).every((item) => !('messageKey' in item))); // or Clay sends and stores it
-  const [header, weekStart, listDays, ...more] = config[14].items;
+  const [header, textSize, textSizeNote, weekStart, listDays, ...more] = config[14].items;
   assert.deepEqual(more, [{ type: 'text', id: 'WeekStrip', defaultValue: '' },
     { type: 'text', id: 'WeekStripNote', defaultValue: 'Example, on a Tuesday' }]);
   assert.deepEqual(config[12].items.map((item) => [item.type, item.id]), [['heading', 'HelpHeading'], ['text', 'HelpText']]);
@@ -165,6 +174,15 @@ test('buildConfig: a line on top, ten habit sections with name, colour, steps, R
     { label: 'Dots', value: '0' },
     { label: 'Date', value: '1' }
   ]);
+  assert.deepEqual([textSize.type, textSize.messageKey, textSize.label, textSize.defaultValue],
+    ['radiogroup', 'TextSize', 'Text size', '0']);
+  assert.deepEqual(textSize.options, [
+    { label: 'Auto', value: '0' },
+    { label: 'Smaller', value: '1' },
+    { label: 'Regular', value: '2' },
+    { label: 'Larger', value: '3' }
+  ]);
+  assert.deepEqual(textSizeNote, { type: 'text', id: 'TextSizeNote', defaultValue: '' });
   assert.deepEqual([weekStart.type, weekStart.messageKey, weekStart.label, weekStart.defaultValue],
     ['radiogroup', 'WeekStart', 'Week starts on', '0']);
   assert.deepEqual(weekStart.options, [

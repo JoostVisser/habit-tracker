@@ -2,10 +2,12 @@
 
 #include <string.h>
 
-// Earlier builds': with only a header, up to the side and its id, and up to the week start.
+// Earlier builds': with only a header, up to the side and its id, up to the week start, and up to the
+// list's days.
 #define SHORT_META_BYTES 2
 #define SIDE_META_BYTES 7
 #define WEEK_META_BYTES 8
+#define LIST_META_BYTES 9
 
 const char *const PALETTE[PALETTE_COUNT] = {"red",  "orange", "yellow", "green",
                                             "teal", "blue",   "purple", "pink"};
@@ -161,6 +163,7 @@ void encode_meta(const Meta *meta, uint8_t out[META_BYTES]) {
   put_u16(out + 5, (uint16_t)(meta->id >> 16));
   out[7] = meta->week_start;
   out[8] = meta->list_days;
+  out[9] = meta->text_size;
 }
 
 bool decode_meta(Meta *meta, const uint8_t *in, int size) {
@@ -171,7 +174,8 @@ bool decode_meta(Meta *meta, const uint8_t *in, int size) {
   meta->side = with_side ? in[2] : 0;
   meta->id = with_side ? get_u16(in + 3) | (uint32_t)get_u16(in + 5) << 16 : 0;
   meta->week_start = size >= WEEK_META_BYTES && is_week_start(in[7]) ? in[7] : WEEK_FROM_MONDAY;
-  meta->list_days = size >= META_BYTES && in[8] < LIST_VALUES ? in[8] : LIST_LAST_DAYS;
+  meta->list_days = size >= LIST_META_BYTES && in[8] < LIST_VALUES ? in[8] : LIST_LAST_DAYS;
+  meta->text_size = size >= META_BYTES && in[9] < TEXT_VALUES ? in[9] : TEXT_AUTO;
   return true;
 }
 

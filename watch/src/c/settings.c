@@ -8,6 +8,7 @@ static SlotChange apply_slot(Store *store, int slot, const SlotSettings *setting
 static bool apply_header(Store *store, const SettingsMessage *message);
 static bool apply_week_start(Store *store, const SettingsMessage *message);
 static bool apply_list_days(Store *store, const SettingsMessage *message);
+static bool apply_text_size(Store *store, const SettingsMessage *message);
 static void clean_name(const char *in, char out[NAME_BYTES + 1]);
 static bool is_space(char c);
 static uint8_t clamp_max_level(int32_t level);
@@ -29,7 +30,9 @@ SettingsResult settings_apply(Store *store, const SettingsMessage *message, int3
   bool header_changed = apply_header(store, message);
   bool week_start_changed = apply_week_start(store, message);
   bool list_days_changed = apply_list_days(store, message);
-  result.meta_changed = header_changed || week_start_changed || list_days_changed;
+  bool text_size_changed = apply_text_size(store, message);
+  result.meta_changed =
+      header_changed || week_start_changed || list_days_changed || text_size_changed;
   return result;
 }
 
@@ -84,6 +87,13 @@ static bool apply_list_days(Store *store, const SettingsMessage *message) {
   if (!message->has_list_days || message->list_days < 0 || message->list_days >= LIST_VALUES) return false;
   if (message->list_days == store->list_days) return false;
   store->list_days = (uint8_t)message->list_days;
+  return true;
+}
+
+static bool apply_text_size(Store *store, const SettingsMessage *message) {
+  if (!message->has_text_size || message->text_size < 0 || message->text_size >= TEXT_VALUES) return false;
+  if (message->text_size == store->text_size) return false;
+  store->text_size = (uint8_t)message->text_size;
   return true;
 }
 

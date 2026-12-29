@@ -8,8 +8,10 @@
 #include "month_layout.h"
 #include "overview.h"
 
-// `metrics` must stay: the frames read it too.
-void draw_init(const Metrics *metrics);
+void draw_init(void);
+// Before draw_set_overview, which measures its texts with these fonts. `metrics` must stay: the frames
+// read it too.
+void draw_set_metrics(const Metrics *metrics);
 void draw_deinit(void);
 // Gothic Bold, in one of the metrics' sizes.
 GFont gothic_bold(int size);

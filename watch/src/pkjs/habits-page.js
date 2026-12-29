@@ -19,6 +19,9 @@ function habitsPage() {
     1: 'Press Select once when it\'s done.',
     2: 'Press Select once for half, twice for full. Half counts for the streak.'
   };
+  // The most habits that are whole on the watch's screen at once (metrics.c), under the dots or not.
+  var FIT_DOTS = 'smaller 5 habits, regular 4, larger 3';
+  var FIT_NO_DOTS = 'smaller 6 habits, regular 5, larger 4';
   var NOTES = {
     add: '',
     full: 'Ten habits is the most.',
@@ -60,6 +63,7 @@ function habitsPage() {
     function update() {
       habits.render();
       markChosen();
+      tellTextSizes();
       drawWeekStrip();
       var changes = changesOf(state());
       var unsaved = changes.habits || changes.settings;
@@ -127,9 +131,10 @@ function habitsPage() {
 
     watch.classList.remove('section');
     watch.classList.add('card');
-    ['Header', 'WeekStart', 'ListDays'].forEach(function (key) {
+    ['Header', 'TextSize', 'WeekStart', 'ListDays'].forEach(function (key) {
       showChoice(clayConfig.getItemByMessageKey(key), 'segments');
     });
+    elementOf('TextSizeNote').classList.add('hint');
     var strip = clayConfig.getItemById('WeekStrip').$manipulatorTarget[0];
     strip.classList.add('strip');
     strip.setAttribute('role', 'img');
@@ -159,6 +164,12 @@ function habitsPage() {
         label.classList.toggle('on', label.querySelector('input').checked);
       });
     });
+  }
+
+  function tellTextSizes() {
+    var fit = clayConfig.getItemByMessageKey('Header').get() === '0' ? FIT_DOTS : FIT_NO_DOTS;
+    clayConfig.getItemById('TextSizeNote').set('At most on the screen: ' + fit +
+      '. Auto follows the watch\'s own Text Size.');
   }
 
   function drawWeekStrip() {
@@ -199,7 +210,7 @@ function habitsPage() {
 
   function settingsState() {
     var values = {};
-    ['Header', 'WeekStart', 'ListDays'].forEach(function (key) {
+    ['Header', 'TextSize', 'WeekStart', 'ListDays'].forEach(function (key) {
       values[key] = clayConfig.getItemByMessageKey(key).get();
     });
     return values;

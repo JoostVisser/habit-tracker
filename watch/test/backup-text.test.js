@@ -9,6 +9,7 @@ Made: 2026-12-28 09:14
 Header: dots
 Week starts on: Monday
 List: last 7 days
+Text size: auto
 
 Habit 1: Read
 Colour: purple
@@ -19,7 +20,7 @@ Streak before 2025-12-29: 0, best 0
 
 Missing: habit 3
 # Habit 3 can't be read on the watch.
-End of backup, 1 habit, 12 lines`;
+End of backup, 1 habit, 13 lines`;
 const LINES = EXAMPLE.split('\n');
 
 test('a text as the documentation shows it', () => {
@@ -48,7 +49,7 @@ test('each week start comes back the same, and counts as a line', () => {
     const backup = { ...backupOf([]), weekStart };
     const text = writeBackup(backup);
     assert.ok(text.includes(`\nHeader: dots\nWeek starts on: ${name}\nList: last 7 days\n`));
-    assert.match(text, /, 5 lines$/);
+    assert.match(text, /, 6 lines$/);
     assert.deepEqual(readBackup(text), { backup });
   }
 });
@@ -58,21 +59,34 @@ test('both choices for the list come back the same, and count as a line', () => 
     const backup = { ...backupOf([]), listDays };
     const text = writeBackup(backup);
     assert.ok(text.includes(`\nWeek starts on: Monday\nList: ${name}\n`));
-    assert.match(text, /, 5 lines$/);
+    assert.match(text, /, 6 lines$/);
     assert.deepEqual(readBackup(text), { backup });
   }
 });
 
-test('a text from before there was a week start or a choice for the list gives Monday and the last 7 days', () => {
-  const noList = LINES.toSpliced(4, 1).with(-1, 'End of backup, 1 habit, 11 lines');
+test('each text size comes back the same, right below the list, and counts as a line', () => {
+  for (const [textSize, name] of [[0, 'auto'], [1, 'smaller'], [2, 'regular'], [3, 'larger']]) {
+    const backup = { ...backupOf([]), textSize };
+    const text = writeBackup(backup);
+    assert.ok(text.includes(`\nList: last 7 days\nText size: ${name}\n`));
+    assert.match(text, /, 6 lines$/);
+    assert.deepEqual(readBackup(text), { backup });
+  }
+});
+
+test('a text from before one of these choices gives Monday, the last 7 days and the watch\'s text size', () => {
+  const noSize = LINES.toSpliced(5, 1).with(-1, 'End of backup, 1 habit, 12 lines');
+  assert.deepEqual(readBackup(noSize.join('\n')), readBackup(EXAMPLE));
+  assert.equal(readBackup(noSize.join('\n')).backup.textSize, 0);
+  const noList = LINES.toSpliced(4, 2).with(-1, 'End of backup, 1 habit, 11 lines');
   assert.deepEqual(readBackup(noList.join('\n')), readBackup(EXAMPLE));
-  const neither = LINES.toSpliced(3, 2).with(-1, 'End of backup, 1 habit, 10 lines');
+  const neither = LINES.toSpliced(3, 3).with(-1, 'End of backup, 1 habit, 10 lines');
   assert.deepEqual(readBackup(neither.join('\n')), readBackup(EXAMPLE));
 });
 
 test('a backup without habits comes back the same', () => {
   const backup = backupOf([]);
-  assert.match(writeBackup(backup), /\nEnd of backup, 0 habits, 5 lines$/);
+  assert.match(writeBackup(backup), /\nEnd of backup, 0 habits, 6 lines$/);
   assert.deepEqual(readBackup(writeBackup(backup)), { backup });
 });
 
@@ -100,37 +114,39 @@ test('line ends, spaces, empty lines and lines for people make no difference', (
 });
 
 test('a mistake is refused with its line', () => {
-  const month = LINES[11];
-  refused(12, 'a day too few', LINES.with(11, month.slice(0, -2)));
-  refused(12, 'a level that is none', LINES.with(11, month.replace('2122', '3122')));
-  refused(12, 'month 13', LINES.with(11, month.replace('2026-12', '2026-13')));
-  refused(12, 'month 0', LINES.with(11, month.replace('2026-12', '2026-00')));
-  refused(13, 'the month twice', LINES.toSpliced(12, 0, month));
-  refused(13, 'the habit twice', LINES.toSpliced(12, 0, 'Habit 1: Read'));
-  refused(7, 'habit 11', LINES.with(6, 'Habit 11: Read'));
-  refused(7, 'habit 0', LINES.with(6, 'Habit 0: Read'));
-  refused(14, 'missing habit 11', LINES.with(13, 'Missing: habit 11'));
-  refused(14, 'a habit that is there is missing', LINES.with(13, 'Missing: habit 1'));
-  refused(8, 'an unknown colour', LINES.with(7, 'Colour: mauve'));
-  refused(9, 'Steps 3', LINES.with(8, 'Steps: 3'));
-  refused(7, 'no name', LINES.with(6, 'Habit 1: '));
-  refused(7, 'a habit without its colour', LINES.toSpliced(7, 1));
-  refused(7, 'a habit without its day', LINES.toSpliced(9, 1));
-  refused(9, 'the colour twice', LINES.toSpliced(8, 0, 'Colour: red'));
-  refused(10, 'a day that is none', LINES.with(9, 'Added: 2026-02-29'));
-  refused(11, 'too long a streak', LINES.with(10, 'Streak before 2025-12-29: 65536, best 65536'));
+  const month = LINES[12];
+  refused(13, 'a day too few', LINES.with(12, month.slice(0, -2)));
+  refused(13, 'a level that is none', LINES.with(12, month.replace('2122', '3122')));
+  refused(13, 'month 13', LINES.with(12, month.replace('2026-12', '2026-13')));
+  refused(13, 'month 0', LINES.with(12, month.replace('2026-12', '2026-00')));
+  refused(14, 'the month twice', LINES.toSpliced(13, 0, month));
+  refused(14, 'the habit twice', LINES.toSpliced(13, 0, 'Habit 1: Read'));
+  refused(8, 'habit 11', LINES.with(7, 'Habit 11: Read'));
+  refused(8, 'habit 0', LINES.with(7, 'Habit 0: Read'));
+  refused(15, 'missing habit 11', LINES.with(14, 'Missing: habit 11'));
+  refused(15, 'a habit that is there is missing', LINES.with(14, 'Missing: habit 1'));
+  refused(9, 'an unknown colour', LINES.with(8, 'Colour: mauve'));
+  refused(10, 'Steps 3', LINES.with(9, 'Steps: 3'));
+  refused(8, 'no name', LINES.with(7, 'Habit 1: '));
+  refused(8, 'a habit without its colour', LINES.toSpliced(8, 1));
+  refused(8, 'a habit without its day', LINES.toSpliced(10, 1));
+  refused(10, 'the colour twice', LINES.toSpliced(9, 0, 'Colour: red'));
+  refused(11, 'a day that is none', LINES.with(10, 'Added: 2026-02-29'));
+  refused(12, 'too long a streak', LINES.with(11, 'Streak before 2025-12-29: 65536, best 65536'));
   refused(3, 'an unknown header', LINES.with(2, 'Header: values'));
   for (const start of ['Tuesday', 'sunday', '6', '', 'toString']) refused(4, start, LINES.with(3, `Week starts on: ${start}`));
-  refused(6, 'the week start twice', LINES.toSpliced(5, 0, 'Week starts on: Monday'));
+  refused(7, 'the week start twice', LINES.toSpliced(6, 0, 'Week starts on: Monday'));
   for (const list of ['Last 7 days', 'week', '1', '', 'toString']) refused(5, list, LINES.with(4, `List: ${list}`));
-  refused(6, 'the list twice', LINES.toSpliced(5, 0, 'List: this week'));
+  refused(7, 'the list twice', LINES.toSpliced(6, 0, 'List: this week'));
+  for (const size of ['huge', 'Larger', '3', '', 'toString']) refused(6, size, LINES.with(5, `Text size: ${size}`));
+  refused(7, 'the text size twice', LINES.toSpliced(6, 0, 'Text size: larger'));
   refused(1, 'no header', LINES.toSpliced(2, 1));
-  refused(6, 'a colour without a habit', LINES.with(5, 'Colour: red'));
-  refused(6, 'a line that means nothing', LINES.with(5, 'Habitz backup 1'));
+  refused(7, 'a colour without a habit', LINES.with(6, 'Colour: red'));
+  refused(7, 'a line that means nothing', LINES.with(6, 'Habitz backup 1'));
   for (const time of ['99:99', '24:00', '09:60']) refused(2, time, LINES.with(1, `Made: 2026-12-28 ${time}`));
-  for (const value of ['saved', 'Not saved', '']) refused(6, value, LINES.with(5, `Last changes: ${value}`));
-  refused(7, 'the last changes twice', LINES.toSpliced(5, 1, 'Last changes: not saved', 'Last changes: not saved'));
-  assert.equal(readBackup(LINES.with(11, month.slice(0, -2)).join('\n')).error,
+  for (const value of ['saved', 'Not saved', '']) refused(7, value, LINES.with(6, `Last changes: ${value}`));
+  refused(8, 'the last changes twice', LINES.toSpliced(6, 1, 'Last changes: not saved', 'Last changes: not saved'));
+  assert.equal(readBackup(LINES.with(12, month.slice(0, -2)).join('\n')).error,
     '2026-12 has 31 days, and this line has 30 marks.');
 });
 
@@ -138,7 +154,7 @@ test('a text that is cut off, newer or something else says so', () => {
   const incomplete = { error: 'This text isn\'t complete. Copy all of it.' };
   assert.deepEqual(readBackup(LINES.slice(0, -1).join('\n')), incomplete);
   assert.deepEqual(readBackup(EXAMPLE.slice(0, -40)), incomplete);
-  assert.deepEqual(readBackup(EXAMPLE.replace(', 12 lines', '')), incomplete);
+  assert.deepEqual(readBackup(EXAMPLE.replace(', 13 lines', '')), incomplete);
   assert.deepEqual(readBackup(EXAMPLE.replace(', 1 habit', '')), incomplete);
   assert.deepEqual(readBackup(EXAMPLE.replace('backup 1', 'backup 2')),
     { error: 'This backup was made by a newer version of the app. Update the app first.' });
@@ -153,7 +169,7 @@ test('a text that lost a line in the middle is refused, and so is one with a lin
     { marks: '2'.repeat(400) },
     { slot: 1, name: 'Run', marks: '1'.repeat(400) }
   ], [4])).split('\n');
-  assert.equal(whole.at(-1), 'End of backup, 2 habits, 44 lines');
+  assert.equal(whole.at(-1), 'End of backup, 2 habits, 45 lines');
   const months = whole.flatMap((line, i) => (/^\d{4}-/.test(line) ? [i] : []));
   assert.equal(months.length, 28);
   const lost = {
@@ -166,17 +182,17 @@ test('a text that lost a line in the middle is refused, and so is one with a lin
   for (const [what, indexes] of Object.entries(lost)) {
     const lines = whole.filter((_, i) => !indexes.includes(i));
     refused(lines.length, what, lines);
-    assert.equal(readBackup(lines.join('\n')).error, `The last line says "2 habits, 44 lines", but this text has 2 ` +
-      `and ${44 - indexes.length}: a line is missing or was added.`);
-    assert.ok(readBackup(lines.join('\n').replace('44 lines', `${44 - indexes.length} lines`)).backup, what);
+    assert.equal(readBackup(lines.join('\n')).error, `The last line says "2 habits, 45 lines", but this text has 2 ` +
+      `and ${45 - indexes.length}: a line is missing or was added.`);
+    assert.ok(readBackup(lines.join('\n').replace('45 lines', `${45 - indexes.length} lines`)).backup, what);
   }
 
   const more = whole.toSpliced(-1, 0, 'Missing: habit 6');
   refused(more.length, 'a line more', more);
-  const fewer = whole.with(-1, 'End of backup, 1 habit, 44 lines');
+  const fewer = whole.with(-1, 'End of backup, 1 habit, 45 lines');
   refused(fewer.length, 'another number of habits', fewer);
   const run = whole.toSpliced(whole.indexOf('Habit 2: Run'), 19);
-  assert.match(readBackup(run.join('\n')).error, /but this text has 1 and 25:/);
+  assert.match(readBackup(run.join('\n')).error, /but this text has 1 and 26:/);
 });
 
 test('another mark, and lines for people, change no number', () => {
@@ -196,7 +212,7 @@ test('copied into the page by its source, it reads the same', () => {
   assert.doesNotMatch(source, /\$[$&`'"]/); // Clay would take these for a pattern
   const copied = new Function(`return ${source}`)();
   assert.deepEqual(copied(EXAMPLE), readBackup(EXAMPLE));
-  assert.deepEqual(copied(LINES.with(7, 'Colour: mauve').join('\n')), readBackup(LINES.with(7, 'Colour: mauve').join('\n')));
+  assert.deepEqual(copied(LINES.with(8, 'Colour: mauve').join('\n')), readBackup(LINES.with(8, 'Colour: mauve').join('\n')));
 });
 
 test('days that can\'t be read are named above their first month, and read as missing', () => {
@@ -209,11 +225,11 @@ test('days that can\'t be read are named above their first month, and read as mi
 });
 
 test('a month that isn\'t there has no days, and neither has a habit without months', () => {
-  const later = LINES.toSpliced(11, 0, '2026-10 ..... ..... ..... ..... ..... ..... 1');
-  const { habits } = readBackup(later.with(-1, 'End of backup, 1 habit, 13 lines').join('\n')).backup;
+  const later = LINES.toSpliced(12, 0, '2026-10 ..... ..... ..... ..... ..... ..... 1');
+  const { habits } = readBackup(later.with(-1, 'End of backup, 1 habit, 14 lines').join('\n')).backup;
   assert.equal(habits[0].first, day('2026-10-31'));
   assert.equal(habits[0].marks, '1' + '.'.repeat(41) + '21220211221202221');
-  const fewer = LINES.toSpliced(10, 2).with(-1, 'End of backup, 1 habit, 10 lines');
+  const fewer = LINES.toSpliced(11, 2).with(-1, 'End of backup, 1 habit, 11 lines');
   const none = readBackup(fewer.join('\n')).backup.habits[0];
   assert.deepEqual(none, { slot: 0, name: 'Read', color: 'purple', maxLevel: 2, start: day('2026-12-12'),
     first: day('2026-12-12'), marks: '' });
@@ -222,7 +238,7 @@ test('a month that isn\'t there has no days, and neither has a habit without mon
 test('changes that the watch couldn\'t save are told, and read the same', () => {
   const backup = { ...backupOf([{}]), unsaved: true };
   const text = writeBackup(backup);
-  assert.ok(text.includes('\nHeader: dots\nWeek starts on: Monday\nList: last 7 days\nLast changes: not saved\n# The watch couldn\'t save them, so they aren\'t in here.\n'));
+  assert.ok(text.includes('\nHeader: dots\nWeek starts on: Monday\nList: last 7 days\nText size: auto\nLast changes: not saved\n# The watch couldn\'t save them, so they aren\'t in here.\n'));
   assert.deepEqual(readBackup(text), { backup });
 });
 
@@ -270,25 +286,25 @@ test('no line of a text is over 72 characters', () => {
 });
 
 test('a name that the watch can\'t hold is refused with its line', () => {
-  const named = (name) => LINES.with(6, `Habit 1: ${name}`);
+  const named = (name) => LINES.with(7, `Habit 1: ${name}`);
   assert.equal(readBackup(named('\u{1F3C3}'.repeat(12)).join('\n')).backup.habits[0].name, '\u{1F3C3}'.repeat(12));
-  refused(7, '49 bytes', named('\u{1F3C3}'.repeat(12) + 'x'));
-  refused(7, 'half an emoji', named('x\ud83c'));
-  refused(7, 'a NUL character', named('Re\0ad'));
+  refused(8, '49 bytes', named('\u{1F3C3}'.repeat(12) + 'x'));
+  refused(8, 'half an emoji', named('x\ud83c'));
+  refused(8, 'a NUL character', named('Re\0ad'));
 });
 
 // A watch whose clock is wrong can write any day that two bytes hold, and its last year starts 364
 // days before one.
 test('a date is refused only when the watch can\'t hold it', () => {
   const read = (at, line) => readBackup(LINES.with(at, line).join('\n'));
-  for (const date of ['1970-01-01', '2149-06-06']) assert.ok(read(9, `Added: ${date}`).backup, date);
-  for (const date of ['1969-12-31', '2149-06-07']) refused(10, date, LINES.with(9, `Added: ${date}`));
-  for (const date of ['1969-01-02', '2148-06-07']) assert.ok(read(10, `Streak before ${date}: 0, best 0`).backup, date);
-  for (const date of ['1969-01-01', '2148-06-08']) refused(11, date, LINES.with(10, `Streak before ${date}: 0, best 0`));
+  for (const date of ['1970-01-01', '2149-06-06']) assert.ok(read(10, `Added: ${date}`).backup, date);
+  for (const date of ['1969-12-31', '2149-06-07']) refused(11, date, LINES.with(10, `Added: ${date}`));
+  for (const date of ['1969-01-02', '2148-06-07']) assert.ok(read(11, `Streak before ${date}: 0, best 0`).backup, date);
+  for (const date of ['1969-01-01', '2148-06-08']) refused(12, date, LINES.with(11, `Streak before ${date}: 0, best 0`));
   const month = (name, days, done) => `${name} ${'.'.repeat(done - 1)}1${'.'.repeat(days - done)}`;
-  assert.ok(read(11, month('2149-06', 30, 6)).backup);
-  refused(12, 'a day done too late', LINES.with(11, month('2149-06', 30, 7)));
-  refused(12, 'a day done too early', LINES.with(11, month('1969-12', 31, 31)));
+  assert.ok(read(12, month('2149-06', 30, 6)).backup);
+  refused(13, 'a day done too late', LINES.with(12, month('2149-06', 30, 7)));
+  refused(13, 'a day done too early', LINES.with(12, month('1969-12', 31, 31)));
   assert.ok(read(1, 'Made: 2200-01-01 09:14').backup);
 });
 
@@ -312,6 +328,7 @@ function backupOf(habits, missing = []) {
     header: 'dots',
     weekStart: 0,
     listDays: 0,
+    textSize: 0,
     unsaved: false,
     habits: habits.map((habit) => ({
       slot: 0, name: 'Read', color: 'purple', maxLevel: 2, start: day('2026-12-12'),
