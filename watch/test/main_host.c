@@ -78,6 +78,7 @@ static void swipes_change_the_month(void);
 static void swipes_while_editing(void);
 static void touch_ends_celebration(void);
 static void button_ends_a_touch(void);
+static void month_buttons_end_a_touch(void);
 static void new_day_ends_a_touch(void);
 static void message_ends_a_touch(void);
 static void restore_ends_a_touch(void);
@@ -273,6 +274,7 @@ int main(void) {
   RUN(swipes_while_editing);
   RUN(touch_ends_celebration);
   RUN(button_ends_a_touch);
+  RUN(month_buttons_end_a_touch);
   RUN(new_day_ends_a_touch);
   RUN(message_ends_a_touch);
   RUN(restore_ends_a_touch);
@@ -774,6 +776,12 @@ static void drag_let_go_between_habits(void) {
 }
 
 static void quick_drag_moves_one_habit(void) {
+  swipe(0, -60, 200); // past Meditate, and nearest to it
+  wait_ms(1000);
+  check_list_rests_on(MEDITATE);
+  press(UP);
+  wait_ms(1000);
+
   send_text_size(TEXT_LARGER); // 30 px isn't halfway there
   swipe(0, -30, 400);
   wait_ms(1000);
@@ -1033,6 +1041,41 @@ static int press_down_or_up(void) {
 
 static void button_ends_a_touch(void) {
   check_ends_touch(press_down_or_up);
+}
+
+// Without that, each of these fingers would still swipe back.
+static void month_buttons_end_a_touch(void) {
+  button_down(SELECT);
+  wait_ms(100);
+  touch_down(130, 235);
+  wait_ms(450);
+  touch_move(190, 235);
+  touch_up();
+  button_up(SELECT);
+  wait_ms(1000);
+  CHECK_INT(shown.view, MONTH);
+
+  touch_down(130, 130);
+  press(SELECT);
+  touch_move(190, 130);
+  touch_up();
+  CHECK_INT(shown.month.edited, 17);
+
+  touch_down(130, 130);
+  press(BACK);
+  touch_move(190, 130);
+  touch_up();
+  wait_ms(1000);
+  CHECK_INT(shown.view, MONTH);
+  CHECK_INT(shown.month.edited, NO_DAY);
+
+  touch_down(130, 130);
+  press(BACK);
+  touch_move(190, 130);
+  touch_up();
+  wait_ms(1000);
+  CHECK_INT(shown.view, LIST);
+  CHECK(app_open);
 }
 
 static int next_day(void) {

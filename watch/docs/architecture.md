@@ -730,7 +730,7 @@ its frames only read it.
     notice doesn't.
 - A drag has no duration: each move of the finger draws the frame between the two nearest habits' layouts,
   one habit per row height (32/36/42 px), after the first 10 px. Let go, the list settles on the
-  selected habit in 125 ms. A press or a new touch then jumps to its end, as with a tween.
+  selected habit in 125 ms. A press or a new drag then jumps to its end, as with a tween.
 
 ### Buttons
 
@@ -738,7 +738,7 @@ its frames only read it.
 - Up and Down move the selection on the press. Held, they go on after 400 ms (the firmware's delay),
   a row every 150 ms, and stop at the ends of the list.
 - Select steps today's level on the release. Held for 500 ms it opens the habit's month instead, and
-  its release then does nothing. Both do nothing when Up, Down, 04:00 or a settings message has put
+  its release then does nothing. Both do nothing when Up, Down, a touch, 04:00 or a settings message has put
   another habit or day under Select since the press.
 - Any button that goes down during the celebration (see Motion) ends it and still does its own job.
   Select ends it when it goes down, before its release or hold acts.
