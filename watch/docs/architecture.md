@@ -637,7 +637,7 @@ opens it.
 
 - From the top: the name (cut to 134/124/120 px with "…", which most 24-character names need, and at
   regular and larger shorter ones too), the month's name, the day letters, the days and a line of text.
-  The month's name has its baseline at 63/60/63 px: at regular that is nearly midway between
+  The month's name has its baseline at 63/61/63 px: at regular that is nearly midway between
   the name and the day letters.
 - Weeks start on Monday, Saturday or Sunday, as the [settings page](#the-page) says, and the day letters go
   along. They have the week strip's columns and are 21 px apart. A month takes 4 to 6 of them.
