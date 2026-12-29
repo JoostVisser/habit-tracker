@@ -516,30 +516,20 @@ test('page: the bar\'s text is written only when it changes, as a screen reader 
   assert.equal(bar.writes, before + 1);
 });
 
-test('page: the bar says that a checked backup isn\'t restored, on both tabs, until its text changes', () => {
+test('page: a checked backup changes nothing in the bar, on both tabs', () => {
   const env = fakePage(SEED_NAMES, 'text');
-  const NOT_RESTORED = 'Backup not restored';
   openRestore(env);
   env.paste(textOf({}));
-  assert.equal(env.status(), 'No changes'); // not checked yet
   env.tap('Restore');
-  assert.equal(env.status(), NOT_RESTORED);
-  env.showTab(0);
-  assert.equal(env.status(), NOT_RESTORED);
-  env.type(0, 'Reading');
-  assert.equal(env.status(), NOT_RESTORED);
-  assert.deepEqual(env.tabs().map((tab) => tab.textContent), ['Habits, Unsaved changes', 'Settings']);
-  env.showTab(1);
-  env.tap('Restore'); // the question, not the restore
-  assert.equal(env.status(), NOT_RESTORED);
-  env.paste('');
-  assert.equal(env.status(), 'Unsaved changes');
-  env.type(0, 'Read');
-  env.paste(textOf({}));
-  env.tap('Restore');
-  assert.equal(env.status(), NOT_RESTORED);
-  env.paste(textOf({ name: 'Walk' }));
   assert.equal(env.status(), 'No changes');
+  env.showTab(0);
+  assert.equal(env.status(), 'No changes');
+  env.type(0, 'Reading');
+  assert.equal(env.status(), 'Unsaved changes');
+  env.showTab(1);
+  assert.equal(env.status(), 'Unsaved changes');
+  env.tap('Restore'); // the question, not the restore
+  assert.equal(env.status(), 'Unsaved changes');
 });
 
 test('page: a text that is refused changes nothing in the bar', () => {
@@ -897,7 +887,6 @@ test('page: a screen reader hears what the check found, from a region that is th
   env.tap('Restore');
   assert.deepEqual(heard(), [true, 'Backup of 28 December 2026: 1 habit, 2 days done, the last on 18 December 2026.' +
     'Your unsaved changes will be lost.']);
-  assert.doesNotMatch(region.textContent, /not restored/); // the bar says that
 });
 
 test('page: the check\'s result is written only when it changes, as a screen reader says it each time', () => {

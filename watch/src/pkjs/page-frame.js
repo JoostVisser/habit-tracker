@@ -21,7 +21,7 @@ function createFrame(document, form, tabs, saveElement) {
   form.appendChild(middle);
   form.appendChild(bar);
   render();
-  showUnsaved([], false);
+  showUnsaved([]);
 
   return { showTab: showTab, createRows: createRows, showUnsaved: showUnsaved };
 
@@ -81,10 +81,9 @@ function createFrame(document, form, tabs, saveElement) {
     });
   }
 
-  // unsaved: per tab, whether it has unsaved changes. notRestored: whether a checked backup waits for its
-  // own button, as Save doesn't put it back: the bar says that first.
-  function showUnsaved(unsaved, notRestored) {
-    var text = notRestored ? 'Backup not restored' : unsaved.some(Boolean) ? 'Unsaved changes' : 'No changes';
+  // unsaved: per tab, whether it has unsaved changes.
+  function showUnsaved(unsaved) {
+    var text = unsaved.some(Boolean) ? 'Unsaved changes' : 'No changes';
     // Only when it changes: a screen reader says it each time it is written.
     if (status.textContent !== text) status.textContent = text;
     parts.forEach(function (part, i) { part.setMark(Boolean(unsaved[i])); });

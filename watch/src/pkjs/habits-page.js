@@ -63,7 +63,7 @@ function habitsPage() {
       drawWeekStrip();
       var changes = changesOf(state());
       var unsaved = changes.habits || changes.settings;
-      frame.showUnsaved([changes.habits, changes.settings], restore.isWaiting());
+      frame.showUnsaved([changes.habits, changes.settings]);
       backup.render(unsaved);
       restore.render(unsaved);
     }
@@ -410,8 +410,7 @@ function habitsPage() {
   }
 
   // The page can't be opened again to tell what is wrong with a text, so it checks it itself.
-  // update: to call after a change made here. Returns {render, isWaiting}: isWaiting() tells whether a
-  // checked backup is there that isn't put back.
+  // update: to call after a change made here. Returns {render}.
   function showRestore(update) {
     var userData = clayConfig.meta.userData;
     var area = addTextArea('RestoreText');
@@ -446,7 +445,7 @@ function habitsPage() {
       asking = false;
       update();
     }, true);
-    return { render: render, isWaiting: function () { return checked !== null; } };
+    return { render: render };
 
     function check() {
       var text = area.value;
