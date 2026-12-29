@@ -32,6 +32,8 @@ static void check_no_habits(void);
 static void check_finishes_day(void);
 static void check_finishes_day_beside_unsaved(void);
 static void check_selection_ends(void);
+static void check_select_out_of_view(void);
+static void check_step_from(void);
 static void check_hold_opens_todays_month(void);
 static void check_hold_starts_afresh(void);
 static void check_editing_steps(void);
@@ -40,6 +42,11 @@ static void check_back_after_clearing_first_day(void);
 static void check_refresh_keeps_selection(void);
 static void check_refresh_closes_month(void);
 static void check_refresh_limits_month(void);
+
+static void check_tap(void);
+static void check_tap_not_allowed(void);
+static void check_finger_held(void);
+static void check_swipe_month(void);
 
 static void start(void);
 static int32_t december(int day);
@@ -51,6 +58,7 @@ static Press select_row(int row);
 static Press press_select(void);
 static Press release_select(void);
 static Press hold_select(void);
+static Press tap(int slot);
 static bool settle(const Store *store, int slot);
 static bool save(const Store *store, uint16_t slots);
 static int level_of(int slot, int32_t day);
@@ -70,6 +78,8 @@ int main(void) {
   check_finishes_day();
   check_finishes_day_beside_unsaved();
   check_selection_ends();
+  check_select_out_of_view();
+  check_step_from();
   check_hold_opens_todays_month();
   check_hold_starts_afresh();
   check_editing_steps();
@@ -78,6 +88,10 @@ int main(void) {
   check_refresh_keeps_selection();
   check_refresh_closes_month();
   check_refresh_limits_month();
+  check_tap();
+  check_tap_not_allowed();
+  check_finger_held();
+  check_swipe_month();
   return checks_done("state");
 }
 
@@ -190,13 +204,13 @@ static void check_too_old(void) {
 // Another habit or another day came under Select while it was down.
 static void check_select_as_pressed(void) {
   start();
-  state_select_down(&s_state);
+  state_select_down(&s_state, true);
   state_up_or_down(&s_state, DOWN);
   CHECK_INT(release_select().result, PRESS_NOTHING);
   CHECK_INT(state_hold_select(&s_state).result, PRESS_NOTHING);
 
   start();
-  state_select_down(&s_state);
+  state_select_down(&s_state, true);
   new_day(december(19));
   Press press = release_select();
   CHECK_INT(press.result, PRESS_NOTHING);
@@ -270,6 +284,34 @@ static void check_selection_ends(void) {
   CHECK_INT(state_slot(&s_state), WATER);
   CHECK_INT(state_up_or_down(&s_state, UP).result, PRESS_SELECTED);
   CHECK_INT(state_slot(&s_state), NO_SOCIAL_MEDIA);
+}
+
+// It only brings the list back; the next press is an ordinary one.
+static void check_select_out_of_view(void) {
+  start();
+  Press press = state_select_down(&s_state, false);
+  CHECK_INT(press.result, PRESS_SELECTED);
+  CHECK(!press.has_buzz);
+  CHECK_INT(release_select().result, PRESS_NOTHING);
+  CHECK_INT(state_hold_select(&s_state).result, PRESS_NOTHING);
+  CHECK_INT(state_slot(&s_state), READ);
+  CHECK_INT(s_saved, 0);
+  CHECK(!s_state.in_month);
+  CHECK_INT(state_select_down(&s_state, true).result, PRESS_NOTHING);
+  CHECK_INT(release_select().result, PRESS_LEVEL);
+}
+
+static void check_step_from(void) {
+  start();
+  CHECK_INT(state_step_from(&s_state, JOURNAL, DOWN).result, PRESS_SELECTED);
+  CHECK_INT(state_slot(&s_state), NO_SOCIAL_MEDIA);
+  CHECK_INT(state_step_from(&s_state, STRETCH, UP).result, PRESS_SELECTED);
+  CHECK_INT(state_slot(&s_state), MEDITATE);
+  // At an end of the list it goes to that row, and also to the selected one, which was out of view.
+  CHECK_INT(state_step_from(&s_state, WATER, DOWN).result, PRESS_SELECTED);
+  CHECK_INT(state_slot(&s_state), WATER);
+  CHECK_INT(state_step_from(&s_state, NO_SOCIAL_MEDIA, DOWN).result, PRESS_SELECTED);
+  CHECK_INT(state_slot(&s_state), WATER);
 }
 
 static void check_hold_opens_todays_month(void) {
@@ -383,6 +425,74 @@ static void check_refresh_limits_month(void) {
   CHECK_STR(s_state.overview.today, "2026-11-10");
 }
 
+static void check_tap(void) {
+  start();
+  CHECK_INT(tap(STRETCH).result, PRESS_TAPPED);
+  CHECK_INT(s_state.selected, STRETCH);
+  CHECK_INT(s_saved, 0);
+  Press press = tap(STRETCH);
+  CHECK_INT(press.result, PRESS_LEVEL);
+  CHECK_INT(press.buzz, BUZZ_HALF);
+  CHECK_INT(s_saved, 1);
+  CHECK_INT(s_saved_slots, 1 << STRETCH);
+  CHECK_INT(level_of(STRETCH, december(18)), 1);
+
+  // Refused and unsaved ones are told as Select's.
+  s_failing_slots = 1 << STRETCH;
+  press = tap(STRETCH);
+  CHECK_STR(press.notice, NOTICE_NOT_SAVED);
+  CHECK_INT(press.buzz, BUZZ_NOT_SAVED);
+}
+
+static void check_tap_not_allowed(void) {
+  start();
+  CHECK_INT(tap(-1).result, PRESS_NOTHING);
+  CHECK_INT(tap(SAMPLE_HABITS).result, PRESS_NOTHING);
+  int32_t yesterday = december(17);
+  Saver saver = {.settle = settle, .save = save};
+  CHECK_INT(state_tap(&s_state, READ, yesterday, &saver).result, PRESS_NOTHING);
+  CHECK_INT(state_hold(&s_state, READ, yesterday).result, PRESS_NOTHING);
+  remove_habit(MEDITATE);
+  CHECK_INT(tap(MEDITATE).result, PRESS_NOTHING);
+  CHECK_INT(state_hold(&s_state, MEDITATE, december(18)).result, PRESS_NOTHING);
+  CHECK_INT(s_state.selected, 0);
+  open_month(0);
+  CHECK_INT(tap(READ).result, PRESS_NOTHING);
+  CHECK_INT(state_hold(&s_state, READ, december(18)).result, PRESS_NOTHING);
+  CHECK_INT(s_saved, 0);
+}
+
+static void check_finger_held(void) {
+  start();
+  // A Select that is still down stays without effect.
+  state_select_down(&s_state, true);
+  Press press = state_hold(&s_state, WATER, december(18));
+  CHECK_INT(press.result, PRESS_OPENED);
+  CHECK(press.has_buzz);
+  CHECK_INT(press.buzz, BUZZ_OPENED);
+  CHECK(s_state.in_month);
+  CHECK_INT(state_slot(&s_state), WATER);
+  CHECK_INT(s_state.view.first, december(1));
+  state_back(&s_state);
+  CHECK_INT(release_select().result, PRESS_NOTHING);
+  CHECK_INT(s_saved, 0);
+}
+
+static void check_swipe_month(void) {
+  start();
+  CHECK_INT(state_swipe_month(&s_state, UP).result, PRESS_NOTHING);
+  open_month(READ);
+  press_select();
+  CHECK_INT(state_swipe_month(&s_state, DOWN).result, PRESS_NOTHING);
+  CHECK_INT(s_state.view.edited, december(18));
+  CHECK_INT(state_swipe_month(&s_state, UP).result, PRESS_MONTH);
+  CHECK(!state_editing(&s_state));
+  CHECK_INT(s_state.view.first, day_number(2026, 11, 1));
+  CHECK_INT(state_up_or_down(&s_state, UP).result, PRESS_MONTH);
+  CHECK_INT(s_state.view.first, day_number(2026, 10, 1));
+  CHECK_INT(s_saved, 0);
+}
+
 // The day and the habits that every test starts with.
 static void start(void) {
   s_settles = true;
@@ -427,7 +537,7 @@ static Press select_row(int row) {
 }
 
 static Press press_select(void) {
-  if (!s_state.in_month) state_select_down(&s_state);
+  if (!s_state.in_month) state_select_down(&s_state, true);
   return release_select();
 }
 
@@ -436,8 +546,12 @@ static Press release_select(void) {
 }
 
 static Press hold_select(void) {
-  state_select_down(&s_state);
+  state_select_down(&s_state, true);
   return state_hold_select(&s_state);
+}
+
+static Press tap(int slot) {
+  return state_tap(&s_state, slot, s_state.today, &(Saver){.settle = settle, .save = save});
 }
 
 static bool settle(const Store *store, int slot) {

@@ -680,15 +680,17 @@ read", "Not restored, try again", "Reopen app to restore", "Close and reopen the
   too long even alone is cut there, beside its streak.
 - The other is the first row without a header, high in the circle: selected, it has 98/120/138 px for its
   name and its streak in a long list. The streak shows if the whole name fits beside it, or if a cut name
-  keeps 64 px. Otherwise the name has the whole line.
+  keeps 64 px. Otherwise the name has the whole line. Another selected row that is scrolled up to there
+  does the same.
 - Both go by what the row has at rest, so the streak doesn't come and go while the list moves.
 - Known: once another habit is selected, the first row without a header has about 56 px for its name at
   smaller, so "Meditate" is cut there. The lowest row cuts names the same way.
 - Without habits, the title and the date show above "Add habits in Settings", whatever the choice.
-- The selected row stays between 46 and 214/212/212 px from the top, where the screen is wide
-  enough for its week strip; without a header the first rows stand higher. When the next selection would
-  leave that band, or the row after it wouldn't show whole, the list scrolls. It scrolls by whole rows, so
-  the selected row keeps its place on the screen until the last habit, which stands lower.
+- Unless a finger scrolls it away or taps it (see Touch), the selected row stays between 46 and 214/212/212 px from
+  the top, where the screen is wide enough for its week strip; without a header the first rows stand
+  higher. When the next selection would leave that band, or the row after it wouldn't show whole, the list
+  scrolls. It scrolls by whole rows, so the selected row keeps its place on the screen until the last
+  habit, which stands lower.
 - Below the dots no row shows above 46 px: rows that scroll off slide behind that line, clear of the dots.
   Without a header they slide behind the round edge, as they do at the bottom. A small triangle at the top or
   bottom edge, its point 3 px from it, in the colour of the nearest hidden habit, points to them.
@@ -789,16 +791,37 @@ its frames only read it.
   - It doesn't play without a header, for a level set in the month view (today's too), for one
     that isn't saved, or when a settings message, a removal, 04:00 or a start leaves only full habits.
     Another habit that isn't saved doesn't stop it: every dot on screen is full.
-  - Any button going down, 04:00 and an applied settings message end it at once. A notice doesn't.
+  - Any button going down, a finger coming down, 04:00 and an applied settings message end it at once. A
+    notice doesn't.
+- A drag scrolls the list and leaves the selection alone: the selected row stays tall, also half out of
+  view. It has no duration: each move of the finger draws a frame, pixel for pixel after the first 10 px.
+  Let go, the list settles in 125 ms. A press or a new drag then jumps to its end, as with a tween.
+  - After a flick (250 px/s or more at the lift) it rolls on instead: to the place to rest nearest to where that
+    speed (3600 px/s at most) would bring it in 240 ms, and at least one place on. It starts at the
+    finger's speed and slows down (ease-out cubic), so it takes 3 x distance / speed, and 100 ms at
+    least: 0.7 s from the opening screen at 300 px/s, up to 1.2 s for the slowest flick. The firmware's own
+    lists roll the same way, but in 720 ms at most, and they stop between rows.
+  - It rests only where every row is whole or hidden: with some habit's row where the first one stands on the
+    opening screen. The first such place is the opening screen, the last one the first where the last
+    habit is whole in view. A list that shows whole doesn't move.
+  - The last habit, when selected, can stand up to 29 px further than that end. A drag there only
+    goes back. A tap on another habit can leave the list between two places; a drag goes on from there.
+  - Between two places the frame is the tween's between two layouts. So a row that comes into view slides
+    from behind the edge, a bit faster than the finger, and the triangles switch halfway.
+  - With the selected row out of view one more row fits: 6/5/4 below the dots, 7/6/5 without a header.
+    Scrolled to the bottom, the selected row can be too low in the circle for all its day letters: those that
+    don't fit don't show.
 
 ### Buttons
 
 - The app opens on the first habit.
-- Up and Down move the selection on the press. Held, they go on after 400 ms (the firmware's delay),
+- Up and Down move the selection on the press. With the selected habit scrolled out of view (see Touch) they
+  start from the row nearest to the middle of the screen. Held, they go on after 400 ms (the firmware's delay),
   a row every 150 ms, and stop at the ends of the list.
 - Select steps today's level on the release. Held for 500 ms it opens the habit's month instead, and
   its release then does nothing. Both do nothing when Up, Down, 04:00 or a settings message has put
-  another habit or day under Select since the press.
+  another habit or day under Select since the press. With the selected habit out of view as Select goes
+  down, the list goes back to it at once, and neither does anything: no level changes unseen.
 - Any button that goes down during the celebration (see Motion) ends it and still does its own job.
   Select ends it when it goes down, before its release or hold acts.
 - In the month view Up and Down change the month. Held, they go on every 300 ms.
@@ -816,6 +839,60 @@ its frames only read it.
   can't stop a notification's or an alarm's buzz: during one, Select's is lost. Closing the app cuts
   its buzz off, so Back within 180 ms of full can feel like half. Back within 200 ms of the three
   feels like a single buzz, within 400 ms like two.
+
+### Touch
+
+Everything can be done with the buttons alone; without touch, or with it switched off, nothing else
+changes. The app reads the raw touch events
+([0016](decisions/0016-touch-from-raw-events.md)); `gesture` makes gestures of them.
+
+| Gesture | In the list | In the month view |
+|---|---|---|
+| Tap: up within 300 ms | Selects another habit; steps today's level of the selected one, as Select does | Nothing |
+| Held for 500 ms | Opens the month of the habit under the finger, with a 40 ms buzz | Nothing |
+| Drag or swipe up, down | Scrolls the list (see Motion); the selection stays | From 30 px: up is a later month, down an earlier one |
+| Swipe right, from 30 px | Leaves the app, as Back does | As Back does |
+| Swipe left | Nothing | Nothing |
+
+- A finger may lie up to 10 px off in x or y for a tap or a long press. Further off, the direction is the
+  axis that is at least twice the other, and then it stays. A swipe counts where the finger ends, at any
+  speed: there too, at least twice as far along its axis as beside it. So a drag down that starts to the
+  side isn't a swipe right.
+- **Only a tap on the selected habit changes a day,** and only when that habit was under the finger when
+  it came down, on the same day. While the rows move, a tap or a long press does nothing.
+- A drag never changes the selection or a day. Let go, the list goes to the nearest place to rest. A drag of
+  30 px or more within 300 ms goes at least one place on, also when it isn't halfway.
+- A flick makes the list roll on (see Motion). Its speed is that of the last three positions, at most 100 ms
+  apart; a finger that lies still for 50 ms before the lift has none. A finger that comes down stops the list
+  there, and can drag or flick it on. Lifted without that, it does nothing else: the list goes to the
+  nearest place to rest. Select during a roll only goes back to the selected habit, and Up and Down start
+  from the row nearest to the middle at that moment, also when the selected habit is in view.
+- While editing, a swipe up or down also changes the month, and ends the editing. When there is no such
+  month, the editing goes on.
+- Up, Down, or Select out of view brings the list to where it stands for the selected habit. A tap or Select
+  on the selected habit leaves it where it is. A month closes to the habit's own place.
+- A tap on another habit leaves the list where it is, so that a second tap in the same place steps the level.
+  The row grows up from below the habit that was selected, and down from above it, as that one makes the
+  room. When that one is out of view, the row grows down, or by a whole row up when it is low, and a row at
+  the edge goes. The bar never stands lower than the last habit's own (214/212/212 px at its bottom) or higher
+  than the first one's, and the last row never ends higher than when it is selected; the list moves
+  as far as that needs.
+- So the bar of a low row can end up to 29 px above the finger. When the selected habit is the lowest one on
+  the screen, the empty space right under its bar therefore counts as that habit, for a tap and a long press:
+  29 px at most, and down to where the lowest row on the opening screen of a long list ends (240/226/212 px, or 243/238/234
+  without a header), and inside the circle.
+- A button, 04:00, an applied settings message, a finished restore and a notification (the app loses the
+  focus) end the touch, and a roll after it: the rest of it does nothing. After a button a dragged list is at the
+  nearest place to rest, and the button acts from there; after the others it is back at its selected habit.
+  Without a finger on it a scrolled list stays where it is under a notification. A touch during the
+  celebration only ends that.
+- A touch that starts while Select is held in the list, or while a notification covers the app or
+  still slides away, does nothing until it lifts. Select then acts as without it.
+- A notice doesn't stop a touch: a tap on it selects the habit hidden under it, and a long press opens that
+  habit's month. It never checks one in: when the selected row or the space under it is under the notice, a tap there does nothing.
+- The firmware can leave out the lift, when a notification comes, or report it at (0, 0): a lift counts at
+  the last position before it.
+- The storage error screen has no touch.
 
 ### App menu
 
@@ -843,10 +920,11 @@ what was saved, shown and felt. Drawing isn't part of that.
 
 | Module in `src/c/` | What | Pure |
 |---|---|---|
-| `main.c` | The window, its buttons and motion; wires the other modules together | no |
-| `state` | What the app shows, and what a press changes in it | yes |
+| `main.c` | The window, its buttons, touch and motion; wires the other modules together | no |
+| `state` | What the app shows, and what a press or a touch changes in it | yes |
+| `gesture` | What a finger does: a tap, a drag or a swipe | yes |
 | `draw` | Draws a frame: shapes straight into the frame buffer, then the text | no |
-| `layout` | Positions: the layout at rest for a selection, and any frame between two | yes |
+| `layout` | Positions: the layout at rest for a selection, any frame between two, and the row at a point | yes |
 | `metrics` | The sizes that differ between the three text sizes: fonts, rows and what moves with them | yes |
 | `month` | One habit's month: how far back it goes and what shows of it | yes |
 | `month_layout` | Positions in the month view, and any frame of its opening | yes |

@@ -27,6 +27,7 @@ rejected. They stay short and are not rewritten once accepted.
 - [0012](../../watch/docs/decisions/0012-c-for-the-watch.md): C on the Pebble, after a spike of both. Accepted.
 - [0014](../../watch/docs/decisions/0014-backup-is-readable-text.md): The watch's backup is readable text, made and read on the phone. Accepted.
 - [0015](../../watch/docs/decisions/0015-restore-on-a-second-place.md): A restored backup goes to a second place in the watch's storage, and one write switches to it. Accepted.
+- [0016](../../watch/docs/decisions/0016-touch-from-raw-events.md): The watch app reads raw touch events, not the firmware's touch navigation or recognizers. Accepted.
 
 ### Display (`display/docs/decisions/`)
 

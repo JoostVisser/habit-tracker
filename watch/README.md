@@ -69,6 +69,7 @@ test/fake-page.js              The settings page without a browser, for its test
 test/fakes/                    The Pebble SDK calls those need, faked
 test/fixtures/                 Test data, with a copy of the backend's streak cases
 tools/emu-own                  Runs a command on this checkout's own emulator, without a window
+tools/emu-touch                Plays a tap, a long press or a swipe on that emulator
 tools/emu-lock                 Runs a command under the shared emulator lock
 tools/emu-s1                   Plays press sequence S1 on the emulator and summarises it
 tools/host-tests               Builds and runs the C tests
