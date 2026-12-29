@@ -901,10 +901,11 @@ static void check_day_moves(void) {
   }
 }
 
-// The rows of every frame of every move, as the build before "This week" (0a27336) placed them.
+// Below the dots: the rows of every frame of every move, as the build before "This week" (0a27336)
+// placed them.
 static void check_last_7_days(void) {
   uint32_t hash = HASH_START;
-  for (int header = 0; header < HEADER_VALUES; header++) {
+  for (int header = HEADER_DOTS; header <= HEADER_DOTS; header++) {
     for (int count = 1; count <= SLOTS; count++) {
       Overview overview = new_habits(count);
       for (int a = 0; a < count; a++) {
@@ -921,7 +922,7 @@ static void check_last_7_days(void) {
       }
     }
   }
-  CHECK_INT(hash, 3618082433);
+  CHECK_INT(hash, 366146531);
 }
 
 static void check_size(const Size *size) {

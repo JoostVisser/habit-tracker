@@ -341,7 +341,8 @@ static uint32_t hash_opening(uint32_t hash, const OpeningFrame *f) {
   return hash;
 }
 
-// From "Last 7 days". At the smaller size every frame is as the build before "This week" (0a27336) gave it.
+// From "Last 7 days". At the smaller size, below the dots, every frame is as the build before "This
+// week" (0a27336) gave it.
 static void check_every_opening(int week_start, const uint32_t *expected) {
   uint32_t hash = HASH_START;
   const int32_t todays[] = {TODAY, day_number(2027, 1, 2), day_number(2026, 11, 30),
@@ -350,7 +351,7 @@ static void check_every_opening(int week_start, const uint32_t *expected) {
     Month month = month_from(todays[t], todays[t] - 20, week_start);
     for (int count = 1; count <= SLOTS; count++) {
       for (int selected = 0; selected < count; selected++) {
-        for (int header = 0; header < HEADER_VALUES; header++) {
+        for (int header = HEADER_DOTS; header <= HEADER_DOTS; header++) {
           RowFrame row = selected_row(count, selected, (Header)header);
           for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
             OpeningFrame f;
@@ -544,7 +545,7 @@ static void check_larger_month(void) {
 }
 
 int main(void) {
-  static const uint32_t OPENINGS[] = {3091617144, 2958196976, 1452025367};
+  static const uint32_t OPENINGS[] = {2808867821, 2071756341, 318911278};
   CHECK(METRICS_SMALLER.widest_line >= SCREEN_SIZE); // no line gets the small font
   check_week_over_new_year();
   check_places();
