@@ -5,7 +5,7 @@
 typedef struct {
   const Metrics *metrics;
   // How far the letters reach above and below their baseline.
-  int text_above;
+  int text_above; // the names'
   int text_below;
   int letter_above;
   int date_half;    // of "WED 30 MAR", the widest
@@ -13,14 +13,17 @@ typedef struct {
   int titled_rows;  // the most that leave room for the title
   int bar_y;        // in the selected row, as the next one
   int letters_baseline;
+  int rows_at_end; // that show with the last of a long list selected
 } Size;
 
-static const Size NORMAL = {&METRICS_NORMAL, 11, 3, 9, 45, 5, 3, 59, 57};
-static const Size LARGER = {&METRICS_LARGER, 14, 4, 11, 48, 4, 2, 65, 63};
+static const Size SMALLER = {&METRICS_SMALLER, 11, 3, 9, 45, 5, 3, 59, 57, 4};
+static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 48, 4, 2, 65, 63, 3};
+static const Size LARGER = {&METRICS_LARGER, 18, 4, 11, 48, 3, 2, 74, 72, 3};
 #define LETTER_HALF_WIDTH 7 // of the widest day letter
+#define LIST_EDGE_TOP 8 // a whole row starts here at the earliest
 
-// main() runs most checks for both.
-static const Size *s_size = &NORMAL;
+// main() runs most checks for each.
+static const Size *s_size = &SMALLER;
 // Today's place in the strip. main() runs the checks for each.
 static int s_today_column = ROW_TODAY;
 
@@ -28,6 +31,7 @@ static void check_staying_frame(const Frame *f, const Frame *open);
 static void check_line_place(const Frame *f, int row);
 static void check_title_in_circle(const Frame *f);
 static void check_date(const Frame *f);
+static void check_row_span(const Frame *f, int row, int top, int bottom);
 static int dot_size(int count);
 static int dots_top(int count);
 static void check_wave(void);
@@ -221,10 +225,10 @@ static void check_scrolling(void) {
   CHECK_INT(m[6].left + 14, CENTER + half_width(162 + 5, EDGE_RADIUS) - 7);
 }
 
-// The same at the larger size: a row less fits, so it scrolls one habit earlier.
-static void check_scrolling_larger(void) {
+// The same at the regular size: a row less fits, so it scrolls one habit earlier.
+static void check_scrolling_regular(void) {
   static const int TOPS[] = {46, 122, 158, 194};
-  s_size = &LARGER;
+  s_size = &REGULAR;
   Frame f = rest_frame(6, 0, HEADER_DOTS);
   for (int i = 0; i < 4; i++) {
     CHECK_INT(f.rows[i].top, TOPS[i]);
@@ -253,21 +257,74 @@ static void check_scrolling_larger(void) {
   }
 }
 
+// At the larger size three rows fill the screen exactly, whichever is selected.
+static void check_scrolling_larger(void) {
+  s_size = &LARGER;
+  Frame f = rest_frame(10, 0, HEADER_DOTS);
+  check_row_span(&f, 0, 46, 128);
+  check_row_span(&f, 1, 132, 170);
+  check_row_span(&f, 2, 174, 212);
+  CHECK(!f.rows[3].shown);
+  CHECK_INT(f.hidden_above, NO_ROW);
+  CHECK_INT(f.hidden_below, 3);
+
+  f = rest_frame(10, 9, HEADER_DOTS);
+  CHECK(!f.rows[6].shown);
+  check_row_span(&f, 7, 46, 84);
+  check_row_span(&f, 8, 88, 126);
+  check_row_span(&f, 9, 130, 212);
+  CHECK_INT(f.hidden_above, 6);
+  CHECK_INT(f.hidden_below, NO_ROW);
+
+  // A list of three never scrolls.
+  for (int selected = 0; selected < 3; selected++) {
+    f = rest_frame(3, selected, HEADER_DOTS);
+    CHECK_INT(f.rows[0].top, 46);
+    CHECK_INT(f.rows[2].bottom, 212);
+    CHECK(!f.title && f.header_dots[0].shown);
+    CHECK_INT(f.hidden_above, NO_ROW);
+    CHECK_INT(f.hidden_below, NO_ROW);
+  }
+
+  // Without the date a fourth row fits.
+  f = rest_frame(4, 2, HEADER_DATE);
+  for (int i = 0; i < 4; i++) CHECK(f.rows[i].shown);
+  CHECK(f.rows[0].top >= LIST_EDGE_TOP && f.rows[3].bottom <= 240);
+  CHECK(f.date_baseline <= CENTER - EDGE_RADIUS);
+
+  // The name, and with it the streak.
+  f = rest_frame(3, 0, HEADER_DOTS);
+  CHECK_INT(f.rows[0].name_baseline - f.rows[0].top, 29);
+}
+
+static void check_row_span(const Frame *f, int row, int top, int bottom) {
+  CHECK(f->rows[row].shown);
+  CHECK_INT(f->rows[row].top, top);
+  CHECK_INT(f->rows[row].bottom, bottom);
+}
+
 // The first row's top on the opening screen, per header and number of habits.
 static void check_opening_rows(void) {
-  static const int TOPS[HEADER_VALUES][SLOTS] = {
+  static const int SMALLER_TOPS[HEADER_VALUES][SLOTS] = {
       [HEADER_DOTS] = {110, 94, 78, 52, 46, 46, 46, 46, 46, 46},
       [HEADER_DATE] = {110, 94, 78, 62, 46, 46, 46, 46, 46, 46},
   };
-  static const int LARGER_TOPS[HEADER_VALUES][SLOTS] = {
+  static const int REGULAR_TOPS[HEADER_VALUES][SLOTS] = {
       [HEADER_DOTS] = {107, 89, 68, 46, 46, 46, 46, 46, 46, 46},
       [HEADER_DATE] = {107, 89, 71, 53, 46, 46, 46, 46, 46, 46},
   };
+  static const int LARGER_TOPS[HEADER_VALUES][SLOTS] = {
+      [HEADER_DOTS] = {102, 81, 46, 46, 46, 46, 46, 46, 46, 46},
+      [HEADER_DATE] = {102, 81, 60, 46, 46, 46, 46, 46, 46, 46},
+  };
+  const int(*tops)[SLOTS] = s_size == &SMALLER   ? SMALLER_TOPS
+                            : s_size == &REGULAR ? REGULAR_TOPS
+                                                 : LARGER_TOPS;
   const int fit = s_size->whole_rows;
   for (int header = 0; header < HEADER_VALUES; header++) {
     for (int count = 1; count <= SLOTS; count++) {
       Frame f = rest_frame(count, 0, (Header)header);
-      CHECK_INT(f.rows[0].top, (s_size == &NORMAL ? TOPS : LARGER_TOPS)[header][count - 1]);
+      CHECK_INT(f.rows[0].top, tops[header][count - 1]);
       int whole = 0;
       for (int i = 0; i < count; i++) whole += f.rows[i].shown;
       CHECK_INT(whole, count < fit ? count : fit);
@@ -277,11 +334,15 @@ static void check_opening_rows(void) {
   }
 }
 
-// Up to three habits, or two at the larger size: the large title above the dots. Nothing moves but
+// Up to three habits, or two above the smaller size: the large title above the dots. Nothing moves but
 // the rows' heights and the line, and the list never scrolls.
 static void check_title(void) {
-  static const int FIRST_ROW[] = {110, 94, 78};
-  static const int LARGER_FIRST_ROW[] = {107, 89};
+  static const int SMALLER_FIRST_ROW[] = {110, 94, 78};
+  static const int REGULAR_FIRST_ROW[] = {107, 89};
+  static const int LARGER_FIRST_ROW[] = {102, 81};
+  const int *first_row = s_size == &SMALLER   ? SMALLER_FIRST_ROW
+                         : s_size == &REGULAR ? REGULAR_FIRST_ROW
+                                              : LARGER_FIRST_ROW;
   const int most = s_size->titled_rows;
   for (int count = 1; count <= most; count++) {
     for (int selected = 0; selected < count; selected++) {
@@ -291,7 +352,7 @@ static void check_title(void) {
         for (int32_t progress = 0; progress <= PROGRESS_ONE; progress += PROGRESS_ONE / 32) {
           Frame f;
           layout_frame(&f, &from, &to, progress, HEADER_DOTS, s_today_column);
-          int top = (s_size == &NORMAL ? FIRST_ROW : LARGER_FIRST_ROW)[count - 1];
+          int top = first_row[count - 1];
           CHECK(f.title && !f.date);
           CHECK_INT(f.rows[0].top, top);
           CHECK_INT(f.header_dots[0].top, top - 22);
@@ -303,7 +364,7 @@ static void check_title(void) {
       }
     }
   }
-  if (s_size == &NORMAL) CHECK_INT(rest_frame(3, 2, HEADER_DOTS).rows[2].bottom, 208);
+  if (s_size == &SMALLER) CHECK_INT(rest_frame(3, 2, HEADER_DOTS).rows[2].bottom, 208);
   for (int count = most + 1; count <= SLOTS; count++) CHECK(!rest_frame(count, 0, HEADER_DOTS).title);
   for (int count = 1; count <= SLOTS; count++) CHECK(!rest_frame(count, 0, HEADER_DATE).title);
 }
@@ -344,9 +405,12 @@ static void check_staying_dots(void) {
       CHECK(f.rows[first].top - (f.header_dots[0].top + dot_size(count)) >= 9);
       CHECK_INT(f.hidden_above, first - 1); // NO_ROW is -1
       // A hidden row goes no further than just out of sight, so a tween slides it at the list's pace.
-      if (count == fit && selected == fit - 1) CHECK_INT(f.rows[0].bottom, 46);
+      if (count == s_size->rows_at_end + 1 && selected == count - 1) {
+        // At the larger size the next row starts at 46, so this one is out by its own scrolling.
+        CHECK_INT(f.rows[0].bottom, s_size == &LARGER ? 42 : 46);
+      }
       if (count >= fit && selected == count - 1) {
-        CHECK_INT(selected - first, fit - 2); // a row less than at the opening
+        CHECK_INT(selected - first + 1, s_size->rows_at_end);
         CHECK_INT(f.rows[selected].bottom, s_size->metrics->safe_bottom);
       }
       if (selected < count - 1) CHECK(f.rows[selected + 1].shown);
@@ -635,9 +699,10 @@ static void check_streak(void) {
   }
   // Down from the first habit to the second.
   Layout from = at_rest(5, 0, HEADER_DOTS), to = at_rest(5, 1, HEADER_DOTS);
+  const bool larger = s_size == &LARGER; // there today's marker is clear of it for longer
   const struct { int percent; bool first; bool second; } steps[] = {
-      {0, true, false},   {10, true, false},  {30, false, false}, {50, false, false},
-      {70, false, false}, {85, false, true},  {100, false, true}};
+      {0, true, false},    {10, true, false},  {30, larger, false}, {50, false, false},
+      {70, false, larger}, {85, false, true},  {100, false, true}};
   for (int s = 0; s < 7; s++) {
     Frame f;
     layout_frame(&f, &from, &to, PROGRESS_ONE * steps[s].percent / 100, HEADER_DOTS, s_today_column);
@@ -704,7 +769,7 @@ static void check_specks(void) {
   Frame f = rest_frame(4, 0, HEADER_DOTS);
   layout_specks(&f, &overview);
   check_sizes(&f.rows[0], (int[ROW_DAYS]){4, 4, 4, 4, 4, 4, 14});
-  check_sizes(&f.rows[3], (int[ROW_DAYS]){0, 0, 0, 0, 10, 10, 14});
+  if (s_size->whole_rows >= 4) check_sizes(&f.rows[3], (int[ROW_DAYS]){0, 0, 0, 0, 10, 10, 14});
   f = rest_frame(4, 3, HEADER_DOTS);
   layout_specks(&f, &overview);
   check_sizes(&f.rows[0], (int[ROW_DAYS]){0, 0, 0, 0, 4, 4, 14});
@@ -850,8 +915,10 @@ int main(void) {
   check_wave();
   check_starts();
   check_one_dot();
-  check_size(&NORMAL);
+  check_size(&SMALLER);
+  check_size(&REGULAR);
   check_size(&LARGER);
+  check_scrolling_regular();
   check_scrolling_larger();
   CHECK_INT(ease_in_out(0, 250), 0);
   CHECK_INT(ease_in_out(125, 250), PROGRESS_ONE / 2);

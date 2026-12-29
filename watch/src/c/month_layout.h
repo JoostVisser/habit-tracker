@@ -4,7 +4,6 @@
 #include "layout.h"
 #include "month.h"
 
-#define MONTH_NAME_BASELINE 37
 #define MONTH_TITLE_BASELINE 63
 #define MONTH_LETTERS_BASELINE 81
 #define EDIT_FRAME_WIDTH 24 // its outside

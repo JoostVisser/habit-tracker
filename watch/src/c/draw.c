@@ -25,7 +25,8 @@ static const uint8_t HUES[PALETTE_COUNT] = {
     GColorScreaminGreenARGB8, GColorTiffanyBlueARGB8, GColorPictonBlueARGB8,
     GColorLavenderIndigoARGB8, GColorBrilliantRoseARGB8};
 
-static Font s_text;  // names, streaks and messages
+static Font s_text;  // names
+static Font s_line;  // streaks, messages and the month's other texts
 static Font s_small; // the date and the day letters
 static Font s_title;
 
@@ -48,6 +49,7 @@ static uint8_t s_inner[SCREEN_SIZE];
 // Empty pixels on the left of each row of a disc, by diameter.
 static uint8_t s_disc_inset[MARKER_SIZE_MAX + 1][MARKER_SIZE_MAX];
 
+static void draw_set_metrics(const Metrics *metrics);
 static void fill_disc_insets(void);
 static SpacedText space_text(const char *text, Font font);
 static uint8_t hue_argb(const char *hue);
@@ -81,9 +83,7 @@ static void fill_circle_span(GBitmap *fb, int y, int left, int right, int radius
 static void fill_span(GBitmap *fb, int y, int left, int right, uint8_t argb);
 
 void draw_init(const Metrics *metrics) {
-  s_metrics = metrics;
-  s_text = (Font){gothic_bold(metrics->text_size), metrics->text_size};
-  s_small = (Font){gothic_bold(metrics->small_size), metrics->small_size};
+  draw_set_metrics(metrics);
   s_title = (Font){fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_PIXEL_32)), 32};
   for (int y = 0; y < SCREEN_SIZE; y++) {
     s_inner[y] = (uint8_t)half_width(y, EDGE_RADIUS - OUTLINE);
@@ -92,11 +92,19 @@ void draw_init(const Metrics *metrics) {
   s_title_line = space_text("Habitz", s_title);
 }
 
+static void draw_set_metrics(const Metrics *metrics) {
+  s_metrics = metrics;
+  s_text = (Font){gothic_bold(metrics->text_size), metrics->text_size};
+  s_line = (Font){gothic_bold(metrics->line_size), metrics->line_size};
+  s_small = (Font){gothic_bold(metrics->small_size), metrics->small_size};
+}
+
 void draw_deinit(void) {
   fonts_unload_custom_font(s_title.font);
 }
 
 GFont gothic_bold(int size) {
+  if (size == 28) return fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD);
   if (size == 24) return fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD);
   if (size == 18) return fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD);
   if (size != 14) APP_LOG(APP_LOG_LEVEL_ERROR, "HZ1 error font size=%d", size);
@@ -127,7 +135,7 @@ void draw_set_overview(const Overview *overview) {
     int widest = s_metrics->month_name_width;
     style->name_width = (int16_t)(name_width < widest ? name_width : widest);
     format_streak(overview->habits[i].streak, style->streak);
-    style->streak_width = (int16_t)text_width(style->streak, s_text.font);
+    style->streak_width = (int16_t)text_width(style->streak, s_line.font);
   }
 }
 
@@ -174,8 +182,8 @@ void draw_frame(GContext *ctx, const Frame *frame, const char *notice) {
   graphics_release_frame_buffer(ctx, fb);
   draw_header(ctx, frame);
   if (frame->count == 0) {
-    draw_line(ctx, "Add habits in Settings", s_text.font,
-              GRect(0, frame->hint_y, SCREEN_SIZE, s_text.size + 6), GTextAlignmentCenter,
+    draw_line(ctx, "Add habits in Settings", s_line.font,
+              GRect(0, frame->hint_y, SCREEN_SIZE, s_line.size + 6), GTextAlignmentCenter,
               GColorLightGrayARGB8);
   }
   if (notice) draw_notice(ctx, frame, notice);
@@ -281,9 +289,9 @@ static void draw_row_text(GContext *ctx, const RowFrame *row, int index) {
     int streak_left = row->name_right - style->streak_width;
     name_right = streak_left - NAME_TO_STREAK;
     if (row->streak && streak_left > row->name_x) {
-      draw_line(ctx, style->streak, s_text.font,
-                GRect(streak_left, row->name_baseline - s_text.size, style->streak_width + 2,
-                      s_text.size + 6),
+      draw_line(ctx, style->streak, s_line.font,
+                GRect(streak_left, row->name_baseline - s_line.size, style->streak_width + 2,
+                      s_line.size + 6),
                 GTextAlignmentLeft, GColorBlackARGB8);
     }
   }
@@ -373,7 +381,7 @@ void draw_month(GContext *ctx, int row, const Month *from, const Month *to, bool
   graphics_release_frame_buffer(ctx, fb);
 
   const Month *named = progress * 2 < PROGRESS_ONE ? from : to;
-  draw_month_name(ctx, row, CENTER - s_styles[row].name_width / 2, MONTH_NAME_BASELINE);
+  draw_month_name(ctx, row, CENTER - s_styles[row].name_width / 2, s_metrics->month_name_baseline);
   draw_month_line(ctx, named->title, MONTH_TITLE_BASELINE);
   draw_month_letters(ctx, to);
   draw_month_line(ctx, notice ? notice : named->summary, s_metrics->month_summary_baseline);
@@ -455,10 +463,10 @@ static void draw_month_line(GContext *ctx, const char *text, int baseline) {
   draw_centered(ctx, text, baseline, GColorBlackARGB8);
 }
 
-// In the small font when the circle has no room for the line in the text's own.
+// In the small font when the circle has no room for the line in its own.
 static void draw_centered(GContext *ctx, const char *text, int baseline, uint8_t argb) {
-  bool fits = text_width(text, s_text.font) <= s_metrics->widest_line;
-  Font font = fits ? s_text : s_small;
+  bool fits = text_width(text, s_line.font) <= s_metrics->widest_line;
+  Font font = fits ? s_line : s_small;
   draw_line(ctx, text, font.font, GRect(0, baseline - font.size, SCREEN_SIZE, font.size + 6),
             GTextAlignmentCenter, argb);
 }

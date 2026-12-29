@@ -45,7 +45,8 @@ void opening_frame(OpeningFrame *frame, const RowFrame *row, const Month *month,
   frame->bottom = (int16_t)lerp(row->bottom, CENTER + FULL_RADIUS, progress);
   frame->radius = (int16_t)lerp(EDGE_RADIUS, FULL_RADIUS, progress);
   frame->name_x = (int16_t)lerp(row->name_x, CENTER - name_width / 2, progress);
-  frame->name_baseline = (int16_t)lerp(row->name_baseline, MONTH_NAME_BASELINE, progress);
+  frame->name_baseline =
+      (int16_t)lerp(row->name_baseline, metrics->month_name_baseline, progress);
   for (int k = 0; k < ROW_DAYS; k++) {
     int i = month->today - ROW_TODAY + k;
     frame->week[k] = moving_day(&row->markers[k], month, i, progress);

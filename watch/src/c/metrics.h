@@ -5,9 +5,10 @@
 
 typedef struct {
   // Fonts: Gothic Bold.
-  int16_t text_size;    // names, streaks, messages and the month's texts
+  int16_t text_size;    // names, cut with "…" where they don't fit
+  int16_t line_size;    // streaks, messages and the month's other texts
   int16_t small_size;   // the date and the day letters
-  int16_t text_above;   // how far the text's capitals reach above their baseline
+  int16_t text_above;   // how far a line's capitals reach above their baseline
   int16_t letters_above; // the day letters' box, from their baseline
   int16_t widest_line;  // a centred line wider than this is drawn in the small font
 
@@ -24,10 +25,12 @@ typedef struct {
   int16_t empty_hint_y;
 
   // The month view.
+  int16_t month_name_baseline;
   int16_t month_name_width;       // what the circle leaves at its height
   int16_t month_text_half_width;  // of its widest line
   int16_t month_summary_baseline; // the line below the days
 } Metrics;
 
-extern const Metrics METRICS_NORMAL;
+extern const Metrics METRICS_SMALLER;
+extern const Metrics METRICS_REGULAR;
 extern const Metrics METRICS_LARGER;
