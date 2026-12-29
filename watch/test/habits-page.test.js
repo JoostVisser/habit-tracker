@@ -1226,6 +1226,15 @@ test('page: Restore on another saved backup takes the first one\'s question back
   assert.equal(env.shownText('RestoreAskNote'), '');
 });
 
+test('page: a saved backup that fails its check doesn\'t leave the one before it to be put back', () => {
+  const env = openSaved([copyOf(28, 'Newest, incomplete'), { ...copyOf(27, 'Last complete one'), text: 'Hello' }]);
+  env.tap('RestoreSaved0');
+  env.openRow('SavedHeading');
+  env.tap('RestoreSaved1');
+  assert.equal(env.items.Restore.get(), 'Check backup');
+  assert.match(env.restoreNote(), /^This isn't a Habitz backup/);
+});
+
 test('page: Restore on a saved backup is no unsaved change, and says when those will be lost', () => {
   const env = openSaved([copyOf(28, 'Newest, complete')]);
   env.tap('RestoreSaved0');

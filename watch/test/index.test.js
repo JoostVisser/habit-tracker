@@ -431,6 +431,10 @@ test('while a restore waits for the watch no backup is made, and its page lists 
   phone.wait(60000); // the head is asked three times, and nothing after it
   assert.deepEqual(phone.steps(), [1, 1, 1]);
   phone.ready();
+  phone.answer(''); // no head in it: the restore stays, and nothing is asked any more
+  phone.wait(1500);
+  assert.deepEqual(phone.steps(), [1, 1, 1, 1]);
+  phone.ready();
   phone.answer(headOf([]));
   phone.wait(1500);
   assert.equal(phone.steps().at(-1), 2);
