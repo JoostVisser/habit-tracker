@@ -588,8 +588,9 @@ read", "Not restored, try again", "Reopen app to restore", "Close and reopen the
 - With three habits or fewer the large title "Habitz" stands above the dots, and nothing scrolls.
   With four or more there are only the dots. At the regular and larger text size the title shows with one
   or two habits: with three there is no room for it.
-- The opening screen shows 5/4/3 habits whole. At larger, three rows fill the list exactly, so a list of
-  three never scrolls. With the date as header one more fits once the list has scrolled.
+- The opening screen shows 5/4/3 habits whole. At larger, three rows fill the list below the dots
+  exactly, so a list of three never scrolls there. With the date as header one more fits once the list
+  has scrolled.
 - With "Date" chosen on the settings page, the date ("FRI 18 DEC") stands there alone, without
   title, dots or line, and scrolls away with the list.
 - Without habits, the title and the date show above "Add habits in Settings", whatever the choice.
