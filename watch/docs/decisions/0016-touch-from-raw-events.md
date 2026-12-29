@@ -19,4 +19,6 @@ itself, in a module without SDK calls (`gesture`).
 
 - The firmware's touch navigation (`app_touch_navigation_enable`): it turns touches into button
   presses, so a tap anywhere would be Select, which checks in the selected habit.
-- The SDK's gesture recognizers: an app's own window only gets them through that touch navigation.
+- The SDK's gesture recognizers: a window can attach them once it opts out of the system's own with
+  `window_set_touch_bridge_disabled()`, but there are only a tap, a pan and a swipe. The long press would
+  still need the raw events and the timer, beside them.

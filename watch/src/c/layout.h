@@ -108,7 +108,8 @@ typedef struct {
   int nearest; // the one that shows as selected
 } ListDrag;
 // The list follows the finger from a layout at rest: `distance` px from where it came down (below 0
-// is up), one habit per row height, the next one when it goes up, after the first TOUCH_SLOP px. It stops at both ends.
+// is up), one habit per row height, the next one when it goes up, after the first TOUCH_SLOP px. It
+// stops at both ends.
 ListDrag layout_drag(const Layout *start, int distance);
 // The row at a pixel, or NO_ROW: beside the rows, in a gap, or outside the edge circle.
 int layout_row_at(const Frame *frame, int x, int y);

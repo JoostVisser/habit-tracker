@@ -37,6 +37,8 @@ extern bool touch_ignored;  // set it: the touches don't count as navigation
 extern bool touch_listened; // the app has listened to touch
 // A notification covers the app; from then on the touches are its own.
 void lose_focus(void);
+// And it goes away.
+void regain_focus(void);
 
 // Jumps to a time on a calendar day (a day number). Timers don't notice.
 void set_clock(int32_t date, int hour, int minute, int second);

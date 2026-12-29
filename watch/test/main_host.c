@@ -5,6 +5,7 @@
 // Unless a test says otherwise it is a first start on Friday 18 December 2026 at 12:00, with the
 // sample habits. Their levels that day: Read 1 of 2, Meditate, Stretch and Journal 0 of 2, No
 // social media 1 of 1 and Water 1 of 1.
+#define ON_NOTICE_Y 218 // in the band over the bottom of the list
 #define _POSIX_C_SOURCE 200809L // fork
 #include <sys/wait.h>
 #include <unistd.h>
@@ -83,7 +84,11 @@ static void new_day_ends_a_touch(void);
 static void message_ends_a_touch(void);
 static void restore_ends_a_touch(void);
 static void lost_focus_ends_a_touch(void);
-static void tap_under_a_held_select(void);
+static void touches_under_a_notification(void);
+static void touch_under_a_held_select(void);
+static void touch_after_a_held_select(void);
+static void curved_drag_is_no_swipe(void);
+static void touches_on_a_notice(void);
 static void tap_during_a_restore(void);
 static void touches_without_habits(void);
 static void touches_that_do_not_count(void);
@@ -279,7 +284,11 @@ int main(void) {
   RUN(message_ends_a_touch);
   RUN(restore_ends_a_touch);
   RUN(lost_focus_ends_a_touch);
-  RUN(tap_under_a_held_select);
+  RUN(touches_under_a_notification);
+  RUN(touch_under_a_held_select);
+  RUN(touch_after_a_held_select);
+  RUN(curved_drag_is_no_swipe);
+  RUN(touches_on_a_notice);
   RUN(tap_during_a_restore);
   RUN(touches_without_habits);
   RUN(touches_that_do_not_count);
@@ -1109,6 +1118,7 @@ static void restore_ends_a_touch(void) {
 
 static int notification(void) {
   lose_focus();
+  regain_focus();
   return shown.row;
 }
 
@@ -1116,16 +1126,124 @@ static void lost_focus_ends_a_touch(void) {
   check_ends_touch(notification);
 }
 
-// What Select went down on isn't there any more, as after Down.
-static void tap_under_a_held_select(void) {
+// The touches are the notification's, also one that is still down when it goes away.
+static void touches_under_a_notification(void) {
   int writes = s_writes;
+  lose_focus();
+  tap_row(READ);
+  tap_row(MEDITATE);
+  swipe(0, -100, 100);
+  swipe(60, 0, 100);
+  touch_down(CENTER, row_y(MEDITATE));
+  wait_ms(1000);
+  touch_up();
+  touch_down(CENTER, row_y(READ));
+  regain_focus();
+  touch_up();
+  wait_ms(1000);
+  CHECK(app_open);
+  CHECK_INT(shown.view, LIST);
+  CHECK_INT(shown.row, READ);
+  CHECK_INT(s_writes, writes);
+  CHECK_INT(buzzed.started, 0);
+  tap_row(MEDITATE);
+  wait_ms(500);
+  CHECK_INT(shown.row, MEDITATE);
+}
+
+// One press is one step, whatever a finger does meanwhile.
+static void touch_under_a_held_select(void) {
+  for (int touch = 0; touch < 4; touch++) { // a tap on its row, one on another, a drag, a swipe
+    int writes = s_writes, level = shown.overview.habits[READ].level;
+    button_down(SELECT);
+    if (touch == 0) tap_row(READ);
+    if (touch == 1) tap_row(MEDITATE);
+    if (touch == 2) swipe(0, -100, 100);
+    if (touch == 3) swipe(60, 0, 100);
+    CHECK_INT(s_writes, writes);
+    wait_ms(100);
+    button_up(SELECT);
+    wait_ms(2000);
+    CHECK(app_open);
+    CHECK_INT(shown.view, LIST);
+    CHECK_INT(shown.row, READ);
+    CHECK_INT(shown.overview.habits[READ].level, (level + 1) % 3);
+  }
+  // One that goes on after the release stays ignored.
   button_down(SELECT);
-  tap(130, 138);
-  wait_ms(100);
+  touch_down(CENTER, row_y(MEDITATE));
   button_up(SELECT);
+  int writes = s_writes;
+  wait_ms(1000);
+  touch_move(CENTER, CENTER - 100);
+  touch_up();
   wait_ms(1000);
   CHECK_INT(shown.view, LIST);
+  CHECK_INT(shown.row, READ);
+  CHECK_INT(s_writes, writes);
+  // And the hold still opens the month.
+  button_down(SELECT);
+  tap_row(MEDITATE);
+  wait_ms(1500);
+  CHECK_INT(shown.view, MONTH);
+  button_up(SELECT);
+}
+
+// Its release can get lost: when its hold opens the month, and to a notification.
+static void touch_after_a_held_select(void) {
+  go_to_month();
+  swipe(60, 0, 100);
+  wait_ms(1000);
+  CHECK_INT(shown.view, LIST);
+  tap_row(MEDITATE);
+  wait_ms(1000);
   CHECK_INT(shown.row, MEDITATE);
+
+  button_down(SELECT);
+  lose_focus();
+  regain_focus();
+  tap_row(READ);
+  wait_ms(1000);
+  CHECK_INT(shown.row, READ);
+}
+
+// Down the screen, with a start to the right.
+static void curved_drag_is_no_swipe(void) {
+  touch_down(100, 60);
+  touch_move(112, 62);
+  touch_move(120, 110);
+  touch_move(135, 210);
+  touch_up();
+  wait_ms(1000);
+  CHECK(app_open);
+  CHECK_INT(shown.view, LIST);
+  CHECK_INT(shown.row, READ);
+}
+
+// They go to the habit under it.
+static void touches_on_a_notice(void) {
+  s_failing_write = KEY_HABITS + READ;
+  press(SELECT);
+  CHECK_STR(shown.notice, "Not saved");
+  int row = layout_row_at(&shown.list, CENTER, ON_NOTICE_Y);
+  CHECK(row != NO_ROW && row != READ);
+  int level = shown.overview.habits[row].level;
+  tap(CENTER, ON_NOTICE_Y);
+  wait_ms(500);
+  CHECK_STR(shown.notice, "Not saved");
+  CHECK_INT(shown.row, row);
+  CHECK_INT(shown.overview.habits[row].level, level);
+
+  // It is the selected one now, and the list may have moved it: another is under the notice, or none.
+  press_times(UP, SLOTS);
+  wait_ms(500);
+  row = layout_row_at(&shown.list, CENTER, ON_NOTICE_Y);
+  int writes = s_writes;
+  touch_down(CENTER, ON_NOTICE_Y);
+  wait_ms(1000);
+  touch_up();
+  CHECK_INT(shown.view, MONTH);
+  CHECK_INT(shown.row, row);
   CHECK_INT(s_writes, writes);
 }
 

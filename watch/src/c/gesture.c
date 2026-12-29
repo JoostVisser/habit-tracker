@@ -1,5 +1,6 @@
 #include "gesture.h"
 
+static bool is_swipe(int along, int beside);
 static int size(int distance);
 
 void gesture_down(Touch *touch, int x, int y) {
@@ -25,13 +26,13 @@ Gesture gesture_up(Touch *touch, uint32_t ms) {
   touch->down = false;
   int across = touch->x - touch->start_x, up_down = touch->y - touch->start_y;
   if (touch->axis == AXIS_UP_DOWN) {
-    int swipe = size(up_down) < SWIPE_PX ? 0 : up_down < 0 ? -1 : 1;
+    int swipe = !is_swipe(up_down, across) ? 0 : up_down < 0 ? -1 : 1;
     return (Gesture){.kind = GESTURE_DRAG_END,
                      .distance = up_down,
                      .swipe = swipe,
                      .quick = swipe != 0 && ms <= TAP_MS};
   }
-  if (touch->axis == AXIS_ACROSS && size(across) >= SWIPE_PX) {
+  if (touch->axis == AXIS_ACROSS && is_swipe(across, up_down)) {
     return (Gesture){.kind = across < 0 ? GESTURE_SWIPE_LEFT : GESTURE_SWIPE_RIGHT};
   }
   return (Gesture){.kind = touch->still && ms <= TAP_MS ? GESTURE_TAP : GESTURE_NONE};
@@ -39,6 +40,11 @@ Gesture gesture_up(Touch *touch, uint32_t ms) {
 
 void gesture_cancel(Touch *touch) {
   touch->down = false;
+}
+
+// Where it ends counts too: a finger that starts to the side and then goes down is no swipe right.
+static bool is_swipe(int along, int beside) {
+  return size(along) >= SWIPE_PX && size(along) >= 2 * size(beside);
 }
 
 static int size(int distance) {

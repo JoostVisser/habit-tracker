@@ -738,7 +738,7 @@ its frames only read it.
 - Up and Down move the selection on the press. Held, they go on after 400 ms (the firmware's delay),
   a row every 150 ms, and stop at the ends of the list.
 - Select steps today's level on the release. Held for 500 ms it opens the habit's month instead, and
-  its release then does nothing. Both do nothing when Up, Down, a touch, 04:00 or a settings message has put
+  its release then does nothing. Both do nothing when Up, Down, 04:00 or a settings message has put
   another habit or day under Select since the press.
 - Any button that goes down during the celebration (see Motion) ends it and still does its own job.
   Select ends it when it goes down, before its release or hold acts.
@@ -774,7 +774,8 @@ changes. The app reads the raw touch events
 
 - A finger may lie up to 10 px off in x or y for a tap or a long press. Further off, the direction is the
   axis that is at least twice the other, and then it stays. A swipe counts where the finger ends, at any
-  speed.
+  speed: there too, at least twice as far along its axis as beside it. So a drag down that starts to the
+  side isn't a swipe right.
 - **Only a tap on the selected habit changes a day,** and only when that habit was under the finger when
   it came down, on the same day. While the rows move, a tap or a long press does nothing.
 - A drag selects the nearest habit. One of 30 px or more within 300 ms goes to the next habit, also when it
@@ -784,6 +785,10 @@ changes. The app reads the raw touch events
 - A button, 04:00, an applied settings message, a finished restore and a notification (the app loses the
   focus) end the touch: the rest of it does nothing, and a dragged list goes to its selected habit. A
   touch during the celebration only ends that.
+- A touch that starts while Select is held in the list, or while a notification covers the app, does
+  nothing until it lifts. Select then acts as without it.
+- A notice doesn't stop a touch: a tap on it selects the habit hidden under it, and a long press opens that
+  habit's month. It never checks one in, as a notice never covers the selected row.
 - The firmware can leave out the lift, when a notification comes, or report it at (0, 0): a lift counts at
   the last position before it.
 - The storage error screen has no touch.

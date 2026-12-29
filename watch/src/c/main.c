@@ -84,6 +84,8 @@ static Stopwatch s_since_touch;
 static AppTimer *s_hold_timer; // while the finger is down, for HOLD_OPEN_MS at most
 static int s_touched_slot;     // the habit under the finger when it came down, or NO_SLOT
 static int32_t s_touched_day;  // the day it was then
+static bool s_select_is_down;  // in the list, and its release or hold can still act
+static bool s_covered;         // by a notification: the touches are its own
 
 static Layout s_drag_start; // the list when the drag began
 static ListDrag s_drag;
@@ -105,6 +107,7 @@ static int32_t local_habit_day(void);
 
 static void configure_buttons(void *context);
 static void on_select_down(ClickRecognizerRef recognizer, void *context);
+static void on_select_up(ClickRecognizerRef recognizer, void *context);
 static void on_select(ClickRecognizerRef recognizer, void *context);
 static void on_select_held(ClickRecognizerRef recognizer, void *context);
 static void on_up_or_down(ClickRecognizerRef recognizer, void *context);
@@ -275,13 +278,14 @@ static int32_t local_habit_day(void) {
 // The buttons act on the press itself. Only Select in the list waits for its release: until then it
 // can still become a hold.
 static void configure_buttons(void *context) {
+  s_select_is_down = false; // the firmware forgets it, and its release never comes
   uint16_t month_repeat_ms = state_editing(&s_state) ? HOLD_DAY_MS : HOLD_MONTH_MS;
   uint16_t repeat_ms = s_state.in_month ? month_repeat_ms : HOLD_ROW_MS;
   window_single_repeating_click_subscribe(BUTTON_ID_UP, repeat_ms, on_up_or_down);
   window_single_repeating_click_subscribe(BUTTON_ID_DOWN, repeat_ms, on_up_or_down);
   window_single_click_subscribe(BUTTON_ID_SELECT, on_select);
   if (!s_state.in_month) {
-    window_raw_click_subscribe(BUTTON_ID_SELECT, on_select_down, NULL, NULL);
+    window_raw_click_subscribe(BUTTON_ID_SELECT, on_select_down, on_select_up, NULL);
     window_long_click_subscribe(BUTTON_ID_SELECT, HOLD_OPEN_MS, on_select_held, NULL);
   }
   // In the list too: a window that has handled Back once never gets the firmware's own back.
@@ -292,6 +296,11 @@ static void on_select_down(ClickRecognizerRef recognizer, void *context) {
   cancel_touch();
   stop_celebrating();
   state_select_down(&s_state);
+  s_select_is_down = true;
+}
+
+static void on_select_up(ClickRecognizerRef recognizer, void *context) {
+  s_select_is_down = false;
 }
 
 static void on_select(ClickRecognizerRef recognizer, void *context) {
@@ -344,9 +353,11 @@ static void on_touch(const TouchEvent *event, void *context) {
   }
 }
 
-// A touch that ends the celebration does nothing else.
+// A touch that ends the celebration does nothing else. One under a held Select does nothing at all, or
+// that one press could step the level twice.
 static void on_touch_down(int x, int y) {
   cancel_touch(); // one whose lift never came
+  if (s_covered || s_select_is_down) return;
   if (s_motion == CELEBRATING) {
     stop_celebrating();
     return;
@@ -453,9 +464,13 @@ static void swipe_month(int step, Stopwatch pressed) {
   if (was_editing && !state_editing(&s_state)) set_buttons();
 }
 
-// A notification keeps the lift to itself: without this, its touch would become a long press.
+// A notification keeps the lift to itself: without this, its touch would become a long press. It can
+// keep Select's release too.
 static void on_focus(bool in_focus) {
-  if (!in_focus) cancel_touch();
+  s_covered = !in_focus;
+  if (in_focus) return;
+  cancel_touch();
+  s_select_is_down = false;
 }
 
 // What is left of the touch does nothing. A dragged list goes to the habit that shows as selected.
@@ -472,7 +487,8 @@ static void stop_hold_timer(void) {
   s_hold_timer = NULL;
 }
 
-// `step`: below 0 when it goes up or to an earlier month, above 0 for the other way, else 0. The save is already done; the buzz comes last.
+// `step`: below 0 when it goes up or to an earlier month, above 0 for the other way, else 0. The save
+// is already done; the buzz comes last.
 static void carry_out(Press press, int step, Stopwatch pressed) {
   if (press.result != PRESS_NOTHING && press.result != PRESS_LEAVE) end_tween(true);
   if (press.notice) show_notice(press.notice);

@@ -33,6 +33,7 @@ static void check_title_in_circle(const Frame *f);
 static void check_date(const Frame *f);
 static void check_row_span(const Frame *f, int row, int top, int bottom);
 static void check_whole_rows(const Frame *f, int from, int count);
+static Frame rest_frame(int count, int selected, Header header);
 static void check_room_in_a_move(int count, int a, int b, Header header);
 static bool shows_streak(const RowFrame *row, int name_width, int streak_width);
 static int dot_size(int count);
@@ -88,8 +89,9 @@ static void check_frame(const Frame *f) {
     if (i > 0 && f->rows[i - 1].shown) CHECK(row->top - f->rows[i - 1].bottom >= ROW_GAP);
     if (row->name_right > row->name_x) { // the streak's box ends here too
       CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline - s_size->name_above));
-      CHECK(pixels_in_circle(row->name_x, row->name_right,
-                             row->name_baseline + (row->filled ? s_size->text_below : 1)));
+      // A selected row that slides off the bottom may lose a pixel of its letters: black on black.
+      int below = row->filled ? s_size->text_below - (row->bottom > CENTER + EDGE_RADIUS) : 1;
+      CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline + below));
     }
     if (!row->filled) CHECK(row->name_right <= row->markers[4].left - 8);
     if (row->bar) CHECK(row->bar_y + BAR_HEIGHT < row->bottom);
@@ -162,10 +164,13 @@ static void check_collapsed_at_rest(const Frame *f) {
   }
 }
 
+// To the next habit, and to any other that shows: a finger can tap it.
 static void check_moves(int count, Header header) {
   for (int a = 0; a < count; a++) {
-    for (int b = a - 1; b <= a + 1; b += 2) {
-      if (b < 0 || b >= count) continue;
+    Frame start = rest_frame(count, a, header);
+    for (int b = 0; b < count; b++) {
+      bool next = b == a - 1 || b == a + 1;
+      if (b == a || (!next && !start.rows[b].shown)) continue;
       Layout from = at_rest(count, a, header), to = at_rest(count, b, header);
       Frame frame, rest;
       for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {

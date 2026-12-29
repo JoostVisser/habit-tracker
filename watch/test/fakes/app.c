@@ -17,9 +17,11 @@ typedef struct {
   ClickHandler click;
   uint16_t repeat_ms; // 0 for none
   ClickHandler down;
+  ClickHandler up;
   ClickHandler held;
   uint16_t held_ms;
-  bool is_down;
+  bool is_down;     // until its hold
+  bool is_pressed;  // until its release
   uint32_t down_ms; // for how long
   uint32_t next_ms; // when its next repeat comes
 } Button;
@@ -158,8 +160,9 @@ void window_single_repeating_click_subscribe(ButtonId button_id, uint16_t repeat
 
 void window_raw_click_subscribe(ButtonId button_id, ClickHandler down_handler,
                                 ClickHandler up_handler, void *context) {
-  if (up_handler || context) stop_test("the fake has no raw release or context");
+  if (context) stop_test("the fake has no context for a raw click");
   s_buttons[button_id].down = down_handler;
+  s_buttons[button_id].up = up_handler;
 }
 
 void window_long_click_subscribe(ButtonId button_id, uint16_t delay_ms, ClickHandler down_handler,
@@ -184,7 +187,7 @@ void hold(ButtonId button, uint32_t ms) {
 void button_down(ButtonId button) {
   if (!app_open) return;
   Button *b = &s_buttons[button];
-  b->is_down = true;
+  b->is_down = b->is_pressed = true;
   b->down_ms = 0;
   b->next_ms = REPEAT_AFTER_MS;
   if (b->down) b->down(recognizer(button), NULL);
@@ -194,9 +197,11 @@ void button_down(ButtonId button) {
 
 void button_up(ButtonId button) {
   Button *b = &s_buttons[button];
-  if (!app_open || !b->is_down) return;
-  b->is_down = false;
-  if (b->held && b->click) b->click(recognizer(button), NULL);
+  if (!app_open || !b->is_pressed) return;
+  bool clicks = b->is_down && b->held && b->click;
+  b->is_down = b->is_pressed = false;
+  if (b->up) b->up(recognizer(button), NULL);
+  if (clicks) b->click(recognizer(button), NULL);
   draw();
 }
 
@@ -273,6 +278,11 @@ static void send_touch(TouchEventType type, int x, int y) {
 
 void lose_focus(void) {
   if (s_on_focus) s_on_focus(false);
+  draw();
+}
+
+void regain_focus(void) {
+  if (s_on_focus) s_on_focus(true);
   draw();
 }
 

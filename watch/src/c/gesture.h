@@ -6,7 +6,7 @@
 
 #define TOUCH_SLOP 10 // px off its start, in x or y, that still count as lying still
 #define TAP_MS 300    // the longest tap, and the longest quick drag
-#define SWIPE_PX 30   // the shortest swipe
+#define SWIPE_PX 30   // the shortest swipe, which ends at least twice as far along as beside its axis
 
 typedef enum {
   GESTURE_NONE,     // nothing, or nothing yet
@@ -20,7 +20,7 @@ typedef enum {
 typedef struct {
   GestureKind kind;
   int distance; // of a drag, from where the finger came down: below 0 is up
-  int swipe;    // of a drag that ended: -1 up, 1 down, 0 when it is too short for a swipe
+  int swipe;    // of a drag that ended: -1 up, 1 down, 0 when it is no swipe
   bool quick;   // such a swipe within TAP_MS
 } Gesture;
 
