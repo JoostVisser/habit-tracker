@@ -225,7 +225,7 @@ test('a Save after a backup sends and stores what it did before', () => {
   assert.ok(Object.keys(phone.stored()).every((key) => /^(Name|Color|MaxLevel)\[\d+\]$|^(Header|TextSize|WeekStart|ListDays)$/.test(key)));
 });
 
-test('the page\'s address stays under 1,000,000 characters, with ten habits, a backup of ten years and four copies', () => {
+test('the page\'s address stays under 1,000,000 characters, with ten habits, a backup of ten years and two copies', () => {
   const phone = loadPhone({}, realClay);
   phone.open();
   phone.close(names(Array(10).fill("$'</script>".repeat(2))));
@@ -238,7 +238,7 @@ test('the page\'s address stays under 1,000,000 characters, with ten habits, a b
   assert.equal(readBackup(backup).backup.habits.length, 10);
   assert.ok(backup.length > 50000);
   // Encoded twice: once as the page's own data, and once with the whole page.
-  assert.ok(phone.address().length + 5 * encodeURIComponent(encodeURIComponent(backup)).length < 1000000);
+  assert.ok(phone.address().length + 3 * encodeURIComponent(encodeURIComponent(backup)).length < 1000000);
 });
 
 test('what the settings page needs of the phone survives the real Clay', () => {
@@ -362,9 +362,8 @@ test('1 s after the app starts, a backup is made and kept, once a day', () => {
   phone.wait(1);
   assert.deepEqual(phone.steps(), [1]);
   phone.answerExport(shared.recordsAnswer);
-  assert.deepEqual(phone.copy('newest').version, require('../package.json').version);
   assert.equal(phone.copy('newest').id, Buffer.from(shared.headAnswer, 'hex').readInt32LE(8));
-  assert.equal(readBackup(phone.copy('complete').text).backup.habits.length, 2);
+  assert.equal(readBackup(phone.copy('newest').text).backup.habits.length, 2);
   phone.asked.length = 0;
   phone.ready();
   phone.wait(20000);
@@ -421,7 +420,7 @@ test('with a copy of today, opening the settings changes no copy', () => {
   const before = phone.copy('newest');
   phone.openPage(habitRecord('Other'));
   assert.match(phone.text(), /Habit 1: Other/);
-  assert.deepEqual([phone.copy('newest'), phone.copy('complete')], [before, before]);
+  assert.deepEqual([phone.copy('newest'), phone.copy('previous')], [before, null]);
 });
 
 test('without an answer the page still lists the copies', () => {
@@ -447,7 +446,7 @@ test('after a restore a backup is made at once, and the one from before it is ke
   phone.wait(1);
   phone.answerExport(shared.recordsAnswer, 1234);
   assert.equal(phone.copy('newest').id, 1234);
-  assert.deepEqual(phone.copy('before'), old);
+  assert.deepEqual(phone.copy('previous'), old);
 });
 
 test('the app closed right after a restore arrived: the next start makes the backup', () => {
@@ -460,7 +459,7 @@ test('the app closed right after a restore arrived: the next start makes the bac
   next.wait(1000);
   next.answerExport(shared.recordsAnswer, 1234);
   assert.equal(next.copy('newest').id, 1234);
-  assert.deepEqual(next.copy('before'), phone.copy('before') || phone.copy('newest'));
+  assert.deepEqual(next.copy('previous'), phone.copy('newest'));
 });
 
 test('while a restore waits for the watch no backup is made, and its page lists no copies', () => {
@@ -480,15 +479,15 @@ test('while a restore waits for the watch no backup is made, and its page lists 
   assert.deepEqual([phone.userData().restoring, phone.userData().copies], [true, []]);
 });
 
-test('four copies come through the real Clay as they are, whatever a habit\'s name', () => {
+test('both copies come through the real Clay as they are, whatever a habit\'s name', () => {
   const text = (name) => { // the page's own backup of a habit with that name
     const phone = loadPhone();
     phone.openPage(habitRecord(name));
     return phone.text();
   };
-  const texts = ["$'</script>", '100% $&', 'Read', 'Run'].map(text);
-  const stored = Object.fromEntries(['newest', 'complete', 'before', 'before-complete'].map((name, i) =>
-    [`habitz-backup-${name}`, JSON.stringify({ version: '1.0.0', id: i, text: texts[i] })]));
+  const texts = ["$'</script>", '100% $&'].map(text);
+  const stored = Object.fromEntries(['newest', 'previous'].map((name, i) =>
+    [`habitz-backup-${name}`, JSON.stringify({ id: i, text: texts[i] })]));
   const phone = loadPhone(stored, realClay);
   phone.show();
   phone.wait(6000);

@@ -1140,28 +1140,21 @@ test('the sources copied into the page survive Clay\'s String.replace', () => {
 });
 
 test('page: the saved backups are listed with what they are, and other places are hidden', () => {
-  const env = openSaved([copyOf(28, 'Newest, incomplete'), copyOf(27, 'Last complete one')]);
-  assert.deepEqual(env.savedCopies(), [
-    ['28 December 2026, 09:14', 'Newest, incomplete'],
-    ['27 December 2026, 09:14', 'Last complete one']
-  ]);
-  assert.equal(env.isSeen(env.items.CopySaved1.$element[0]), true);
-  for (const id of [2, 3].flatMap((i) => [`SavedCopy${i}`, `CopySaved${i}`, `RestoreSaved${i}`, `SavedNote${i}`])
-    .concat('SavedText')) {
+  const env = openSaved([copyOf(28, 'Newest, incomplete')]);
+  assert.deepEqual(env.savedCopies(), [['28 December 2026, 09:14', 'Newest, incomplete']]);
+  for (const id of ['SavedCopy1', 'CopySaved1', 'RestoreSaved1', 'SavedNote1', 'SavedText']) {
     assert.equal(env.isSeen(env.items[id].$element[0]), false, id);
   }
-  assert.equal(env.shownText('SavedAbout'), defaultOf('SavedAbout'));
-  assert.equal(env.items.CopySaved1.$manipulatorTarget[0].getAttribute('aria-label'), 'Copy, 27 December 2026, 09:14');
-  assert.equal(env.items.RestoreSaved0.$manipulatorTarget[0].getAttribute('aria-label'), 'Restore, 28 December 2026, 09:14');
-});
 
-test('page: four saved backups are all listed, the last one with its buttons', () => {
-  const four = [copyOf(28, 'Newest, incomplete'), copyOf(27, 'Last complete one'),
-    copyOf(26, KIND_BEFORE.replace('Complete', 'Incomplete')), copyOf(10, KIND_BEFORE)];
-  const env = openSaved(four);
-  assert.deepEqual(env.savedCopies(), four.map((copy) => [copy.title, copy.kind]));
-  env.tap('CopySaved3');
-  assert.deepEqual(env.copied, [four[3].text]);
+  const both = openSaved([copyOf(28, 'Newest, incomplete'), copyOf(27, PREVIOUS)]);
+  assert.deepEqual(both.savedCopies(), [
+    ['28 December 2026, 09:14', 'Newest, incomplete'],
+    ['27 December 2026, 09:14', PREVIOUS]
+  ]);
+  assert.equal(both.isSeen(both.items.CopySaved1.$element[0]), true);
+  assert.equal(both.shownText('SavedAbout'), defaultOf('SavedAbout'));
+  assert.equal(both.items.CopySaved1.$manipulatorTarget[0].getAttribute('aria-label'), 'Copy, 27 December 2026, 09:14');
+  assert.equal(both.items.RestoreSaved0.$manipulatorTarget[0].getAttribute('aria-label'), 'Restore, 28 December 2026, 09:14');
 });
 
 test('page: without saved backups it says when one is made, and has no buttons', () => {
@@ -1174,7 +1167,7 @@ test('page: without saved backups it says when one is made, and has no buttons',
 });
 
 test('page: Copy on a saved backup copies that text and hides it again', () => {
-  const copies = [copyOf(28, 'Newest, complete'), copyOf(27, KIND_BEFORE, "100% $' \u{1F3C3}")];
+  const copies = [copyOf(28, 'Newest, complete'), copyOf(27, PREVIOUS, "100% $' \u{1F3C3}")];
   const env = openSaved(copies);
   env.tap('CopySaved1');
   assert.deepEqual(env.copied, [copies[1].text]);
@@ -1189,7 +1182,7 @@ test('page: Copy on a saved backup copies that text and hides it again', () => {
 
 test('page: when a saved backup can\'t be copied, its text stays, right below how to copy it', () => {
   for (const copy of [() => false, () => { throw new Error('not allowed'); }]) {
-    const copies = [copyOf(28, 'Newest, incomplete'), copyOf(27, 'Last complete one')];
+    const copies = [copyOf(28, 'Newest, incomplete'), copyOf(27, PREVIOUS)];
     const env = openSaved(copies, copy);
     env.tap('CopySaved0');
     assert.equal(env.shownText('SavedNote0'), 'Hold the text below to copy it.');
@@ -1209,7 +1202,7 @@ test('page: when a saved backup can\'t be copied, its text stays, right below ho
 });
 
 test('page: Restore on a saved backup fills the restore row and checks it, and asks before it replaces', () => {
-  const env = openSaved([copyOf(28, 'Newest, complete'), copyOf(27, 'Last complete one', "100% $' x")]);
+  const env = openSaved([copyOf(28, 'Newest, complete'), copyOf(27, PREVIOUS, "100% $' x")]);
   env.tap('RestoreSaved1');
   assert.deepEqual(env.openRows(), ['RestoreHeading']);
   assert.equal(env.restoreArea().value, copyOf(27, '', "100% $' x").text);
@@ -1226,7 +1219,7 @@ test('page: Restore on a saved backup fills the restore row and checks it, and a
 });
 
 test('page: Restore on another saved backup takes the first one\'s question back', () => {
-  const env = openSaved([copyOf(28, 'Newest, incomplete'), copyOf(27, 'Last complete one')]);
+  const env = openSaved([copyOf(28, 'Newest, incomplete'), copyOf(27, PREVIOUS)]);
   env.tap('RestoreSaved0');
   env.tap('Restore');
   env.openRow('SavedHeading');
@@ -1237,7 +1230,7 @@ test('page: Restore on another saved backup takes the first one\'s question back
 });
 
 test('page: a saved backup that fails its check doesn\'t leave the one before it to be put back', () => {
-  const env = openSaved([copyOf(28, 'Newest, incomplete'), { ...copyOf(27, 'Last complete one'), text: 'Hello' }]);
+  const env = openSaved([copyOf(28, 'Newest, incomplete'), { ...copyOf(27, PREVIOUS), text: 'Hello' }]);
   env.tap('RestoreSaved0');
   env.openRow('SavedHeading');
   env.tap('RestoreSaved1');
@@ -1303,7 +1296,7 @@ function openBackup(env) {
   env.openRow('BackupHeading');
 }
 
-const KIND_BEFORE = 'Complete, from before an update, a restore or a fresh start';
+const PREVIOUS = 'Previous, complete: from before a reset, a restore or damaged days';
 
 // A saved backup as the phone gives it, its text not yet encoded.
 function copyOf(day, kind, name = 'Read') {

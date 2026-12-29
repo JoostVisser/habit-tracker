@@ -162,7 +162,7 @@ test('buildConfig: a line on top, ten habit sections with name, colour, steps, R
     ['BackupHeading', 'BackupAbout', 'BackupUnsaved', 'BackupText', 'BackupMissing', 'CopyBackup', 'BackupNote']);
   const saved = config[17].items;
   assert.deepEqual(saved.map((item) => item.id), ['SavedHeading', 'SavedAbout',
-    ...[0, 1, 2, 3].flatMap((i) => [`SavedCopy${i}`, `CopySaved${i}`, `RestoreSaved${i}`, `SavedNote${i}`]), 'SavedText']);
+    ...[0, 1].flatMap((i) => [`SavedCopy${i}`, `CopySaved${i}`, `RestoreSaved${i}`, `SavedNote${i}`]), 'SavedText']);
   const restore = config[18].items;
   assert.deepEqual(restore.map((item) => item.id),
     ['RestoreHeading', 'RestoreAbout', 'RestoreText', 'RestoreNote', 'RestoreUnsaved', 'Restore', 'RestoreAskNote']);

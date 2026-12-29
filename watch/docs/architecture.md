@@ -293,21 +293,16 @@ When the storage can't be read, AppMessage stays closed and the page opens witho
 
 ### Saved backups
 
-The phone makes a backup by itself, so that nobody has to think of it. It keeps up to four texts in its
+The phone makes a backup by itself, so that nobody has to think of it. It keeps at most two texts in its
 localStorage (`src/pkjs/backup-copies.js`):
 
 - `habitz-backup-newest`: the last one.
-- `habitz-backup-complete`: the last one that lacks nothing (`missingLines`).
-- `habitz-backup-before`: the last one from before an app update, a restore or a fresh start. Without it the
-  first backup of a watch that starts over, with its sample habits, would soon replace both others.
-- `habitz-backup-before-complete`: the last complete one from before, only when `before` is incomplete. After one
-  damaged block every backup is incomplete, as the watch never writes over it. Then the last complete one can
-  be months old, and `before` holds the days since.
+- `habitz-backup-previous`: the last one from before other habits (a reset, a fresh start or a restore), or from
+  before the first incomplete one. Without it the first backup of a watch that starts over, with its sample
+  habits, would replace the only one, and so would the first after a damaged block.
 
-Each is `{number, version, id, text}`: a number that goes up by one with each backup, the app's version, and the
-[id of the stored habits](#an-import). The date and whether it is complete come from the text itself. Only the
-number tells which copy is the later one: two backups can be of the same minute, and the phone's clock can go
-back. A copy without a number, of a test build, counts as older than any with one.
+Each is `{id, text}`, with the [id of the stored habits](#an-import). The date and whether it is complete
+(`missingLines`) come from the text itself.
 
 **When:** 1 s after the app starts, and 1 s after a restore ended, if one is due: `habitz-backup-day` isn't
 today, or the newest copy can't be read. A day starts at 04:00, as on the watch. A restore that arrived takes
@@ -323,33 +318,26 @@ that day away before it is done, so the backup after it also comes when the app 
 **What is kept:** only a text that `readBackup` accepts and that has a habit. The writes go in this order, as
 the app can close between them and each can fail:
 
-1. When the version or the id is another than that of the last copy, the last copies are put aside. The last
-   copy is `newest`, or `complete` when that has the higher number: then only the write of `newest` failed.
-   - An incomplete last copy: the last complete one goes to `before-complete` first, then the last copy to `before`.
-     Without a last complete one, a complete one in `before` moves to `before-complete`, or the one there stays.
-   - A complete last copy goes to `before`, and `before-complete` is then removed: both from before are replaced.
-
-   So a complete copy from before goes only when a later complete one from before takes its place. When `newest`
-   can't be read and `complete` is among the copies from before already, nothing is put aside.
-2. `complete`, if the new one is, then `newest`. If the new one is incomplete and `complete` can't be read, a
-   complete `newest` of the same habits goes to `complete` first.
+1. `newest` goes to `previous`, whatever is there, in two cases: the new one has another id, or it is incomplete
+   and `newest` is complete. Otherwise `previous` stays, also when `newest` can't be read.
+2. The new one goes to `newest`.
 3. The day. Until that is written the backup is still due, and doing all of it again gives the same.
 
-**On the page,** "Saved backups" lists them with their date, a text that is there twice only once, each with **Copy**
-and **Restore**. When only the write of `newest` failed, `complete` is the later one and is called the
-newest. They are there also when the watch doesn't answer. Restore only fills in "Restore a backup"
-and checks it: the two taps there stay, and nothing goes to the watch before them.
+**On the page,** "Saved backups" lists them as "Newest" and "Previous", each with its date, whether it is
+complete, **Copy** and **Restore**; a text that is there twice only once. They are there also when the watch
+doesn't answer. Restore only fills in "Restore a backup" and checks it: the two taps there stay, and nothing goes
+to the watch before them.
 
 Known:
 
 - What is marked later on a day is in the next backup.
 - The copies are on this phone only. An update of the app leaves them, and removing Habitz from the
   phone deletes them.
-- An app update soon after a fresh start replaces the copies from before that start.
-- So does a second change of habits in a row: two wrong restores within minutes, or restoring the sample
-  habits after a reset. Accepted.
-- Demo data keeps the id, so the first backup after `just watch phone-demo` replaces the newest and the
-  complete copy. Copy a backup before it.
+- One change soon after another replaces the previous copy: two wrong restores within minutes, or a reset after
+  damaged days, which leaves the last incomplete backup and not the complete one from before the damage. Accepted.
+- An app update puts nothing aside: when one changes days without visible damage, no older copy is left. Accepted.
+- Demo data keeps the id, so the first backup after `just watch phone-demo` replaces the newest copy, and nothing
+  puts that one aside. Copy a backup before it.
 
 ### Putting a backup back
 
