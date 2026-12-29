@@ -141,8 +141,8 @@ int layout_middle_row(const Layout *layout);
 // The row at a pixel, or NO_ROW: beside the rows, in a gap, or outside the edge circle.
 int layout_row_at(const Frame *frame, int x, int y);
 // The row that a finger there is on, in the frame of a layout at rest. When the selected row is the lowest
-// one, the empty space right under it counts as that row, down to the lowest y where a row can end. So a
-// second tap on a low row still finds it after layout_tapped() has moved its bar up.
+// one, the empty space right under it counts as that row: UNDER_BAR px, but not below the lowest y where a
+// row can end. So a second tap on a low row still finds it after layout_tapped() has moved its bar up.
 int layout_touched_row(const Layout *layout, const Frame *frame, int x, int y);
 // Where a notice over the bottom of the list starts: no row is half under it, except a selected one that
 // is scrolled there.

@@ -37,6 +37,8 @@
 #define ROLL_MS 240 // at the finger's speed, this is how far a roll goes; as in the firmware
 #define ROLL_LEAST_MS 100
 
+#define UNDER_BAR 29 // the furthest that layout_tapped() leaves a bar above a finger on its row
+
 #define LETTERS_HALF_WIDTH 7 // of the widest day letter
 
 typedef struct {
@@ -502,7 +504,9 @@ int layout_touched_row(const Layout *layout, const Frame *frame, int x, int y) {
   int selected = layout->selected;
   bool lowest = layout_shows(layout, selected) &&
                 (selected == layout->count - 1 || !layout_shows(layout, selected + 1));
-  if (row != NO_ROW || !lowest || y < frame->rows[selected].bottom || y >= lowest_end(layout)) return row;
+  int bottom = frame->rows[selected].bottom;
+  if (row != NO_ROW || !lowest || y < bottom) return row;
+  if (y >= min(bottom + UNDER_BAR, lowest_end(layout))) return NO_ROW;
   int left = x, right = x + 1;
   return clip_to_edge(y, &left, &right) ? selected : NO_ROW;
 }

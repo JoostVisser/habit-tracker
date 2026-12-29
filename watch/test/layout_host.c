@@ -1411,6 +1411,28 @@ static void check_tap_example(void) {
   CHECK(!layout_shows(&tapped, 1));
 }
 
+// With one and with two habits, the last one selected: the lowest y that still counts as it.
+static void check_space_under_short_lists(void) {
+  static const Size *const SIZES[] = {&SMALLER, &REGULAR, &LARGER};
+  static const int ENDS[][HEADER_VALUES][2] = {
+      {[HEADER_DOTS] = {204, 220}, [HEADER_NONE] = {191, 207}},
+      {[HEADER_DOTS] = {207, 225}, [HEADER_NONE] = {194, 212}},
+      {[HEADER_DOTS] = {211, 211}, [HEADER_NONE] = {199, 220}},
+  };
+  for (int size = 0; size < 3; size++) {
+    s_size = SIZES[size];
+    for (int header = 0; header < HEADER_VALUES; header++) {
+      for (int count = 1; count <= 2; count++) {
+        Layout layout = at_rest(count, count - 1, (Header)header);
+        Frame frame = rest_frame(count, count - 1, (Header)header);
+        int end = ENDS[size][header][count - 1];
+        CHECK_INT(layout_touched_row(&layout, &frame, CENTER, end), count - 1);
+        CHECK_INT(layout_touched_row(&layout, &frame, CENTER, end + 1), NO_ROW);
+      }
+    }
+  }
+}
+
 // Every row, from every layout at rest that drags and taps can lead to.
 static void check_taps(void) {
   s_scrolled = true;
@@ -1477,7 +1499,7 @@ static void check_tap(const Layout *layout, int row, Header header) {
 }
 
 // Each pixel belongs to the row drawn there, and the space under the selected one to it when that is the
-// lowest row: to where the lowest row on the opening screen of a long list ends.
+// lowest row: 29 px at most, and to where the lowest row on the opening screen of a long list ends.
 static void check_touched_rows(const Layout *layout, Header header) {
   static const int LOWEST[][HEADER_VALUES] = {
       [TEXT_SMALLER] = {[HEADER_DOTS] = 240, [HEADER_NONE] = 243},
@@ -1498,7 +1520,8 @@ static void check_touched_rows(const Layout *layout, Header header) {
     for (int x = 10; x < SCREEN_SIZE; x += 40) {
       int left = x, right = x + 1;
       int row = layout_row_at(&frame, x, y);
-      bool under = last == selected && y >= frame.rows[selected].bottom && y < lowest;
+      int bottom = frame.rows[selected].bottom;
+      bool under = last == selected && y >= bottom && y < bottom + 29 && y < lowest;
       if (row == NO_ROW && under && clip_to_edge(y, &left, &right)) row = selected;
       CHECK_INT(layout_touched_row(layout, &frame, x, y), row);
     }
@@ -1600,6 +1623,7 @@ int main(void) {
   check_roll_times();
   check_one_more_row();
   check_tap_example();
+  check_space_under_short_lists();
   check_notice_top();
   CHECK_INT(ease_in_out(0, 250), 0);
   CHECK_INT(ease_in_out(125, 250), PROGRESS_ONE / 2);
