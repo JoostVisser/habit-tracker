@@ -35,6 +35,7 @@ function habitsPage() {
   };
   var ABOUT_RESTORE_ONLY = 'Paste the text of a backup here. It replaces every habit and day on the ' +
     'watch. This can\'t be undone.'; // without a current backup to copy first
+  var CHANGES_LOST = 'Your unsaved changes will be lost.';
   var CHECK = 'Check backup';
   var REPLACE = 'Replace everything on the watch';
   var REPLACE_ASK = 'Replace all habits and days?';
@@ -46,7 +47,7 @@ function habitsPage() {
     var sections = findSections(userData.usedSlots.length);
     var frame = createFrame(sections);
     var habits = showHabits(sections, frame, update);
-    var backup = showBackup(decodeURIComponent(userData.backup), userData.backupMissing);
+    var backup = showBackup(decodeURIComponent(userData.backup), userData.backupMissing, frame.backupRow);
     var restore = showRestore(update);
     var changesOf = userData.createChanges(state());
     document.addEventListener('input', update, true);
@@ -62,7 +63,7 @@ function habitsPage() {
       drawWeekStrip();
       var changes = changesOf(state());
       var unsaved = changes.habits || changes.settings;
-      frame.showUnsaved([changes.habits, changes.settings]);
+      frame.showUnsaved([changes.habits, changes.settings], restore.isWaiting());
       backup.render(unsaved);
       restore.render(unsaved);
     }
@@ -121,7 +122,7 @@ function habitsPage() {
     frame.createRows().add(clayConfig.getItemById('HelpHeading')); // on its own: a habit stays open
     help.classList.add('help');
     var backupRows = frame.createRows();
-    backupRows.add(clayConfig.getItemById('BackupHeading'));
+    frame.backupRow = backupRows.add(clayConfig.getItemById('BackupHeading'));
     frame.restoreRow = backupRows.add(clayConfig.getItemById('RestoreHeading'));
 
     watch.classList.remove('section');
@@ -365,8 +366,9 @@ function habitsPage() {
     }
   }
 
-  // text: '' when the watch didn't send its habits. missingLines: what the text lacks. Returns {render}.
-  function showBackup(text, missingLines) {
+  // text: '' when the watch didn't send its habits. missingLines: what the text lacks. row: its row,
+  // which says it in a word while it is closed. Returns {render}.
+  function showBackup(text, missingLines, row) {
     var missing = clayConfig.getItemById('BackupMissing');
     var copyButton = clayConfig.getItemById('CopyBackup');
     var note = clayConfig.getItemById('BackupNote');
@@ -378,6 +380,7 @@ function habitsPage() {
       copyButton.hide();
       note.set(NO_BACKUP);
       unsavedNote.hide();
+      row.addNote('Missing');
       return { render: function () {} };
     }
     var area = addTextArea('BackupText');
@@ -385,7 +388,10 @@ function habitsPage() {
     area.value = text;
     note.hide();
     if (missingLines.length === 0) missing.hide();
-    else clayConfig.getItemById('BackupAbout').set(ABOUT_INCOMPLETE);
+    else {
+      clayConfig.getItemById('BackupAbout').set(ABOUT_INCOMPLETE);
+      row.addNote('Incomplete');
+    }
     showLines(missing, missingLines);
 
     copyButton.on('click', function () {
@@ -404,7 +410,8 @@ function habitsPage() {
   }
 
   // The page can't be opened again to tell what is wrong with a text, so it checks it itself.
-  // update: to call after a change made here. Returns {render}.
+  // update: to call after a change made here. Returns {render, isWaiting}: isWaiting() tells whether a
+  // checked backup is there that isn't put back.
   function showRestore(update) {
     var userData = clayConfig.meta.userData;
     var area = addTextArea('RestoreText');
@@ -412,15 +419,18 @@ function habitsPage() {
     var button = clayConfig.getItemById('Restore');
     var askNote = clayConfig.getItemById('RestoreAskNote');
     var unsavedNote = clayConfig.getItemById('RestoreUnsaved');
+    var result = []; // the lines of the last check, none once the text changes
     var checked = null; // the text, once it is one that can be put back
     var asking = false; // for the second tap
     note.hide();
+    unsavedNote.hide();
+    addLiveRegion([note, unsavedNote]);
     if (userData.backup === '') clayConfig.getItemById('RestoreAbout').set(ABOUT_RESTORE_ONLY);
 
     area.addEventListener('input', function () {
       checked = null;
       asking = false;
-      note.hide();
+      result = [];
       update();
     });
     button.on('click', function () {
@@ -436,21 +446,18 @@ function habitsPage() {
       asking = false;
       update();
     }, true);
-    return { render: render };
+    return { render: render, isWaiting: function () { return checked !== null; } };
 
     function check() {
       var text = area.value;
       var read = userData.readBackup(text);
-      var lines = [];
-      if (read.line) lines = ['Line ' + read.line + ': ' + read.error, 'Correct it, or paste another backup.'];
-      else if (read.error) lines = [read.error];
-      else if (read.backup.habits.length === 0) lines = ['This backup has no habits. Paste another one.'];
+      if (read.line) result = ['Line ' + read.line + ': ' + read.error, 'Correct it, or paste another backup.'];
+      else if (read.error) result = [read.error];
+      else if (read.backup.habits.length === 0) result = ['This backup has no habits. Paste another one.'];
       else {
-        lines = userData.describeBackup(read.backup, userData.missingLines(read.backup), today());
+        result = userData.describeBackup(read.backup, userData.missingLines(read.backup), today());
         checked = text;
       }
-      showLines(note, lines);
-      note.show();
     }
 
     function render(unsaved) {
@@ -458,9 +465,28 @@ function habitsPage() {
       button.$manipulatorTarget[0].classList.toggle('primary', asking);
       if (asking) askNote.show();
       else askNote.hide();
-      if (unsaved && checked !== null) unsavedNote.show();
-      else unsavedNote.hide();
+      tell(note, result);
+      tell(unsavedNote, unsaved && checked !== null ? [CHANGES_LOST] : []);
     }
+  }
+
+  // Puts items that stand below each other in an element whose new text a screen reader says. It is there
+  // from the start: one that comes with its text isn't always said.
+  function addLiveRegion(items) {
+    var region = document.createElement('div');
+    var first = items[0].$element[0];
+    region.setAttribute('role', 'status');
+    first.parentNode.insertBefore(region, first);
+    items.forEach(function (item) { region.appendChild(item.$element[0]); });
+  }
+
+  // The lines in an item of a live region, which is hidden without any. Written only when they change: a
+  // screen reader says them each time.
+  function tell(item, lines) {
+    if (item.$manipulatorTarget[0].textContent === lines.join('')) return;
+    if (lines.length > 0) item.show();
+    else item.hide();
+    showLines(item, lines);
   }
 
   // Only as far as it takes to see all of it.

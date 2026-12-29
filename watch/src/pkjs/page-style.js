@@ -55,6 +55,7 @@ var FRAME = [
   '#main-form .row h4 button { position: relative; padding: 0 40px 0 14px; min-height: 48px;',
   '  border-radius: 0; background: none; text-align: left; }',
   '#main-form .title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }',
+  '#main-form .note { margin-left: 10px; font-size: 14px; font-weight: 400; color: #ffb59c; }',
   '#main-form .arrow { position: absolute; right: 16px; top: 50%; width: 9px; height: 9px;',
   '  margin-top: -7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }',
   '#main-form [aria-expanded="true"] .arrow { margin-top: -2px; transform: rotate(225deg); }',

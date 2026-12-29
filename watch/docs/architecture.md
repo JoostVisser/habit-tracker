@@ -80,6 +80,11 @@ is a space around a name. Save works without changes too: it sends everything ag
 changes the backup row says that they aren't in it, and the restore row, once a text is checked, that they
 will be lost.
 
+Save doesn't put a backup back; only the restore row's own button does. So while that row holds a checked
+backup, the bar says "Backup not restored" in place of either, until the text changes. The dots on the tabs
+stay. What the check found is in a live region of the row, so a screen reader says it. That text and the
+bar's are written only when they change, as each write can be said again.
+
 The page is still Clay's. Clay keeps the stored values, fills the fields and gives Save's answer;
 `page-frame.js` moves the items Clay made into tabs and rows, and `page-style.js` replaces Clay's look. A
 page of our own would mean writing the storage and the answer again, for the same look. These functions run
@@ -106,7 +111,8 @@ When the backup lacks something, a line above **Copy backup** says what, and the
 promises all habits with all their days: the habits that can't be read, by their places; the number of
 days that can't be read, over all habits; and that the last changes couldn't be saved. `missingLines` in
 `backup-text.js` makes these lines, from a backup as it is written or as `readBackup` gives it. Copying
-works the same.
+works the same. The row says "Incomplete" beside its title, also while it is closed, and "Missing" when the
+watch sent no habits.
 
 ### Message keys
 

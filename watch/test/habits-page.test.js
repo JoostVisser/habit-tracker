@@ -516,6 +516,54 @@ test('page: the bar\'s text is written only when it changes, as a screen reader 
   assert.equal(bar.writes, before + 1);
 });
 
+test('page: the bar says that a checked backup isn\'t restored, on both tabs, until its text changes', () => {
+  const env = fakePage(SEED_NAMES, 'text');
+  const NOT_RESTORED = 'Backup not restored';
+  openRestore(env);
+  env.paste(textOf({}));
+  assert.equal(env.status(), 'No changes'); // not checked yet
+  env.tap('Restore');
+  assert.equal(env.status(), NOT_RESTORED);
+  env.showTab(0);
+  assert.equal(env.status(), NOT_RESTORED);
+  env.type(0, 'Reading');
+  assert.equal(env.status(), NOT_RESTORED);
+  assert.deepEqual(env.tabs().map((tab) => tab.textContent), ['Habits, Unsaved changes', 'Settings']);
+  env.showTab(1);
+  env.tap('Restore'); // the question, not the restore
+  assert.equal(env.status(), NOT_RESTORED);
+  env.paste('');
+  assert.equal(env.status(), 'Unsaved changes');
+  env.type(0, 'Read');
+  env.paste(textOf({}));
+  env.tap('Restore');
+  assert.equal(env.status(), NOT_RESTORED);
+  env.paste(textOf({ name: 'Walk' }));
+  assert.equal(env.status(), 'No changes');
+});
+
+test('page: a text that is refused changes nothing in the bar', () => {
+  for (const text of ['', 'Hello', textOf({ habits: [] }), textOf({}).replace('.2', '.3')]) {
+    const env = fakePage(SEED_NAMES, 'text');
+    openRestore(env);
+    env.paste(text);
+    env.tap('Restore');
+    assert.notEqual(env.restoreNote(), '');
+    assert.equal(env.status(), 'No changes');
+    env.choose('WeekStart', '6');
+    assert.equal(env.status(), 'Unsaved changes');
+  }
+});
+
+test('page: Save with a checked backup still sends the settings, and restores nothing', () => {
+  const env = fakePage(SEED_NAMES, 'text');
+  openRestore(env);
+  env.paste(textOf({}));
+  env.tap('Restore');
+  assert.equal(env.save(), true);
+  assert.equal(env.location.href, 'page');
+});
+
 test('what counts as a change: a habit without a name and a removed one do, a space around a name doesn\'t', () => {
   const read = { name: 'Read', color: 'purple', steps: '2' };
   const settings = { Header: '0', WeekStart: '0', ListDays: '0' };
@@ -607,6 +655,20 @@ test('page: a whole backup has no such lines, and its introduction stays', () =>
   const env = fakePage(SEED_NAMES, 'text');
   assert.equal(env.items.BackupMissing.hidden, true);
   assert.equal(env.items.BackupAbout.get(), defaultOf('BackupAbout'));
+});
+
+test('page: the closed backup row says when the backup is missing or incomplete', () => {
+  const lines = ['Habit 3 can\'t be read.'];
+  for (const [backup, backupMissing, word] of [['', [], 'Missing'], ['text', lines, 'Incomplete'], ['text', [], null]]) {
+    const env = fakePage(SEED_NAMES, backup, undefined, { backupMissing });
+    env.showTab(1);
+    assert.equal(env.isOpen('BackupHeading'), false);
+    const note = env.row('BackupHeading').querySelector('.note');
+    assert.equal(note && env.isSeen(note) ? note.textContent : null, word);
+    // The button's name, for a screen reader.
+    assert.equal(env.row('BackupHeading').textContent, word ? `Make a backup, ${word}` : 'Make a backup');
+    assert.equal(env.row('RestoreHeading').textContent, 'Restore a backup');
+  }
 });
 
 test('page: when it can\'t copy, it says how to', () => {
@@ -807,6 +869,48 @@ test('page: a checked backup says that unsaved changes will be lost, and replace
   assert.deepEqual(JSON.parse(decodeURIComponent(response)), { Import: textOf({}) });
 });
 
+test('page: a screen reader hears what the check found, from a region that is there before it', () => {
+  const env = fakePage(SEED_NAMES, 'text');
+  const REFUSED = 'This isn\'t a Habitz backup. Paste a text from "Copy backup".';
+  openRestore(env);
+  env.choose('WeekStart', '6');
+  const panel = env.items.Restore.$element[0].parentNode;
+  const region = panel.children.find((child) => child.getAttribute('role') === 'status');
+  const heard = () => [env.isSeen(region), region.textContent];
+  assert.deepEqual(heard(), [true, '']);
+  env.tap('Restore');
+  assert.deepEqual(heard(), [true, REFUSED]);
+  env.paste(textOf({}));
+  assert.deepEqual(heard(), [true, '']);
+  env.tap('Restore');
+  assert.deepEqual(heard(), [true, 'Backup of 28 December 2026: 1 habit, 2 days done, the last on 18 December 2026.' +
+    'Your unsaved changes will be lost.']);
+  assert.doesNotMatch(region.textContent, /not restored/); // the bar says that
+});
+
+test('page: the check\'s result is written only when it changes, as a screen reader says it each time', () => {
+  const env = fakePage(SEED_NAMES, 'text');
+  const writes = () => ['RestoreNote', 'RestoreUnsaved'].map((id) => env.items[id].$manipulatorTarget[0].writes);
+  openRestore(env);
+  env.paste('Hello');
+  env.tap('Restore');
+  let before = writes();
+  env.tap('Restore'); // the same result
+  assert.deepEqual(writes(), before);
+  env.paste(textOf({}));
+  before = writes();
+  env.paste(textOf({}) + ' ');
+  env.paste(textOf({}));
+  assert.deepEqual(writes(), before);
+  env.type(0, 'R');
+  env.tap('Restore');
+  before = writes();
+  env.type(0, 'Re');
+  env.type(0, 'Rea');
+  env.tap('Restore'); // the question
+  assert.deepEqual(writes(), before);
+});
+
 test('page: How to use Habitz is a closed row below Add, open apart from the habits', () => {
   const env = fakePage(SEED_NAMES);
   assert.deepEqual(seenRows(env), [...SEED_NAMES.filter(Boolean), 'How to use Habitz']);
@@ -844,6 +948,7 @@ test('page: the strip, the help and the lines that warn have their look', () => 
   }
   assert.match(PAGE_CSS, /\.day u \{[^}]*height: 3px/);
   assert.match(PAGE_CSS, /\.today u \{ background: #111; \}/);
+  assert.equal(styleOf('#main-form .note').color, styleOf('#main-form .warn p').color);
 });
 
 // Today counted from 0, on a Tuesday.

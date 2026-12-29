@@ -144,7 +144,7 @@ function buildConfig(seed, palette, nameMax) {
       },
       { type: 'text', id: 'RestoreText', defaultValue: '' },
       { type: 'text', id: 'RestoreNote', defaultValue: '' },
-      { type: 'text', id: 'RestoreUnsaved', defaultValue: 'Your unsaved changes will be lost.' },
+      { type: 'text', id: 'RestoreUnsaved', defaultValue: '' },
       { type: 'button', id: 'Restore', defaultValue: 'Check backup' },
       // Below the button, as for Remove.
       { type: 'text', id: 'RestoreAskNote', defaultValue: 'This can\'t be undone.' }
