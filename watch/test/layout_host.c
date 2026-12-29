@@ -1026,12 +1026,13 @@ static void check_row_at(void) {
   CHECK_INT(row_at(0, 0, HEADER_DOTS, CENTER, CENTER), NO_ROW);
 }
 
-// A tap on a notice, which starts at 212 (draw.c), never lands on the selected habit.
+// A tap on a notice never lands on the selected habit. The notice starts at 212, or at the end of a
+// selected row that goes past it (draw.c), and its text is below 214.
 static void check_selected_above_notice(void) {
   for (int header = 0; header < HEADER_VALUES; header++) {
     for (int count = 1; count <= SLOTS; count++) {
       for (int selected = 0; selected < count; selected++) {
-        for (int y = 212; y < SCREEN_SIZE; y++) {
+        for (int y = 214; y < SCREEN_SIZE; y++) {
           CHECK(row_at(count, selected, (Header)header, CENTER, y) != selected);
         }
       }
