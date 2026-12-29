@@ -57,7 +57,7 @@ static const Metrics *s_watch_metrics; // of the watch's own text size, at the s
 static const Metrics *s_metrics;
 static State s_state;
 
-static Layout s_from; // equal to s_to unless a tween or a drag runs
+static Layout s_from; // equal to s_to unless a tween runs
 static Layout s_to;
 
 static Month s_month;
@@ -89,8 +89,8 @@ static bool s_select_is_down;  // in the list, and its release or hold can still
 static bool s_covered;         // by a notification: the touches are its own
 
 static Layout s_drag_start; // the list when the drag began
-static ListDrag s_drag;
-static int32_t s_settle_from; // the progress where it was let go
+static ListDrag s_drag;     // where the finger, or settling, has it
+static int s_settle_from;   // the first row's top where it was let go
 
 static const char *s_notice; // or NULL
 static AppTimer *s_notice_timer;
@@ -141,6 +141,7 @@ static void draw_screen(Layer *layer, GContext *ctx);
 static int32_t motion_ms(void);
 static void draw_view(GContext *ctx, int32_t elapsed, int32_t duration);
 static void next_frame(void *data);
+static void scrolled_frame(Frame *frame);
 static Stopwatch start_now(void);
 static uint32_t time_since(Stopwatch *moment);
 static void rebuild(void);
@@ -417,9 +418,7 @@ static void drag_list(int distance) {
     s_drag_start = s_to;
     s_motion = DRAGGING;
   }
-  s_drag = layout_drag(&s_drag_start, distance);
-  s_from = layout_scrolled(&s_drag_start, s_drag.from);
-  s_to = layout_scrolled(&s_drag_start, s_drag.to);
+  s_drag = layout_drag(&s_drag_start, s_drag_start.first_top, distance);
   layer_mark_dirty(s_screen);
 }
 
@@ -467,12 +466,8 @@ static void settle_list(const Gesture *gesture, Stopwatch pressed) {
     end_tween(false);
     return;
   }
-  if (top == s_drag.from) { // back
-    Layout next = s_to;
-    s_to = s_from;
-    s_from = next;
-  }
-  s_settle_from = top == s_drag.from ? PROGRESS_ONE - s_drag.progress : s_drag.progress;
+  s_settle_from = s_drag.top;
+  s_to = layout_scrolled(&s_drag_start, top);
   s_motion = SETTLING;
   s_since_press = pressed;
   layer_mark_dirty(s_screen);
@@ -650,14 +645,25 @@ static void draw_view(GContext *ctx, int32_t elapsed, int32_t duration) {
   } else if (s_state.in_month) {
     draw_month(ctx, s_state.selected, &s_month_from, &s_month, s_earlier, progress, s_notice);
   } else {
-    if (s_motion == DRAGGING) progress = s_drag.progress;
-    if (s_motion == SETTLING) progress = lerp(s_settle_from, PROGRESS_ONE, progress);
-    layout_frame(&frame, &s_from, &s_to, progress, s_state.store.header,
-                 s_state.overview.today_column);
+    if (s_motion == SETTLING) {
+      s_drag = layout_list_at(&s_drag_start, lerp(s_settle_from, s_to.first_top, progress));
+    }
+    if (s_motion == DRAGGING || s_motion == SETTLING) {
+      scrolled_frame(&frame);
+    } else {
+      layout_frame(&frame, &s_from, &s_to, progress, s_state.store.header,
+                   s_state.overview.today_column);
+    }
     layout_specks(&frame, &s_state.overview);
     if (s_motion == CELEBRATING) layout_celebrate(&frame, elapsed, duration);
     draw_frame(ctx, &frame, s_notice);
   }
+}
+
+static void scrolled_frame(Frame *frame) {
+  Layout from = layout_scrolled(&s_drag_start, s_drag.from);
+  Layout to = layout_scrolled(&s_drag_start, s_drag.to);
+  layout_frame(frame, &from, &to, s_drag.progress, s_state.store.header, s_state.overview.today_column);
 }
 
 static Stopwatch start_now(void) {

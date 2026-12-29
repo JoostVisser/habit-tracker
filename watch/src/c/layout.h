@@ -107,16 +107,20 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
                   Header header, int today_column);
 // Where a drag of the list is: between two places to rest, `progress` of the way. The places are the first
 // row's tops at which some habit is where the list starts on the opening screen, up to the one where the
-// last habit is whole in view. The last habit's own layout, when it is selected, is a bit further.
+// last habit is whole in view, and the one where the drag began. That can be another one: the last habit's
+// own layout, when it is selected, is a bit further.
 typedef struct {
+  int top; // the first row's
   int from;
   int to; // the next one, further down the list; the same at its end
   int32_t progress; // 0 up to PROGRESS_ONE, not included
   int nearest;
 } ListDrag;
-// The list follows the finger from a layout at rest: `distance` px from where it came down (below 0
-// is up), after the first TOUCH_SLOP px. It stops at both ends.
-ListDrag layout_drag(const Layout *start, int distance);
+// The list follows the finger from where the first row's top was, `top`: `distance` px from where it came
+// down (below 0 is up), after the first TOUCH_SLOP px. `start` is the layout at rest that the list left.
+ListDrag layout_drag(const Layout *start, int top, int distance);
+// The same for a list on its way to `top`. It stops at both ends.
+ListDrag layout_list_at(const Layout *start, int top);
 // The same list, with the same row selected, at rest at one of those places.
 Layout layout_scrolled(const Layout *layout, int first_top);
 // Whether a row shows in a layout at rest; it is whole then.

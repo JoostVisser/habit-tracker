@@ -794,10 +794,10 @@ changes. The app reads the raw touch events
   it came down, on the same day. While the rows move, a tap or a long press does nothing.
 - A drag never changes the selection or a day. Let go, the list goes to the nearest place to rest. A drag of
   30 px or more within 300 ms goes at least one place on, also when it isn't halfway. It doesn't coast.
-- A tap on another habit, Up, Down, or Select out of view brings the list to where it stands for the selected
-  habit. A tap or Select on the selected habit leaves it where it is. A month closes to the habit's own place.
 - While editing, a swipe up or down also changes the month, and ends the editing. When there is no such
   month, the editing goes on.
+- A tap on another habit, Up, Down, or Select out of view brings the list to where it stands for the selected
+  habit. A tap or Select on the selected habit leaves it where it is. A month closes to the habit's own place.
 - A button, 04:00, an applied settings message, a finished restore and a notification (the app loses the
   focus) end the touch: the rest of it does nothing. After a button a dragged list is at the
   nearest place to rest, and the button acts from there; after the others it is back at its selected habit.

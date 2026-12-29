@@ -1112,20 +1112,25 @@ static void check_selected_above_notice(void) {
 }
 
 // The next place to rest further down the list, or the same at its end.
+static ListDrag drag(const Layout *start, int distance) {
+  return layout_drag(start, start->first_top, distance);
+}
+
 static int next_place(const Layout *layout) {
-  return layout_drag(layout, -TOUCH_SLOP - 1).to;
+  return drag(layout, -TOUCH_SLOP - 1).to;
 }
 
 static int first_place(const Layout *layout) {
-  return layout_drag(layout, 2000).from;
+  return drag(layout, 2000).from;
 }
 
 static void check_drag(const Layout *start, int distance, int from, int to, int px) {
-  ListDrag drag = layout_drag(start, distance);
-  CHECK_INT(drag.from, from);
-  CHECK_INT(drag.to, to);
-  CHECK_INT(drag.progress, from == to ? 0 : px * PROGRESS_ONE / (from - to));
-  CHECK_INT(drag.nearest, 2 * px >= from - to ? to : from);
+  ListDrag at = drag(start, distance);
+  CHECK_INT(at.top, from - px);
+  CHECK_INT(at.from, from);
+  CHECK_INT(at.to, to);
+  CHECK_INT(at.progress, from == to ? 0 : px * PROGRESS_ONE / (from - to));
+  CHECK_INT(at.nearest, 2 * px >= from - to ? to : from);
 }
 
 // Six habits below the dots, the first one selected: 76 px on, the other five are whole in view, and that
@@ -1162,8 +1167,8 @@ static void check_drags(void) {
   for (int count = 0; count <= 3; count++) {
     Layout whole = at_rest(count, 0, HEADER_DOTS);
     CHECK(layout_shows_all(&whole));
-    CHECK_INT(layout_drag(&whole, -400).progress, 0);
-    CHECK_INT(layout_drag(&whole, -400).nearest, layout_drag(&whole, 400).nearest);
+    CHECK_INT(drag(&whole, -400).progress, 0);
+    CHECK_INT(drag(&whole, -400).nearest, drag(&whole, 400).nearest);
   }
   CHECK_INT(layout_middle_row(&(Layout){.metrics = &METRICS_REGULAR}), NO_ROW);
 }
@@ -1202,7 +1207,7 @@ static void check_places(int count, int selected, Header header) {
   int fit = s_size->whole_rows + (header == HEADER_NONE);
   CHECK(f.rows[count - 1].bottom <= opening.rows[fit - 1].bottom);
   if (layout_shows_all(&place)) return;
-  Layout earlier = layout_scrolled(&place, layout_drag(&place, TOUCH_SLOP + 1).from);
+  Layout earlier = layout_scrolled(&place, drag(&place, TOUCH_SLOP + 1).from);
   CHECK(!layout_shows(&earlier, count - 1));
 }
 
@@ -1249,16 +1254,16 @@ static int off_middle(const RowFrame *row) {
 // From one place to the next every pixel of the finger is one of the list; only a row that comes from or
 // goes to where it doesn't show moves differently. The selected one stays tall and filled.
 static void check_drag_frames(const Layout *place, Header header) {
-  ListDrag back = layout_drag(place, TOUCH_SLOP + 1); // past the end there is only a way back
+  ListDrag back = drag(place, TOUCH_SLOP + 1); // past the end there is only a way back
   bool past = next_place(place) == place->first_top;
   int next_top = past ? back.from : next_place(place), way = past ? -1 : 1;
   Layout next = layout_scrolled(place, next_top);
   Frame start, f;
   layout_frame(&start, place, place, PROGRESS_ONE, header, s_today_column);
   for (int px = 0; px <= way * (place->first_top - next_top); px++) {
-    ListDrag drag = layout_drag(place, -way * (TOUCH_SLOP + px));
-    Layout from = layout_scrolled(place, drag.from), to = layout_scrolled(place, drag.to);
-    layout_frame(&f, &from, &to, drag.progress, header, s_today_column);
+    ListDrag at = drag(place, -way * (TOUCH_SLOP + px));
+    Layout from = layout_scrolled(place, at.from), to = layout_scrolled(place, at.to);
+    layout_frame(&f, &from, &to, at.progress, header, s_today_column);
     check_frame(&f, header);
     for (int i = 0; i < f.count; i++) {
       const RowFrame *row = &f.rows[i];

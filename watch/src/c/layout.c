@@ -381,18 +381,25 @@ int32_t ease_in_out(int32_t elapsed, int32_t duration) {
   return PROGRESS_ONE - ((4 * rest * rest * rest) >> 20);
 }
 
-ListDrag layout_drag(const Layout *start, int distance) {
+ListDrag layout_drag(const Layout *start, int top, int distance) {
   int moved = distance < 0 ? min(0, distance + TOUCH_SLOP) : max(0, distance - TOUCH_SLOP);
+  return layout_list_at(start, top + moved);
+}
+
+ListDrag layout_list_at(const Layout *start, int top) {
   int end = last_first_row(start);
   int lowest = min(scrolled_top(start, end), start->first_top);
-  int top = max(lowest, min(start->first_top + moved, start->opening_top));
-  if (top == lowest) return (ListDrag){.from = lowest, .to = lowest, .nearest = lowest};
-  int row = 0;
-  while (row < end && scrolled_top(start, row + 1) >= top) row++;
-  int from = scrolled_top(start, row);
-  int to = row < end ? scrolled_top(start, row + 1) : lowest;
+  top = max(lowest, min(top, start->opening_top));
+  if (top == lowest) return (ListDrag){.top = top, .from = top, .to = top, .nearest = top};
+  int from = start->opening_top, to = lowest;
+  for (int row = 0; row <= end + 1; row++) {
+    int place = row <= end ? scrolled_top(start, row) : start->first_top;
+    if (place >= top) from = min(from, place);
+    if (place < top) to = max(to, place);
+  }
   int32_t progress = (from - top) * PROGRESS_ONE / (from - to);
-  return (ListDrag){.from = from,
+  return (ListDrag){.top = top,
+                    .from = from,
                     .to = to,
                     .progress = progress,
                     .nearest = is_switched(progress) ? to : from};
