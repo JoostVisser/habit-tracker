@@ -337,6 +337,45 @@ static void check_opening_rows(void) {
   }
 }
 
+// Below the dots the list scrolls by whole rows, so the selected row keeps its place from the one
+// where scrolling starts to the last but one. As many rows show as at the opening, and the triangles
+// point past them.
+static void check_whole_row_steps(void) {
+  static const int SMALLER_TOPS[] = {46, 78, 110, 142, 148};
+  static const int REGULAR_TOPS[] = {46, 82, 118, 118, 140};
+  static const int LARGER_TOPS[] = {46, 88, 88, 88, 130};
+  const int *tops = s_size == &SMALLER   ? SMALLER_TOPS
+                    : s_size == &REGULAR ? REGULAR_TOPS
+                                         : LARGER_TOPS;
+  int pitch = s_size->metrics->row_height + ROW_GAP;
+  for (int count = 5; count <= SLOTS; count++) {
+    int first_top = 46;
+    for (int selected = 0; selected < count; selected++) {
+      bool last = selected == count - 1;
+      Frame f = rest_frame(count, selected, HEADER_DOTS);
+      CHECK_INT(f.rows[selected].top, tops[last ? 4 : selected < 3 ? selected : 3]);
+      int whole = 0, end = 0;
+      for (int i = 0; i < count; i++) {
+        whole += f.rows[i].shown;
+        if (f.rows[i].shown) end = i + 1;
+      }
+      CHECK_INT(whole, last && count > s_size->rows_at_end ? s_size->rows_at_end : s_size->whole_rows);
+      CHECK_INT(f.hidden_above, end - whole - 1); // NO_ROW is -1
+      CHECK_INT(f.hidden_below, end < count ? end : NO_ROW);
+      int top = at_rest(count, selected, HEADER_DOTS).first_top;
+      if (!last) CHECK(top == first_top || top == first_top - pitch);
+      first_top = top;
+    }
+  }
+  if (s_size == &SMALLER) return; // there four habits don't scroll
+  static const int REGULAR_FOUR[] = {46, 82, 118, 140};
+  static const int LARGER_FOUR[] = {46, 88, 88, 130};
+  for (int selected = 0; selected < 4; selected++) {
+    CHECK_INT(rest_frame(4, selected, HEADER_DOTS).rows[selected].top,
+              (s_size == &REGULAR ? REGULAR_FOUR : LARGER_FOUR)[selected]);
+  }
+}
+
 // Up to three habits, or two above the smaller size: the large title above the dots. Nothing moves but
 // the rows' heights and the line, and the list never scrolls.
 static void check_title(void) {
@@ -889,6 +928,7 @@ static void check_size(const Size *size) {
   s_size = size;
   for (int header = 0; header < HEADER_VALUES; header++) check_headers((Header)header);
   check_opening_rows();
+  check_whole_row_steps();
   check_title();
   check_staying_dots();
   check_header_line();
