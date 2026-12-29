@@ -122,7 +122,7 @@ test('steps "2" and "1" pass, anything else is 1; an unknown colour is the slot 
   assert.deepEqual([msg[10116], msg[10122], msg[10117]], ['purple', 'red', 'pink']);
 });
 
-test('buildConfig: a line on top, ten habit sections with name, colour, steps, Remove and their lines, then Add, Header, week start and list, Backup and Restore, Save', () => {
+test('buildConfig: a line on top, ten habit sections with name, colour, steps, Remove and their lines, then Add, the help, Header, week start, list and its example, Backup and Restore, Save', () => {
   const [top, ...config] = buildConfig(SEED, PALETTE);
   assert.deepEqual([top.type, top.id], ['text', 'TopNote']);
   const sections = config.slice(0, 10);
@@ -147,16 +147,18 @@ test('buildConfig: a line on top, ten habit sections with name, colour, steps, R
   const submits = config.filter((item) => item.type === 'submit');
   assert.deepEqual(submits, [{ type: 'submit', id: 'Save', defaultValue: 'Save' }]);
   assert.deepEqual(config.slice(10).map((item) => item.id || item.type),
-    ['AddHabit', 'AddNote', 'WatchHeading', 'section', 'BackupsHeading', 'section', 'section', 'Save']);
-  const backup = config[15].items;
+    ['AddHabit', 'AddNote', 'section', 'WatchHeading', 'section', 'BackupsHeading', 'section', 'section', 'Save']);
+  const backup = config[16].items;
   assert.deepEqual(backup.map((item) => item.id),
-    ['BackupHeading', 'BackupAbout', 'BackupText', 'BackupMissing', 'CopyBackup', 'BackupNote']);
-  const restore = config[16].items;
+    ['BackupHeading', 'BackupAbout', 'BackupUnsaved', 'BackupText', 'BackupMissing', 'CopyBackup', 'BackupNote']);
+  const restore = config[17].items;
   assert.deepEqual(restore.map((item) => item.id),
-    ['RestoreHeading', 'RestoreAbout', 'RestoreText', 'RestoreNote', 'Restore', 'RestoreAskNote']);
+    ['RestoreHeading', 'RestoreAbout', 'RestoreText', 'RestoreNote', 'RestoreUnsaved', 'Restore', 'RestoreAskNote']);
   assert.ok(backup.concat(restore).every((item) => !('messageKey' in item))); // or Clay sends and stores it
-  const [header, weekStart, listDays, ...more] = config[13].items;
-  assert.deepEqual(more, []);
+  const [header, weekStart, listDays, ...more] = config[14].items;
+  assert.deepEqual(more, [{ type: 'text', id: 'WeekStrip', defaultValue: '' },
+    { type: 'text', id: 'WeekStripNote', defaultValue: 'Example, on a Tuesday' }]);
+  assert.deepEqual(config[12].items.map((item) => [item.type, item.id]), [['heading', 'HelpHeading'], ['text', 'HelpText']]);
   assert.deepEqual([header.type, header.messageKey, header.label, header.defaultValue],
     ['radiogroup', 'Header', 'Header', '0']);
   assert.deepEqual(header.options, [

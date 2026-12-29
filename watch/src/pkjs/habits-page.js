@@ -1,10 +1,11 @@
 // The settings page's own script: puts Clay's items in the tabs "Habits" and "Settings", a row per
-// habit, with only the slots that hold one, "Add habit" and "Remove habit", tells of unsaved changes,
-// shows the backup's text, and the field to put one back. The functions are copied into the page
-// with toString() (habitsPage as Clay's custom function, the others, page-frame.js's and
-// backup-text.js's readBackup and missingLines through clay.meta.userData), so none may use anything
-// from outside itself. ES5, and no "$" followed by "$", "&", "`" or a quote: Clay inserts the source
-// with String.replace. Clay's own set() gives no event: call update() after it.
+// habit, with only the slots that hold one, "Add habit" and "Remove habit", tells of unsaved
+// changes, shows an example of the week settings, the backup's text, and the field to put one back.
+// The functions are copied into the page with toString() (habitsPage as Clay's custom function, the
+// others, page-frame.js's and backup-text.js's readBackup and missingLines through
+// clay.meta.userData), so none may use anything from outside itself. ES5, and no "$" followed by
+// "$", "&", "`" or a quote: Clay inserts the source with String.replace. Clay's own set() gives no
+// event: call update() after it.
 
 // Runs in the page, with the ClayConfig as `this`.
 function habitsPage() {
@@ -29,13 +30,12 @@ function habitsPage() {
   var NO_BACKUP = 'The watch didn\'t send its habits. Close this page and open it again.';
   var RESTORING = 'A backup is being restored. Close this page and open it again in a moment.';
   var RESTORE_FAILED = {
-    late: 'The last restore didn\'t reach the watch. Nothing was changed. To retry, paste the ' +
-      'backup again under Settings, Restore a backup.',
-    refused: 'The last restore failed. Nothing was changed. To retry, paste the backup again ' +
-      'under Settings, Restore a backup.'
+    late: 'The last restore didn\'t reach the watch. Nothing was changed. Paste the backup again to retry.',
+    refused: 'The last restore failed. Nothing was changed. Paste the backup again to retry.'
   };
   var ABOUT_RESTORE_ONLY = 'Paste the text of a backup here. It replaces every habit and day on the ' +
     'watch. This can\'t be undone.'; // without a current backup to copy first
+  var CHANGES_LOST = 'Your unsaved changes will be lost.';
   var CHECK = 'Check backup';
   var REPLACE = 'Replace everything on the watch';
   var REPLACE_ASK = 'Replace all habits and days?';
@@ -46,22 +46,26 @@ function habitsPage() {
     addStyle(userData.css);
     var sections = findSections(userData.usedSlots.length);
     var frame = createFrame(sections);
-    showTopNote(RESTORE_FAILED[userData.restoreFailed]);
     var habits = showHabits(sections, frame, update);
-    showBackup(decodeURIComponent(userData.backup), userData.backupMissing);
-    showRestore();
+    var backup = showBackup(decodeURIComponent(userData.backup), userData.backupMissing, frame.backupRow);
+    var restore = showRestore(update);
     var changesOf = userData.createChanges(state());
     document.addEventListener('input', update, true);
     document.addEventListener('change', update, true);
     document.addEventListener('keydown', keepFromSaving, true);
     update();
+    showTopNote(RESTORE_FAILED[userData.restoreFailed], frame); // last: it scrolls
 
     // What the page shows, from its values: after each change of one.
     function update() {
       habits.render();
       markChosen();
+      drawWeekStrip();
       var changes = changesOf(state());
+      var unsaved = changes.habits || changes.settings;
       frame.showUnsaved([changes.habits, changes.settings]);
+      backup.render(unsaved);
+      restore.render(unsaved);
     }
 
     function state() {
@@ -83,17 +87,19 @@ function habitsPage() {
     document.head.appendChild(style); // after Clay's
   }
 
-  // The tabs, and a row for each habit, for the backup and for putting one back.
+  // The tabs, and a row for each habit, for the help, for the backup and for putting one back.
   function createFrame(sections) {
     var header = clayConfig.getItemByMessageKey('Header').$element[0];
     var watch = header.parentNode;
     var backup = elementOf('BackupHeading').parentNode;
     var restore = elementOf('RestoreHeading').parentNode;
+    var help = elementOf('HelpHeading').parentNode;
+    restore.insertBefore(elementOf('TopNote'), elementOf('RestoreAbout'));
     var habitElements = sections.map(function (section) { return section.element; });
     var frame = clayConfig.meta.userData.createFrame(document, clayConfig.$rootContainer[0], [
       {
         title: 'Habits',
-        elements: [elementOf('TopNote')].concat(habitElements, elementOf('AddHabit'), elementOf('AddNote'))
+        elements: habitElements.concat(elementOf('AddHabit'), elementOf('AddNote'), help)
       },
       {
         title: 'Settings',
@@ -113,16 +119,26 @@ function habitsPage() {
       section.remove.$element[0].classList.add('field');
       section.removeNote.$element[0].classList.add('hint');
     });
+    frame.createRows().add(clayConfig.getItemById('HelpHeading')); // on its own: a habit stays open
+    help.classList.add('help');
     var backupRows = frame.createRows();
-    backupRows.add(clayConfig.getItemById('BackupHeading'));
-    backupRows.add(clayConfig.getItemById('RestoreHeading'));
+    frame.backupRow = backupRows.add(clayConfig.getItemById('BackupHeading'));
+    frame.restoreRow = backupRows.add(clayConfig.getItemById('RestoreHeading'));
 
     watch.classList.remove('section');
     watch.classList.add('card');
     ['Header', 'WeekStart', 'ListDays'].forEach(function (key) {
       showChoice(clayConfig.getItemByMessageKey(key), 'segments');
     });
-    elementOf('TopNote').classList.add('card');
+    var strip = clayConfig.getItemById('WeekStrip').$manipulatorTarget[0];
+    strip.classList.add('strip');
+    strip.setAttribute('role', 'img');
+    var stripNote = elementOf('WeekStripNote');
+    stripNote.classList.add('hint');
+    stripNote.setAttribute('aria-hidden', 'true'); // the strip's label says which day
+    ['TopNote', 'BackupUnsaved', 'RestoreUnsaved'].forEach(function (id) {
+      elementOf(id).classList.add('warn');
+    });
     elementOf('AddHabit').classList.add('add');
     elementOf('RestoreAskNote').classList.add('hint');
     return frame;
@@ -145,6 +161,34 @@ function habitsPage() {
     });
   }
 
+  function drawWeekStrip() {
+    var strip = clayConfig.getItemById('WeekStrip').$manipulatorTarget[0];
+    var values = settingsState();
+    var week = values.ListDays === '1' ? ', from ' + chosenLabel('WeekStart') : '';
+    strip.setAttribute('aria-label', 'How the list shows the days on a Tuesday: ' + chosenLabel('ListDays') + week);
+    strip.textContent = '';
+    clayConfig.meta.userData.weekStrip(values.WeekStart, values.ListDays).forEach(function (day) {
+      var element = document.createElement('span');
+      var mark = document.createElement('span');
+      var letter = document.createElement('span');
+      element.className = 'day ' + day.kind;
+      mark.className = 'mark';
+      mark.appendChild(document.createElement('b'));
+      letter.textContent = day.letter;
+      element.appendChild(mark);
+      element.appendChild(letter);
+      element.appendChild(document.createElement('u')); // the bar under today
+      strip.appendChild(element);
+    });
+  }
+
+  // The words on the chosen button of a setting, '' when none is.
+  function chosenLabel(key) {
+    var item = clayConfig.getItemByMessageKey(key);
+    var chosen = item.config.options.filter(function (option) { return option.value === item.get(); })[0];
+    return chosen ? chosen.label : '';
+  }
+
   // Enter in a field, or on a radio button, is a Save to a browser. Here it only closes the keyboard.
   // While it picks a word it has another keyCode.
   function keepFromSaving(event) {
@@ -161,10 +205,13 @@ function habitsPage() {
     return values;
   }
 
-  function showTopNote(text) {
+  // text: why the last restore failed, if it did: the page then opens where the backup can be pasted again.
+  function showTopNote(text, frame) {
     var note = clayConfig.getItemById('TopNote');
-    if (text) note.set(text);
-    else note.hide();
+    if (!text) return note.hide();
+    note.set(text);
+    frame.showTab(1);
+    frame.restoreRow.show();
   }
 
   // Returns what the page needs of them: {render, state}. update: to call after a change made here.
@@ -322,25 +369,32 @@ function habitsPage() {
     }
   }
 
-  // text: '' when the watch didn't send its habits. missingLines: what the text lacks.
-  function showBackup(text, missingLines) {
+  // text: '' when the watch didn't send its habits. missingLines: what the text lacks. row: its row,
+  // which says it in a word while it is closed. Returns {render}.
+  function showBackup(text, missingLines, row) {
     var missing = clayConfig.getItemById('BackupMissing');
     var copyButton = clayConfig.getItemById('CopyBackup');
     var note = clayConfig.getItemById('BackupNote');
+    var unsavedNote = clayConfig.getItemById('BackupUnsaved');
     if (text === '') {
       clayConfig.getItemById('BackupAbout').hide();
       clayConfig.getItemById('BackupText').hide();
       missing.hide();
       copyButton.hide();
       note.set(NO_BACKUP);
-      return;
+      unsavedNote.hide();
+      row.addNote('Not available');
+      return { render: function () {} };
     }
     var area = addTextArea('BackupText');
     area.readOnly = true;
     area.value = text;
     note.hide();
     if (missingLines.length === 0) missing.hide();
-    else clayConfig.getItemById('BackupAbout').set(ABOUT_INCOMPLETE);
+    else {
+      clayConfig.getItemById('BackupAbout').set(ABOUT_INCOMPLETE);
+      row.addNote('Incomplete');
+    }
     showLines(missing, missingLines);
 
     copyButton.on('click', function () {
@@ -350,62 +404,92 @@ function habitsPage() {
       note.show();
       bringIntoView(note);
     });
+    return { render: render };
+
+    function render(unsaved) {
+      if (unsaved) unsavedNote.show();
+      else unsavedNote.hide();
+    }
   }
 
   // The page can't be opened again to tell what is wrong with a text, so it checks it itself.
-  function showRestore() {
+  // update: to call after a change made here. Returns {render}.
+  function showRestore(update) {
     var userData = clayConfig.meta.userData;
     var area = addTextArea('RestoreText');
     var note = clayConfig.getItemById('RestoreNote');
     var button = clayConfig.getItemById('Restore');
     var askNote = clayConfig.getItemById('RestoreAskNote');
+    var unsavedNote = clayConfig.getItemById('RestoreUnsaved');
+    var result = []; // the lines of the last check, none once the text changes
     var checked = null; // the text, once it is one that can be put back
     var asking = false; // for the second tap
     note.hide();
+    unsavedNote.hide();
+    addLiveRegion([note, unsavedNote]);
     if (userData.backup === '') clayConfig.getItemById('RestoreAbout').set(ABOUT_RESTORE_ONLY);
 
     area.addEventListener('input', function () {
       checked = null;
       asking = false;
-      note.hide();
-      render();
+      result = [];
+      update();
     });
     button.on('click', function () {
       if (checked === null) check();
       else if (asking) return sendBack(checked);
       else asking = true;
-      render();
+      update();
       bringIntoView(asking ? askNote : button); // the Save bar hides what doesn't fit
     });
     // As for Remove: a tap anywhere else takes the question back.
     document.addEventListener('click', function (event) {
       if (!asking || button.$element[0].contains(event.target)) return;
       asking = false;
-      render();
+      update();
     }, true);
-    render();
+    return { render: render };
 
     function check() {
       var text = area.value;
       var read = userData.readBackup(text);
-      var lines = [];
-      if (read.line) lines = ['Line ' + read.line + ': ' + read.error, 'Correct it, or paste another backup.'];
-      else if (read.error) lines = [read.error];
-      else if (read.backup.habits.length === 0) lines = ['This backup has no habits. Paste another one.'];
+      if (read.line) result = ['Line ' + read.line + ': ' + read.error, 'Correct it, or paste another backup.'];
+      else if (read.error) result = [read.error];
+      else if (read.backup.habits.length === 0) result = ['This backup has no habits. Paste another one.'];
       else {
-        lines = userData.describeBackup(read.backup, userData.missingLines(read.backup), today());
+        result = userData.describeBackup(read.backup, userData.missingLines(read.backup), today());
         checked = text;
       }
-      showLines(note, lines);
-      note.show();
     }
 
-    function render() {
+    function render(unsaved) {
       button.set(checked === null ? CHECK : asking ? REPLACE_ASK : REPLACE);
       button.$manipulatorTarget[0].classList.toggle('primary', asking);
       if (asking) askNote.show();
       else askNote.hide();
+      tell(note, result);
+      tell(unsavedNote, unsaved && checked !== null ? [CHANGES_LOST] : []);
     }
+  }
+
+  // Puts items that stand below each other in an element whose new text a screen reader says. It is there
+  // from the start: one that comes with its text isn't always said.
+  function addLiveRegion(items) {
+    var region = document.createElement('div');
+    var first = items[0].$element[0];
+    region.setAttribute('role', 'status');
+    region.setAttribute('aria-atomic', 'false'); // only the line that changed, not all of them again
+    first.parentNode.insertBefore(region, first);
+    items.forEach(function (item) { region.appendChild(item.$element[0]); });
+  }
+
+  // The lines in an item of a live region, which is hidden without any. Written only when they change: a
+  // screen reader says them each time.
+  function tell(item, lines) {
+    if (item.$manipulatorTarget[0].textContent === lines.join('')) return;
+    if (lines.length > 0) item.show();
+    else item.hide();
+    showLines(item, lines);
   }
 
   // Only as far as it takes to see all of it.

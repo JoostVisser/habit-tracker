@@ -1,8 +1,8 @@
 // The Clay settings page: every value on it, and the texts and buttons around them. One section per
-// slot, "Add habit", the choices for the whole app, the backup, the field to put one back, and Save.
-// Defaults are the seed habits; after the first save Clay shows the last saved values instead.
-// habits-page.js puts it all in tabs and rows, hides the empty slots, fills in the backup's parts and
-// handles the buttons. It finds them by their ids.
+// slot, "Add habit", how to use the app, the choices for the whole app, the backup, the field to put
+// one back, and Save. Defaults are the seed habits; after the first save Clay shows the last saved
+// values instead. habits-page.js puts it all in tabs and rows, hides the empty slots, fills in the
+// backup's parts and handles the buttons. It finds them by their ids.
 
 function buildConfig(seed, palette, nameMax) {
   var config = seed.map(function (habit, i) {
@@ -50,10 +50,30 @@ function buildConfig(seed, palette, nameMax) {
       ]
     };
   });
-  // For the page as a whole: a restore that failed, or one that is going on.
+  // A restore that is going on, alone on the page, or one that failed, at the top of the restore row.
   config.unshift({ type: 'text', id: 'TopNote', defaultValue: '' });
   config.push({ type: 'button', id: 'AddHabit', defaultValue: 'Add habit' });
   config.push({ type: 'text', id: 'AddNote', defaultValue: '' });
+  config.push({
+    type: 'section',
+    items: [
+      { type: 'heading', id: 'HelpHeading', defaultValue: 'How to use Habitz' },
+      // The buttons in short; all of it is under "Buttons" in docs/architecture.md.
+      {
+        type: 'text',
+        id: 'HelpText',
+        defaultValue: buttonList('In the list', [
+          ['Up, Down', 'Choose a habit'],
+          ['Select', 'Mark today'],
+          ['Hold Select', 'Open the habit\'s month']
+        ]) + buttonList('In the month', [
+          ['Up, Down', 'Another month'],
+          ['Select', 'Edit earlier days: Up and Down choose a day, Select marks it'],
+          ['Back', 'One step back. Every change is saved at once']
+        ])
+      }
+    ]
+  });
   config.push({ type: 'heading', id: 'WatchHeading', size: 3, defaultValue: 'Watch' });
   config.push({
     type: 'section',
@@ -88,7 +108,9 @@ function buildConfig(seed, palette, nameMax) {
           { label: 'Last 7 days', value: '0' },
           { label: 'This week', value: '1' }
         ]
-      }
+      },
+      { type: 'text', id: 'WeekStrip', defaultValue: '' },
+      { type: 'text', id: 'WeekStripNote', defaultValue: 'Example, on a Tuesday' }
     ]
   });
   config.push({ type: 'heading', id: 'BackupsHeading', size: 3, defaultValue: 'Backup' });
@@ -103,6 +125,7 @@ function buildConfig(seed, palette, nameMax) {
         defaultValue: 'All habits with all their days, as the watch has them now. Copy this text ' +
           'and keep it somewhere safe, such as a note or an e-mail to yourself.'
       },
+      { type: 'text', id: 'BackupUnsaved', defaultValue: 'Your unsaved changes aren\'t in it.' },
       { type: 'text', id: 'BackupText', defaultValue: '' },
       { type: 'text', id: 'BackupMissing', defaultValue: '' },
       { type: 'button', id: 'CopyBackup', defaultValue: 'Copy backup' },
@@ -122,6 +145,7 @@ function buildConfig(seed, palette, nameMax) {
       },
       { type: 'text', id: 'RestoreText', defaultValue: '' },
       { type: 'text', id: 'RestoreNote', defaultValue: '' },
+      { type: 'text', id: 'RestoreUnsaved', defaultValue: '' },
       { type: 'button', id: 'Restore', defaultValue: 'Check backup' },
       // Below the button, as for Remove.
       { type: 'text', id: 'RestoreAskNote', defaultValue: 'This can\'t be undone.' }
@@ -136,6 +160,13 @@ function circles(kinds) {
   return '<span class="circles" aria-hidden="true">' + kinds.map(function (kind) {
     return '<b class="' + kind + '"></b>';
   }).join('') + '</span>';
+}
+
+// What each button does on one of the app's screens.
+function buttonList(title, buttons) {
+  return '<h5>' + title + '</h5><dl>' + buttons.map(function (button) {
+    return '<dt>' + button[0] + '</dt><dd>' + button[1] + '</dd>';
+  }).join('') + '</dl>';
 }
 
 function capitalise(word) {

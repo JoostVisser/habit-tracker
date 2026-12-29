@@ -14,8 +14,9 @@ const { SEED, PALETTE } = require('../src/pkjs/settings');
 // tap() is what a finger does on an element or on an item's button, choose() on a radio button; type()
 // fills in a habit's name, paste() the field to put a backup back, press() a key in a field. Every
 // function here goes through the page's own events. copied: what the page copied. scrolled: the ids of
-// the items that were scrolled into view. location is the window's.
-function fakePage(names, backup = '', copy = () => true, userData = {}, values = {}) {
+// the items that were scrolled into view. location is the window's. restoreRowAt: how far below the top
+// the restore row stands.
+function fakePage(names, backup = '', copy = () => true, userData = {}, values = {}, { restoreRowAt = 0 } = {}) {
   const scrolled = [];
   const copied = [];
   const window = { returnTo: 'back#', location: { href: 'page' } };
@@ -23,11 +24,14 @@ function fakePage(names, backup = '', copy = () => true, userData = {}, values =
   const form = document.body.appendChild(document.createElement('form'));
   const stored = Object.fromEntries(SEED.map((_, i) => [`Name[${i}]`, names[i] || '']));
   const { items, byKey } = buildItems(document, form, { ...stored, ...values }, scrolled);
+  const restoreRow = items.RestoreHeading.$element[0].parentNode;
+  restoreRow.getBoundingClientRect = () => ({ top: restoreRowAt, bottom: restoreRowAt, height: 0 });
   const clayConfig = {
     EVENTS: { AFTER_BUILD: 'AFTER_BUILD' },
     $rootContainer: [form],
     meta: { userData: { css: 'body {}', createFrame: fromSource(frame.createFrame),
-      createChanges: fromSource(frame.createChanges), createHabitSlots: fromSource(page.createHabitSlots),
+      createChanges: fromSource(frame.createChanges), weekStrip: fromSource(frame.weekStrip),
+      createHabitSlots: fromSource(page.createHabitSlots),
       describeBackup: fromSource(page.describeBackup), usedSlots: SEED.map((_, i) => Boolean(names[i])),
       backup: encodeURIComponent(backup), backupMissing: [], readBackup, missingLines,
       restoring: false, restoreFailed: '', ...userData } },
@@ -83,7 +87,7 @@ function fakePage(names, backup = '', copy = () => true, userData = {}, values =
     openRow: (id) => tap(row(id)),
     isOpen: (id) => row(id).getAttribute('aria-expanded') === 'true',
     // The ids of the headings of the rows that are open, on either tab.
-    openRows: () => Object.keys(items).filter((id) => /^Heading|^(Backup|Restore)Heading/.test(id) &&
+    openRows: () => Object.keys(items).filter((id) => /^Heading|^(Backup|Restore|Help)Heading/.test(id) &&
       row(id).getAttribute('aria-expanded') === 'true'),
     isSeen,
     shownText,

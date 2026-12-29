@@ -98,6 +98,7 @@ function openPage(backup, missing) {
     css: PAGE_CSS,
     createFrame: frame.createFrame,
     createChanges: frame.createChanges,
+    weekStrip: frame.weekStrip,
     createHabitSlots: page.createHabitSlots,
     usedSlots: settings.usedSlots(localStorage),
     backup: encodeURIComponent(backup), // Clay's String.replace and a "</script>" would break it

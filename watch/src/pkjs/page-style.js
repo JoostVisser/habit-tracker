@@ -55,6 +55,7 @@ var FRAME = [
   '#main-form .row h4 button { position: relative; padding: 0 40px 0 14px; min-height: 48px;',
   '  border-radius: 0; background: none; text-align: left; }',
   '#main-form .title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }',
+  '#main-form .note { margin-left: 10px; font-size: 14px; font-weight: 400; color: #ffb59c; }',
   '#main-form .arrow { position: absolute; right: 16px; top: 50%; width: 9px; height: 9px;',
   '  margin-top: -7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }',
   '#main-form [aria-expanded="true"] .arrow { margin-top: -2px; transform: rotate(225deg); }',
@@ -70,7 +71,31 @@ var HABITS = [
   '#main-form .add button { min-height: 48px; border: 2px dashed #8a8a8a; background: none; }',
   '#main-form .hint p { margin: 8px 0 0; font-size: 14px; line-height: 1.4; color: #bdbdbd; }',
   '#main-form .component-text, #main-form .component-button { scroll-margin-bottom: 14px; }',
-  '#main-form .hint.warn p { color: #ffb59c; }'
+  '#main-form .warn p { color: #ffb59c; }',
+  '#main-form .help { margin-top: 22px; }',
+  '#main-form .help p { margin: 0; }',
+  '#main-form h5 { margin: 0 0 6px; font: inherit; font-size: 15px; font-weight: 600; }',
+  '#main-form dl { display: grid; grid-template-columns: 5.6em 1fr; grid-gap: 6px 16px; margin: 0 0 18px;',
+  '  font-size: 15px; line-height: 1.4; }',
+  '#main-form dl:last-child { margin-bottom: 0; }',
+  '#main-form dt { color: #bdbdbd; }',
+  '#main-form dd { margin: 0; }'
+];
+
+// The example below "Days in the list", as the watch draws the days.
+var STRIP = [
+  '#main-form .strip { display: flex; justify-content: space-between; margin: 12px 0 0;',
+  '  padding: 12px 18px 8px; border-radius: 8px; background: #a496ec; color: #111; text-align: center;',
+  '  font-size: 13px; font-weight: 700; }',
+  '#main-form .day { width: 22px; }',
+  '#main-form .mark { display: flex; align-items: center; justify-content: center; height: 22px; }',
+  '#main-form .mark b { box-sizing: border-box; width: 14px; height: 14px; border: 2px solid #111;',
+  '  border-radius: 50%; }',
+  '#main-form .on .mark b { background: #111; }',
+  '#main-form .today .mark b { width: 20px; height: 20px; }',
+  '#main-form .later .mark b { width: 5px; height: 5px; border: 0; background: #111; }',
+  '#main-form .day u { display: block; height: 3px; margin-top: 1px; }',
+  '#main-form .today u { background: #111; }'
 ];
 
 var FIELDS = [
@@ -134,7 +159,7 @@ var FIELDS = [
 
 module.exports = {
   HUES: HUES,
-  PAGE_CSS: FRAME.concat(FIELDS, HABITS, hueRules()).join('\n')
+  PAGE_CSS: FRAME.concat(FIELDS, HABITS, STRIP, hueRules()).join('\n')
 };
 
 function hueRules() {

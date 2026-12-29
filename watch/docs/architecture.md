@@ -32,7 +32,12 @@ The page has two tabs, **Habits** and **Settings**, and one bar with **Save** be
 or "Date" (see [Header and scrolling](#header-and-scrolling)). **Week starts on** chooses Monday (the
 default), Saturday or Sunday for the weeks of the [month view](#month-view) and of the list's "This week".
 **Days in the list** chooses what the selected habit shows: "Last 7 days" (the default) or "This week"
-(see [Week strip](#week-strip)).
+(see [Week strip](#week-strip)). Below it a strip shows an example of the two: the days as the list has them
+on a Tuesday, whatever day it is, as all four forms differ then. The line "Example, on a Tuesday" is under
+it, hidden from a screen reader, which hears the day in the strip's label.
+
+Below Add habit, **How to use Habitz** is a closed row with what the [buttons](#buttons) do, in short: change
+it with them. It opens apart from the habits.
 
 Its defaults are the six sample habits (Read, Meditate, Stretch, Journal, No social media,
 Water). After a save the page shows the names as sent to the watch.
@@ -72,7 +77,13 @@ Underneath are ten fixed slots, in the watch's order; the page hides the empty o
 
 The Save bar says "No changes" or "Unsaved changes", and a dot marks the tab that has them. The page
 compares what it shows now with what it showed when it opened, so a change that is undone is no change, nor
-is a space around a name. Save works without changes too: it sends everything again.
+is a space around a name. Save works without changes too: it sends everything again. With unsaved
+changes the backup row says that they aren't in it, and the restore row, once a text is checked, that they
+will be lost.
+
+Save doesn't put a backup back; only the restore row's own button does. What the check found is in a live
+region of the row, so a screen reader says it. That text and the bar's are written only when they change, as
+each write can be said again.
 
 The page is still Clay's. Clay keeps the stored values, fills the fields and gives Save's answer;
 `page-frame.js` moves the items Clay made into tabs and rows, and `page-style.js` replaces Clay's look. A
@@ -100,7 +111,8 @@ When the backup lacks something, a line above **Copy backup** says what, and the
 promises all habits with all their days: the habits that can't be read, by their places; the number of
 days that can't be read, over all habits; and that the last changes couldn't be saved. `missingLines` in
 `backup-text.js` makes these lines, from a backup as it is written or as `readBackup` gives it. Copying
-works the same.
+works the same. The row says "Incomplete" beside its title, also while it is closed, and "Not available" when
+the watch sent no habits.
 
 ### Message keys
 
@@ -321,8 +333,9 @@ it waits, it asks for the watch's head first:
 
 Whenever the phone drops a restore, also after the watch refused or couldn't save it, it sends give up, three
 times at most, so that the restore ends with a notice on the watch. A page opened meanwhile doesn't stop that:
-its export comes after it. The next page says it too, once, also when that message didn't arrive, and says to
-paste the backup again: the phone has no text any more.
+its export comes after it. The next page says it too, once, also when that message didn't arrive: it opens on
+"Restore a backup", with a line at its top that says to paste the backup again, as the phone has no text any
+more.
 
 The watch shows nothing in three cases:
 
