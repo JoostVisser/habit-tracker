@@ -498,7 +498,8 @@ What the spike ([report](spike-alloy-or-c.md)) showed for each question asked be
   `HZ1 day` log line, in a timing build (see Measuring frames), shows both.
 - **Smooth drawing:** yes, in C. On the real watch a frame takes 16 ms to draw and comes every
   34 ms (medians).
-- **Font for the names:** Gothic 18 Bold, a system font: the most readable on the real screen.
+- **Font for the names:** Gothic Bold, a system font: at 18 px it was the most readable on the real screen.
+  The size now follows the watch's Text Size, with 24 px at its default (see [Fonts](#fonts)).
 - **Week start:** not needed for the last 7 days. The month view's weeks and the list's "This week" start on
   Monday, or on the day chosen on the [settings page](#the-page).
 
