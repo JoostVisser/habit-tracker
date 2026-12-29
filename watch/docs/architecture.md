@@ -692,9 +692,11 @@ read", "Not restored, try again", "Reopen app to restore", "Close and reopen the
   three rows fit above it. They stay where they are when the selection goes there from the habit before.
   When the next selection would leave that band, or the row after it wouldn't show whole, the list
   scrolls. It scrolls by whole rows, so the selected row keeps its place on the screen until the last
-  habit, which stands lower. Known: at regular with dots the round edge cuts a corner off the line under
-  today's letter when today is the last day of the strip, and a notice covers that habit's day letters, but not
-  today's marker.
+  habit, which stands lower.
+- Known: at regular with dots a selected habit that ends at 226 px, the last one or a low one after a tap (such
+  as the fourth on the opening screen), loses a corner of the line under today's letter to the round edge when
+  today is the first or the last day of the strip: 3 pixels or 1. A notice covers the lower part of its day
+  letters and that line, but not today's marker.
 - Below the dots no row shows above 46 px: rows that scroll off slide behind that line, clear of the dots.
   Without a header they slide behind the round edge, as they do at the bottom. A small triangle at the top or
   bottom edge, its point 3 px from it, in the colour of the nearest hidden habit, points to them.

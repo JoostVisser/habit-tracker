@@ -145,7 +145,8 @@ int layout_row_at(const Frame *frame, int x, int y);
 // row can end. So a second tap on a low row still finds it after layout_tapped() has moved its bar up.
 int layout_touched_row(const Layout *layout, const Frame *frame, int x, int y);
 // Where a notice over the bottom of the list starts: no row is half under it, except a selected one that
-// stands that low: scrolled there, or the last one at the regular size below the dots.
+// stands that low: scrolled there, or at the regular size below the dots the last one, or a low one after
+// a tap.
 int layout_notice_top(const Frame *frame);
 // Shrinks the rows' markers of days without a level to specks, around the same centre.
 void layout_specks(Frame *frame, const Overview *overview);
