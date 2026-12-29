@@ -304,8 +304,10 @@ localStorage (`src/pkjs/backup-copies.js`):
   damaged block every backup is incomplete, as the watch never writes over it. Then the last complete one can
   be months old, and `before` holds the days since.
 
-Each is `{version, id, text}`: the app's version, and the [id of the stored habits](#an-import). The date and
-whether it is complete come from the text itself.
+Each is `{number, version, id, text}`: a number that goes up by one with each backup, the app's version, and the
+[id of the stored habits](#an-import). The date and whether it is complete come from the text itself. Only the
+number tells which copy is the later one: two backups can be of the same minute, and the phone's clock can go
+back. A copy without a number, of a test build, counts as older than any with one.
 
 **When:** 1 s after the app starts, and 1 s after a restore ended, if one is due: `habitz-backup-day` isn't
 today, or the newest copy can't be read. A day starts at 04:00, as on the watch. A restore that arrived takes
@@ -321,19 +323,18 @@ that day away before it is done, so the backup after it also comes when the app 
 **What is kept:** only a text that `readBackup` accepts and that has a habit. The writes go in this order, as
 the app can close between them and each can fail:
 
-1. When the version or the id is another than that of the newest, the last copies are put aside:
-   - An incomplete newest: the last complete one goes to `before-complete` first, then the newest to `before`.
+1. When the version or the id is another than that of the last copy, the last copies are put aside. The last
+   copy is `newest`, or `complete` when that has the higher number: then only the write of `newest` failed.
+   - An incomplete last copy: the last complete one goes to `before-complete` first, then the last copy to `before`.
      Without a last complete one, a complete one in `before` moves to `before-complete`, or the one there stays.
-   - A complete newest goes to `before`, and `before-complete` is then removed: both from before are replaced.
+   - A complete last copy goes to `before`, and `before-complete` is then removed: both from before are replaced.
 
-   So a complete copy from before goes only when a later complete one from before takes its place. When only
-   the write of `newest` failed the last time, `complete` counts as the newest here. When that one is of the
-   new habits already, nothing is put aside again.
+   So a complete copy from before goes only when a later complete one from before takes its place.
 2. `complete`, if the new one is, then `newest`.
 3. The day. Until that is written the backup is still due, and doing all of it again gives the same.
 
-**On the page,** "Saved backups" lists them by date, a text that is there twice only once, each with **Copy**
-and **Restore**. When only the write of `newest` failed, `complete` is the later of the two and is called the
+**On the page,** "Saved backups" lists them with their date, a text that is there twice only once, each with **Copy**
+and **Restore**. When only the write of `newest` failed, `complete` is the later one and is called the
 newest. They are there also when the watch doesn't answer. Restore only fills in "Restore a backup"
 and checks it: the two taps there stay, and nothing goes to the watch before them.
 

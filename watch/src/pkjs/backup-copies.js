@@ -5,7 +5,9 @@ var readBackup = require('./backup-text').readBackup;
 var missingLines = require('./backup-text').missingLines;
 
 var APP_VERSION = '1.0.0'; // package.json's
-// Each {version: the app's, id: of the habits on the watch (backup-records.js, readHead), text}.
+// Each {number: 1 more than of the copy made before it, version: the app's, id: of the habits on the watch
+// (backup-records.js, readHead), text}. Only the number tells which copy is later: the times in the texts
+// can be equal, and go back with the phone's clock.
 var NEWEST = 'habitz-backup-newest';
 var COMPLETE = 'habitz-backup-complete';
 var BEFORE = 'habitz-backup-before';
@@ -32,8 +34,8 @@ function createCopies(deps) {
   function keep(text, backup) {
     var made = readBackup(text).backup;
     if (!made || made.habits.length === 0) return;
-    var copy = { version: APP_VERSION, id: backup.id, text: text };
     try {
+      var copy = { number: nextNumber(), version: APP_VERSION, id: backup.id, text: text };
       putAside(copy);
       if (isComplete(made)) write(COMPLETE, copy);
       write(NEWEST, copy);
@@ -47,16 +49,13 @@ function createCopies(deps) {
   // An incomplete one there never costs a complete one. Done again after a stop it gives the same.
   function putAside(next) {
     var newest = read(NEWEST);
-    if (newest && !isOther(newest, next)) return; // done already
     var complete = read(COMPLETE);
-    // Done already too: only the write of the newest failed after it.
-    if (complete && !isOther(complete, next) && isLater(complete, newest)) return;
+    var last = isLater(complete, newest) ? complete : newest; // `complete` when the write of the newest failed
+    if (!last || !isOther(last, next)) return; // nothing there, or done already
     var before = read(BEFORE);
-    // An older one is often there already, and must not push out what is beside it.
-    if (!newest && complete && [before, read(BEFORE_COMPLETE)].some(hasTextOf(complete))) return;
+    // Without a newest, `complete` can be of long ago, and must not push out what is beside it.
+    if (!newest && [before, read(BEFORE_COMPLETE)].some(hasTextOf(complete))) return;
 
-    var last = isLater(complete, newest) ? complete : newest;
-    if (!last) return;
     if (isComplete(last.backup)) {
       write(BEFORE, last);
       deps.storage.removeItem(BEFORE_COMPLETE);
@@ -92,11 +91,22 @@ function createCopies(deps) {
     });
   }
 
-  function write(key, copy) {
-    deps.storage.setItem(key, JSON.stringify({ version: copy.version, id: copy.id, text: copy.text }));
+  function nextNumber() {
+    return 1 + Math.max.apply(null, [NEWEST, COMPLETE, BEFORE, BEFORE_COMPLETE].map(function (key) {
+      return numberOf(read(key));
+    }));
   }
 
-  // {version, id, text, backup}, or null without one that can be read.
+  function write(key, copy) {
+    deps.storage.setItem(key, JSON.stringify({
+      number: numberOf(copy),
+      version: copy.version,
+      id: copy.id,
+      text: copy.text
+    }));
+  }
+
+  // {number, version, id, text, backup}, or null without one that can be read.
   function read(key) {
     try {
       var copy = JSON.parse(deps.storage.getItem(key));
@@ -131,7 +141,12 @@ function isOther(copy, next) {
 
 // Each a copy, or null.
 function isLater(copy, than) {
-  return copy !== null && (than === null || copy.backup.made > than.backup.made);
+  return copy !== null && (than === null || numberOf(copy) > numberOf(than));
+}
+
+// 0 for no copy, or for one of a build that didn't number them.
+function numberOf(copy) {
+  return copy !== null && typeof copy.number === 'number' ? copy.number : 0;
 }
 
 function hasTextOf(copy) {
