@@ -122,44 +122,45 @@ test('steps "2" and "1" pass, anything else is 1; an unknown colour is the slot 
   assert.deepEqual([msg[10116], msg[10122], msg[10117]], ['purple', 'red', 'pink']);
 });
 
-test('buildConfig: a line on top, ten habit sections with name, colour, steps, Remove and its line, then Add, Header, week start and list, Save, Backup and Restore', () => {
+test('buildConfig: a line on top, ten habit sections with name, colour, steps, Remove and their lines, then Add, Header, week start and list, Backup and Restore, Save', () => {
   const [top, ...config] = buildConfig(SEED, PALETTE);
   assert.deepEqual([top.type, top.id], ['text', 'TopNote']);
   const sections = config.slice(0, 10);
   assert.ok(sections.every((item) => item.type === 'section'));
   sections.forEach((section, i) => {
-    const [heading, name, color, steps, remove, removeNote] = section.items;
+    const [heading, name, nameNote, color, steps, stepsNote, remove, removeNote] = section.items;
     assert.equal(heading.id, `Heading${i}`);
     assert.deepEqual([remove.type, remove.id], ['button', `Remove${i}`]);
     assert.deepEqual([removeNote.type, removeNote.id], ['text', `RemoveNote${i}`]);
     assert.deepEqual([name.type, name.messageKey, name.attributes.maxlength, name.defaultValue],
       ['input', `Name[${i}]`, 24, SEED[i].name]);
-    assert.deepEqual([color.type, color.messageKey, color.defaultValue], ['select', `Color[${i}]`, SEED[i].color]);
+    assert.deepEqual([name.attributes.autocomplete, name.attributes.enterkeyhint], ['off', 'done']);
+    assert.deepEqual([nameNote.id, nameNote.defaultValue], [`NameNote${i}`, 'Short names fit best on the watch.']);
+    assert.equal(stepsNote.id, `StepsNote${i}`);
+    assert.deepEqual([color.type, color.messageKey, color.defaultValue], ['radiogroup', `Color[${i}]`, SEED[i].color]);
     assert.deepEqual(color.options.map((o) => o.value), PALETTE);
-    assert.equal(color.options[0].label, 'Red');
+    assert.equal(words(color.options[0].label), 'Red');
     assert.deepEqual([steps.type, steps.messageKey], ['radiogroup', `MaxLevel[${i}]`]);
-    assert.deepEqual(steps.options, [
-      { label: 'Done or not', value: '1' },
-      { label: 'Half, then full', value: '2' }
-    ]);
+    assert.equal(steps.label, 'A day can be');
+    assert.deepEqual(steps.options.map((o) => [words(o.label), o.value]), [['Done', '1'], ['Half or fully done', '2']]);
   });
   const submits = config.filter((item) => item.type === 'submit');
-  assert.deepEqual(submits, [{ type: 'submit', defaultValue: 'Save' }]);
+  assert.deepEqual(submits, [{ type: 'submit', id: 'Save', defaultValue: 'Save' }]);
   assert.deepEqual(config.slice(10).map((item) => item.id || item.type),
-    ['AddHabit', 'AddNote', 'section', 'submit', 'section', 'section']);
-  const backup = config[14].items;
+    ['AddHabit', 'AddNote', 'WatchHeading', 'section', 'BackupsHeading', 'section', 'section', 'Save']);
+  const backup = config[15].items;
   assert.deepEqual(backup.map((item) => item.id),
     ['BackupHeading', 'BackupAbout', 'BackupText', 'BackupMissing', 'CopyBackup', 'BackupNote']);
-  const restore = config[15].items;
+  const restore = config[16].items;
   assert.deepEqual(restore.map((item) => item.id),
     ['RestoreHeading', 'RestoreAbout', 'RestoreText', 'RestoreNote', 'Restore', 'RestoreAskNote']);
   assert.ok(backup.concat(restore).every((item) => !('messageKey' in item))); // or Clay sends and stores it
-  const [header, weekStart, listDays, ...more] = config[12].items;
+  const [header, weekStart, listDays, ...more] = config[13].items;
   assert.deepEqual(more, []);
   assert.deepEqual([header.type, header.messageKey, header.label, header.defaultValue],
     ['radiogroup', 'Header', 'Header', '0']);
   assert.deepEqual(header.options, [
-    { label: 'Dots, one per habit', value: '0' },
+    { label: 'Dots', value: '0' },
     { label: 'Date', value: '1' }
   ]);
   assert.deepEqual([weekStart.type, weekStart.messageKey, weekStart.label, weekStart.defaultValue],
@@ -368,6 +369,11 @@ test('escapeName leaves no $ or <, and other names alone', () => {
   assert.equal(escapeName('\u000150%'), '\u0001\u000150%25'); // the page would undo it otherwise
   assert.equal(escapeName('$\ud83d'), '\u0001%24\ud83d'); // half an emoji doesn't throw
 });
+
+// A label without its circles or the rest of its HTML.
+function words(label) {
+  return label.replace(/<[^>]*>/g, '');
+}
 
 // The response Clay gives when the page is saved untouched: each item's default.
 function clayDefaults(config) {

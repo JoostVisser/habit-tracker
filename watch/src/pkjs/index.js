@@ -1,11 +1,13 @@
 // Phone-side wiring: the Clay settings page and its message to the watch.
-// The logic is in settings.js, clay-config.js, habits-page.js, backup-link.js, backup-text.js and
-// restore.js.
+// The logic is in settings.js, clay-config.js, habits-page.js, page-frame.js, backup-link.js,
+// backup-text.js and restore.js; the page's look is in page-style.js.
 var Clay = require('@rebble/clay');
 var keys = require('message_keys');
 var settings = require('./settings');
 var buildConfig = require('./clay-config').buildConfig;
 var page = require('./habits-page');
+var frame = require('./page-frame');
+var PAGE_CSS = require('./page-style').PAGE_CSS;
 var readBackup = require('./backup-text').readBackup;
 var missingLines = require('./backup-text').missingLines;
 var createLink = require('./backup-link').createLink;
@@ -93,6 +95,9 @@ function openPage(backup, missing) {
   hasForm = !restore.isWaiting();
   // Set here, not as a Clay option: that is copied once, and usedSlots changes with each save.
   clay.meta.userData = {
+    css: PAGE_CSS,
+    createFrame: frame.createFrame,
+    createChanges: frame.createChanges,
     createHabitSlots: page.createHabitSlots,
     usedSlots: settings.usedSlots(localStorage),
     backup: encodeURIComponent(backup), // Clay's String.replace and a "</script>" would break it

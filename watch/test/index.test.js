@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
 const { execFileSync } = require('node:child_process');
-const { readBackup } = require('../src/pkjs/backup-text');
+const { readBackup, writeBackup } = require('../src/pkjs/backup-text');
 const { messageKeys } = require('../package.json').pebble;
 const shared = require('./fixtures/backup-records.json');
 
@@ -185,6 +185,33 @@ test('a Save after a backup sends and stores what it did before', () => {
   assert.deepEqual(phone.sent, plain.sent);
   assert.deepEqual(phone.stored(), plain.stored());
   assert.ok(Object.keys(phone.stored()).every((key) => /^(Name|Color|MaxLevel)\[\d+\]$|^(Header|WeekStart|ListDays)$/.test(key)));
+});
+
+test('the page\'s address stays under 1,000,000 characters, with ten habits and a backup of ten years', () => {
+  const phone = loadPhone({}, realClay);
+  phone.open();
+  phone.close(names(Array(10).fill("$'</script>".repeat(2))));
+  phone.openPage();
+  const last = 20805; // 18 December 2026
+  const habits = Array.from({ length: 10 }, (_, slot) => ({ slot, name: "$'</script>".repeat(2), color: 'purple',
+    maxLevel: 2, start: last - 3652, first: last - 3652, marks: '2'.repeat(3653), window: last - 364, carry: 0, best: 0 }));
+  const backup = writeBackup({ made: '2026-12-28 09:14', header: 'dots', weekStart: 0, listDays: 0, habits,
+    missing: [], unsaved: false });
+  assert.equal(readBackup(backup).backup.habits.length, 10);
+  assert.ok(backup.length > 50000);
+  // Twice: once as the page's own data, and once with the whole page.
+  assert.ok(phone.address().length + encodeURIComponent(encodeURIComponent(backup)).length < 1000000);
+});
+
+test('what the settings page needs of the phone survives the real Clay', () => {
+  const phone = loadPhone({}, realClay);
+  phone.openPage(shared.recordsAnswer);
+  const { userData } = phone.meta();
+  const { PAGE_CSS } = require('../src/pkjs/page-style');
+  const { createFrame, createChanges } = require('../src/pkjs/page-frame');
+  assert.equal(userData.css, PAGE_CSS);
+  assert.equal(userData.createFrame.toString(), createFrame.toString());
+  assert.equal(userData.createChanges.toString(), createChanges.toString());
 });
 
 test('a Save that isn\'t delivered is sent again', () => {
@@ -431,6 +458,7 @@ function loadPhone(stored = {}, loadClay = null) {
     const window = {};
     new Function('window', html.match(/<script>([^]*?)<\/script>/)[1])(window);
     return {
+      meta: window.clayMeta,
       settings: window.claySettings,
       backup: window.clayMeta.userData.backup,
       backupMissing: window.clayMeta.userData.backupMissing,
@@ -446,6 +474,8 @@ function loadPhone(stored = {}, loadClay = null) {
     show,
     answer,
     opened: () => opened.length,
+    address: () => opened.at(-1),
+    meta: () => page().meta,
     userData: () => clay.meta.userData,
     backup: () => readBackup(decodeURIComponent(clay.meta.userData.backup)).backup,
     nack: () => nackLast(),
