@@ -80,6 +80,11 @@ Layout layout_at_rest(int count, int selected, Header header, const Metrics *met
   int offset = min(opening_offset, metrics->safe_bottom - selected_bottom);
   if (selected < count - 1) {
     offset = min(offset, LIST_BOTTOM - (selected_bottom + row_pitch));
+    // Below the dots by whole rows, so that the selected row keeps its place from one to the next.
+    if (header == HEADER_DOTS && offset < opening_offset) {
+      int rows = (opening_offset - offset + row_pitch - 1) / row_pitch;
+      offset = opening_offset - rows * row_pitch;
+    }
   }
   layout.first_top = (int16_t)(offset + HEADER_HEIGHT + ROW_GAP);
 

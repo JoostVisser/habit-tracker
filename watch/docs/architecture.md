@@ -597,7 +597,9 @@ read", "Not restored, try again", "Reopen app to restore", "Close and reopen the
 - Without habits, the title and the date show above "Add habits in Settings", whatever the choice.
 - The selected row stays between 46 and 214/212/212 px from the top, where the screen is wide
   enough for its week strip. When the next selection would leave that band, the list
-  scrolls just far enough to keep it inside and to show the row after it whole.
+  scrolls to keep it inside and to show the row after it whole. Below the dots it scrolls by whole rows,
+  so the selected row keeps its height on the screen until the last habit, which stands lower. Below the
+  date it scrolls just far enough.
 - No row shows above 46 px: rows that scroll off slide behind that line, clear of the dots, or
   behind the round edge at the bottom. A small triangle at the top or bottom edge, in the colour of
   the nearest hidden habit, points to them.
