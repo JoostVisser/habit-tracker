@@ -410,7 +410,7 @@ static void find_touched(int x, int y) {
   if (s_state.in_month || !stands_still) return;
   layout_frame(&frame, &s_to, &s_to, PROGRESS_ONE, s_state.store.header,
                s_state.overview.today_column);
-  int row = layout_row_at(&frame, x, y);
+  int row = layout_touched_row(&s_to, &frame, x, y);
   if (row != NO_ROW) s_touched_slot = s_state.overview.habits[row].id;
   s_touched_notice = s_notice && y >= layout_notice_top(&frame);
 }

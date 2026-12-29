@@ -51,6 +51,7 @@ static int off_middle(const RowFrame *row);
 static void check_drag_frames(const Layout *place, Header header);
 static void check_taps_on(const Layout *layout, Header header);
 static void check_tap(const Layout *layout, int row, Header header);
+static void check_touched_rows(const Layout *layout, Header header);
 static void find_place(const Layout *layout);
 static int height_of(int row, int selected);
 static bool shows_streak(const RowFrame *row, int name_width, int streak_width);
@@ -1425,6 +1426,7 @@ static void check_taps(void) {
         check_place(&layout, (Header)header);
         if (!layout_shows_all(&layout)) check_drag_frames(&layout, (Header)header);
         check_taps_on(&layout, (Header)header);
+        check_touched_rows(&layout, (Header)header);
         for (int top = layout.opening_top; !layout_shows_all(&layout) && top > -500; top--) {
           ListDrag at = layout_list_at(&layout, top);
           Layout scrolled = layout_scrolled(&layout, at.nearest);
@@ -1455,14 +1457,10 @@ static void check_tap(const Layout *layout, int row, Header header) {
   CHECK(bar->top >= highest && bar->bottom <= lowest);
   CHECK(to.first_top <= to.opening_top);
   CHECK(to.first_top >= at_rest(to.count, to.count - 1, header).first_top);
-  // The finger is still on it, unless it came down past those.
+  // The finger is still on it, or on the empty space right under it when it came down lower than that.
   for (int y = was->top; y < was->bottom; y++) {
-    int hit = layout_row_at(&after, CENTER, y);
-    if (y < highest || y >= lowest) {
-      CHECK(hit == row || hit == NO_ROW); // never another one
-      continue;
-    }
-    CHECK(y >= bar->top && y < bar->bottom);
+    CHECK_INT(layout_touched_row(&to, &after, CENTER, y), row);
+    if (y >= highest && y < lowest) CHECK(y >= bar->top && y < bar->bottom);
   }
   // With the other one in view it has room by itself: only the rows between them move.
   if (layout_shows(layout, layout->selected)) {
@@ -1476,6 +1474,35 @@ static void check_tap(const Layout *layout, int row, Header header) {
     check_frame(&after, header);
   }
   find_place(&to);
+}
+
+// Each pixel belongs to the row drawn there, and the space under the selected one to it when that is the
+// lowest row: to where the lowest row on the opening screen of a long list ends.
+static void check_touched_rows(const Layout *layout, Header header) {
+  static const int LOWEST[][HEADER_VALUES] = {
+      [TEXT_SMALLER] = {[HEADER_DOTS] = 240, [HEADER_NONE] = 243},
+      [TEXT_REGULAR] = {[HEADER_DOTS] = 226, [HEADER_NONE] = 238},
+      [TEXT_LARGER] = {[HEADER_DOTS] = 212, [HEADER_NONE] = 234},
+  };
+  int size = s_size == &SMALLER ? TEXT_SMALLER : s_size == &REGULAR ? TEXT_REGULAR : TEXT_LARGER;
+  int lowest = LOWEST[size][header];
+  Frame frame;
+  layout_frame(&frame, layout, layout, PROGRESS_ONE, header, s_today_column);
+  int selected = layout->selected, last = NO_ROW;
+  for (int row = 0; row < layout->count; row++) {
+    if (!layout_shows(layout, row)) continue;
+    last = row;
+    if (row != selected) CHECK(frame.rows[row].bottom <= lowest); // no row ends lower
+  }
+  for (int y = 0; y < SCREEN_SIZE; y++) {
+    for (int x = 10; x < SCREEN_SIZE; x += 40) {
+      int left = x, right = x + 1;
+      int row = layout_row_at(&frame, x, y);
+      bool under = last == selected && y >= frame.rows[selected].bottom && y < lowest;
+      if (row == NO_ROW && under && clip_to_edge(y, &left, &right)) row = selected;
+      CHECK_INT(layout_touched_row(layout, &frame, x, y), row);
+    }
+  }
 }
 
 static void find_place(const Layout *layout) {

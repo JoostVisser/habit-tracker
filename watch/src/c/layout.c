@@ -63,6 +63,7 @@ static int dot_center_x2(int k, int dots_right);
 static int dot_size(int k);
 static int last_first_row(const Layout *layout);
 static int scrolled_top(const Layout *layout, int row);
+static int lowest_end(const Layout *layout);
 static HeaderDots header_dots(int count);
 static void place_header_dots(Frame *frame, int top);
 static int hop_height(int32_t ms);
@@ -494,6 +495,24 @@ int layout_row_at(const Frame *frame, int x, int y) {
     if (row->shown && y >= row->top && y < row->bottom) return i;
   }
   return NO_ROW;
+}
+
+int layout_touched_row(const Layout *layout, const Frame *frame, int x, int y) {
+  int row = layout_row_at(frame, x, y);
+  int selected = layout->selected;
+  bool lowest = layout_shows(layout, selected) &&
+                (selected == layout->count - 1 || !layout_shows(layout, selected + 1));
+  if (row != NO_ROW || !lowest || y < frame->rows[selected].bottom || y >= lowest_end(layout)) return row;
+  int left = x, right = x + 1;
+  return clip_to_edge(y, &left, &right) ? selected : NO_ROW;
+}
+
+// Of any row at this size and header: the lowest one on the opening screen of the longest list.
+static int lowest_end(const Layout *layout) {
+  const Metrics *metrics = layout->metrics;
+  int top = layout->rows_from > 0 ? top_below_dots(SLOTS, metrics) : top_without_header(SLOTS, metrics);
+  int end = top + metrics->selected_height, pitch = metrics->row_height + ROW_GAP;
+  return end + (ROWS_BOTTOM - end) / pitch * pitch;
 }
 
 int layout_notice_top(const Frame *frame) {

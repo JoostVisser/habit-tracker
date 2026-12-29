@@ -876,8 +876,11 @@ changes. The app reads the raw touch events
   room. When that one is out of view, the row grows down, or by a whole row up when it is low, and a row at
   the edge goes. The bar never stands lower than the last habit's own (214/212/212 px at its bottom) or higher
   than the first one's, and the last row never ends higher than when it is selected; the list moves
-  as far as that needs. A tap on a row's part below that line is then below the bar, by up to 29 px: a second one
-  there does nothing.
+  as far as that needs.
+- So the bar of a low row can end up to 29 px above the finger. When the selected habit is the lowest one on
+  the screen, the empty space right under its bar therefore counts as that habit, for a tap and a long press:
+  down to where the lowest row on the opening screen of a long list ends (240/226/212 px, or 243/238/234
+  without a header), and inside the circle. A short list that ends higher has the same space.
 - A button, 04:00, an applied settings message, a finished restore and a notification (the app loses the
   focus) end the touch, and a roll after it: the rest of it does nothing. After a button a dragged list is at the
   nearest place to rest, and the button acts from there; after the others it is back at its selected habit.
@@ -886,7 +889,7 @@ changes. The app reads the raw touch events
 - A touch that starts while Select is held in the list, or while a notification covers the app or
   still slides away, does nothing until it lifts. Select then acts as without it.
 - A notice doesn't stop a touch: a tap on it selects the habit hidden under it, and a long press opens that
-  habit's month. It never checks one in: when the selected row is scrolled under the notice, a tap there does nothing.
+  habit's month. It never checks one in: when the selected row or the space under it is under the notice, a tap there does nothing.
 - The firmware can leave out the lift, when a notification comes, or report it at (0, 0): a lift counts at
   the last position before it.
 - The storage error screen has no touch.

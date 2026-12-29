@@ -74,6 +74,7 @@ static void drags_change_nothing(void);
 static void drag_during_a_move(void);
 static void drag_beside_a_month(void);
 static void second_tap_in_the_same_place(void);
+static void touches_under_the_lowest_bar(void);
 static void tap_in_a_scrolled_list(void);
 static void up_and_down_in_a_scrolled_list(void);
 static void select_out_of_view_goes_back(void);
@@ -294,6 +295,7 @@ int main(void) {
   RUN(drag_during_a_move);
   RUN(drag_beside_a_month);
   RUN(second_tap_in_the_same_place);
+  RUN(touches_under_the_lowest_bar);
   RUN(tap_in_a_scrolled_list);
   RUN(up_and_down_in_a_scrolled_list);
   RUN(select_out_of_view_goes_back);
@@ -975,6 +977,48 @@ static void second_tap_in_the_same_place(void) {
   press(DOWN);
   wait_ms(1000);
   check_list_rests_on(NO_SOCIAL_MEDIA);
+}
+
+// Journal's row is at 194 to 226, and its bar ends at 212: the rest of the row still belongs to it.
+static void touches_under_the_lowest_bar(void) {
+  int writes = s_writes;
+  tap(CENTER, 225);
+  wait_ms(1000);
+  CHECK_INT(shown.row, JOURNAL);
+  CHECK_INT(shown.list.rows[JOURNAL].bottom, 212);
+  CHECK_INT(s_writes, writes);
+  tap(CENTER, 225);
+  wait_ms(1000);
+  CHECK_INT(shown.row, JOURNAL);
+  CHECK_INT(s_writes, writes + 1);
+  tap(CENTER, 226);
+  tap(40, 225); // outside the circle
+  wait_ms(1000);
+  CHECK_INT(s_writes, writes + 1);
+
+  touch_down(CENTER, 225);
+  wait_ms(1000);
+  touch_up();
+  CHECK_INT(shown.view, MONTH);
+  CHECK_INT(shown.row, JOURNAL);
+  press(BACK);
+  wait_ms(1000);
+
+  // A notice there still wins.
+  press_times(UP, SLOTS);
+  wait_ms(1000);
+  tap(CENTER, 225);
+  wait_ms(1000);
+  CHECK_INT(shown.list.rows[JOURNAL].bottom, 212);
+  s_failing_write = KEY_HABITS + JOURNAL;
+  press(SELECT);
+  CHECK_STR(shown.notice, "Not saved");
+  s_failing_write = 0;
+  int level = shown.overview.habits[JOURNAL].level;
+  tap(CENTER, 225);
+  wait_ms(500);
+  CHECK_INT(shown.row, JOURNAL);
+  CHECK_INT(shown.overview.habits[JOURNAL].level, level);
 }
 
 static void tap_in_a_scrolled_list(void) {
