@@ -52,7 +52,7 @@ static void check_answer(int result, int32_t next, BackupEvent event);
 static int add_habit(uint8_t *data, int size, int slot, const char *name);
 static int add_block(uint8_t *data, int size, int slot, int block);
 static void end_import(int32_t run, int32_t at, uint16_t slots, int records);
-static void check_old_habits(void);
+static void check_old_habits(int text_size);
 static void ask(int32_t step, int32_t at);
 static Record record(int index);
 static int count_records(void);
@@ -475,6 +475,7 @@ static void check_import_refused(void) {
          OTHER_LIST, OTHER_TEXT_SIZE, SHORT_END, PROBLEMS };
   for (int problem = 0; problem < PROBLEMS; problem++) {
     start();
+    choose_text_size(TEXT_LARGER);
     uint8_t data[2 * BACKUP_DATA_BYTES];
     int size = add_habit(data, 0, 0, "Read");
     tell(BACKUP_BEGIN, IMPORT, 0, NULL, 0);
@@ -509,7 +510,7 @@ static void check_import_refused(void) {
     check_answer(BACKUP_REFUSED, BACKUP_NO_NEXT, BACKUP_NOT_RESTORED);
     end_import(IMPORT, 1, 1, 1);
     check_answer(BACKUP_REFUSED, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
-    check_old_habits();
+    check_old_habits(TEXT_LARGER);
   }
 
   // No habits at all, and numbers that aren't an import's.
@@ -523,7 +524,7 @@ static void check_import_refused(void) {
     tell(BACKUP_PART, id, 0, NULL, 0);
     check_answer(BACKUP_REFUSED, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
   }
-  check_old_habits();
+  check_old_habits(TEXT_AUTO);
 }
 
 // The answer to `end` got lost: the import arrived, and it isn't done a second time.
@@ -585,7 +586,7 @@ static void check_import_not_saved(void) {
     s_failing_write = -1;
     end_import(IMPORT, 1, 1, 2);
     check_answer(BACKUP_REFUSED, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
-    check_old_habits();
+    check_old_habits(TEXT_AUTO);
   }
 }
 
@@ -607,7 +608,7 @@ static void check_given_up(void) {
     CHECK_INT(s_writes, 0);
     end_import(IMPORT, 1, 1, 1);
     check_answer(BACKUP_REFUSED, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
-    check_old_habits();
+    check_old_habits(TEXT_AUTO);
   }
 
   // Not when another one goes on, nor when this one is what is stored.
@@ -675,10 +676,11 @@ static void end_import(int32_t run, int32_t at, uint16_t slots, int records) {
 }
 
 // The sample habits are still what is stored.
-static void check_old_habits(void) {
+static void check_old_habits(int text_size) {
   Store samples;
   store_seed(&samples, TODAY);
   samples.header = HEADER_DOTS;
+  samples.text_size = (uint8_t)text_size;
   CHECK_INT(persist_load(&s_store, TODAY), LOADED);
   CHECK(memcmp(&s_store, &samples, sizeof(samples)) == 0);
 }

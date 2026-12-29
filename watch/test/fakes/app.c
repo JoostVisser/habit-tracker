@@ -64,6 +64,7 @@ static Window s_window = {.root = &s_root};
 static bool s_dirty;
 static Overview s_overview; // what the next frame reads
 static bool s_overview_stale;
+static const Metrics *s_metrics; // the last that draw_set_metrics got
 
 static ClickConfigProvider s_configure;
 static Button s_buttons[NUM_BUTTONS];
@@ -270,14 +271,14 @@ void draw_init(void) {}
 
 // Like the fonts in draw.c, the overview's widths are of the metrics before it.
 void draw_set_metrics(const Metrics *metrics) {
-  shown.metrics = metrics;
+  s_metrics = metrics;
   s_overview_stale = true;
 }
 
 void draw_deinit(void) {}
 
 void draw_set_overview(const Overview *overview) {
-  if (!shown.metrics) stop_test("an overview is measured without metrics");
+  if (!s_metrics) stop_test("an overview is measured without metrics");
   s_overview_stale = false;
   s_overview = *overview;
 }
@@ -316,6 +317,7 @@ void draw_opening(GContext *ctx, const Frame *list, int row, const Month *month,
 
 static void show(View view, const char *notice) {
   if (s_overview_stale) stop_test("a frame is drawn with widths of other metrics");
+  shown.metrics = s_metrics;
   shown.view = view;
   shown.frames++;
   shown.notice = notice ? notice : "";
