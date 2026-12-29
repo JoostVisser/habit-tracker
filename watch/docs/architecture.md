@@ -329,8 +329,10 @@ the app can close between them and each can fail:
      Without a last complete one, a complete one in `before` moves to `before-complete`, or the one there stays.
    - A complete last copy goes to `before`, and `before-complete` is then removed: both from before are replaced.
 
-   So a complete copy from before goes only when a later complete one from before takes its place.
-2. `complete`, if the new one is, then `newest`.
+   So a complete copy from before goes only when a later complete one from before takes its place. When `newest`
+   can't be read and `complete` is among the copies from before already, nothing is put aside.
+2. `complete`, if the new one is, then `newest`. If the new one is incomplete and `complete` can't be read, a
+   complete `newest` of the same habits goes to `complete` first.
 3. The day. Until that is written the backup is still due, and doing all of it again gives the same.
 
 **On the page,** "Saved backups" lists them with their date, a text that is there twice only once, each with **Copy**

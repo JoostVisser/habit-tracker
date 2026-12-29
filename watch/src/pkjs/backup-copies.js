@@ -38,11 +38,20 @@ function createCopies(deps) {
       var copy = { number: nextNumber(), version: APP_VERSION, id: backup.id, text: text };
       putAside(copy);
       if (isComplete(made)) write(COMPLETE, copy);
+      else keepComplete(copy);
       write(NEWEST, copy);
       deps.storage.setItem(DAY_KEY, today());
     } catch (e) {
       console.log('Backup not kept: ' + e.message);
     }
+  }
+
+  // Before an incomplete one takes the place of the newest: without a last complete one that can be read, the
+  // newest can be the only one. One of other habits is put aside already.
+  function keepComplete(next) {
+    var newest = read(NEWEST);
+    if (!newest || isOther(newest, next) || !isComplete(newest.backup)) return;
+    if (!read(COMPLETE)) write(COMPLETE, newest);
   }
 
   // Before the first backup of another version or of other habits: moves the last ones to "from before".

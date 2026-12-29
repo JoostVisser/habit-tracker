@@ -59,6 +59,26 @@ test('stopped while a complete one from before makes room for an incomplete newe
   }
 });
 
+test('with a damaged last complete one, an incomplete backup leaves the complete newest as the last complete one', () => {
+  for (const writes of [0, 1, 2, 3]) {
+    const phone = start();
+    const complete = phone.keep(26);
+    phone.store.set(COMPLETE, 'damaged');
+    phone.failFrom(writes + 1);
+    const next = phone.keep(27, { marks: '20?1' });
+    assert.ok(phone.copies.list().some((copy) => copy.text === complete), `after ${writes} writes`);
+    phone.failFrom(Infinity);
+    if (writes === 3) assert.deepEqual([phone.text(NEWEST), phone.text(COMPLETE)], [next, complete]);
+  }
+
+  const other = start(); // that of other habits is one from before, not the last complete one
+  const old = other.keep(26);
+  other.store.set(COMPLETE, 'damaged');
+  other.keep(27, { id: 99, marks: '20?1' });
+  assert.deepEqual(other.copies.list().map(({ kind }) => kind), ['Newest, incomplete', KIND_BEFORE]);
+  assert.equal(other.text(BEFORE), old);
+});
+
 test('on the same version and with the same habits, the copy from before stays as it was', () => {
   const phone = start();
   const old = phone.keep(26, { id: 77 });
