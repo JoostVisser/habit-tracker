@@ -123,7 +123,8 @@ static void drag_list(int distance);
 static void on_touch_up(void);
 static void settle_list(const Gesture *gesture, Stopwatch pressed);
 static void swipe_month(int step, Stopwatch pressed);
-static void on_focus(bool in_focus);
+static void on_will_focus(bool in_focus);
+static void on_did_focus(bool in_focus);
 static void cancel_touch(void);
 static void stop_hold_timer(void);
 
@@ -191,7 +192,8 @@ static void init(void) {
   window_stack_push(s_window, true);
 
   touch_service_subscribe(on_touch, NULL);
-  app_focus_service_subscribe(on_focus);
+  app_focus_service_subscribe_handlers(
+      (AppFocusHandlers){.will_focus = on_will_focus, .did_focus = on_did_focus});
   tick_timer_service_subscribe(MINUTE_UNIT, on_minute);
   app_message_register_inbox_received(on_message);
   AppMessageResult opened = app_message_open(INBOX_BYTES, OUTBOX_BYTES);
@@ -466,11 +468,16 @@ static void swipe_month(int step, Stopwatch pressed) {
 
 // A notification keeps the lift to itself: without this, its touch would become a long press. It can
 // keep Select's release too.
-static void on_focus(bool in_focus) {
-  s_covered = !in_focus;
-  if (in_focus) return;
+static void on_will_focus(bool in_focus) {
+  if (in_focus) return; // it still slides away
+  s_covered = true;
   cancel_touch();
   s_select_is_down = false;
+}
+
+// Only now, so that the second of two taps that dismiss a notification can't check in a habit.
+static void on_did_focus(bool in_focus) {
+  if (in_focus) s_covered = false;
 }
 
 // What is left of the touch does nothing. A dragged list goes to the habit that shows as selected.

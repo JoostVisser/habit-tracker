@@ -785,8 +785,8 @@ changes. The app reads the raw touch events
 - A button, 04:00, an applied settings message, a finished restore and a notification (the app loses the
   focus) end the touch: the rest of it does nothing, and a dragged list goes to its selected habit. A
   touch during the celebration only ends that.
-- A touch that starts while Select is held in the list, or while a notification covers the app, does
-  nothing until it lifts. Select then acts as without it.
+- A touch that starts while Select is held in the list, or while a notification covers the app or
+  still slides away, does nothing until it lifts. Select then acts as without it.
 - A notice doesn't stop a touch: a tap on it selects the habit hidden under it, and a long press opens that
   habit's month. It never checks one in, as a notice never covers the selected row.
 - The firmware can leave out the lift, when a notification comes, or report it at (0, 0): a lift counts at

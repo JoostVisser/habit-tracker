@@ -82,15 +82,18 @@ static void check_edge(void) {
 
 // draw.c cuts every shape to the circle (clip_to_edge); the rows' text it can't, so its boxes
 // have to lie inside.
-static void check_frame(const Frame *f) {
+static void check_frame(const Frame *f, Header header) {
   for (int i = 0; i < f->count; i++) {
     const RowFrame *row = &f->rows[i];
     if (!row->shown) continue;
     if (i > 0 && f->rows[i - 1].shown) CHECK(row->top - f->rows[i - 1].bottom >= ROW_GAP);
     if (row->name_right > row->name_x) { // the streak's box ends here too
       CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline - s_size->name_above));
-      // A selected row that slides off the bottom may lose a pixel of its letters: black on black.
-      int below = row->filled ? s_size->text_below - (row->bottom > CENTER + EDGE_RADIUS) : 1;
+      // Without a header, a selected row of the smaller size that slides off the bottom may lose a pixel
+      // of its letters there: black on black.
+      bool slides_off = s_size == &SMALLER && header == HEADER_NONE &&
+                        row->bottom > CENTER + EDGE_RADIUS;
+      int below = row->filled ? s_size->text_below - slides_off : 1;
       CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline + below));
     }
     if (!row->filled) CHECK(row->name_right <= row->markers[4].left - 8);
@@ -175,7 +178,7 @@ static void check_moves(int count, Header header) {
       Frame frame, rest;
       for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
         layout_frame(&frame, &from, &to, progress, header, s_today_column);
-        check_frame(&frame);
+        check_frame(&frame, header);
         if (progress > 0) continue;
         layout_frame(&rest, &from, &from, PROGRESS_ONE, header, s_today_column);
         CHECK(memcmp(&frame, &rest, sizeof(rest)) == 0);
@@ -952,7 +955,7 @@ static void check_day_moves(void) {
   Frame closed = rest_frame(5, 1, HEADER_DOTS), f;
   for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
     layout_frame(&f, &from, &to, progress, HEADER_DOTS, s_today_column);
-    check_frame(&f);
+    check_frame(&f, HEADER_DOTS);
     for (int k = 0; k < ROW_DAYS; k++) {
       const Marker *m = &f.rows[2].markers[k];
       if (!m->shown) continue;

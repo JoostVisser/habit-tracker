@@ -134,10 +134,14 @@ typedef struct TouchEvent {
 } TouchEvent;
 typedef void (*TouchServiceHandler)(const TouchEvent *event, void *context);
 typedef void (*AppFocusHandler)(bool in_focus);
+typedef struct {
+  AppFocusHandler will_focus;
+  AppFocusHandler did_focus;
+} AppFocusHandlers;
 
 void touch_service_subscribe(TouchServiceHandler handler, void *context);
 void touch_service_unsubscribe(void);
-void app_focus_service_subscribe(AppFocusHandler handler);
+void app_focus_service_subscribe_handlers(AppFocusHandlers handlers);
 void app_focus_service_unsubscribe(void);
 
 // Buzzes

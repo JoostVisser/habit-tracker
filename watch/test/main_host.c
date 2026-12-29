@@ -1118,6 +1118,7 @@ static void restore_ends_a_touch(void) {
 
 static int notification(void) {
   lose_focus();
+  uncover();
   regain_focus();
   return shown.row;
 }
@@ -1137,6 +1138,8 @@ static void touches_under_a_notification(void) {
   touch_down(CENTER, row_y(MEDITATE));
   wait_ms(1000);
   touch_up();
+  uncover();
+  tap_row(READ); // the second tap of two that dismiss it
   touch_down(CENTER, row_y(READ));
   regain_focus();
   touch_up();
@@ -1201,6 +1204,7 @@ static void touch_after_a_held_select(void) {
 
   button_down(SELECT);
   lose_focus();
+  uncover();
   regain_focus();
   tap_row(READ);
   wait_ms(1000);

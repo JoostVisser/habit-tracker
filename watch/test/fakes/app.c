@@ -75,7 +75,7 @@ static ClickConfigProvider s_configure;
 static Button s_buttons[NUM_BUTTONS];
 
 static TouchServiceHandler s_on_touch;
-static AppFocusHandler s_on_focus;
+static AppFocusHandlers s_on_focus;
 
 static uint64_t s_uptime;  // in ms; timers and buttons count in it
 static int64_t s_clock_ms; // since 1970, in UTC
@@ -242,12 +242,12 @@ void touch_service_unsubscribe(void) {
   s_on_touch = NULL;
 }
 
-void app_focus_service_subscribe(AppFocusHandler handler) {
-  s_on_focus = handler;
+void app_focus_service_subscribe_handlers(AppFocusHandlers handlers) {
+  s_on_focus = handlers;
 }
 
 void app_focus_service_unsubscribe(void) {
-  s_on_focus = NULL;
+  s_on_focus = (AppFocusHandlers){0};
 }
 
 void tap(int x, int y) {
@@ -277,12 +277,18 @@ static void send_touch(TouchEventType type, int x, int y) {
 }
 
 void lose_focus(void) {
-  if (s_on_focus) s_on_focus(false);
+  if (s_on_focus.will_focus) s_on_focus.will_focus(false);
+  if (s_on_focus.did_focus) s_on_focus.did_focus(false);
+  draw();
+}
+
+void uncover(void) {
+  if (s_on_focus.will_focus) s_on_focus.will_focus(true);
   draw();
 }
 
 void regain_focus(void) {
-  if (s_on_focus) s_on_focus(true);
+  if (s_on_focus.did_focus) s_on_focus.did_focus(true);
   draw();
 }
 
