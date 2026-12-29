@@ -133,6 +133,9 @@ function habitsPage() {
     var strip = clayConfig.getItemById('WeekStrip').$manipulatorTarget[0];
     strip.classList.add('strip');
     strip.setAttribute('role', 'img');
+    var stripNote = elementOf('WeekStripNote');
+    stripNote.classList.add('hint');
+    stripNote.setAttribute('aria-hidden', 'true'); // the strip's label says which day
     ['TopNote', 'BackupUnsaved', 'RestoreUnsaved'].forEach(function (id) {
       elementOf(id).classList.add('warn');
     });
@@ -380,7 +383,7 @@ function habitsPage() {
       copyButton.hide();
       note.set(NO_BACKUP);
       unsavedNote.hide();
-      row.addNote('Missing');
+      row.addNote('Not available');
       return { render: function () {} };
     }
     var area = addTextArea('BackupText');

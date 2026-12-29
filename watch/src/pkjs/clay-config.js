@@ -109,7 +109,8 @@ function buildConfig(seed, palette, nameMax) {
           { label: 'This week', value: '1' }
         ]
       },
-      { type: 'text', id: 'WeekStrip', defaultValue: '' }
+      { type: 'text', id: 'WeekStrip', defaultValue: '' },
+      { type: 'text', id: 'WeekStripNote', defaultValue: 'Example, on a Tuesday' }
     ]
   });
   config.push({ type: 'heading', id: 'BackupsHeading', size: 3, defaultValue: 'Backup' });

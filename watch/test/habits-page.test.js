@@ -656,7 +656,7 @@ test('page: a whole backup has no such lines, and its introduction stays', () =>
 
 test('page: the closed backup row says when the backup is missing or incomplete', () => {
   const lines = ['Habit 3 can\'t be read.'];
-  for (const [backup, backupMissing, word] of [['', [], 'Missing'], ['text', lines, 'Incomplete'], ['text', [], null]]) {
+  for (const [backup, backupMissing, word] of [['', [], 'Not available'], ['text', lines, 'Incomplete'], ['text', [], null]]) {
     const env = fakePage(SEED_NAMES, backup, undefined, { backupMissing });
     env.showTab(1);
     assert.equal(env.isOpen('BackupHeading'), false);
@@ -984,8 +984,24 @@ test('page: the example strip follows the week settings at once', () => {
   assert.deepEqual(drawn(), ['MTWTFSS', 1, 5, `${LABEL}This week, from Monday`]);
   env.choose('ListDays', '0');
   assert.deepEqual(drawn(), ['WTFSSMT', 6, 0, `${LABEL}Last 7 days`]);
+});
+
+test('page: a line under the strip says that it is an example, once for a screen reader', () => {
+  const env = fakePage(SEED_NAMES);
   const card = env.items.WeekStrip.$element[0].parentNode;
-  assert.equal(card.children[card.children.length - 1], env.items.WeekStrip.$element[0]); // no text under it
+  const line = env.items.WeekStripNote.$element[0];
+  const shown = () => [card.children.indexOf(line) - card.children.indexOf(env.items.WeekStrip.$element[0]),
+    env.items.WeekStripNote.$manipulatorTarget[0].textContent];
+  env.showTab(1);
+  assert.equal(env.isSeen(line), true);
+  assert.equal(card.children[card.children.length - 1], line);
+  assert.equal(line.classList.contains('hint'), true); // small and grey
+  assert.equal(line.getAttribute('aria-hidden'), 'true'); // the strip's label says "on a Tuesday"
+  assert.deepEqual(shown(), [1, 'Example, on a Tuesday']);
+  for (const [key, value] of [['WeekStart', '5'], ['ListDays', '1'], ['WeekStart', '6']]) {
+    env.choose(key, value);
+    assert.deepEqual(shown(), [1, 'Example, on a Tuesday']);
+  }
 });
 
 test('page: a pasted backup says what it lacks in the words above Copy', () => {

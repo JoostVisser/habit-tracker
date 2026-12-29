@@ -33,7 +33,8 @@ or "Date" (see [Header and scrolling](#header-and-scrolling)). **Week starts on*
 default), Saturday or Sunday for the weeks of the [month view](#month-view) and of the list's "This week".
 **Days in the list** chooses what the selected habit shows: "Last 7 days" (the default) or "This week"
 (see [Week strip](#week-strip)). Below it a strip shows an example of the two: the days as the list has them
-on a Tuesday, whatever day it is, as all four forms differ then. It has no text under it.
+on a Tuesday, whatever day it is, as all four forms differ then. The line "Example, on a Tuesday" is under
+it, hidden from a screen reader, which hears the day in the strip's label.
 
 Below Add habit, **How to use Habitz** is a closed row with what the [buttons](#buttons) do, in short: change
 it with them. It opens apart from the habits.
@@ -110,8 +111,8 @@ When the backup lacks something, a line above **Copy backup** says what, and the
 promises all habits with all their days: the habits that can't be read, by their places; the number of
 days that can't be read, over all habits; and that the last changes couldn't be saved. `missingLines` in
 `backup-text.js` makes these lines, from a backup as it is written or as `readBackup` gives it. Copying
-works the same. The row says "Incomplete" beside its title, also while it is closed, and "Missing" when the
-watch sent no habits.
+works the same. The row says "Incomplete" beside its title, also while it is closed, and "Not available" when
+the watch sent no habits.
 
 ### Message keys
 
