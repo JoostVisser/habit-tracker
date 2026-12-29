@@ -139,6 +139,8 @@ test('a mistake is refused with its line', () => {
   for (const list of ['Last 7 days', 'week', '1', '', 'toString']) refused(5, list, LINES.with(4, `List: ${list}`));
   refused(7, 'the list twice', LINES.toSpliced(6, 0, 'List: this week'));
   for (const size of ['huge', 'Larger', '3', '', 'toString']) refused(6, size, LINES.with(5, `Text size: ${size}`));
+  assert.equal(readBackup(LINES.with(5, 'Text size: huge').join('\n')).error,
+    'The text size is auto, smaller, regular or larger.');
   refused(7, 'the text size twice', LINES.toSpliced(6, 0, 'Text size: larger'));
   refused(1, 'no header', LINES.toSpliced(2, 1));
   refused(7, 'a colour without a habit', LINES.with(6, 'Colour: red'));

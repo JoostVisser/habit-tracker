@@ -30,9 +30,9 @@ The page has two tabs, **Habits** and **Settings**, and one bar with **Save** be
 **Settings** has the settings of the watch, then "Make a backup" and "Restore a backup" as closed rows
 (see [Backup](#backup)). **Header** chooses what stands above the list on the watch: "Dots" (the default)
 or "Date" (see [Header and scrolling](#header-and-scrolling)). **Text size** chooses "Auto" (the default),
-"Smaller", "Regular" or "Larger" (see [Fonts](#fonts)). The line below it says how many habits fit with each,
-which changes with the header chosen on the page. The page doesn't know the watch's own setting, so it doesn't
-say what Auto gives. **Week starts on** chooses Monday (the
+"Smaller", "Regular" or "Larger" (see [Fonts](#fonts)). The line below it is about the chosen one: how many
+habits fit on the screen, which also depends on the header chosen on the page, or that Auto follows the
+watch. The page doesn't know the watch's own setting, so it doesn't say what Auto gives. **Week starts on** chooses Monday (the
 default), Saturday or Sunday for the weeks of the [month view](#month-view) and of the list's "This week".
 **Days in the list** chooses what the selected habit shows: "Last 7 days" (the default) or "This week"
 (see [Week strip](#week-strip)). Below it a strip shows an example of the two: the days as the list has them

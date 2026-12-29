@@ -986,27 +986,37 @@ test('page: the example strip follows the week settings at once', () => {
   assert.deepEqual(drawn(), ['WTFSSMT', 6, 0, `${LABEL}Last 7 days`]);
 });
 
-test('page: the text size starts on Auto, and its note follows the header at once', () => {
+test('page: the text size starts on Auto, with a note right below it', () => {
   const env = fakePage(SEED_NAMES);
   const card = env.items.TextSize.$element[0].parentNode;
   const place = (key) => card.children.indexOf(env.items[key].$element[0]);
-  const note = () => env.shownText('TextSizeNote');
-  const DOTS = 'At most on the screen: smaller 5 habits, regular 4, larger 3. Auto follows the watch\'s own Text Size.';
-  const DATE = 'At most on the screen: smaller 6 habits, regular 5, larger 4. Auto follows the watch\'s own Text Size.';
   env.showTab(1);
   assert.equal(env.items.TextSize.get(), '0');
   assert.deepEqual([place('TextSize'), place('TextSizeNote')], [place('Header') + 1, place('Header') + 2]);
   assert.equal(env.items.TextSizeNote.$element[0].classList.contains('hint'), true); // small and grey
-  assert.equal(note(), DOTS);
-  env.choose('Header', '1');
-  assert.equal(note(), DATE);
-  env.choose('TextSize', '1');
-  assert.equal(note(), DATE); // it names every size
-  env.choose('Header', '0');
-  assert.equal(note(), DOTS);
-  const stored = fakePage(SEED_NAMES, '', undefined, {}, { Header: '1' });
-  stored.showTab(1);
-  assert.equal(stored.shownText('TextSizeNote'), DATE);
+  assert.equal(env.shownText('TextSizeNote'), 'Follows your watch\'s own Text Size.');
+});
+
+test('page: the note is about the chosen text size, with the header chosen too', () => {
+  const AUTO = 'Follows your watch\'s own Text Size.';
+  const upTo = (count) => `Up to ${count} habits on the screen.`;
+  const env = fakePage(SEED_NAMES);
+  env.showTab(1);
+  for (const [Header, notes] of [['0', [AUTO, upTo(5), upTo(4), upTo(3)]], ['1', [AUTO, upTo(6), upTo(5), upTo(4)]]]) {
+    notes.forEach((note, size) => {
+      const TextSize = String(size);
+      env.choose('Header', Header === '0' ? '1' : '0');
+      env.choose('TextSize', TextSize);
+      env.choose('Header', Header);
+      assert.equal(env.shownText('TextSizeNote'), note); // on a tap on the header
+      env.choose('TextSize', TextSize === '0' ? '1' : '0');
+      env.choose('TextSize', TextSize);
+      assert.equal(env.shownText('TextSizeNote'), note); // and on the size
+      const saved = fakePage(SEED_NAMES, '', undefined, {}, { Header, TextSize });
+      saved.showTab(1);
+      assert.equal(saved.shownText('TextSizeNote'), note);
+    });
+  }
 });
 
 test('page: another text size alone is an unsaved change of the settings', () => {
