@@ -21,6 +21,7 @@ static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 48, 4, 2, 65, 63, 3};
 static const Size LARGER = {&METRICS_LARGER, 18, 4, 11, 48, 3, 2, 74, 72, 3};
 #define LETTER_HALF_WIDTH 7 // of the widest day letter
 #define LIST_EDGE_TOP 8 // a whole row starts here at the earliest
+#define LIST_EDGE_BOTTOM 242 // and ends here at the latest
 
 // main() runs most checks for each.
 static const Size *s_size = &SMALLER;
@@ -285,15 +286,15 @@ static void check_row_span(const Frame *f, int row, int top, int bottom) {
 static void check_opening_rows(void) {
   static const int SMALLER_TOPS[HEADER_VALUES][SLOTS] = {
       [HEADER_DOTS] = {110, 94, 78, 52, 46, 46, 46, 46, 46, 46},
-      [HEADER_NONE] = {96, 80, 64, 48, 20, 14, 14, 14, 14, 14},
+      [HEADER_NONE] = {97, 81, 65, 49, 20, 16, 16, 16, 16, 16},
   };
   static const int REGULAR_TOPS[HEADER_VALUES][SLOTS] = {
       [HEADER_DOTS] = {107, 89, 68, 46, 46, 46, 46, 46, 46, 46},
-      [HEADER_NONE] = {93, 75, 57, 32, 24, 24, 24, 24, 24, 24},
+      [HEADER_NONE] = {94, 76, 58, 32, 22, 22, 22, 22, 22, 22},
   };
   static const int LARGER_TOPS[HEADER_VALUES][SLOTS] = {
       [HEADER_DOTS] = {102, 81, 46, 46, 46, 46, 46, 46, 46, 46},
-      [HEADER_NONE] = {88, 67, 46, 32, 32, 32, 32, 32, 32, 32},
+      [HEADER_NONE] = {89, 68, 46, 26, 26, 26, 26, 26, 26, 26},
   };
   const int(*tops)[SLOTS] = s_size == &SMALLER   ? SMALLER_TOPS
                             : s_size == &REGULAR ? REGULAR_TOPS
@@ -310,6 +311,24 @@ static void check_opening_rows(void) {
   }
 }
 
+// Without a header the list's first and last whole row are equally far from the screen's edges.
+static void check_centered_without_header(void) {
+  const int fit = s_size->whole_rows + 1;
+  for (int count = 1; count <= SLOTS; count++) {
+    // These two start higher, so that they never move for their last habit.
+    if (s_size == &SMALLER && count == 5) continue;
+    if (s_size == &REGULAR && count == 4) continue;
+    // Two are a pixel off the middle: six rows at smaller, clear of the triangle below them, and three at
+    // larger, which would move for the last one.
+    const bool off = s_size == &SMALLER ? count >= fit : s_size == &LARGER && count == 3;
+    Frame f = rest_frame(count, 0, HEADER_NONE);
+    const int above = f.rows[0].top;
+    const int below = SCREEN_SIZE - f.rows[(count < fit ? count : fit) - 1].bottom;
+    CHECK_INT(below - above, off ? 2 : 0);
+    if (f.hidden_below != NO_ROW) CHECK(SCREEN_SIZE - below + 3 <= TRIANGLE_DOWN_Y - TRIANGLE_HEIGHT + 1);
+  }
+}
+
 // These rows are whole and right below each other, and no other row shows.
 static void check_whole_rows(const Frame *f, int from, int count) {
   for (int i = 0; i < f->count; i++) {
@@ -317,7 +336,7 @@ static void check_whole_rows(const Frame *f, int from, int count) {
     bool whole = i >= from && i < from + count;
     CHECK_INT(row->shown, whole);
     if (!whole) continue;
-    CHECK(row->top >= LIST_EDGE_TOP && row->bottom <= 240);
+    CHECK(row->top >= LIST_EDGE_TOP && row->bottom <= LIST_EDGE_BOTTOM);
     CHECK_INT(row->bottom - row->top,
               row->filled ? s_size->metrics->selected_height : s_size->metrics->row_height);
     if (i > from) CHECK_INT(row->top - f->rows[i - 1].bottom, ROW_GAP);
@@ -327,7 +346,7 @@ static void check_whole_rows(const Frame *f, int from, int count) {
 // Without a header the first presses only move the selection. Then the list scrolls by whole rows, so the
 // selected one keeps its place until the last.
 static void check_scrolling_without_header(void) {
-  static const int FIRST[] = {14, 24, 32}, STAYS[] = {142, 132, 116}, LAST[] = {148, 140, 130};
+  static const int FIRST[] = {16, 22, 26}, STAYS[] = {144, 130, 110}, LAST[] = {148, 140, 130};
   int size = s_size == &SMALLER ? 0 : s_size == &REGULAR ? 1 : 2;
   int fit = s_size->whole_rows + 1;
   int pitch = s_size->metrics->row_height + ROW_GAP;
@@ -367,7 +386,7 @@ static void check_scrolling_without_header(void) {
 // What the first row has for its name and its streak without a header, and which of the two gives way.
 // Widths as Gothic Bold measures them.
 static void check_first_name_room(void) {
-  const int room = s_size == &SMALLER ? 88 : s_size == &REGULAR ? 126 : 152;
+  const int room = s_size == &SMALLER ? 96 : s_size == &REGULAR ? 120 : 138;
   const Frame f = rest_frame(6, 0, HEADER_NONE);
   const RowFrame *row = &f.rows[0];
   CHECK_INT(row->name_room, room);
@@ -383,15 +402,15 @@ static void check_first_name_room(void) {
   } else if (s_size == &REGULAR) {
     const int days_365 = 68, days_4 = 48, longest = 170;
     CHECK(!shows_streak(row, longest, days_365));
-    CHECK(shows_streak(row, 52, days_365)); // whole beside it
-    CHECK(!shows_streak(row, 53, days_365));
-    CHECK(shows_streak(row, longest, days_4)); // it keeps 72 px
+    CHECK(shows_streak(row, 46, days_365)); // whole beside it
+    CHECK(!shows_streak(row, 47, days_365));
+    CHECK(shows_streak(row, longest, days_4)); // it keeps 66 px
   } else {
     const int days_365 = 68, days_4 = 48, meditate = 83, morning_walk = 121, longest = 230;
     const Frame dots = rest_frame(6, 0, HEADER_DOTS);
     CHECK(!shows_streak(row, meditate, days_365));
     CHECK(shows_streak(row, meditate, days_4));
-    CHECK(shows_streak(row, longest, days_365));
+    CHECK(shows_streak(row, longest, days_365)); // it keeps exactly 64 px
     CHECK(shows_streak(&dots.rows[0], meditate, days_365));
     CHECK(!shows_streak(&dots.rows[0], morning_walk, days_365));
     CHECK(shows_streak(&dots.rows[0], longest, days_365));
@@ -1013,7 +1032,8 @@ static void check_row_at(void) {
   CHECK_INT(row_at(6, 0, HEADER_DOTS, 232, 60), NO_ROW);
 
   // Other rows lie at y = 130 with other sizes and headers.
-  CHECK_INT(row_at(6, 0, HEADER_NONE, CENTER, 130), 1);
+  CHECK_INT(row_at(6, 0, HEADER_NONE, CENTER, 129), 1);
+  CHECK_INT(row_at(6, 0, HEADER_NONE, CENTER, 130), NO_ROW); // the gap below it
   s_size = &SMALLER;
   CHECK_INT(row_at(6, 0, HEADER_DOTS, CENTER, 130), 1);
   CHECK_INT(row_at(6, 0, HEADER_NONE, CENTER, 130), 2);
@@ -1091,6 +1111,7 @@ static void check_size(const Size *size) {
   check_selected_above_notice();
   for (int header = 0; header < HEADER_VALUES; header++) check_headers((Header)header);
   check_opening_rows();
+  check_centered_without_header();
   check_whole_row_steps();
   check_scrolling_without_header();
   check_first_name_room();

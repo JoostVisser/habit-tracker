@@ -388,7 +388,7 @@ static void check_opening_name(void) {
   OpeningFrame f;
   RowFrame row = selected_row(SLOTS, 0, HEADER_NONE);
   opening_frame(&f, &row, &month, full, 0, s_metrics);
-  CHECK_INT(f.name_width, s_metrics == &METRICS_SMALLER ? 88 : full);
+  CHECK_INT(f.name_width, s_metrics == &METRICS_SMALLER ? 96 : full);
 }
 
 static void check_week_days(const OpeningFrame *f, const RowFrame *row, const Month *month,

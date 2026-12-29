@@ -6,6 +6,9 @@
 
 #define LIST_TOP 10
 #define LIST_BOTTOM 240
+// Where a whole row starts at the earliest and ends at the latest.
+#define ROWS_TOP (LIST_TOP - 2)
+#define ROWS_BOTTOM (LIST_BOTTOM + 2)
 #define HEADER_HEIGHT 32
 
 #define HEADER_LINE_GAP 3 // from the dots to the line below them
@@ -88,7 +91,7 @@ Layout layout_at_rest(int count, int selected, Header header, const Metrics *met
   int above_bottom = selected * pitch + metrics->selected_height; // from the first row's top
   int top = min(opening_top, metrics->safe_bottom - above_bottom);
   if (selected < count - 1) {
-    top = min(top, LIST_BOTTOM - (above_bottom + pitch));
+    top = min(top, ROWS_BOTTOM - (above_bottom + pitch));
     int rows = (opening_top - top + pitch - 1) / pitch;
     top = opening_top - rows * pitch;
   }
@@ -108,16 +111,15 @@ static int top_below_dots(int count, const Metrics *metrics) {
   return header_top + HEADER_HEIGHT + ROW_GAP;
 }
 
-// The same without dots. A long list starts as high as lets one row more end at the bottom of the list,
-// so that it scrolls by whole rows from there. A shorter one is centred, or higher when it would scroll
-// for its last habit there.
+// The same without dots: what shows whole on the opening screen is centred on it. A list with room to
+// spare is higher when it would scroll for its last habit there. One that fills the screen at smaller
+// is a pixel higher, clear of the triangle below.
 static int top_without_header(int count, const Metrics *metrics) {
-  int pitch = metrics->row_height + ROW_GAP;
-  int more = (LIST_BOTTOM - (LIST_TOP - 2) - metrics->selected_height) / pitch;
-  int highest = LIST_BOTTOM - metrics->selected_height - more * pitch;
-  int height = rows_height(count, metrics);
-  int centered = (SCREEN_SIZE - 2 - height) / 2;
-  return max(highest, min(centered, metrics->safe_bottom - height));
+  int others = (LIST_BOTTOM - ROWS_TOP - metrics->selected_height) / (metrics->row_height + ROW_GAP);
+  int whole = min(count, 1 + others);
+  int height = rows_height(whole, metrics);
+  int lowest = (count <= others ? metrics->safe_bottom : ROWS_BOTTOM) - height;
+  return min((SCREEN_SIZE - height) / 2, lowest);
 }
 
 static int rows_height(int count, const Metrics *metrics) {
@@ -153,7 +155,7 @@ static void push_hidden_rows(Layout *layout) {
 }
 
 static bool row_fits(const Layout *layout, int top, int height) {
-  return top >= max(layout->rows_from, LIST_TOP - 2) && top + height <= LIST_BOTTOM + 2;
+  return top >= max(layout->rows_from, ROWS_TOP) && top + height <= ROWS_BOTTOM;
 }
 
 void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t progress,
