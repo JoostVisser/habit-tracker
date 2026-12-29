@@ -9,8 +9,10 @@ const NEWEST = 'habitz-backup-newest';
 const COMPLETE = 'habitz-backup-complete';
 const BEFORE = 'habitz-backup-before';
 const DAY = 'habitz-backup-day';
-const COPIES = [NEWEST, COMPLETE, BEFORE];
-const KIND_BEFORE = 'From before an update, a restore or a fresh start';
+const BEFORE_COMPLETE = 'habitz-backup-before-complete';
+const COPIES = [NEWEST, COMPLETE, BEFORE, BEFORE_COMPLETE];
+const KIND_BEFORE = 'Complete, from before an update, a restore or a fresh start';
+const KIND_BEFORE_INCOMPLETE = 'Incomplete, from before an update, a restore or a fresh start';
 
 test('the first backup, complete, is the newest and the complete one, and shows once', () => {
   const phone = start();
@@ -32,14 +34,29 @@ test('an incomplete backup never replaces the last complete one', () => {
   }
 });
 
-test('with a damaged last complete one, an incomplete newest never replaces a complete one from before', () => {
+test('with a damaged last complete one, an incomplete newest never costs a complete one from before', () => {
   const phone = start();
   const old = phone.keep(25, { id: 77 });
   phone.keep(26, { id: 88 });
   phone.keep(27, { id: 88, marks: '20?1' });
   phone.store.set(COMPLETE, 'damaged');
-  phone.keep(28, { id: 99, marks: '20?1' });
-  assert.equal(phone.text(BEFORE), old);
+  const later = phone.keep(28, { id: 99, marks: '20?1' });
+  assert.deepEqual([phone.text(NEWEST), phone.text(BEFORE_COMPLETE)], [later, old]);
+  phone.keep(29, { id: 55 });
+  assert.deepEqual([phone.text(BEFORE), phone.text(BEFORE_COMPLETE)], [later, old]);
+});
+
+test('stopped while a complete one from before makes room for an incomplete newest, it is still there', () => {
+  for (const writes of [0, 1, 2]) {
+    const phone = start();
+    const old = phone.keep(25, { id: 77 });
+    phone.keep(26, { id: 88, marks: '20?1' });
+    phone.store.set(COMPLETE, 'damaged');
+    phone.failFrom(writes + 1);
+    phone.keep(27, { id: 99, marks: '20?1' });
+    assert.ok(COPIES.map((key) => phone.store.get(key) || '').some((copy) => copy.includes(JSON.stringify(old))),
+      `after ${writes} writes`);
+  }
 });
 
 test('on the same version and with the same habits, the copy from before stays as it was', () => {
@@ -73,14 +90,89 @@ test('other habits, after a restore or a fresh start, keep the last backup of th
 
   const incomplete = start();
   const complete = incomplete.keep(25, { id: 77 });
-  incomplete.keep(26, { id: 77, marks: '20?1' });
+  const last = incomplete.keep(26, { id: 77, marks: '20?1' });
   incomplete.keep(27, { id: 99 });
-  assert.equal(incomplete.text(BEFORE), complete);
+  assert.deepEqual([incomplete.text(BEFORE), incomplete.text(BEFORE_COMPLETE)], [last, complete]);
 
   const never = start(); // had a complete one
   const only = never.keep(26, { id: 77, marks: '20?1' });
   never.keep(27, { id: 99 });
-  assert.equal(never.text(BEFORE), only);
+  assert.deepEqual([never.text(BEFORE), never.text(BEFORE_COMPLETE)], [only, null]);
+});
+
+test('with a block damaged weeks ago, a change keeps the last backup and the last complete one', () => {
+  const change = { habits: (phone) => phone.keep(28, { id: 99 }), update(phone) {
+    phone.setVersion('0.9.0');
+    return phone.keep(28);
+  } };
+  for (const [name, make] of Object.entries(change)) {
+    const { phone, complete, last } = damaged();
+    const next = make(phone);
+    assert.deepEqual(phone.copies.list(), [
+      { title: '28 December 2026, 09:14', kind: 'Newest, complete', text: next },
+      { title: '27 December 2026, 09:14', kind: KIND_BEFORE_INCOMPLETE, text: last },
+      { title: '10 December 2026, 09:14', kind: KIND_BEFORE, text: complete }
+    ], name);
+    phone.keep(29, { marks: '20?1', id: name === 'habits' ? 99 : 77 });
+    assert.deepEqual(phone.copies.list().map(({ kind }) => kind),
+      ['Newest, incomplete', 'Last complete one', KIND_BEFORE_INCOMPLETE, KIND_BEFORE], name);
+  }
+});
+
+test('over an update on which every backup is incomplete too, the complete one stays', () => {
+  const { phone, complete, last } = damaged();
+  phone.setVersion('0.9.0');
+  const newest = phone.keep(28, { marks: '20?1' });
+  assert.deepEqual(COPIES.map(phone.text), [newest, complete, last, complete]);
+  assert.equal(phone.copies.list().length, 3);
+  phone.keep(29, { id: 99 });
+  assert.deepEqual([phone.text(BEFORE), phone.text(BEFORE_COMPLETE)], [newest, complete]);
+});
+
+test('a complete last backup takes the place of both from before', () => {
+  const { phone } = damaged();
+  phone.keep(28, { id: 99 });
+  const last = phone.keep(29, { id: 99 });
+  const next = phone.keep(30, { id: 55 });
+  assert.deepEqual(COPIES.map(phone.text), [next, next, last, null]);
+});
+
+test('a later complete one whose newest was never written goes to before, not that newest', () => {
+  const phone = start();
+  phone.keep(26);
+  phone.failFrom(2);
+  const last = phone.keep(27);
+  phone.failFrom(Infinity);
+  phone.keep(28, { id: 99 });
+  assert.equal(phone.text(BEFORE), last);
+});
+
+test('stopped after any write of a change with a damaged block, both from before are still there', () => {
+  for (const what of [{}, { marks: '20?1' }]) {
+    let stops = 0;
+    for (let writes = 0; ; writes++) {
+      const { phone, complete, last } = damaged();
+      phone.failFrom(writes + 1);
+      phone.keep(28, { id: 99, ...what });
+      const stopped = phone.copies.isDue();
+      const texts = COPIES.map(phone.text);
+      assert.ok(texts.includes(complete) && texts.includes(last), `after ${writes} writes`);
+      phone.failFrom(Infinity);
+      const next = phone.keep(29, { id: 99, ...what });
+      assert.deepEqual([NEWEST, BEFORE, BEFORE_COMPLETE].map(phone.text), [next, last, complete], `after ${writes} writes`);
+      if (!stopped) break;
+      stops++;
+    }
+    assert.equal(stops, what.marks ? 4 : 5);
+  }
+});
+
+test('a newest that can\'t be read doesn\'t cost the last incomplete one from before', () => {
+  const { phone, complete, last } = damaged();
+  phone.keep(28, { id: 99, marks: '20?1' });
+  phone.store.set(NEWEST, 'damaged');
+  phone.keep(29, { id: 99, marks: '20?1' });
+  assert.deepEqual([phone.text(BEFORE), phone.text(BEFORE_COMPLETE)], [last, complete]);
 });
 
 test('stopped after any of its writes, a complete copy of the habits before is still there', () => {
@@ -94,7 +186,7 @@ test('stopped after any of its writes, a complete copy of the habits before is s
     assert.ok(COPIES.some((key) => phone.text(key) === old), `after ${writes} writes`);
     phone.failFrom(Infinity);
     phone.keep(28, { id: 99 });
-    assert.deepEqual(COPIES.map(phone.text), [next, next, old], `after ${writes} writes`);
+    assert.deepEqual(COPIES.map(phone.text), [next, next, old, null], `after ${writes} writes`);
     if (!stopped) break;
     stops++;
   }
@@ -180,6 +272,14 @@ test('a day starts at 04:00 on the first of a month and a year too', () => {
 test('the version is the app\'s', () => {
   assert.equal(APP_VERSION, require('../package.json').version);
 });
+
+// A phone whose last complete backup is of the 10th; a block was damaged then, and the last one is of the 27th.
+function damaged() {
+  const phone = start();
+  const complete = phone.keep(10);
+  phone.keep(11, { marks: '20?1' });
+  return { phone, complete, last: phone.keep(27, { marks: '20?1' }) };
+}
 
 // A phone with this storage. keep(day, what) makes and keeps a backup of that day in December 2026,
 // 09:14, and returns its text. failFrom(n): from now on the nth write and later ones throw.

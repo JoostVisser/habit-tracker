@@ -1,5 +1,5 @@
-// The backups that the phone keeps by itself, in its own storage: the newest one, the last complete one,
-// and the last one from before an app update, a restore or a fresh start. Pure CommonJS with no Pebble
+// The backups that the phone keeps by itself, in its own storage: the newest one and the last complete one,
+// and those two from before an app update, a restore or a fresh start. Pure CommonJS with no Pebble
 // globals, like settings.js. The rules are in docs/architecture.md, Saved backups.
 var readBackup = require('./backup-text').readBackup;
 var missingLines = require('./backup-text').missingLines;
@@ -9,6 +9,7 @@ var APP_VERSION = '1.0.0'; // package.json's
 var NEWEST = 'habitz-backup-newest';
 var COMPLETE = 'habitz-backup-complete';
 var BEFORE = 'habitz-backup-before';
+var BEFORE_COMPLETE = 'habitz-backup-before-complete'; // only when `before` is incomplete
 var DAY_KEY = 'habitz-backup-day'; // the day of the last one, '2026-12-28'
 var DAY_START = 4; // o'clock, as on the watch
 var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
@@ -26,17 +27,14 @@ function createCopies(deps) {
   }
 
   // text, backup: what backup-link.js, exportAll gives. A cut-off text, or one without habits, changes
-  // nothing. The app can close after any of these writes, and each can fail: the copy of other habits is
-  // put aside before anything takes its place, and the day goes last, so that it is done again.
+  // nothing. The app can close after any of these writes, and each can fail: the copies of other habits
+  // are put aside before anything takes their place, and the day goes last, so that it is done again.
   function keep(text, backup) {
     var made = readBackup(text).backup;
     if (!made || made.habits.length === 0) return;
     var copy = { version: APP_VERSION, id: backup.id, text: text };
-    var last = lastGood();
     try {
-      if (last && (last.version !== copy.version || last.id !== copy.id) && isWorthBefore(last)) {
-        write(BEFORE, last);
-      }
+      putAside(copy);
       if (isComplete(made)) write(COMPLETE, copy);
       write(NEWEST, copy);
       deps.storage.setItem(DAY_KEY, today());
@@ -45,16 +43,28 @@ function createCopies(deps) {
     }
   }
 
-  // The one worth keeping of those before: an incomplete one only when there is no other.
-  function lastGood() {
+  // Before the first backup of another version or of other habits: moves the last ones to "from before".
+  // An incomplete one there never costs a complete one. Done again after a stop it gives the same.
+  function putAside(next) {
     var newest = read(NEWEST);
-    return newest && isComplete(newest.backup) ? newest : read(COMPLETE) || newest;
-  }
-
-  // An incomplete one never takes the place of a complete one from before.
-  function isWorthBefore(copy) {
+    if (newest && !isOther(newest, next)) return; // done already
+    // After a stop between the two writes, `complete` can be of the new habits.
+    var complete = read(COMPLETE);
+    if (complete && !isOther(complete, next)) complete = null;
     var before = read(BEFORE);
-    return isComplete(copy.backup) || !before || !isComplete(before.backup);
+    // An older one is often there already, and must not push out what is beside it.
+    if (!newest && complete && [before, read(BEFORE_COMPLETE)].some(hasTextOf(complete))) return;
+
+    var last = isLater(complete, newest) ? complete : newest;
+    if (!last) return;
+    if (isComplete(last.backup)) {
+      write(BEFORE, last);
+      deps.storage.removeItem(BEFORE_COMPLETE);
+      return;
+    }
+    if (!complete && before && isComplete(before.backup)) complete = before;
+    if (complete) write(BEFORE_COMPLETE, complete);
+    write(BEFORE, last);
   }
 
   // For the page: {title, kind, text} each, and one that is there twice only once.
@@ -62,12 +72,15 @@ function createCopies(deps) {
     var newest = read(NEWEST);
     var complete = read(COMPLETE);
     // When only the write of the newest failed.
-    var isOld = newest && complete && complete.backup.made > newest.backup.made;
+    var isOld = newest && isLater(complete, newest);
+    var before = read(BEFORE);
+    var from = ', from before an update, a restore or a fresh start';
     var copies = [
-      [isOld ? complete : newest, 'Newest, ' + stateOf(isOld ? complete : newest)],
+      [isOld ? complete : newest, 'Newest, ' + stateOf(isOld ? complete : newest).toLowerCase()],
       [complete, 'Last complete one'],
-      [read(BEFORE), 'From before an update, a restore or a fresh start'],
-      [newest, 'Older, ' + stateOf(newest)]
+      [before, stateOf(before) + from],
+      [read(BEFORE_COMPLETE), 'Complete' + from],
+      [newest, 'Older, ' + stateOf(newest).toLowerCase()]
     ];
     var texts = [];
     return copies.filter(function (one) {
@@ -109,7 +122,20 @@ function isComplete(backup) {
 }
 
 function stateOf(copy) {
-  return copy && isComplete(copy.backup) ? 'complete' : 'incomplete';
+  return copy && isComplete(copy.backup) ? 'Complete' : 'Incomplete';
+}
+
+function isOther(copy, next) {
+  return copy.version !== next.version || copy.id !== next.id;
+}
+
+// Each a copy, or null.
+function isLater(copy, than) {
+  return copy !== null && (than === null || copy.backup.made > than.backup.made);
+}
+
+function hasTextOf(copy) {
+  return function (other) { return other !== null && other.text === copy.text; };
 }
 
 // '2026-12-28 09:14' as '28 December 2026, 09:14'.

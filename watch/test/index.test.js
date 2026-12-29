@@ -225,7 +225,7 @@ test('a Save after a backup sends and stores what it did before', () => {
   assert.ok(Object.keys(phone.stored()).every((key) => /^(Name|Color|MaxLevel)\[\d+\]$|^(Header|TextSize|WeekStart|ListDays)$/.test(key)));
 });
 
-test('the page\'s address stays under 1,000,000 characters, with ten habits, a backup of ten years and three copies', () => {
+test('the page\'s address stays under 1,000,000 characters, with ten habits, a backup of ten years and four copies', () => {
   const phone = loadPhone({}, realClay);
   phone.open();
   phone.close(names(Array(10).fill("$'</script>".repeat(2))));
@@ -238,7 +238,7 @@ test('the page\'s address stays under 1,000,000 characters, with ten habits, a b
   assert.equal(readBackup(backup).backup.habits.length, 10);
   assert.ok(backup.length > 50000);
   // Encoded twice: once as the page's own data, and once with the whole page.
-  assert.ok(phone.address().length + 4 * encodeURIComponent(encodeURIComponent(backup)).length < 1000000);
+  assert.ok(phone.address().length + 5 * encodeURIComponent(encodeURIComponent(backup)).length < 1000000);
 });
 
 test('what the settings page needs of the phone survives the real Clay', () => {
@@ -480,14 +480,14 @@ test('while a restore waits for the watch no backup is made, and its page lists 
   assert.deepEqual([phone.userData().restoring, phone.userData().copies], [true, []]);
 });
 
-test('three copies come through the real Clay as they are, whatever a habit\'s name', () => {
+test('four copies come through the real Clay as they are, whatever a habit\'s name', () => {
   const text = (name) => { // the page's own backup of a habit with that name
     const phone = loadPhone();
     phone.openPage(habitRecord(name));
     return phone.text();
   };
-  const texts = ["$'</script>", '100% $&', 'Read'].map(text);
-  const stored = Object.fromEntries(['newest', 'complete', 'before'].map((name, i) =>
+  const texts = ["$'</script>", '100% $&', 'Read', 'Run'].map(text);
+  const stored = Object.fromEntries(['newest', 'complete', 'before', 'before-complete'].map((name, i) =>
     [`habitz-backup-${name}`, JSON.stringify({ version: '1.0.0', id: i, text: texts[i] })]));
   const phone = loadPhone(stored, realClay);
   phone.show();

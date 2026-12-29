@@ -293,13 +293,16 @@ When the storage can't be read, AppMessage stays closed and the page opens witho
 
 ### Saved backups
 
-The phone makes a backup by itself, so that nobody has to think of it. It keeps three texts in its
+The phone makes a backup by itself, so that nobody has to think of it. It keeps up to four texts in its
 localStorage (`src/pkjs/backup-copies.js`):
 
 - `habitz-backup-newest`: the last one.
 - `habitz-backup-complete`: the last one that lacks nothing (`missingLines`).
 - `habitz-backup-before`: the last one from before an app update, a restore or a fresh start. Without it the
   first backup of a watch that starts over, with its sample habits, would soon replace both others.
+- `habitz-backup-before-complete`: the last complete one from before, only when `before` is incomplete. After one
+  damaged block every backup is incomplete, as the watch never writes over it. Then the last complete one can
+  be months old, and `before` holds the days since.
 
 Each is `{version, id, text}`: the app's version, and the [id of the stored habits](#an-import). The date and
 whether it is complete come from the text itself.
@@ -318,8 +321,13 @@ that day away before it is done, so the backup after it also comes when the app 
 **What is kept:** only a text that `readBackup` accepts and that has a habit. The writes go in this order, as
 the app can close between them and each can fail:
 
-1. When the version or the id is another than that of the last good copy, that one goes to `before`. The last
-   good copy is the newest if it is complete, else the last complete one, else the newest.
+1. When the version or the id is another than that of the newest, the last copies are put aside:
+   - An incomplete newest: the last complete one goes to `before-complete` first, then the newest to `before`.
+     Without a last complete one, a complete one in `before` moves to `before-complete`, or the one there stays.
+   - A complete newest goes to `before`, and `before-complete` is then removed: both from before are replaced.
+
+   So a complete copy from before goes only when a later complete one from before takes its place. When only
+   the write of `newest` failed the last time, `complete` counts as the newest here.
 2. `complete`, if the new one is, then `newest`.
 3. The day. Until that is written the backup is still due, and doing all of it again gives the same.
 
@@ -333,7 +341,7 @@ Known:
 - What is marked later on a day is in the next backup.
 - The copies are on this phone only. An update of the app leaves them, and removing Habitz from the
   phone deletes them.
-- An app update soon after a fresh start replaces the copy from before that start.
+- An app update soon after a fresh start replaces the copies from before that start.
 - So does a second change of habits in a row: two wrong restores within minutes, or restoring the sample
   habits after a reset. Accepted.
 - Demo data keeps the id, so the first backup after `just watch phone-demo` replaces the newest and the

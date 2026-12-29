@@ -429,7 +429,7 @@ function habitsPage() {
     }
   }
 
-  // The backups that the phone saved: {title, kind, text: encoded} each, three at most. restoreText(text)
+  // The backups that the phone saved: {title, kind, text: encoded} each, four at most. restoreText(text)
   // brings one to the restore row.
   function showCopies(copies, restoreText) {
     var holder = clayConfig.getItemById('SavedText');
@@ -439,7 +439,7 @@ function habitsPage() {
     holder.$element[0].classList.add('field');
     holder.hide();
     if (copies.length === 0) clayConfig.getItemById('SavedAbout').set(NO_COPIES);
-    for (var i = 0; i < 3; i++) showCopy(i);
+    for (var i = 0; i < 4; i++) showCopy(i);
 
     function showCopy(i) {
       var about = clayConfig.getItemById('SavedCopy' + i);

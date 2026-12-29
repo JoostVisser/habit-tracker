@@ -99,7 +99,7 @@ function fakePage(names, backup = '', copy = () => true, userData = {}, values =
       area.dispatch('input');
     },
     // The titles and kinds of the saved backups that show.
-    savedCopies: () => [0, 1, 2].filter((i) => isSeen(items[`SavedCopy${i}`].$element[0]))
+    savedCopies: () => [0, 1, 2, 3].filter((i) => isSeen(items[`SavedCopy${i}`].$element[0]))
       .map((i) => linesOf(items[`SavedCopy${i}`])),
     savedArea: () => items.SavedText.$element[0].querySelector('textarea'),
     restoreArea: () => items.RestoreText.$element[0].querySelector('textarea'),
@@ -246,6 +246,7 @@ class FakeElement {
 
   appendChild(child) { return this.insertBefore(child, null); }
   insertBefore(child, before) {
+    if (before === child) before = child.nextSibling; // as a browser: it stays where it is
     child.remove();
     const at = before ? this.children.indexOf(before) : this.children.length;
     assert.ok(at >= 0);

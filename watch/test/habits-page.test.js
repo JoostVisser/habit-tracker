@@ -1146,12 +1146,22 @@ test('page: the saved backups are listed with what they are, and other places ar
     ['27 December 2026, 09:14', 'Last complete one']
   ]);
   assert.equal(env.isSeen(env.items.CopySaved1.$element[0]), true);
-  for (const id of ['SavedCopy2', 'CopySaved2', 'RestoreSaved2', 'SavedNote2', 'SavedText']) {
+  for (const id of [2, 3].flatMap((i) => [`SavedCopy${i}`, `CopySaved${i}`, `RestoreSaved${i}`, `SavedNote${i}`])
+    .concat('SavedText')) {
     assert.equal(env.isSeen(env.items[id].$element[0]), false, id);
   }
   assert.equal(env.shownText('SavedAbout'), defaultOf('SavedAbout'));
   assert.equal(env.items.CopySaved1.$manipulatorTarget[0].getAttribute('aria-label'), 'Copy, 27 December 2026, 09:14');
   assert.equal(env.items.RestoreSaved0.$manipulatorTarget[0].getAttribute('aria-label'), 'Restore, 28 December 2026, 09:14');
+});
+
+test('page: four saved backups are all listed, the last one with its buttons', () => {
+  const four = [copyOf(28, 'Newest, incomplete'), copyOf(27, 'Last complete one'),
+    copyOf(26, KIND_BEFORE.replace('Complete', 'Incomplete')), copyOf(10, KIND_BEFORE)];
+  const env = openSaved(four);
+  assert.deepEqual(env.savedCopies(), four.map((copy) => [copy.title, copy.kind]));
+  env.tap('CopySaved3');
+  assert.deepEqual(env.copied, [four[3].text]);
 });
 
 test('page: without saved backups it says when one is made, and has no buttons', () => {
@@ -1293,7 +1303,7 @@ function openBackup(env) {
   env.openRow('BackupHeading');
 }
 
-const KIND_BEFORE = 'From before an update, a restore or a fresh start';
+const KIND_BEFORE = 'Complete, from before an update, a restore or a fresh start';
 
 // A saved backup as the phone gives it, its text not yet encoded.
 function copyOf(day, kind, name = 'Read') {
