@@ -21,7 +21,7 @@ typedef struct {
 } Size;
 
 static const Size SMALLER = {&METRICS_SMALLER, 11, 3, 9, 45, 5, 3, 59, 57, 4, 6};
-static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 48, 4, 2, 65, 63, 3, 5};
+static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 48, 4, 2, 65, 63, 4, 5};
 static const Size LARGER = {&METRICS_LARGER, 18, 4, 11, 48, 3, 2, 74, 72, 3, 4};
 #define LETTER_HALF_WIDTH 7 // of the widest day letter
 #define LIST_EDGE_TOP 8 // a whole row starts here at the earliest
@@ -41,9 +41,12 @@ static void check_staying_frame(const Frame *f, const Frame *open);
 static void check_line_place(const Frame *f, int row);
 static void check_title_in_circle(const Frame *f);
 static void check_date(const Frame *f);
+static void check_last_two_regular(void);
+static void check_still_rows(const Frame *f);
 static void check_row_span(const Frame *f, int row, int top, int bottom);
 static void check_whole_rows(const Frame *f, int from, int count);
 static Frame rest_frame(int count, int selected, Header header);
+static int lowest_bar(Header header);
 static void check_room_in_a_move(int count, int a, int b, Header header);
 static void check_place(const Layout *place, Header header);
 static void check_roll(const Layout *start, int top, int speed);
@@ -108,10 +111,11 @@ static void check_frame(const Frame *f, Header header) {
     if (i > 0 && f->rows[i - 1].shown) CHECK(row->top - f->rows[i - 1].bottom >= ROW_GAP);
     if (row->name_right > row->name_x) { // the streak's box ends here too
       CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline - s_size->name_above));
-      // Without a header, a selected row of the smaller size that slides off the bottom may lose a pixel
-      // of its letters there: black on black. One that a finger scrolls there loses a bit more, up to
+      // A selected row that slides off the bottom may lose a pixel of its letters there, at the smaller
+      // size without a header and at the regular one below the dots: black on black. One that a finger scrolls there loses a bit more, up to
       // 2 px above the baseline, at the ends of its line.
-      bool slides_off = s_size == &SMALLER && header == HEADER_NONE &&
+      bool slides_off = ((s_size == &SMALLER && header == HEADER_NONE) ||
+                         (s_size == &REGULAR && header == HEADER_DOTS)) &&
                         row->bottom > CENTER + EDGE_RADIUS;
       int below = row->filled ? s_size->text_below - slides_off : 1;
       if (s_scrolled && row->filled && row->bottom > CENTER + EDGE_RADIUS) below = -2;
@@ -154,7 +158,7 @@ static void check_selected_at_rest(const Frame *f, int selected, Header header) 
   CHECK(row->markers[6].top - (row->name_baseline + s_size->text_below) >= 3);
   CHECK_INT(row->bottom - row->top, s_size->metrics->selected_height);
   if (header == HEADER_DOTS) CHECK(row->top >= SAFE_TOP);
-  CHECK(row->top >= LIST_EDGE_TOP && row->bottom <= s_size->metrics->safe_bottom);
+  CHECK(row->top >= LIST_EDGE_TOP && row->bottom <= lowest_bar(header));
   for (int column = 0; column < WEEK_DAYS; column++) {
     const Marker *m = &row->markers[ROW_TODAY + column - s_today_column];
     CHECK(m->shown && m->letter);
@@ -220,6 +224,12 @@ static Frame rest_frame(int count, int selected, Header header) {
   return frame;
 }
 
+// Where the last habit's bar ends in a list that scrolls. No selected one is lower without touch.
+static int lowest_bar(Header header) {
+  if (s_size == &SMALLER) return 214;
+  return s_size == &REGULAR && header == HEADER_DOTS ? 226 : 212;
+}
+
 // The dots of a collapsed row: 10, 10 and 14 px, 4 px apart, ending 7 px from the edge.
 static void check_collapsed_dots(void) {
   Frame f = rest_frame(6, 0, HEADER_DOTS);
@@ -246,16 +256,53 @@ static void check_scrolling_regular(void) {
   CHECK_INT(f.hidden_above, NO_ROW);
   CHECK_INT(f.hidden_below, 4);
 
-  f = rest_frame(6, 5, HEADER_DOTS);
-  CHECK(!f.rows[2].shown);
-  CHECK_INT(f.rows[3].top, 68);
-  CHECK_INT(f.rows[3].bottom, 100);
-  CHECK_INT(f.rows[4].top, 104);
-  CHECK_INT(f.rows[4].bottom, 136);
-  CHECK_INT(f.rows[5].top, 140);
-  CHECK_INT(f.rows[5].bottom, 212);
-  CHECK_INT(f.hidden_above, 2);
-  CHECK_INT(f.hidden_below, NO_ROW);
+  // The last one selected: four rows too, as low as the lowest one above.
+  for (int count = 4; count <= SLOTS; count++) {
+    f = rest_frame(count, count - 1, HEADER_DOTS);
+    check_row_span(&f, count - 4, 46, 78);
+    check_row_span(&f, count - 3, 82, 114);
+    check_row_span(&f, count - 2, 118, 150);
+    check_row_span(&f, count - 1, 154, 226);
+    CHECK_INT(f.hidden_above, count - 5); // NO_ROW is -1
+    CHECK_INT(f.hidden_below, NO_ROW);
+  }
+  check_last_two_regular();
+
+  // Shorter lists stay in place, and so does the last one without a header.
+  static const int FIRST_TOPS[] = {0, 107, 89, 68};
+  for (int count = 1; count <= 3; count++) {
+    for (int selected = 0; selected < count; selected++) {
+      f = rest_frame(count, selected, HEADER_DOTS);
+      CHECK_INT(f.rows[0].top, FIRST_TOPS[count]);
+      CHECK_INT(f.rows[count - 1].bottom, FIRST_TOPS[count] + 72 + (count - 1) * 36);
+    }
+  }
+  for (int count = 4; count <= SLOTS; count++) {
+    f = rest_frame(count, count - 1, HEADER_NONE);
+    check_row_span(&f, count - 1, 140, 212);
+  }
+}
+
+// Between the last two habits only their bars grow and shrink: the rows above stay.
+static void check_last_two_regular(void) {
+  for (int count = 4; count <= SLOTS; count++) {
+    Layout before = at_rest(count, count - 2, HEADER_DOTS), last = at_rest(count, count - 1, HEADER_DOTS);
+    for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
+      Frame down, up;
+      layout_frame(&down, &before, &last, progress, HEADER_DOTS, s_today_column);
+      layout_frame(&up, &last, &before, progress, HEADER_DOTS, s_today_column);
+      check_still_rows(&down);
+      check_still_rows(&up);
+    }
+  }
+}
+
+static void check_still_rows(const Frame *f) {
+  int last = f->count - 1;
+  check_row_span(f, last - 3, 46, 78);
+  check_row_span(f, last - 2, 82, 114);
+  CHECK_INT(f->rows[last - 1].top, 118);
+  CHECK_INT(f->rows[last].bottom, 226);
 }
 
 // At the larger size three rows fill the screen exactly, whichever is selected.
@@ -514,7 +561,7 @@ static bool shows_streak(const RowFrame *row, int name_width, int streak_width) 
 // point past them.
 static void check_whole_row_steps(void) {
   static const int SMALLER_TOPS[] = {46, 78, 110, 142, 148};
-  static const int REGULAR_TOPS[] = {46, 82, 118, 118, 140};
+  static const int REGULAR_TOPS[] = {46, 82, 118, 118, 154};
   static const int LARGER_TOPS[] = {46, 88, 88, 88, 130};
   const int *tops = s_size == &SMALLER   ? SMALLER_TOPS
                     : s_size == &REGULAR ? REGULAR_TOPS
@@ -540,7 +587,7 @@ static void check_whole_row_steps(void) {
     }
   }
   if (s_size == &SMALLER) return; // there four habits don't scroll
-  static const int REGULAR_FOUR[] = {46, 82, 118, 140};
+  static const int REGULAR_FOUR[] = {46, 82, 118, 154};
   static const int LARGER_FOUR[] = {46, 88, 88, 130};
   for (int selected = 0; selected < 4; selected++) {
     CHECK_INT(rest_frame(4, selected, HEADER_DOTS).rows[selected].top,
@@ -620,12 +667,12 @@ static void check_staying_dots(void) {
       CHECK_INT(f.hidden_above, first - 1); // NO_ROW is -1
       // A hidden row goes no further than just out of sight, so a tween slides it at the list's pace.
       if (count == s_size->rows_at_end + 1 && selected == count - 1) {
-        // At the larger size the next row starts at 46, so this one is out by its own scrolling.
-        CHECK_INT(f.rows[0].bottom, s_size == &LARGER ? 42 : 46);
+        // Above the smaller size the next row starts at 46, so this one is out by its own scrolling.
+        CHECK_INT(f.rows[0].bottom, s_size == &SMALLER ? 46 : 42);
       }
       if (count >= fit && selected == count - 1) {
         CHECK_INT(selected - first + 1, s_size->rows_at_end);
-        CHECK_INT(f.rows[selected].bottom, s_size->metrics->safe_bottom);
+        CHECK_INT(f.rows[selected].bottom, lowest_bar(HEADER_DOTS));
       }
       if (selected < count - 1) CHECK(f.rows[selected + 1].shown);
       for (int next = selected - 1; next <= selected + 1; next += 2) {
@@ -1096,22 +1143,24 @@ static void check_row_at(void) {
 
   // The last one selected: the first rows are scrolled off.
   s_size = &REGULAR;
-  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER, 60), NO_ROW);
-  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER, 68), 3);
-  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER, 99), 3);
-  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER, 140), 5);
-  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER, 211), 5);
+  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER, 45), NO_ROW);
+  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER, 46), 2);
+  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER, 77), 2);
+  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER, 154), 5);
+  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER, 225), 5);
+  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER, 226), NO_ROW);
 
   CHECK_INT(row_at(0, 0, HEADER_DOTS, CENTER, CENTER), NO_ROW);
 }
 
-// A tap on a notice never lands on the selected habit. The notice starts at 212, or at the end of a
-// selected row that goes past it (draw.c), and its text is below 214.
+// The selected habit is above a notice, whose text is below 214. Only the last one at the regular size can
+// be partly under it, below the dots: main_host.c taps there.
 static void check_selected_above_notice(void) {
   for (int header = 0; header < HEADER_VALUES; header++) {
+    int from = lowest_bar((Header)header) > 214 ? lowest_bar((Header)header) : 214;
     for (int count = 1; count <= SLOTS; count++) {
       for (int selected = 0; selected < count; selected++) {
-        for (int y = 214; y < SCREEN_SIZE; y++) {
+        for (int y = from; y < SCREEN_SIZE; y++) {
           CHECK(row_at(count, selected, (Header)header, CENTER, y) != selected);
         }
       }
@@ -1162,14 +1211,20 @@ static void check_drags(void) {
   check_drag(&end, 15, 46, -30, 71);
   check_drag(&end, 400, 46, -30, 0);
 
-  // With the last one selected it stands a bit further than that, and a drag doesn't go back to there.
+  // With the last one selected it stands right there.
   end = at_rest(6, 5, HEADER_DOTS);
-  CHECK_INT(end.first_top, -40);
-  check_drag(&end, 12, -26, -40, 12);
-  check_drag(&end, 24, -26, -40, 0);
-  check_drag(&end, 400, 46, 10, 0);
-  end = layout_scrolled(&end, -26);
+  CHECK_INT(end.first_top, -26);
   check_drag(&end, -400, -26, -26, 0);
+  check_drag(&end, 12, 10, -26, 34);
+  check_drag(&end, 400, 46, 10, 0);
+
+  // Without a header it stands a bit further than that, and a drag doesn't go back to there.
+  end = at_rest(6, 5, HEADER_NONE);
+  CHECK_INT(end.first_top, -40);
+  check_drag(&end, 12, -14, -40, 24);
+  check_drag(&end, 36, -14, -40, 0);
+  end = layout_scrolled(&end, -14);
+  check_drag(&end, -400, -14, -14, 0);
 
   // A list in view as a whole has one place, and an empty one too.
   for (int count = 0; count <= 3; count++) {
@@ -1388,7 +1443,8 @@ static void check_tap_example(void) {
   Layout tapped = layout_tapped(&start, 3);
   Frame f;
   layout_frame(&f, &tapped, &tapped, PROGRESS_ONE, HEADER_DOTS, s_today_column);
-  check_row_span(&f, 3, 140, 212);
+  check_row_span(&f, 2, 118, 150);
+  check_row_span(&f, 3, 154, 226);
   CHECK_INT(layout_row_at(&f, CENTER, 210), 3);
   // Stretch keeps its bottom, and the rows below it stay.
   tapped = layout_tapped(&start, 2);
@@ -1405,9 +1461,13 @@ static void check_tap_example(void) {
   CHECK(!layout_shows(&tapped, 5));
   tapped = layout_tapped(&end, 4);
   layout_frame(&f, &tapped, &tapped, PROGRESS_ONE, HEADER_DOTS, s_today_column);
+  check_row_span(&f, 1, 46, 78);
+  check_row_span(&f, 4, 154, 226);
+  CHECK(!layout_shows(&tapped, 5));
+  tapped = layout_tapped(&end, 5);
+  layout_frame(&f, &tapped, &tapped, PROGRESS_ONE, HEADER_DOTS, s_today_column);
   check_row_span(&f, 2, 46, 78);
-  check_row_span(&f, 4, 118, 190);
-  check_row_span(&f, 5, 194, 226);
+  check_row_span(&f, 5, 154, 226);
   CHECK(!layout_shows(&tapped, 1));
 }
 
@@ -1475,7 +1535,7 @@ static void check_tap(const Layout *layout, int row, Header header) {
   const RowFrame *was = &before.rows[row], *bar = &after.rows[row];
 
   // Where a selected bar stands without touch: from the first one's top to the last one's bottom.
-  int highest = layout->opening_top, lowest = s_size->metrics->safe_bottom;
+  int highest = layout->opening_top, lowest = lowest_bar(header);
   CHECK(bar->top >= highest && bar->bottom <= lowest);
   CHECK(to.first_top <= to.opening_top);
   CHECK(to.first_top >= at_rest(to.count, to.count - 1, header).first_top);
@@ -1556,7 +1616,10 @@ static void check_notice_top(void) {
   s_size = &REGULAR;
   Frame f = rest_frame(6, 0, HEADER_DOTS); // Journal: 194 to 226
   CHECK_INT(layout_notice_top(&f), 194);
-  f = rest_frame(6, 5, HEADER_DOTS); // Water: 140 to 212
+  f = rest_frame(6, 5, HEADER_DOTS); // Water: 154 to 226, today's marker to 203
+  CHECK_INT(f.rows[5].markers[ROW_TODAY].top + 14, 203);
+  CHECK_INT(layout_notice_top(&f), 212);
+  f = rest_frame(6, 5, HEADER_NONE); // 140 to 212
   CHECK_INT(layout_notice_top(&f), 212);
   s_size = &SMALLER;
   f = rest_frame(6, 5, HEADER_DOTS); // 148 to 214
