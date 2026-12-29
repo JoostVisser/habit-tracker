@@ -21,7 +21,7 @@ static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 48, 4, 2, 65, 63, 3};
 static const Size LARGER = {&METRICS_LARGER, 18, 4, 11, 48, 3, 2, 74, 72, 3};
 #define LETTER_HALF_WIDTH 7 // of the widest day letter
 #define LIST_EDGE_TOP 8 // a whole row starts here at the earliest
-#define LIST_EDGE_BOTTOM 242 // and ends here at the latest
+#define LIST_EDGE_BOTTOM 243 // and ends here at the latest
 
 // main() runs most checks for each.
 static const Size *s_size = &SMALLER;
@@ -278,7 +278,7 @@ static void check_row_span(const Frame *f, int row, int top, int bottom) {
 static void check_opening_rows(void) {
   static const int SMALLER_TOPS[HEADER_VALUES][SLOTS] = {
       [HEADER_DOTS] = {110, 94, 78, 52, 46, 46, 46, 46, 46, 46},
-      [HEADER_NONE] = {97, 81, 65, 49, 20, 16, 16, 16, 16, 16},
+      [HEADER_NONE] = {97, 81, 65, 49, 20, 17, 17, 17, 17, 17},
   };
   static const int REGULAR_TOPS[HEADER_VALUES][SLOTS] = {
       [HEADER_DOTS] = {107, 89, 68, 46, 46, 46, 46, 46, 46, 46},
@@ -310,14 +310,29 @@ static void check_centered_without_header(void) {
     // These two start higher, so that they never move for their last habit.
     if (s_size == &SMALLER && count == 5) continue;
     if (s_size == &REGULAR && count == 4) continue;
-    // Two are a pixel off the middle: six rows at smaller, clear of the triangle below them, and three at
-    // larger, which would move for the last one.
-    const bool off = s_size == &SMALLER ? count >= fit : s_size == &LARGER && count == 3;
+    // Three at larger are a pixel off the middle: they would move for the last one.
+    const bool off = s_size == &LARGER && count == 3;
     Frame f = rest_frame(count, 0, HEADER_NONE);
     const int above = f.rows[0].top;
     const int below = SCREEN_SIZE - f.rows[(count < fit ? count : fit) - 1].bottom;
     CHECK_INT(below - above, off ? 2 : 0);
-    if (f.hidden_below != NO_ROW) CHECK(SCREEN_SIZE - below + 3 <= TRIANGLE_DOWN_Y - TRIANGLE_HEIGHT + 1);
+  }
+}
+
+// The triangles are equally far from the screen's edges, and at least 3 px from the nearest row.
+static void check_triangles(void) {
+  CHECK_INT(TRIANGLE_UP_Y, SCREEN_SIZE - 1 - TRIANGLE_DOWN_Y);
+  for (int header = 0; header < HEADER_VALUES; header++) {
+    for (int count = 1; count <= SLOTS; count++) {
+      for (int selected = 0; selected < count; selected++) {
+        Frame f = rest_frame(count, selected, (Header)header);
+        for (int i = 0; i < count; i++) {
+          if (!f.rows[i].shown) continue;
+          if (f.hidden_above != NO_ROW) CHECK(f.rows[i].top >= TRIANGLE_UP_Y + TRIANGLE_HEIGHT + 3);
+          if (f.hidden_below != NO_ROW) CHECK(f.rows[i].bottom + 3 <= TRIANGLE_DOWN_Y - TRIANGLE_HEIGHT + 1);
+        }
+      }
+    }
   }
 }
 
@@ -338,7 +353,7 @@ static void check_whole_rows(const Frame *f, int from, int count) {
 // Without a header the first presses only move the selection. Then the list scrolls by whole rows, so the
 // selected one keeps its place until the last.
 static void check_scrolling_without_header(void) {
-  static const int FIRST[] = {16, 22, 26}, STAYS[] = {144, 130, 110}, LAST[] = {148, 140, 130};
+  static const int FIRST[] = {17, 22, 26}, STAYS[] = {145, 130, 110}, LAST[] = {148, 140, 130};
   int size = s_size == &SMALLER ? 0 : s_size == &REGULAR ? 1 : 2;
   int fit = s_size->whole_rows + 1;
   int pitch = s_size->metrics->row_height + ROW_GAP;
@@ -378,14 +393,14 @@ static void check_scrolling_without_header(void) {
 // What the first row has for its name and its streak without a header, and which of the two gives way.
 // Widths as Gothic Bold measures them.
 static void check_first_name_room(void) {
-  const int room = s_size == &SMALLER ? 96 : s_size == &REGULAR ? 120 : 138;
+  const int room = s_size == &SMALLER ? 98 : s_size == &REGULAR ? 120 : 138;
   const Frame f = rest_frame(6, 0, HEADER_NONE);
   const RowFrame *row = &f.rows[0];
   CHECK_INT(row->name_room, room);
   if (s_size == &SMALLER) {
     const int days_365 = 59, days_4 = 43, read = 33, meditate = 60;
     CHECK(!shows_streak(row, meditate, days_365));
-    CHECK(!shows_streak(row, read, days_365));
+    CHECK(shows_streak(row, read, days_365)); // they fill the line
     CHECK(!shows_streak(row, meditate, days_4));
     CHECK(shows_streak(row, read, days_4));
     const Frame second = rest_frame(6, 1, HEADER_NONE), dots = rest_frame(6, 0, HEADER_DOTS);
@@ -1008,6 +1023,7 @@ static void check_size(const Size *size) {
   for (int header = 0; header < HEADER_VALUES; header++) check_headers((Header)header);
   check_opening_rows();
   check_centered_without_header();
+  check_triangles();
   check_whole_row_steps();
   check_scrolling_without_header();
   check_first_name_room();
