@@ -1,16 +1,23 @@
 #include "gesture.h"
 
+#define SAMPLES_MS 100 // from the first to the last position that count for the speed, as in the firmware
+#define STILL_MS 50    // without a movement before the lift: it had stopped
+
+static void add_sample(Touch *touch, uint32_t ms);
+static int flick_speed(const Touch *touch, uint32_t ms);
 static bool is_swipe(int along, int beside);
 static int size(int distance);
 
 void gesture_down(Touch *touch, int x, int y) {
   *touch = (Touch){.down = true, .still = true, .start_x = x, .start_y = y, .x = x, .y = y};
+  add_sample(touch, 0);
 }
 
-Gesture gesture_move(Touch *touch, int x, int y) {
+Gesture gesture_move(Touch *touch, int x, int y, uint32_t ms) {
   if (!touch->down) return (Gesture){.kind = GESTURE_NONE};
   touch->x = x;
   touch->y = y;
+  add_sample(touch, ms);
   int across = size(x - touch->start_x), up_down = size(y - touch->start_y);
   if (across > TOUCH_SLOP || up_down > TOUCH_SLOP) {
     touch->still = false;
@@ -30,7 +37,8 @@ Gesture gesture_up(Touch *touch, uint32_t ms) {
     return (Gesture){.kind = GESTURE_DRAG_END,
                      .distance = up_down,
                      .swipe = swipe,
-                     .quick = swipe != 0 && ms <= TAP_MS};
+                     .quick = swipe != 0 && ms <= TAP_MS,
+                     .speed = flick_speed(touch, ms)};
   }
   if (touch->axis == AXIS_ACROSS && is_swipe(across, up_down)) {
     return (Gesture){.kind = across < 0 ? GESTURE_SWIPE_LEFT : GESTURE_SWIPE_RIGHT};
@@ -40,6 +48,29 @@ Gesture gesture_up(Touch *touch, uint32_t ms) {
 
 void gesture_cancel(Touch *touch) {
   touch->down = false;
+}
+
+static void add_sample(Touch *touch, uint32_t ms) {
+  for (int i = TOUCH_SAMPLES - 1; i > 0; i--) {
+    touch->sample_y[i] = touch->sample_y[i - 1];
+    touch->sample_ms[i] = touch->sample_ms[i - 1];
+  }
+  touch->sample_y[0] = touch->y;
+  touch->sample_ms[0] = ms;
+  if (touch->samples < TOUCH_SAMPLES) touch->samples++;
+}
+
+static int flick_speed(const Touch *touch, uint32_t ms) {
+  uint32_t last_ms = touch->sample_ms[0];
+  if (ms - last_ms > STILL_MS) return 0;
+  int first = touch->samples - 1;
+  while (last_ms - touch->sample_ms[first] > SAMPLES_MS) first--;
+  int passed = (int)(last_ms - touch->sample_ms[first]);
+  if (passed == 0) return 0;
+  int speed = (touch->sample_y[0] - touch->sample_y[first]) * 1000 / passed;
+  if (size(speed) < FLICK_SPEED) return 0;
+  if (size(speed) > FLICK_SPEED_MAX) return speed < 0 ? -FLICK_SPEED_MAX : FLICK_SPEED_MAX;
+  return speed;
 }
 
 // Where it ends counts too: a finger that starts to the side and then goes down is no swipe right.

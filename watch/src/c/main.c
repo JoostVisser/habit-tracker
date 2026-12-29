@@ -74,6 +74,7 @@ typedef enum {
   CELEBRATING,
   DRAGGING, // the list is where the finger has it: no timer, a frame for each move
   SETTLING, // after that, to whole rows
+  ROLLING,  // or after a flick: it goes on, and slows down to whole rows
 } Motion;
 static Motion s_motion;
 static Stopwatch s_since_press; // of the running tween's button
@@ -89,8 +90,10 @@ static bool s_select_is_down;  // in the list, and its release or hold can still
 static bool s_covered;         // by a notification: the touches are its own
 
 static Layout s_drag_start; // the list when the drag began
-static ListDrag s_drag;     // where the finger, or settling, has it
-static int s_settle_from;   // the first row's top where it was let go
+static int s_drag_top;      // where the first row was then; also not at rest, when it caught a roll
+static ListDrag s_drag;     // where the finger, or the list by itself after it, has it
+static int s_let_go_top;    // the first row's top where it was let go
+static int32_t s_roll_ms;
 
 static const char *s_notice; // or NULL
 static AppTimer *s_notice_timer;
@@ -117,13 +120,15 @@ static void stop_celebrating(void);
 
 static void on_touch(const TouchEvent *event, void *context);
 static void on_touch_down(int x, int y);
+static void catch_roll(void);
 static void find_touched(int x, int y);
 static void on_touch_held(void *data);
 static void on_touch_move(int x, int y);
 static void drag_list(int distance);
 static Press tap_list(void);
 static void on_touch_up(void);
-static void settle_list(const Gesture *gesture, Stopwatch pressed);
+static void let_go(const Gesture *gesture, Stopwatch pressed);
+static int settled_top(const Gesture *gesture);
 static void swipe_month(int step, Stopwatch pressed);
 static void on_will_focus(bool in_focus);
 static void on_did_focus(bool in_focus);
@@ -137,6 +142,7 @@ static void play_buzz(Buzz buzz);
 
 static void begin_tween(Motion motion, TweenKind kind, Stopwatch pressed);
 static void end_tween(bool cut);
+static void stop_frames(void);
 static void draw_screen(Layer *layer, GContext *ctx);
 static int32_t motion_ms(void);
 static void draw_view(GContext *ctx, int32_t elapsed, int32_t duration);
@@ -300,10 +306,12 @@ static void configure_buttons(void *context) {
 
 static void on_select_down(ClickRecognizerRef recognizer, void *context) {
   Stopwatch pressed = start_now();
+  bool rolled = s_motion == ROLLING; // then it only goes back, whatever is in view
   cancel_touch();
   stop_celebrating();
   int step = s_state.selected <= s_to.hidden_above ? -1 : 1;
-  carry_out(state_select_down(&s_state, layout_shows(&s_to, s_state.selected)), step, pressed);
+  bool in_view = !rolled && layout_shows(&s_to, s_state.selected);
+  carry_out(state_select_down(&s_state, in_view), step, pressed);
   s_select_is_down = true;
 }
 
@@ -325,12 +333,15 @@ static void on_select_held(ClickRecognizerRef recognizer, void *context) {
 
 static void on_up_or_down(ClickRecognizerRef recognizer, void *context) {
   Stopwatch pressed = start_now();
+  bool rolled = s_motion == ROLLING;
   cancel_touch();
   stop_celebrating();
   int step = click_recognizer_get_button_id(recognizer) == BUTTON_ID_DOWN ? 1 : -1;
-  bool in_view = s_state.in_month || layout_shows(&s_to, s_state.selected);
+  // A roll goes on from where it was seen.
+  Layout seen = rolled ? layout_scrolled(&s_drag_start, s_drag.top) : s_to;
+  bool in_view = s_state.in_month || (!rolled && layout_shows(&seen, s_state.selected));
   Press press = in_view ? state_up_or_down(&s_state, step)
-                        : state_step_from(&s_state, layout_middle_row(&s_to), step);
+                        : state_step_from(&s_state, layout_middle_row(&seen), step);
   carry_out(press, step, pressed);
 }
 
@@ -365,9 +376,13 @@ static void on_touch(const TouchEvent *event, void *context) {
 }
 
 // A touch that ends the celebration does nothing else. One under a held Select does nothing at all, or
-// that one press could step the level twice.
+// that one press could step the level twice. One that stops a roll can only drag the list on, or go back.
 static void on_touch_down(int x, int y) {
-  cancel_touch(); // one whose lift never came
+  if (s_motion == ROLLING) {
+    catch_roll();
+  } else {
+    cancel_touch(); // one whose lift never came
+  }
   if (s_covered || s_select_is_down) return;
   if (s_motion == CELEBRATING) {
     stop_celebrating();
@@ -377,6 +392,13 @@ static void on_touch_down(int x, int y) {
   s_since_touch = start_now();
   find_touched(x, y);
   s_hold_timer = app_timer_register(HOLD_OPEN_MS, on_touch_held, NULL);
+}
+
+// The list stays where it was last drawn, under the finger.
+static void catch_roll(void) {
+  stop_frames();
+  s_motion = DRAGGING;
+  s_drag_top = s_drag.top;
 }
 
 // No habit while the rows move: the finger was meant for another place.
@@ -406,7 +428,7 @@ static void on_touch_held(void *data) {
 
 // In the month a swipe shows only once the finger is off.
 static void on_touch_move(int x, int y) {
-  Gesture gesture = gesture_move(&s_touch, x, y);
+  Gesture gesture = gesture_move(&s_touch, x, y, time_since(&s_since_touch));
   if (gesture.kind == GESTURE_DRAG && !s_state.in_month) drag_list(gesture.distance);
 }
 
@@ -416,9 +438,10 @@ static void drag_list(int distance) {
     if (layout_shows_all(&s_to)) return;
     end_tween(true);
     s_drag_start = s_to;
+    s_drag_top = s_to.first_top;
     s_motion = DRAGGING;
   }
-  s_drag = layout_drag(&s_drag_start, s_drag_start.first_top, distance);
+  s_drag = layout_drag(&s_drag_start, s_drag_top, distance);
   layer_mark_dirty(s_screen);
 }
 
@@ -428,20 +451,22 @@ static void on_touch_up(void) {
   stop_hold_timer();
   int selected = s_state.selected;
   Press press;
+  if (s_motion == DRAGGING && gesture.kind != GESTURE_SWIPE_RIGHT) {
+    let_go(&gesture, pressed);
+    return;
+  }
   switch (gesture.kind) {
     case GESTURE_TAP:
       press = tap_list();
       carry_out(press, s_state.selected - selected, pressed);
       break;
     case GESTURE_SWIPE_RIGHT:
+      cancel_touch(); // a roll that it caught
       carry_out(state_back(&s_state), 0, pressed);
       break;
     case GESTURE_DRAG_END:
-      if (s_motion == DRAGGING) {
-        settle_list(&gesture, pressed);
-      } else if (gesture.swipe != 0) {
-        swipe_month(-gesture.swipe, pressed); // the months follow the finger: up brings the later one
-      }
+      // The months follow the finger: up brings the later one.
+      if (gesture.swipe != 0) swipe_month(-gesture.swipe, pressed);
       break;
     default:
       break;
@@ -456,21 +481,26 @@ static Press tap_list(void) {
   return state_tap(&s_state, s_touched_slot, s_touched_day, &SAVER);
 }
 
-// At the nearest place to rest, or at the next one when a quick drag hasn't got halfway to it.
-static void settle_list(const Gesture *gesture, Stopwatch pressed) {
-  int top = s_drag.nearest;
-  if (gesture->quick && top == s_drag_start.first_top) {
-    top = gesture->swipe < 0 ? s_drag.to : s_drag.from;
-  }
-  if (s_drag.progress == 0) {
+static void let_go(const Gesture *gesture, Stopwatch pressed) {
+  int top = gesture->speed != 0 ? layout_roll_to(&s_drag_start, s_drag.top, gesture->speed)
+                                : settled_top(gesture);
+  if (top == s_drag.top) {
     end_tween(false);
     return;
   }
-  s_settle_from = s_drag.top;
+  s_let_go_top = s_drag.top;
   s_to = layout_scrolled(&s_drag_start, top);
-  s_motion = SETTLING;
+  s_roll_ms = gesture->speed != 0 ? layout_roll_ms(top - s_drag.top, gesture->speed) : 0;
+  s_motion = gesture->speed != 0 ? ROLLING : SETTLING;
   s_since_press = pressed;
   layer_mark_dirty(s_screen);
+}
+
+// At the nearest place to rest, or at the next one when a quick drag hasn't got halfway to it.
+static int settled_top(const Gesture *gesture) {
+  if (gesture->quick && gesture->swipe < 0 && s_drag.nearest >= s_drag_top) return s_drag.to;
+  if (gesture->quick && gesture->swipe > 0 && s_drag.nearest <= s_drag_top) return s_drag.from;
+  return s_drag.nearest;
 }
 
 static void swipe_month(int step, Stopwatch pressed) {
@@ -480,11 +510,11 @@ static void swipe_month(int step, Stopwatch pressed) {
 }
 
 // A notification keeps the lift to itself: without this, its touch would become a long press. It can
-// keep Select's release too. The list a finger was dragging goes back to its selected habit.
+// keep Select's release too. A list that a finger drags, or that rolls on, goes back to its selected habit.
 static void on_will_focus(bool in_focus) {
   if (in_focus) return; // it still slides away
   s_covered = true;
-  bool was_dragging = s_motion == DRAGGING;
+  bool was_dragging = s_motion == DRAGGING || s_motion == ROLLING;
   cancel_touch();
   if (was_dragging) show_at_rest();
   s_select_is_down = false;
@@ -495,11 +525,11 @@ static void on_did_focus(bool in_focus) {
   if (in_focus) s_covered = false;
 }
 
-// What is left of the touch does nothing. A dragged list goes to the nearest place to rest.
+// What is left of the touch does nothing. A dragged or rolling list goes to the nearest place to rest.
 static void cancel_touch(void) {
   gesture_cancel(&s_touch);
   stop_hold_timer();
-  if (s_motion != DRAGGING) return;
+  if (s_motion != DRAGGING && s_motion != ROLLING) return;
   end_tween(true);
   layer_mark_dirty(s_screen);
 }
@@ -601,10 +631,9 @@ static void begin_tween(Motion motion, TweenKind kind, Stopwatch pressed) {
 // The next tween starts from where this one would have ended.
 static void end_tween(bool cut) {
   if (s_motion == STILL) return;
-  if (s_motion == DRAGGING) s_to = layout_scrolled(&s_drag_start, s_drag.nearest);
+  if (s_motion == DRAGGING || s_motion == ROLLING) s_to = layout_scrolled(&s_drag_start, s_drag.nearest);
   s_motion = STILL;
-  if (s_frame_timer) app_timer_cancel(s_frame_timer);
-  s_frame_timer = NULL;
+  stop_frames();
   s_from = s_to;
   hz_tween_end(cut);
 }
@@ -627,9 +656,15 @@ static void draw_screen(Layer *layer, GContext *ctx) {
   }
 }
 
+static void stop_frames(void) {
+  if (s_frame_timer) app_timer_cancel(s_frame_timer);
+  s_frame_timer = NULL;
+}
+
 static int32_t motion_ms(void) {
   if (s_motion == CELEBRATING) return CELEBRATE_MS;
   if (s_motion == SETTLING) return SETTLE_MS;
+  if (s_motion == ROLLING) return s_roll_ms;
   return s_motion == OPENING || s_motion == CLOSING ? OPEN_MS : TWEEN_MS;
 }
 
@@ -645,10 +680,12 @@ static void draw_view(GContext *ctx, int32_t elapsed, int32_t duration) {
   } else if (s_state.in_month) {
     draw_month(ctx, s_state.selected, &s_month_from, &s_month, s_earlier, progress, s_notice);
   } else {
-    if (s_motion == SETTLING) {
-      s_drag = layout_list_at(&s_drag_start, lerp(s_settle_from, s_to.first_top, progress));
+    bool goes_on = s_motion == SETTLING || s_motion == ROLLING;
+    if (s_motion == ROLLING) progress = ease_out(elapsed, duration);
+    if (goes_on) {
+      s_drag = layout_list_at(&s_drag_start, lerp(s_let_go_top, s_to.first_top, progress));
     }
-    if (s_motion == DRAGGING || s_motion == SETTLING) {
+    if (goes_on || s_motion == DRAGGING) {
       scrolled_frame(&frame);
     } else {
       layout_frame(&frame, &s_from, &s_to, progress, s_state.store.header,

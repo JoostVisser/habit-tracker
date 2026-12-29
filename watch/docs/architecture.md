@@ -733,6 +733,11 @@ its frames only read it.
 - A drag scrolls the list and leaves the selection alone: the selected row stays tall, also half out of
   view. It has no duration: each move of the finger draws a frame, pixel for pixel after the first 10 px.
   Let go, the list settles in 125 ms. A press or a new drag then jumps to its end, as with a tween.
+  - After a flick (250 px/s or more at the lift) it rolls on instead: to the place to rest nearest to where that
+    speed (3600 px/s at most) would bring it in 240 ms, and at least one place on. It starts at the
+    finger's speed and slows down (ease-out cubic), so it takes 3 x distance / speed, and 100 ms at
+    least: 0.7 s from the opening screen at 300 px/s, up to 1.2 s for the slowest flick. The firmware's own
+    lists roll the same way, but in 720 ms at most, and they stop between rows.
   - It rests only where every row is whole or hidden: with some habit's row where the first one stands on the
     opening screen. The first such place is the opening screen, the last one the first where the last
     habit is whole in view. A list that shows whole doesn't move.
@@ -793,13 +798,18 @@ changes. The app reads the raw touch events
 - **Only a tap on the selected habit changes a day,** and only when that habit was under the finger when
   it came down, on the same day. While the rows move, a tap or a long press does nothing.
 - A drag never changes the selection or a day. Let go, the list goes to the nearest place to rest. A drag of
-  30 px or more within 300 ms goes at least one place on, also when it isn't halfway. It doesn't coast.
+  30 px or more within 300 ms goes at least one place on, also when it isn't halfway.
+- A flick makes the list roll on (see Motion). Its speed is that of the last three positions, at most 100 ms
+  apart; a finger that lies still for 50 ms before the lift has none. A finger that comes down stops the list
+  there, and can drag or flick it on. Lifted without that, it does nothing else: the list goes to the
+  nearest place to rest. Select during a roll only goes back to the selected habit, and Up and Down start
+  from the row nearest to the middle at that moment, also when the selected habit is in view.
 - While editing, a swipe up or down also changes the month, and ends the editing. When there is no such
   month, the editing goes on.
 - A tap on another habit, Up, Down, or Select out of view brings the list to where it stands for the selected
   habit. A tap or Select on the selected habit leaves it where it is. A month closes to the habit's own place.
 - A button, 04:00, an applied settings message, a finished restore and a notification (the app loses the
-  focus) end the touch: the rest of it does nothing. After a button a dragged list is at the
+  focus) end the touch, and a roll after it: the rest of it does nothing. After a button a dragged list is at the
   nearest place to rest, and the button acts from there; after the others it is back at its selected habit.
   Without a finger on it a scrolled list stays where it is under a notification. A touch during the
   celebration only ends that.

@@ -121,6 +121,11 @@ typedef struct {
 ListDrag layout_drag(const Layout *start, int top, int distance);
 // The same for a list on its way to `top`. It stops at both ends.
 ListDrag layout_list_at(const Layout *start, int top);
+// Where a flick of `speed` px/s (below 0 is up, never 0) takes a list from `top`: the place to rest nearest
+// to where it would roll out by itself, but at least the next one that way.
+int layout_roll_to(const Layout *start, int top, int speed);
+// How long that takes, so that with ease_out() it starts at the finger's speed.
+int32_t layout_roll_ms(int distance, int speed);
 // The same list, with the same row selected, at rest at one of those places.
 Layout layout_scrolled(const Layout *layout, int first_top);
 // Whether a row shows in a layout at rest; it is whole then.
@@ -145,6 +150,8 @@ bool layout_shows_streak(const RowFrame *row, int name_width, int streak_width,
                          const Metrics *metrics);
 // Ease-in-out cubic of elapsed / duration, 0 to PROGRESS_ONE.
 int32_t ease_in_out(int32_t elapsed, int32_t duration);
+// The same with only the slowing down: it starts three times as fast as it goes on average.
+int32_t ease_out(int32_t elapsed, int32_t duration);
 
 // Half the width of pixel row `y` inside a circle around the screen's centre, 0 when outside:
 // pixels CENTER - half to CENTER + half - 1 lie wholly inside it.

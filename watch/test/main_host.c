@@ -79,6 +79,14 @@ static void select_out_of_view_goes_back(void);
 static void interrupted_drag(void);
 static void button_during_a_drag(void);
 static void taps_on_a_notice_in_a_scrolled_list(void);
+static void roll_goes_on_from_the_finger(void);
+static void roll_stops_at_the_end(void);
+static void slow_lift_does_not_roll(void);
+static void finger_stops_a_roll(void);
+static void select_in_a_roll_goes_back(void);
+static void up_and_down_in_a_roll(void);
+static void interrupted_roll(void);
+static void scrolled_list_goes_back(void);
 static void swipe_right_is_back(void);
 static void other_swipes_do_nothing(void);
 static void swipes_change_the_month(void);
@@ -230,6 +238,9 @@ static int row_y(int row);
 static void tap_row(int row);
 static void swipe(int across, int up_down, uint32_t ms);
 static void check_ends_touch(int (*interrupt)(void));
+static void ten_habits(void);
+static int first_top(void);
+static void flick(int speed);
 static void scroll_to_end(void);
 static void check_scrolled(int row);
 static void check_list_rests_on(int row);
@@ -287,6 +298,14 @@ int main(void) {
   RUN(interrupted_drag);
   RUN(button_during_a_drag);
   RUN(taps_on_a_notice_in_a_scrolled_list);
+  RUN(roll_goes_on_from_the_finger);
+  RUN(roll_stops_at_the_end);
+  RUN(slow_lift_does_not_roll);
+  RUN(finger_stops_a_roll);
+  RUN(select_in_a_roll_goes_back);
+  RUN(up_and_down_in_a_roll);
+  RUN(interrupted_roll);
+  RUN(scrolled_list_goes_back);
   RUN(swipe_right_is_back);
   RUN(other_swipes_do_nothing);
   RUN(swipes_change_the_month);
@@ -1101,6 +1120,244 @@ static void taps_on_a_notice_in_a_scrolled_list(void) {
   wait_ms(500);
   CHECK_INT(shown.row, WATER);
   CHECK_INT(s_writes, writes);
+}
+
+// Ten habits from the opening screen: the list rests with its first row at 46, -30, -66, -102, -138, and
+// at the end at -174.
+static void roll_goes_on_from_the_finger(void) {
+  static const struct {
+    int speed, top, ms;
+  } ROLLS[] = {{300, -66, 620}, {1000, -174, 510}, {3000, -174, 170}};
+  ten_habits();
+  int writes = s_writes;
+  for (int i = 0; i < 3; i++) {
+    flick(-ROLLS[i].speed);
+    int top = first_top(), step = SCREEN_SIZE, elapsed = 0;
+    CHECK_INT(top, -4); // no jump at the lift: 60 px, 10 of them to get off its start
+    while (elapsed < 2000) {
+      int frames = shown.frames, before = top;
+      int waited = 0;
+      while (shown.frames == frames && waited < 50) {
+        wait_ms(1);
+        waited++;
+      }
+      if (shown.frames == frames) break;
+      elapsed += waited;
+      top = first_top();
+      CHECK(top <= before);
+      if (elapsed <= 40 && ROLLS[i].speed < 3000) { // the finger's own speed, a bit less already
+        CHECK(before - top <= ROLLS[i].speed * waited / 1000 + 1);
+        CHECK(before - top >= ROLLS[i].speed * waited / 1000 * 8 / 10 - 1);
+      }
+      if (waited >= 30) {
+        CHECK(before - top <= step + 1);
+        step = before - top;
+      }
+    }
+    CHECK_INT(top, ROLLS[i].top);
+    CHECK(elapsed >= ROLLS[i].ms - 1 && elapsed <= ROLLS[i].ms + 40);
+    CHECK_INT(shown.row, READ);
+    int frames = shown.frames;
+    wait_ms(1000);
+    CHECK_INT(shown.frames, frames);
+    press(SELECT); // back to the first one
+    wait_ms(1000);
+  }
+  CHECK_INT(s_writes, writes);
+}
+
+static void roll_stops_at_the_end(void) {
+  ten_habits();
+  flick(-3000);
+  wait_ms(1000);
+  CHECK_INT(first_top(), -174);
+  flick(-1000);
+  wait_ms(1000);
+  CHECK_INT(first_top(), -174);
+  flick(3000);
+  wait_ms(1000);
+  check_list_rests_on(READ);
+  flick(1000);
+  wait_ms(1000);
+  check_list_rests_on(READ);
+}
+
+// Fast at first, but not at the end: it settles as before.
+static void slow_lift_does_not_roll(void) {
+  ten_habits();
+  touch_down(130, 200);
+  wait_ms(20);
+  touch_move(130, 140);
+  wait_ms(400);
+  touch_up();
+  wait_ms(160);
+  CHECK_INT(first_top(), -30);
+  int frames = shown.frames;
+  wait_ms(1000);
+  CHECK_INT(shown.frames, frames);
+}
+
+static void finger_stops_a_roll(void) {
+  ten_habits();
+  int writes = s_writes;
+  for (int held = 0; held < 2; held++) {
+    flick(-1000);
+    wait_ms(120);
+    int top = first_top();
+    CHECK(top < -30 && top > -174);
+    touch_down(CENTER, 138);
+    wait_ms(held ? 1000 : 60);
+    CHECK_INT(first_top(), top);
+    touch_up();
+    wait_ms(200);
+    int rest = first_top();
+    CHECK((rest - 46 + 40) % 36 == 0 && abs(rest - top) <= 18);
+    CHECK_INT(shown.view, LIST);
+    CHECK_INT(shown.row, READ);
+    wait_ms(1000);
+    CHECK_INT(first_top(), rest);
+    press(SELECT);
+    wait_ms(1000);
+    check_list_rests_on(READ);
+  }
+
+  // A drag moves it from where it stopped, and a new flick rolls on from there.
+  flick(-1000);
+  wait_ms(120);
+  int top = first_top();
+  touch_down(CENTER, 100);
+  wait_ms(200);
+  touch_move(CENTER, 120);
+  CHECK_INT(first_top(), top + 10);
+  touch_move(CENTER, 80);
+  CHECK_INT(first_top(), top - 10);
+  wait_ms(200);
+  touch_up();
+  wait_ms(1000);
+  press(SELECT);
+  wait_ms(1000);
+  flick(-300);
+  wait_ms(60);
+  top = first_top();
+  flick(-1000);
+  CHECK_INT(first_top(), top - 50);
+  wait_ms(1000);
+  CHECK_INT(first_top(), -174);
+  // To the side it is a swipe, and leaves the app.
+  flick(1000);
+  wait_ms(60);
+  swipe(60, 0, 100);
+  CHECK(!app_open);
+  CHECK_INT(s_writes, writes);
+}
+
+static void select_in_a_roll_goes_back(void) {
+  ten_habits();
+  int writes = s_writes;
+  for (int ms = 0; ms <= 100; ms += 50) { // also while Read is still in view
+    for (int held = 0; held < 2; held++) {
+      flick(-300);
+      wait_ms((uint32_t)ms);
+      button_down(SELECT);
+      wait_ms(held ? 2000 : 60);
+      button_up(SELECT);
+      wait_ms(1000);
+      check_list_rests_on(READ);
+    }
+  }
+  CHECK_INT(s_writes, writes);
+  press(SELECT);
+  CHECK_INT(s_writes, writes + 1);
+
+  // Also when the selected one is whole in view where the roll is stopped.
+  for (int i = 0; i < 4; i++) press(DOWN);
+  wait_ms(1000);
+  swipe(0, 36, 600);
+  wait_ms(1000);
+  flick(-300);
+  wait_ms(33);
+  CHECK(shown.list.rows[NO_SOCIAL_MEDIA].top >= 58);
+  writes = s_writes;
+  press(SELECT);
+  wait_ms(1000);
+  CHECK_INT(s_writes, writes);
+  check_list_rests_on(NO_SOCIAL_MEDIA);
+
+  // Not in the short settling after a slow drag: then the buttons act on it as ever.
+  swipe(0, 30, 600);
+  wait_ms(40);
+  press(SELECT);
+  CHECK_INT(s_writes, writes + 1);
+  wait_ms(1000);
+  swipe(0, -30, 600);
+  wait_ms(40);
+  press(DOWN);
+  wait_ms(1000);
+  check_list_rests_on(NO_SOCIAL_MEDIA + 1);
+}
+
+static void up_and_down_in_a_roll(void) {
+  ten_habits();
+  for (int down = 0; down < 2; down++) {
+    flick(-1000);
+    wait_ms(100);
+    int middle = 0;
+    for (int i = 0; i < SLOTS; i++) {
+      const RowFrame *row = &shown.list.rows[i];
+      if (row->shown && row->top <= CENTER && row->bottom >= CENTER) middle = i;
+    }
+    CHECK(middle > STRETCH);
+    press(down ? DOWN : UP);
+    wait_ms(1000);
+    check_list_rests_on(down ? middle + 1 : middle - 1);
+    press_times(UP, SLOTS);
+    wait_ms(1000);
+  }
+  // Also with the selected habit still in view.
+  flick(-300);
+  CHECK(shown.list.rows[READ].shown);
+  press(DOWN);
+  wait_ms(1000);
+  check_list_rests_on(JOURNAL);
+}
+
+static void interrupted_roll(void) {
+  int (*const interrupts[])(void) = {notification, next_day, rename_water, restore_again};
+  ten_habits();
+  for (int caught = 0; caught < 2; caught++) {
+    for (int i = 0; i < 3 + caught; i++) {
+      flick(-1000);
+      wait_ms(100);
+      if (caught) touch_down(130, 130);
+      interrupts[i]();
+      check_list_rests_on(READ);
+      int frames = shown.frames;
+      wait_ms(i == 3 ? 100 : 1000);
+      if (i < 3) CHECK_INT(shown.frames, frames);
+      if (caught) touch_up();
+      wait_ms(1000);
+      check_list_rests_on(READ);
+    }
+  }
+  flick(-300);
+  press(BACK);
+  CHECK(!app_open);
+  int frames = shown.frames;
+  wait_ms(1000);
+  CHECK_INT(shown.frames, frames);
+}
+
+// Without a finger or a button.
+static void scrolled_list_goes_back(void) {
+  int (*const changes[])(void) = {next_day, rename_water};
+  for (int i = 0; i < 2; i++) {
+    scroll_to_end();
+    check_scrolled(READ);
+    changes[i]();
+    check_list_rests_on(READ);
+    wait_ms(1000);
+    check_list_rests_on(READ);
+  }
 }
 
 static void swipe_right_is_back(void) {
@@ -2876,6 +3133,34 @@ static void swipe(int across, int up_down, uint32_t ms) {
   for (int i = 1; i <= 10; i++) {
     wait_ms(ms / 10);
     touch_move(CENTER + across * i / 10, CENTER + up_down * i / 10);
+  }
+  touch_up();
+}
+
+static void ten_habits(void) {
+  static const char *const NAMES[] = {"Floss", "Walk", "Piano", "Sleep"};
+  for (int i = 0; i < 4; i++) send_name(WATER + 1 + i, NAMES[i]);
+  CHECK_INT(shown.overview.count, SLOTS);
+}
+
+// Where the first row stands, from one near the middle: a row that comes into view goes faster.
+static int first_top(void) {
+  CHECK_INT(shown.row, READ);
+  for (int i = SLOTS - 1; i > 0; i--) {
+    const RowFrame *row = &shown.list.rows[i];
+    if (row->shown && row->bottom <= 170) return row->top - i * 36 - 40;
+  }
+  return SCREEN_SIZE;
+}
+
+// 60 px at `speed` px/s, below 0 is up, and off the screen without a stop.
+static void flick(int speed) {
+  int step = speed / 100, moved = 0;
+  touch_down(CENTER, CENTER);
+  while (abs(moved) < 60) {
+    wait_ms(10);
+    moved += step;
+    touch_move(CENTER, CENTER + moved);
   }
   touch_up();
 }

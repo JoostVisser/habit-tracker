@@ -43,6 +43,7 @@ static void check_whole_rows(const Frame *f, int from, int count);
 static Frame rest_frame(int count, int selected, Header header);
 static void check_room_in_a_move(int count, int a, int b, Header header);
 static void check_place(const Layout *place, Header header);
+static void check_roll(const Layout *start, int top, int speed);
 static int off_middle(const RowFrame *row);
 static void check_drag_frames(const Layout *place, Header header);
 static int height_of(int row, int selected);
@@ -1301,6 +1302,65 @@ static void check_moves_from_places(int count, int selected, Header header) {
   }
 }
 
+// Where a roll ends: at the place to rest nearest to where the speed takes it in 240 ms, but always a
+// place on.
+static void check_rolls(void) {
+  for (int header = 0; header < HEADER_VALUES; header++) {
+    for (int count = 1; count <= SLOTS; count++) {
+      for (int selected = 0; selected < count; selected++) {
+        Layout rest = at_rest(count, selected, (Header)header);
+        for (int top = rest.opening_top; top >= layout_list_at(&rest, -1000).top; top--) {
+          static const int SPEEDS[] = {250, 600, 1500, 3600};
+          for (int i = 0; i < 4; i++) {
+            check_roll(&rest, top, SPEEDS[i]);
+            check_roll(&rest, top, -SPEEDS[i]);
+          }
+        }
+      }
+    }
+  }
+}
+
+static void check_roll(const Layout *start, int top, int speed) {
+  int way = speed < 0 ? -1 : 1;
+  int end = layout_list_at(start, way * 1000).top;
+  int to = layout_roll_to(start, top, speed);
+  ListDrag at = layout_list_at(start, to);
+  CHECK_INT(at.nearest, to);
+  CHECK_INT(at.progress, 0);
+  if (top == end) {
+    CHECK_INT(to, end);
+    return;
+  }
+  CHECK(way * (to - top) > 0);
+  // No other place that way is nearer.
+  int aim = top + speed * 240 / 1000;
+  for (int place = top + way; way * (end - place) >= 0; place += way) {
+    ListDrag other = layout_list_at(start, place);
+    if (other.nearest == place && other.progress == 0) CHECK(abs(to - aim) <= abs(place - aim));
+  }
+}
+
+static void check_roll_times(void) {
+  CHECK_INT(layout_roll_ms(-72, -300), 720);
+  CHECK_INT(layout_roll_ms(240, 1000), 720);
+  CHECK_INT(layout_roll_ms(-100, -1000), 300);
+  CHECK_INT(layout_roll_ms(3, 3600), 100);
+  CHECK_INT(ease_out(-1, 720), 0);
+  CHECK_INT(ease_out(0, 720), 0);
+  CHECK_INT(ease_out(360, 720), PROGRESS_ONE * 7 / 8);
+  CHECK_INT(ease_out(720, 720), PROGRESS_ONE);
+  CHECK_INT(ease_out(5000, 720), PROGRESS_ONE);
+  int before = 0, step = PROGRESS_ONE;
+  for (int ms = 10; ms <= 720; ms += 10) {
+    int eased = ease_out(ms, 720);
+    CHECK(eased >= before && eased - before <= step + 2);
+    step = eased - before;
+    before = eased;
+  }
+  CHECK(ease_out(7, 720) >= 3 * 7 * PROGRESS_ONE / 720 - 2); // three times as fast as it goes on average
+}
+
 static void check_scrolled(void) {
   s_scrolled = true;
   for (int header = 0; header < HEADER_VALUES; header++) {
@@ -1368,6 +1428,7 @@ static void check_size(const Size *size) {
   check_specks();
   check_week();
   check_scrolled();
+  check_rolls();
   for (s_today_column = 0; s_today_column < WEEK_DAYS; s_today_column++) {
     for (int header = 0; header < HEADER_VALUES; header++) {
       for (int count = 1; count <= SLOTS; count++) {
@@ -1396,6 +1457,7 @@ int main(void) {
   check_scrolling_larger();
   check_row_at();
   check_drags();
+  check_roll_times();
   check_one_more_row();
   check_notice_top();
   CHECK_INT(ease_in_out(0, 250), 0);

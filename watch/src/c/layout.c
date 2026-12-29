@@ -34,6 +34,9 @@
 #define DOTS 3
 #define DOT_GAP 4
 
+#define ROLL_MS 240 // at the finger's speed, this is how far a roll goes; as in the firmware
+#define ROLL_LEAST_MS 100
+
 #define LETTERS_HALF_WIDTH 7 // of the widest day letter
 
 typedef struct {
@@ -381,6 +384,13 @@ int32_t ease_in_out(int32_t elapsed, int32_t duration) {
   return PROGRESS_ONE - ((4 * rest * rest * rest) >> 20);
 }
 
+int32_t ease_out(int32_t elapsed, int32_t duration) {
+  if (elapsed <= 0) return 0;
+  if (elapsed >= duration) return PROGRESS_ONE;
+  int32_t rest = PROGRESS_ONE - elapsed * PROGRESS_ONE / duration;
+  return PROGRESS_ONE - ((rest * rest * rest) >> 20);
+}
+
 ListDrag layout_drag(const Layout *start, int top, int distance) {
   int moved = distance < 0 ? min(0, distance + TOUCH_SLOP) : max(0, distance - TOUCH_SLOP);
   return layout_list_at(start, top + moved);
@@ -403,6 +413,17 @@ ListDrag layout_list_at(const Layout *start, int top) {
                     .to = to,
                     .progress = progress,
                     .nearest = is_switched(progress) ? to : from};
+}
+
+int layout_roll_to(const Layout *start, int top, int speed) {
+  ListDrag at = layout_list_at(start, top);
+  int next = speed < 0 ? at.to : layout_list_at(start, at.top + 1).from;
+  int nearest = layout_list_at(start, top + speed * ROLL_MS / 1000).nearest;
+  return speed < 0 ? min(next, nearest) : max(next, nearest);
+}
+
+int32_t layout_roll_ms(int distance, int speed) {
+  return max(ROLL_LEAST_MS, 3000 * distance / speed);
 }
 
 // The row that is the first one in view at the end of the list: as soon as the last one is whole.
