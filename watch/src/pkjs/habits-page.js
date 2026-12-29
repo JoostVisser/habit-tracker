@@ -1,6 +1,6 @@
 // The settings page's own script: puts Clay's items in the tabs "Habits" and "Settings", a row per
 // habit, with only the slots that hold one, "Add habit" and "Remove habit", tells of unsaved
-// changes, shows an example of the week settings, the backup's text, and the field to put one back.
+// changes, shows an example of the week settings, the backup's text, the backups that the phone saved, and the field to put one back.
 // The functions are copied into the page with toString() (habitsPage as Clay's custom function, the
 // others, page-frame.js's and backup-text.js's readBackup and missingLines through
 // clay.meta.userData), so none may use anything from outside itself. ES5, and no "$" followed by
@@ -34,9 +34,11 @@ function habitsPage() {
   var NO_BACKUP = 'The watch didn\'t send its habits. Close this page and open it again.';
   var RESTORING = 'A backup is being restored. Close this page and open it again in a moment.';
   var RESTORE_FAILED = {
-    late: 'The last restore didn\'t reach the watch. Nothing was changed. Paste the backup again to retry.',
-    refused: 'The last restore failed. Nothing was changed. Paste the backup again to retry.'
+    late: 'The last restore didn\'t reach the watch. Nothing was changed. Restore the backup again to retry.',
+    refused: 'The last restore failed. Nothing was changed. Restore the backup again to retry.'
   };
+  var NO_COPIES = 'There are no saved backups yet. One is made once a day, when you open Habitz on your ' +
+    'watch with the phone connected.';
   var ABOUT_RESTORE_ONLY = 'Paste the text of a backup here. It replaces every habit and day on the ' +
     'watch. This can\'t be undone.'; // without a current backup to copy first
   var CHANGES_LOST = 'Your unsaved changes will be lost.';
@@ -52,7 +54,8 @@ function habitsPage() {
     var frame = createFrame(sections);
     var habits = showHabits(sections, frame, update);
     var backup = showBackup(decodeURIComponent(userData.backup), userData.backupMissing, frame.backupRow);
-    var restore = showRestore(update);
+    var restore = showRestore(frame.restoreRow, update);
+    showCopies(userData.copies, restore.fill);
     var changesOf = userData.createChanges(state());
     document.addEventListener('input', update, true);
     document.addEventListener('change', update, true);
@@ -92,11 +95,12 @@ function habitsPage() {
     document.head.appendChild(style); // after Clay's
   }
 
-  // The tabs, and a row for each habit, for the help, for the backup and for putting one back.
+  // The tabs, and a row for each habit, for the help, for the backup, for the saved ones and for putting one back.
   function createFrame(sections) {
     var header = clayConfig.getItemByMessageKey('Header').$element[0];
     var watch = header.parentNode;
     var backup = elementOf('BackupHeading').parentNode;
+    var saved = elementOf('SavedHeading').parentNode;
     var restore = elementOf('RestoreHeading').parentNode;
     var help = elementOf('HelpHeading').parentNode;
     restore.insertBefore(elementOf('TopNote'), elementOf('RestoreAbout'));
@@ -108,7 +112,7 @@ function habitsPage() {
       },
       {
         title: 'Settings',
-        elements: [elementOf('WatchHeading'), watch, elementOf('BackupsHeading'), backup, restore]
+        elements: [elementOf('WatchHeading'), watch, elementOf('BackupsHeading'), backup, saved, restore]
       }
     ], elementOf('Save'));
 
@@ -128,6 +132,7 @@ function habitsPage() {
     help.classList.add('help');
     var backupRows = frame.createRows();
     frame.backupRow = backupRows.add(clayConfig.getItemById('BackupHeading'));
+    backupRows.add(clayConfig.getItemById('SavedHeading'));
     frame.restoreRow = backupRows.add(clayConfig.getItemById('RestoreHeading'));
 
     watch.classList.remove('section');
@@ -218,7 +223,7 @@ function habitsPage() {
     return values;
   }
 
-  // text: why the last restore failed, if it did: the page then opens where the backup can be pasted again.
+  // text: why the last restore failed, if it did: the page then opens where a backup can be put back.
   function showTopNote(text, frame) {
     var note = clayConfig.getItemById('TopNote');
     if (!text) return note.hide();
@@ -411,9 +416,7 @@ function habitsPage() {
     showLines(missing, missingLines);
 
     copyButton.on('click', function () {
-      area.focus();
-      area.setSelectionRange(0, text.length);
-      note.set(copySelection() ? 'Copied' : 'Hold the text to copy it.');
+      note.set(copyAll(area) ? 'Copied' : 'Hold the text to copy it.');
       note.show();
       bringIntoView(note);
     });
@@ -425,9 +428,64 @@ function habitsPage() {
     }
   }
 
+  // The backups that the phone saved: {title, kind, text: encoded} each, three at most. restoreText(text)
+  // brings one to the restore row.
+  function showCopies(copies, restoreText) {
+    var holder = clayConfig.getItemById('SavedText');
+    var area = addTextArea('SavedText'); // only for the copying, which needs one that shows
+    var notes = [];
+    area.readOnly = true;
+    holder.$element[0].classList.add('field');
+    holder.hide();
+    if (copies.length === 0) clayConfig.getItemById('SavedAbout').set(NO_COPIES);
+    for (var i = 0; i < 3; i++) showCopy(i);
+
+    function showCopy(i) {
+      var about = clayConfig.getItemById('SavedCopy' + i);
+      var copyButton = clayConfig.getItemById('CopySaved' + i);
+      var restoreButton = clayConfig.getItemById('RestoreSaved' + i);
+      var note = clayConfig.getItemById('SavedNote' + i);
+      var pair = document.createElement('div');
+      notes.push(note);
+      pair.className = 'pair';
+      about.$element[0].parentNode.insertBefore(pair, copyButton.$element[0]);
+      pair.appendChild(copyButton.$element[0]);
+      pair.appendChild(restoreButton.$element[0]);
+      about.$element[0].classList.add('copy');
+      note.$element[0].classList.add('hint');
+      note.hide();
+      if (i >= copies.length) {
+        [about, copyButton, restoreButton].forEach(function (item) { item.hide(); });
+        return;
+      }
+      var region = addLiveRegion([note]);
+      var copy = copies[i];
+      var text = decodeURIComponent(copy.text);
+      showLines(about, [copy.title, copy.kind]);
+      copyButton.$manipulatorTarget[0].setAttribute('aria-label', 'Copy, ' + copy.title);
+      restoreButton.$manipulatorTarget[0].setAttribute('aria-label', 'Restore, ' + copy.title);
+
+      copyButton.on('click', function () {
+        notes.forEach(function (other) { if (other !== note) tell(other, []); });
+        region.parentNode.insertBefore(holder.$element[0], region.nextSibling);
+        area.value = text;
+        holder.show();
+        var copied = copyAll(area);
+        tell(note, [copied ? 'Copied' : 'Hold the text below to copy it.']);
+        if (copied) {
+          holder.hide();
+          copyButton.$manipulatorTarget[0].focus();
+        }
+        bringIntoView(copied ? note : holder);
+      });
+      restoreButton.on('click', function () { restoreText(text); });
+    }
+  }
+
   // The page can't be opened again to tell what is wrong with a text, so it checks it itself.
-  // update: to call after a change made here. Returns {render}.
-  function showRestore(update) {
+  // row: its row. update: to call after a change made here. Returns {render, fill}; fill(text) opens the
+  // row with this text, checked.
+  function showRestore(row, update) {
     var userData = clayConfig.meta.userData;
     var area = addTextArea('RestoreText');
     var note = clayConfig.getItemById('RestoreNote');
@@ -443,9 +501,7 @@ function habitsPage() {
     if (userData.backup === '') clayConfig.getItemById('RestoreAbout').set(ABOUT_RESTORE_ONLY);
 
     area.addEventListener('input', function () {
-      checked = null;
-      asking = false;
-      result = [];
+      forget();
       update();
     });
     button.on('click', function () {
@@ -461,7 +517,24 @@ function habitsPage() {
       asking = false;
       update();
     }, true);
-    return { render: render };
+    return { render: render, fill: fill };
+
+    // The row is open before the result is there, or a screen reader misses it.
+    function fill(text) {
+      forget();
+      area.value = text; // gives no input event
+      row.show(row.button);
+      check();
+      update();
+      bringIntoView(button);
+    }
+
+    // What the last check found, and the question.
+    function forget() {
+      checked = null;
+      asking = false;
+      result = [];
+    }
 
     function check() {
       var text = area.value;
@@ -486,7 +559,7 @@ function habitsPage() {
   }
 
   // Puts items that stand below each other in an element whose new text a screen reader says. It is there
-  // from the start: one that comes with its text isn't always said.
+  // from the start: one that comes with its text isn't always said. Returns the element.
   function addLiveRegion(items) {
     var region = document.createElement('div');
     var first = items[0].$element[0];
@@ -494,6 +567,7 @@ function habitsPage() {
     region.setAttribute('aria-atomic', 'false'); // only the line that changed, not all of them again
     first.parentNode.insertBefore(region, first);
     items.forEach(function (item) { region.appendChild(item.$element[0]); });
+    return region;
   }
 
   // The lines in an item of a live region, which is hidden without any. Written only when they change: a
@@ -544,7 +618,10 @@ function habitsPage() {
     return area;
   }
 
-  function copySelection() {
+  // Selects the whole text too, for when the page can't copy it.
+  function copyAll(area) {
+    area.focus();
+    area.setSelectionRange(0, area.value.length);
     try {
       return document.execCommand('copy');
     } catch (e) {

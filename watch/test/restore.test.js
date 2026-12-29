@@ -274,12 +274,14 @@ test('a Save that waits is sent once the restore failed, and not before', () => 
 
 test('the phone app stops at any of its writes: the next start ends the same', () => {
   const save = JSON.stringify({ [messageKeys.Name]: 'Renamed' });
-  const whole = start({ 'habitz-pending': save });
+  const stored = { 'habitz-pending': save, 'habitz-backup-day': '2026-12-28' };
+  const whole = start(stored);
   whole.restore.start(BACKUP);
   const expected = whole.all();
+  assert.ok(!('habitz-backup-day' in expected));
   let stops = 0;
   for (let writes = 1; ; writes++, stops++) {
-    const phone = start({ 'habitz-pending': save });
+    const phone = start(stored);
     phone.stopAfter(writes);
     try {
       phone.restore.start(BACKUP);
@@ -292,7 +294,7 @@ test('the phone app stops at any of its writes: the next start ends the same', (
     assert.deepEqual(again.all(), expected, `after ${writes} writes`);
     assert.deepEqual(again.saves, []);
   }
-  assert.ok(stops >= 5, `${stops}`);
+  assert.ok(stops >= 6, `${stops}`);
 });
 
 test('the phone app stops at any of its writes while it drops a restore: the page still tells it', () => {
@@ -327,6 +329,24 @@ test('a stored backup that can\'t be read is dropped', () => {
   }
 });
 
+test('a restore that arrived makes a backup due before it is done; one that failed doesn\'t', () => {
+  const day = { 'habitz-backup-day': '2026-12-28' };
+  const arrived = start(day);
+  arrived.restore.start(BACKUP);
+  assert.deepEqual([arrived.ended, arrived.storage.getItem('habitz-backup-day')], [[false], null]);
+
+  const failed = start(day);
+  failed.watch.fail = { step: BEGIN, result: 4 };
+  failed.restore.start(BACKUP);
+  assert.deepEqual([failed.ended, failed.storage.getItem('habitz-backup-day')], [[false], '2026-12-28']);
+
+  const waiting = start(day);
+  waiting.watch.loseAnswers = () => true;
+  waiting.restore.start(BACKUP);
+  waiting.wait(60000);
+  assert.deepEqual([waiting.ended, waiting.storage.getItem('habitz-backup-day')], [[], '2026-12-28']);
+});
+
 test('the page\'s answer with a backup, decoded or not, and no other', () => {
   const response = JSON.stringify({ Import: '100% %41\n' });
   assert.equal(restoredText(response), '100% %41\n');
@@ -338,7 +358,7 @@ test('the page\'s answer with a backup, decoded or not, and no other', () => {
 
 // A phone with this storage and a watch with other habits. watch: loseAnswers(message, count) says whether
 // the answer to it gets lost, fail: {step, result} refuses one, offline delivers nothing. asked: the
-// backup's messages by name; saves: the others. reopen(ms) is the same phone and watch with the app
+// backup's messages by name; saves: the others; ended: at each `settled`, whether a restore still waits. reopen(ms) is the same phone and watch with the app
 // started again that much later; its ready() does what index.js does.
 function start(stored = {}, before = null) {
   const names = Object.fromEntries(Object.entries(messageKeys).map(([name, number]) => [number, name]));
@@ -346,6 +366,7 @@ function start(stored = {}, before = null) {
   const watch = before ? before.watch : { id: 77, records: ['old'], header: 0, weekStart: 0, listDays: 0, textSize: 0, notices: [] };
   const saves = before ? before.saves : [];
   const asked = [];
+  const ended = [];
   let time = before ? before.time : NOW;
   let timers = [];
   let writesLeft = Infinity;
@@ -407,9 +428,12 @@ function start(stored = {}, before = null) {
     const old = JSON.parse(storage.getItem('clay-settings')) || {};
     storage.setItem('clay-settings', JSON.stringify({ ...old, ...values }));
   };
-  const restore = createRestore({ storage, link, sender, setSettings, now });
+  const makeBackupDue = () => storage.removeItem('habitz-backup-day');
+  const settled = () => { ended.push(restore.isWaiting()); };
+  const restore = createRestore({ storage, link, sender, setSettings, now, makeBackupDue, settled });
   return {
     restore,
+    ended,
     sender,
     storage,
     watch,

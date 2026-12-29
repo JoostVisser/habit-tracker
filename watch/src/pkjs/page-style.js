@@ -120,6 +120,13 @@ var FIELDS = [
   '#main-form textarea { margin: 0 0 12px; resize: none; font: 11px/1.5 monospace;',
   '  -webkit-user-select: text; user-select: text; }',
 
+  // A saved backup: when it was made and what it is, then its two buttons beside each other.
+  '#main-form .copy p { margin: 18px 0 8px; font-weight: 600; }',
+  '#main-form .copy div + div { font-size: 14px; font-weight: 400; color: #bdbdbd; }',
+  '#main-form .pair { display: flex; }',
+  '#main-form .pair .component { flex: 1 1 0%; min-width: 0; }',
+  '#main-form .pair .component + .component { margin-left: 8px; }',
+
   // A radio group is a row of dots or of segments. The radio buttons are there, but not seen: the <i>
   // that Clay puts after each one shows whether it is chosen, and has the focus.
   '#main-form .radio-group { padding: 0; }',

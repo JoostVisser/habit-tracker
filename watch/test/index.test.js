@@ -187,7 +187,7 @@ test('a Save after a backup sends and stores what it did before', () => {
   assert.ok(Object.keys(phone.stored()).every((key) => /^(Name|Color|MaxLevel)\[\d+\]$|^(Header|TextSize|WeekStart|ListDays)$/.test(key)));
 });
 
-test('the page\'s address stays under 1,000,000 characters, with ten habits and a backup of ten years', () => {
+test('the page\'s address stays under 1,000,000 characters, with ten habits, a backup of ten years and three copies', () => {
   const phone = loadPhone({}, realClay);
   phone.open();
   phone.close(names(Array(10).fill("$'</script>".repeat(2))));
@@ -199,8 +199,8 @@ test('the page\'s address stays under 1,000,000 characters, with ten habits and 
     missing: [], unsaved: false });
   assert.equal(readBackup(backup).backup.habits.length, 10);
   assert.ok(backup.length > 50000);
-  // Twice: once as the page's own data, and once with the whole page.
-  assert.ok(phone.address().length + encodeURIComponent(encodeURIComponent(backup)).length < 1000000);
+  // Encoded twice: once as the page's own data, and once with the whole page.
+  assert.ok(phone.address().length + 4 * encodeURIComponent(encodeURIComponent(backup)).length < 1000000);
 });
 
 test('what the settings page needs of the phone survives the real Clay', () => {
@@ -316,6 +316,152 @@ test('a second page that still waits for its backup doesn\'t stop a restore', ()
   assert.equal(phone.stored()['Name[0]'], 'Read');
 });
 
+test('1 s after the app starts, a backup is made and kept, once a day', () => {
+  const phone = loadPhone();
+  phone.ready();
+  phone.wait(999);
+  assert.deepEqual(phone.steps(), []);
+  phone.wait(1);
+  assert.deepEqual(phone.steps(), [1]);
+  phone.answerExport(shared.recordsAnswer);
+  assert.deepEqual(phone.copy('newest').version, require('../package.json').version);
+  assert.equal(phone.copy('newest').id, Buffer.from(shared.headAnswer, 'hex').readInt32LE(8));
+  assert.equal(readBackup(phone.copy('complete').text).backup.habits.length, 2);
+  phone.asked.length = 0;
+  phone.ready();
+  phone.wait(20000);
+  assert.deepEqual(phone.steps(), []);
+  assert.equal(phone.opened(), 0);
+});
+
+test('a backup that is cut off changes no copy, and the next start tries again', () => {
+  const phone = loadPhone(copiedOn('2026-12-20'));
+  const before = phone.copy('newest');
+  phone.ready();
+  phone.wait(1000);
+  phone.answer(shared.headAnswer, 1);
+  phone.wait(60000);
+  assert.deepEqual(phone.copy('newest'), before);
+  phone.asked.length = 0;
+  phone.ready();
+  phone.wait(1000);
+  phone.answerExport(habitRecord('Other'));
+  assert.match(phone.copy('newest').text, /Habit 1: Other/);
+});
+
+test('settings opened just before the automatic backup: one page, whose backup is kept as today\'s', () => {
+  const phone = loadPhone();
+  phone.ready();
+  phone.wait(500);
+  phone.show();
+  phone.wait(2000);
+  assert.deepEqual(phone.steps(), [1]);
+  phone.answerExport(shared.recordsAnswer);
+  assert.equal(phone.opened(), 1);
+  assert.equal(phone.copy('newest').text, phone.text());
+  assert.deepEqual(phone.userData().copies.map(({ kind }) => kind), ['Newest, complete']);
+  phone.wait(20000);
+  assert.deepEqual([phone.opened(), phone.steps()], [1, [1, 1]]);
+});
+
+test('settings opened during the automatic backup: one page, whose backup is kept as today\'s', () => {
+  const phone = loadPhone();
+  phone.ready();
+  phone.wait(1000);
+  phone.answer(shared.headAnswer, 1);
+  phone.show();
+  phone.answerExport(shared.recordsAnswer);
+  assert.equal(phone.opened(), 1);
+  assert.equal(phone.copy('newest').text, phone.text());
+  phone.wait(20000);
+  assert.equal(phone.opened(), 1);
+});
+
+test('with a copy of today, opening the settings changes no copy', () => {
+  const phone = loadPhone();
+  phone.openPage(shared.recordsAnswer);
+  const before = phone.copy('newest');
+  phone.openPage(habitRecord('Other'));
+  assert.match(phone.text(), /Habit 1: Other/);
+  assert.deepEqual([phone.copy('newest'), phone.copy('complete')], [before, before]);
+});
+
+test('without an answer the page still lists the copies', () => {
+  const phone = loadPhone(copiedOn('2026-12-20'));
+  phone.show();
+  phone.wait(6000);
+  assert.equal(phone.opened(), 1);
+  assert.equal(phone.userData().backup, '');
+  assert.equal(phone.userData().copies.length, 1);
+});
+
+test('after a restore a backup is made at once, and the one from before it is kept', () => {
+  const phone = loadPhone();
+  phone.openPage(shared.recordsAnswer);
+  const old = phone.copy('newest');
+  phone.closeWith(JSON.stringify({ Import: phone.text() }));
+  phone.wait(1500); // it waits for the watch
+  assert.deepEqual(phone.steps(), [1, 1, 2]);
+  phone.answerAll();
+  phone.asked.length = 0;
+  phone.wait(999);
+  assert.deepEqual(phone.steps(), []);
+  phone.wait(1);
+  phone.answerExport(shared.recordsAnswer, 1234);
+  assert.equal(phone.copy('newest').id, 1234);
+  assert.deepEqual(phone.copy('before'), old);
+});
+
+test('the app closed right after a restore arrived: the next start makes the backup', () => {
+  const phone = loadPhone();
+  phone.openPage(shared.recordsAnswer);
+  phone.closeWith(JSON.stringify({ Import: phone.text() }));
+  phone.answerAll();
+  const next = loadPhone(phone.storage());
+  next.ready();
+  next.wait(1000);
+  next.answerExport(shared.recordsAnswer, 1234);
+  assert.equal(next.copy('newest').id, 1234);
+  assert.deepEqual(next.copy('before'), phone.copy('before') || phone.copy('newest'));
+});
+
+test('while a restore waits for the watch no backup is made, and its page lists no copies', () => {
+  const phone = loadPhone({ ...copiedOn('2026-12-20'), ...waitingImport() });
+  phone.ready();
+  phone.wait(60000); // the head is asked three times, and nothing after it
+  assert.deepEqual(phone.steps(), [1, 1, 1]);
+  phone.ready();
+  phone.answer(headOf([]));
+  phone.wait(1500);
+  assert.equal(phone.steps().at(-1), 2);
+  phone.show();
+  assert.deepEqual([phone.userData().restoring, phone.userData().copies], [true, []]);
+});
+
+test('three copies come through the real Clay as they are, whatever a habit\'s name', () => {
+  const text = (name) => { // the page's own backup of a habit with that name
+    const phone = loadPhone();
+    phone.openPage(habitRecord(name));
+    return phone.text();
+  };
+  const texts = ["$'</script>", '100% $&', 'Read'].map(text);
+  const stored = Object.fromEntries(['newest', 'complete', 'before'].map((name, i) =>
+    [`habitz-backup-${name}`, JSON.stringify({ version: '1.0.0', id: i, text: texts[i] })]));
+  const phone = loadPhone(stored, realClay);
+  phone.show();
+  phone.wait(6000);
+  const page = phone.page();
+  assert.deepEqual(page.copies.map((copy) => decodeURIComponent(copy.text)), texts);
+  assert.equal(page.scriptEnds, loadPhone({}, realClay).openPage().scriptEnds);
+});
+
+// The storage of a phone that made its last automatic backup on that day.
+function copiedOn(day) {
+  const phone = loadPhone();
+  phone.openPage(shared.recordsAnswer);
+  return { ...phone.storage(), 'habitz-backup-day': day };
+}
+
 // A restore that a run before this one stored and didn't finish, that long ago.
 function waitingImport(age = 1000) {
   const phone = loadPhone();
@@ -363,6 +509,7 @@ function habitRecord(name) {
 // first script and returns the settings and the backup it holds; page() does that for the last one opened.
 // ready() starts the app, closeWith(response) closes the page with this answer, answerAll() is the watch
 // that takes every message of a restore, steps() what the asked messages are, text() the page's backup.
+// answerExport(records, id) is a watch that sends its habits, copy(name) a saved backup, storage() all of it.
 // show() only taps Settings: answer(data, next) is then the watch's answer to the last question
 // (asked: all of them), and wait(ms) runs the timers.
 function loadPhone(stored = {}, loadClay = null) {
@@ -443,15 +590,22 @@ function loadPhone(stored = {}, loadClay = null) {
     listeners.appmessage({ payload });
   }
 
-  function showAnswered(records) {
-    show();
-    if (!records) return answer(headOf([]));
+  // The watch's answers to an export: a head with the slots of these records and this store id, and them.
+  function answerExport(records, id = null) {
     const slots = [];
     for (let at = 0; at < records.length; at += 2 * (3 + parseInt(records.slice(at + 4, at + 6), 16))) {
       if (records.slice(at, at + 2) === '01') slots.push(parseInt(records.slice(at + 2, at + 4), 16));
     }
-    answer(headOf(slots), 1);
+    const head = Buffer.from(headOf(slots), 'hex');
+    if (id !== null) head.writeInt32LE(id, 8);
+    answer(head.toString('hex'), 1);
     answer(records);
+  }
+
+  function showAnswered(records) {
+    show();
+    if (!records) return answer(headOf([]));
+    answerExport(records);
   }
 
   function page() {
@@ -462,6 +616,7 @@ function loadPhone(stored = {}, loadClay = null) {
       meta: window.clayMeta,
       settings: window.claySettings,
       backup: window.clayMeta.userData.backup,
+      copies: window.clayMeta.userData.copies,
       backupMissing: window.clayMeta.userData.backupMissing,
       readBackup: window.clayMeta.userData.readBackup,
       missingLines: window.clayMeta.userData.missingLines,
@@ -474,6 +629,9 @@ function loadPhone(stored = {}, loadClay = null) {
     asked,
     show,
     answer,
+    answerExport,
+    copy: (name) => JSON.parse(store.get(`habitz-backup-${name}`) || 'null'),
+    storage: () => Object.fromEntries(store),
     opened: () => opened.length,
     address: () => opened.at(-1),
     meta: () => page().meta,

@@ -33,7 +33,7 @@ function fakePage(names, backup = '', copy = () => true, userData = {}, values =
       createChanges: fromSource(frame.createChanges), weekStrip: fromSource(frame.weekStrip),
       createHabitSlots: fromSource(page.createHabitSlots),
       describeBackup: fromSource(page.describeBackup), usedSlots: SEED.map((_, i) => Boolean(names[i])),
-      backup: encodeURIComponent(backup), backupMissing: [], readBackup, missingLines,
+      backup: encodeURIComponent(backup), backupMissing: [], copies: [], readBackup, missingLines,
       restoring: false, restoreFailed: '', ...userData } },
     getItemById: (id) => items[id],
     getItemByMessageKey: (key) => byKey[key],
@@ -87,7 +87,7 @@ function fakePage(names, backup = '', copy = () => true, userData = {}, values =
     openRow: (id) => tap(row(id)),
     isOpen: (id) => row(id).getAttribute('aria-expanded') === 'true',
     // The ids of the headings of the rows that are open, on either tab.
-    openRows: () => Object.keys(items).filter((id) => /^Heading|^(Backup|Restore|Help)Heading/.test(id) &&
+    openRows: () => Object.keys(items).filter((id) => /^Heading|^(Backup|Saved|Restore|Help)Heading/.test(id) &&
       row(id).getAttribute('aria-expanded') === 'true'),
     isSeen,
     shownText,
@@ -98,6 +98,11 @@ function fakePage(names, backup = '', copy = () => true, userData = {}, values =
       area.value = text;
       area.dispatch('input');
     },
+    // The titles and kinds of the saved backups that show.
+    savedCopies: () => [0, 1, 2].filter((i) => isSeen(items[`SavedCopy${i}`].$element[0]))
+      .map((i) => linesOf(items[`SavedCopy${i}`])),
+    savedArea: () => items.SavedText.$element[0].querySelector('textarea'),
+    restoreArea: () => items.RestoreText.$element[0].querySelector('textarea'),
     // The lines under the pasted text, '' when they are hidden.
     restoreNote: () => (items.RestoreNote.hidden ? '' : linesOf(items.RestoreNote).join('\n')),
     heading: (i) => row(`Heading${i}`).textContent,
@@ -233,6 +238,11 @@ class FakeElement {
   setAttribute(name, value) { this.attributes[name] = String(value); }
   getAttribute(name) { return name in this.attributes ? this.attributes[name] : null; }
   removeAttribute(name) { delete this.attributes[name]; }
+
+  get nextSibling() {
+    const siblings = this.parentNode.children;
+    return siblings[siblings.indexOf(this) + 1] || null;
+  }
 
   appendChild(child) { return this.insertBefore(child, null); }
   insertBefore(child, before) {

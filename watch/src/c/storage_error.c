@@ -15,7 +15,8 @@ static const char STEPS[] =
 // Belongs to step 3: right below it, under its words.
 static const char STEP_3_NOTE[] =
     "This deletes your data,\n"
-    "so try it last";
+    "so first copy a backup\n"
+    "from Settings";
 
 static GFont s_font;
 

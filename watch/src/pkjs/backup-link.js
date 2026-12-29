@@ -30,7 +30,7 @@ function createLink(deps) {
   var job = null;
   var lastRun = 0;
 
-  // done(error, text, backup), once; backup: what the text was made from. A give up that isn't answered
+  // done(error, text, backup), once; backup: what the text was made from, and id: the head's. A give up that isn't answered
   // yet goes first, or the watch would never hear of it.
   function exportAll(done) {
     if (isGivingUp()) {
@@ -184,6 +184,7 @@ function createLink(deps) {
     backup.listDays = job.head.listDays;
     backup.textSize = job.head.textSize;
     backup.unsaved = job.head.unsaved;
+    backup.id = job.head.id; // not in the text
     return text.writeBackup(backup);
   }
 
@@ -204,6 +205,7 @@ function createLink(deps) {
     importAll: importAll,
     giveUp: giveUp,
     stop: stop,
+    isBusy: function () { return job !== null; },
     received: received
   };
 }
