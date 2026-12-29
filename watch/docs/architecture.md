@@ -182,7 +182,7 @@ The settings page shows all habits with all their days as text, to copy and keep
 ([0014](decisions/0014-backup-is-readable-text.md)), and puts such a text back in place of everything on
 the watch. The watch sends and takes its records, and the phone turns them into the text and back
 (`src/pkjs/backup-link.js`, `backup-records.js`, `backup-text.js`, `restore.js`). The phone also keeps
-[a few of these texts](#saved-backups) by itself (`backup-copies.js`).
+[two of these texts](#saved-backups) by itself (`backup-copies.js`).
 
 ### The text
 
@@ -333,7 +333,7 @@ Known:
 - What is marked later on a day is in the next backup.
 - The copies are on this phone only. An update of the app leaves them, and removing Habitz from the
   phone deletes them.
-- One change soon after another replaces the previous copy: two wrong restores within minutes, or a reset after
+- The next such change, however much later, replaces the previous copy: a second wrong restore, or a reset after
   damaged days, which leaves the last incomplete backup and not the complete one from before the damage. Accepted.
 - An app update puts nothing aside: when one changes days without visible damage, no older copy is left. Accepted.
 - Demo data keeps the id, so the first backup after `just watch phone-demo` replaces the newest copy, and nothing
