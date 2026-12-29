@@ -1165,6 +1165,7 @@ static void no_header_and_back(void) {
 static void month_from_a_high_row(void) {
   send_header(1);
   const int top = shown.list.rows[READ].top;
+  CHECK(top < 46);
   go_to_month();
   press(BACK);
   wait_ms(1000);

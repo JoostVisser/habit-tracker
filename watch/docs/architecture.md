@@ -608,11 +608,19 @@ read", "Not restored, try again", "Reopen app to restore", "Close and reopen the
   exactly, so a list of three never scrolls there.
 - With "None" chosen on the settings page nothing stands above the list: no title, dots or line. One habit
   more shows whole, 6/5/4, from the opening screen on. Then the first row starts at 14/24/32 px, so that the
-  last whole one ends at the bottom of the list. A shorter list is in the middle of the screen, and higher
-  only when its last row would end too low there.
-- Without a header the first row is high in the circle: selected, it has 88/126/152 px for its name and its
-  streak in a long list. The streak shows if the whole name fits beside it, or if the name keeps 64 px.
-  Otherwise the name has the whole line. This goes for the first row only, wherever the list has scrolled.
+  last whole one ends at the bottom of the list. A shorter list is in the middle of the screen, or higher
+  when it would have to move there for its last habit: five habits at smaller and four at regular start at 20
+  and 32 px, and stay in place.
+- A selected row whose name and streak don't both fit keeps the streak and cuts the name with "…", with two
+  exceptions. At larger a name that fits the line without the streak shows whole, and the streak goes, on
+  every row and with either header: "Morning walk" loses "365 days" in the first row. Only a name that is
+  too long even alone is cut there, beside its streak.
+- The other is the first row without a header, high in the circle: selected, it has 88/126/152 px for its
+  name and its streak in a long list. The streak shows if the whole name fits beside it, or if a cut name
+  keeps 64 px. Otherwise the name has the whole line.
+- Both go by what the row has at rest, so the streak doesn't come and go while the list moves.
+- Known: once another habit is selected, the first row without a header has about 45 px for its name at
+  smaller, so "Meditate" is cut there. The lowest row cuts names the same way.
 - Without habits, the title and the date show above "Add habits in Settings", whatever the choice.
 - The selected row stays between 46 and 214/212/212 px from the top, where the screen is wide
   enough for its week strip; without a header the first rows stand higher. When the next selection would

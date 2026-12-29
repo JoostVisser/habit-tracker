@@ -16,7 +16,7 @@
 #define EMPTY_TITLE_BASELINE 138
 
 #define NAME_INSET 11 // from the edge, on both sides
-#define NAME_KEEPS 64 // beside a streak, or its own width when that is less
+#define NAME_KEEPS 64 // of a cut name beside a streak, in the first row without a header
 #define STREAK_CLEAR 5 // from the streak's baseline to today's marker: its letters reach 4 px below
 
 // The celebration, in ms of its own 1140.
@@ -37,7 +37,9 @@ typedef struct {
   int y; // from the header's top
 } HeaderDots;
 
+static int top_below_dots(int count, const Metrics *metrics);
 static int top_without_header(int count, const Metrics *metrics);
+static int rows_height(int count, const Metrics *metrics);
 static int name_half_width(int line);
 static int16_t row_height(const Layout *from, const Layout *to, int row, int32_t progress);
 static void push_hidden_rows(Layout *layout);
@@ -66,52 +68,57 @@ Layout layout_at_rest(int count, int selected, Header header, const Metrics *met
     layout.title_baseline = EMPTY_TITLE_BASELINE;
     return layout;
   }
-  int row_pitch = metrics->row_height + ROW_GAP;
-  int content_height =
-      HEADER_HEIGHT + count * row_pitch + metrics->selected_height - metrics->row_height;
-  // A short list splits what it leaves above and below.
-  int opening_offset = LIST_TOP + max(0, LIST_BOTTOM - LIST_TOP - content_height) / 2;
+  int opening_top;
   if (header == HEADER_DOTS) {
-    // High enough that a list that fits the screen never scrolls, up to its dots.
-    opening_offset = max(LIST_TOP, min(opening_offset, metrics->safe_bottom - content_height));
+    // The title and the dots stay where they are at the opening, and rows slide behind the line below them.
+    opening_top = top_below_dots(count, metrics);
+    layout.dots_y = (int16_t)(opening_top - ROW_GAP - HEADER_HEIGHT + header_dots(count).y);
+    layout.title_baseline = (int16_t)(layout.dots_y - TITLE_TO_DOTS);
     layout.rows_from = SAFE_TOP;
   } else {
-    int top = top_without_header(count, metrics);
-    opening_offset = top - HEADER_HEIGHT - ROW_GAP;
-    int room = 2 * (name_half_width(top + metrics->row_height / 2) - NAME_INSET);
-    layout.first_name_room = (int16_t)room;
+    opening_top = top_without_header(count, metrics);
   }
 
   // Scrolled to keep the selected row in the safe band and the next one whole: by whole rows, so that
   // the selected row keeps its place from one to the next, and for the last row just far enough.
-  int selected_bottom = HEADER_HEIGHT + ROW_GAP + selected * row_pitch + metrics->selected_height;
-  int offset = min(opening_offset, metrics->safe_bottom - selected_bottom);
+  int pitch = metrics->row_height + ROW_GAP;
+  int above_bottom = selected * pitch + metrics->selected_height; // from the first row's top
+  int top = min(opening_top, metrics->safe_bottom - above_bottom);
   if (selected < count - 1) {
-    offset = min(offset, LIST_BOTTOM - (selected_bottom + row_pitch));
-    if (offset < opening_offset) {
-      int rows = (opening_offset - offset + row_pitch - 1) / row_pitch;
-      offset = opening_offset - rows * row_pitch;
-    }
+    top = min(top, LIST_BOTTOM - (above_bottom + pitch));
+    int rows = (opening_top - top + pitch - 1) / pitch;
+    top = opening_top - rows * pitch;
   }
-  layout.first_top = (int16_t)(offset + HEADER_HEIGHT + ROW_GAP);
-
-  // The title and the dots stay.
-  layout.dots_y = (int16_t)(opening_offset + header_dots(count).y);
-  layout.title_baseline = (int16_t)(layout.dots_y - TITLE_TO_DOTS);
+  layout.first_top = (int16_t)top;
+  int line = top + selected * pitch + metrics->row_height / 2;
+  layout.name_room = (int16_t)(2 * (name_half_width(line) - NAME_INSET));
   push_hidden_rows(&layout);
   return layout;
 }
 
-// Where the first row starts on the opening screen. A long list starts as high as lets one row more end
-// at the bottom of the list, so that it scrolls by whole rows from there. A short one is centred.
+// Where the first row starts on the opening screen. A short list, with its dots, splits what it leaves
+// above and below, but starts high enough that one that fits the screen never scrolls.
+static int top_below_dots(int count, const Metrics *metrics) {
+  int height = HEADER_HEIGHT + ROW_GAP + rows_height(count, metrics);
+  int centered = LIST_TOP + max(0, LIST_BOTTOM - LIST_TOP - height) / 2;
+  int header_top = max(LIST_TOP, min(centered, metrics->safe_bottom - height));
+  return header_top + HEADER_HEIGHT + ROW_GAP;
+}
+
+// The same without dots. A long list starts as high as lets one row more end at the bottom of the list,
+// so that it scrolls by whole rows from there. A shorter one is centred, or higher when it would scroll
+// for its last habit there.
 static int top_without_header(int count, const Metrics *metrics) {
   int pitch = metrics->row_height + ROW_GAP;
   int more = (LIST_BOTTOM - (LIST_TOP - 2) - metrics->selected_height) / pitch;
   int highest = LIST_BOTTOM - metrics->selected_height - more * pitch;
-  int height = metrics->selected_height + (count - 1) * pitch;
-  int centered = (SCREEN_SIZE - 2 - height) / 2; // 1 px up, so that three rows of the largest text end
-                                                 // where the last one may, and don't scroll
-  return max(highest, min(centered, LIST_BOTTOM - height));
+  int height = rows_height(count, metrics);
+  int centered = (SCREEN_SIZE - 2 - height) / 2;
+  return max(highest, min(centered, metrics->safe_bottom - height));
+}
+
+static int rows_height(int count, const Metrics *metrics) {
+  return metrics->selected_height + (count - 1) * (metrics->row_height + ROW_GAP);
 }
 
 static void push_hidden_rows(Layout *layout) {
@@ -160,7 +167,6 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
   frame->title_baseline = to->title_baseline;
   frame->hint_y = metrics->empty_hint_y;
   frame->date_baseline = metrics->empty_date_baseline;
-  frame->first_name_room = to->first_name_room;
   if (to->count > 0 && header == HEADER_DOTS) {
     place_header_dots(frame, to->dots_y);
     // From one dot to the next with the list; its colour switches when the rows do.
@@ -182,6 +188,10 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
     int push = lerp(from->push[i], to->push[i], progress);
     row_frame(&frame->rows[i], metrics, top + push, height, expansion, i == nearest->selected,
               today_column);
+    if (i == nearest->selected) {
+      frame->rows[i].name_room = nearest->name_room;
+      frame->rows[i].name_keeps = i == 0 && header == HEADER_NONE ? NAME_KEEPS : 0;
+    }
     if (frame->rows[i].bottom <= frame->rows_from) frame->rows[i].shown = false;
     top += height + ROW_GAP;
   }
@@ -294,9 +304,12 @@ void layout_specks(Frame *frame, const Overview *overview) {
   }
 }
 
-bool layout_shows_streak(const Frame *frame, int row, int name_width, int streak_width) {
-  if (row > 0 || frame->first_name_room == 0) return true;
-  return frame->first_name_room - NAME_TO_STREAK - streak_width >= min(name_width, NAME_KEEPS);
+bool layout_shows_streak(const RowFrame *row, int name_width, int streak_width,
+                         const Metrics *metrics) {
+  int beside = row->name_room - NAME_TO_STREAK - streak_width;
+  if (name_width <= beside) return true;
+  if (metrics->names_go_first && name_width <= row->name_room) return false;
+  return beside >= row->name_keeps;
 }
 
 void layout_celebrate(Frame *frame, int32_t elapsed, int32_t duration) {

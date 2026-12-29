@@ -67,6 +67,7 @@ const Metrics METRICS_LARGER = {
     .markers_y = 51,
     .letters_baseline = 21,
     .bar_top = 23,
+    .names_go_first = true,
     .title_count_max = 2,
     .empty_date_baseline = 159,
     .empty_hint_y = 168,

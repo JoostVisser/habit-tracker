@@ -33,6 +33,8 @@ static void check_title_in_circle(const Frame *f);
 static void check_date(const Frame *f);
 static void check_row_span(const Frame *f, int row, int top, int bottom);
 static void check_whole_rows(const Frame *f, int from, int count);
+static void check_room_in_a_move(int count, int a, int b, Header header);
+static bool shows_streak(const RowFrame *row, int name_width, int streak_width);
 static int dot_size(int count);
 static int dots_top(int count);
 static void check_wave(void);
@@ -275,11 +277,11 @@ static void check_row_span(const Frame *f, int row, int top, int bottom) {
 static void check_opening_rows(void) {
   static const int SMALLER_TOPS[HEADER_VALUES][SLOTS] = {
       [HEADER_DOTS] = {110, 94, 78, 52, 46, 46, 46, 46, 46, 46},
-      [HEADER_NONE] = {96, 80, 64, 48, 32, 14, 14, 14, 14, 14},
+      [HEADER_NONE] = {96, 80, 64, 48, 20, 14, 14, 14, 14, 14},
   };
   static const int REGULAR_TOPS[HEADER_VALUES][SLOTS] = {
       [HEADER_DOTS] = {107, 89, 68, 46, 46, 46, 46, 46, 46, 46},
-      [HEADER_NONE] = {93, 75, 57, 39, 24, 24, 24, 24, 24, 24},
+      [HEADER_NONE] = {93, 75, 57, 32, 24, 24, 24, 24, 24, 24},
   };
   static const int LARGER_TOPS[HEADER_VALUES][SLOTS] = {
       [HEADER_DOTS] = {102, 81, 46, 46, 46, 46, 46, 46, 46, 46},
@@ -339,49 +341,94 @@ static void check_scrolling_without_header(void) {
       CHECK_INT(f.hidden_below, scrolled + fit < count ? scrolled + fit : NO_ROW);
     }
   }
-  // A list that fits moves only for its last habit, and stays whole.
+  // A shorter list doesn't move at all. One that just fits does for its last habit, which takes the first
+  // row out of sight.
   for (int count = 1; count <= fit; count++) {
     int first = rest_frame(count, 0, HEADER_NONE).rows[0].top;
     for (int selected = 0; selected < count; selected++) {
       Frame f = rest_frame(count, selected, HEADER_NONE);
-      if (selected < count - 1) CHECK_INT(f.rows[0].top, first);
-      if (count < fit) check_whole_rows(&f, 0, count);
+      bool moves = count == fit && selected == count - 1;
+      CHECK_INT(f.hidden_above, moves ? 0 : NO_ROW);
+      CHECK_INT(f.hidden_below, NO_ROW);
+      check_whole_rows(&f, moves, count - moves);
+      if (!moves) CHECK_INT(f.rows[0].top, first);
     }
   }
 }
 
-// The narrowest first row: what its name and streak share, and which of the two gives way. Widths as
-// Gothic Bold measures them.
+// What the first row has for its name and its streak without a header, and which of the two gives way.
+// Widths as Gothic Bold measures them.
 static void check_first_name_room(void) {
   const int room = s_size == &SMALLER ? 88 : s_size == &REGULAR ? 126 : 152;
-  for (int count = 1; count <= SLOTS; count++) {
-    for (int selected = 0; selected < count; selected++) {
-      CHECK_INT(rest_frame(count, selected, HEADER_DOTS).first_name_room, 0);
-      Frame f = rest_frame(count, selected, HEADER_NONE);
-      CHECK_INT(f.first_name_room, rest_frame(count, 0, HEADER_NONE).first_name_room);
-      if (count > s_size->whole_rows) CHECK_INT(f.first_name_room, room);
-      if (selected == 0) CHECK_INT(f.rows[0].name_right - f.rows[0].name_x, f.first_name_room);
-    }
-  }
   const Frame f = rest_frame(6, 0, HEADER_NONE);
+  const RowFrame *row = &f.rows[0];
+  CHECK_INT(row->name_room, room);
   if (s_size == &SMALLER) {
     const int days_365 = 59, days_4 = 43, read = 33, meditate = 60;
-    CHECK(!layout_shows_streak(&f, 0, meditate, days_365));
-    CHECK(!layout_shows_streak(&f, 0, read, days_365));
-    CHECK(!layout_shows_streak(&f, 0, meditate, days_4));
-    CHECK(layout_shows_streak(&f, 0, read, days_4));
-    CHECK(layout_shows_streak(&f, 1, meditate, days_365));
-    const Frame dots = rest_frame(6, 0, HEADER_DOTS);
-    CHECK(layout_shows_streak(&dots, 0, meditate, days_365));
+    CHECK(!shows_streak(row, meditate, days_365));
+    CHECK(!shows_streak(row, read, days_365));
+    CHECK(!shows_streak(row, meditate, days_4));
+    CHECK(shows_streak(row, read, days_4));
+    const Frame second = rest_frame(6, 1, HEADER_NONE), dots = rest_frame(6, 0, HEADER_DOTS);
+    CHECK(shows_streak(&second.rows[1], meditate, days_365));
+    CHECK(shows_streak(&dots.rows[0], meditate, days_365));
   } else if (s_size == &REGULAR) {
-    const int days_365 = 68, days_4 = 48, longest = 124;
-    CHECK(!layout_shows_streak(&f, 0, longest, days_365));
-    CHECK(layout_shows_streak(&f, 0, 52, days_365)); // whole beside it
-    CHECK(!layout_shows_streak(&f, 0, 53, days_365));
-    CHECK(layout_shows_streak(&f, 0, longest, days_4)); // it keeps 72 px
+    const int days_365 = 68, days_4 = 48, longest = 170;
+    CHECK(!shows_streak(row, longest, days_365));
+    CHECK(shows_streak(row, 52, days_365)); // whole beside it
+    CHECK(!shows_streak(row, 53, days_365));
+    CHECK(shows_streak(row, longest, days_4)); // it keeps 72 px
   } else {
-    CHECK(layout_shows_streak(&f, 0, 120, 68));
+    const int days_365 = 68, days_4 = 48, meditate = 83, morning_walk = 121, longest = 230;
+    const Frame dots = rest_frame(6, 0, HEADER_DOTS);
+    CHECK(!shows_streak(row, meditate, days_365));
+    CHECK(shows_streak(row, meditate, days_4));
+    CHECK(shows_streak(row, longest, days_365));
+    CHECK(shows_streak(&dots.rows[0], meditate, days_365));
+    CHECK(!shows_streak(&dots.rows[0], morning_walk, days_365));
+    CHECK(shows_streak(&dots.rows[0], longest, days_365));
   }
+}
+
+// At the larger size a name that fits its line only without the streak has it alone, on every row. At the
+// other sizes only the first row without a header lets a streak go. What a row has is what it has at rest,
+// also while it moves.
+static void check_streak_gives_way(void) {
+  const bool larger = s_size == &LARGER;
+  const int streak = 68;
+  for (int header = 0; header < HEADER_VALUES; header++) {
+    for (int count = 1; count <= SLOTS; count++) {
+      for (int selected = 0; selected < count; selected++) {
+        Frame f = rest_frame(count, selected, (Header)header);
+        const RowFrame *row = &f.rows[selected];
+        const int room = row->name_right - row->name_x, beside = room - 6 - streak;
+        CHECK_INT(row->name_room, room);
+        if (selected == 0 && header == HEADER_NONE) continue; // see check_first_name_room
+        CHECK(shows_streak(row, beside, streak));
+        CHECK_INT(shows_streak(row, beside + 1, streak), !larger);
+        CHECK_INT(shows_streak(row, room, streak), !larger);
+        CHECK(shows_streak(row, room + 1, streak));
+      }
+      for (int a = 0; a + 1 < count; a++) check_room_in_a_move(count, a, a + 1, (Header)header);
+      for (int a = 1; a < count; a++) check_room_in_a_move(count, a, a - 1, (Header)header);
+    }
+  }
+}
+
+static void check_room_in_a_move(int count, int a, int b, Header header) {
+  Layout from = at_rest(count, a, header), to = at_rest(count, b, header);
+  const int room_a = rest_frame(count, a, header).rows[a].name_room;
+  const int room_b = rest_frame(count, b, header).rows[b].name_room;
+  for (int32_t progress = 0; progress <= PROGRESS_ONE; progress += 16) {
+    Frame f;
+    layout_frame(&f, &from, &to, progress, header, s_today_column);
+    if (f.rows[a].filled) CHECK_INT(f.rows[a].name_room, room_a);
+    if (f.rows[b].filled) CHECK_INT(f.rows[b].name_room, room_b);
+  }
+}
+
+static bool shows_streak(const RowFrame *row, int name_width, int streak_width) {
+  return layout_shows_streak(row, name_width, streak_width, s_size->metrics);
 }
 
 // Below the dots the list scrolls by whole rows, so the selected row keeps its place from the one
@@ -944,6 +991,7 @@ static void check_size(const Size *size) {
   check_whole_row_steps();
   check_scrolling_without_header();
   check_first_name_room();
+  check_streak_gives_way();
   check_title();
   check_staying_dots();
   check_header_line();

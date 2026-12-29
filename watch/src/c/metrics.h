@@ -1,6 +1,7 @@
 // The sizes that depend on the app's text size: fonts, rows, and what has to move for them. Pure:
 // screen pixels. The rest of the geometry is the same at every size (layout.h, month_layout.h).
 #pragma once
+#include <stdbool.h>
 #include <stdint.h>
 
 typedef struct {
@@ -21,6 +22,7 @@ typedef struct {
   int16_t markers_y;       // the centre line of a selected row's markers, from its top
   int16_t letters_baseline; // from that centre line: midway between today's marker and its bar
   int16_t bar_top;          // from there too
+  bool names_go_first;      // a name that fits its line alone is never cut for its streak
   int16_t title_count_max;  // more habits leave no room for the title
   int16_t empty_date_baseline;
   int16_t empty_hint_y;

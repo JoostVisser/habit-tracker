@@ -39,7 +39,7 @@ typedef struct {
   int16_t dots_y;       // the header's dots
   int16_t rows_from;    // see Frame
   int16_t first_top;    // the first row's top, before `push`
-  int16_t first_name_room; // see Frame
+  int16_t name_room;    // see RowFrame: the selected row's
   int16_t push[SLOTS];  // extra distance that takes a hidden row out of sight
   int8_t hidden_above;  // the hidden row nearest to the top edge, or NO_ROW
   int8_t hidden_below;
@@ -73,6 +73,8 @@ typedef struct {
   int16_t name_right; // where the name must end; the streak, when there is one, ends here and
                       // takes its width from the name, also while it is hidden
   int16_t name_baseline; // the streak's too
+  int16_t name_room;  // of the filled row: what its name and streak share once nothing moves
+  int16_t name_keeps; // of the filled row: the least a cut name has beside a streak
   int16_t letters_baseline;
   int16_t bar_y;
   Marker markers[ROW_DAYS]; // by day, today at ROW_TODAY
@@ -87,8 +89,6 @@ typedef struct {
   int16_t title_baseline;
   int16_t date_baseline; // an empty list's
   int16_t hint_y;        // the text box of an empty list's hint
-  int16_t first_name_room; // without a header: what the first row, high in the circle, has for its name
-                           // and streak when it is selected; else 0
   RowFrame rows[SLOTS];
   int8_t hidden_above; // the row whose colour the triangle takes, or NO_ROW
   int8_t hidden_below;
@@ -105,9 +105,10 @@ void layout_specks(Frame *frame, const Overview *overview);
 // Lifts the header's dots for the celebration, at `elapsed` of `duration`: a wave from left to
 // right, then two hops together. The line below them stays.
 void layout_celebrate(Frame *frame, int32_t elapsed, int32_t duration);
-// Whether the streak of a selected row shows beside its name. Without a header the first row can be too
-// narrow for both, and then the name has it all.
-bool layout_shows_streak(const Frame *frame, int row, int name_width, int streak_width);
+// Whether the streak of the filled row shows beside its name, or gives way to it. `name_width` is the whole
+// name's.
+bool layout_shows_streak(const RowFrame *row, int name_width, int streak_width,
+                         const Metrics *metrics);
 // Ease-in-out cubic of elapsed / duration, 0 to PROGRESS_ONE.
 int32_t ease_in_out(int32_t elapsed, int32_t duration);
 
