@@ -619,8 +619,8 @@ read", "Not restored, try again", "Reopen app to restore", "Close and reopen the
   leave that band, or the row after it wouldn't show whole, the list scrolls. It scrolls by whole rows, so
   the selected row keeps its place on the screen until the last habit, which stands lower.
 - Below the dots no row shows above 46 px: rows that scroll off slide behind that line, clear of the dots.
-  Without a header they slide behind the round edge, as they do at the bottom. A small triangle at the top or bottom edge, in the colour of
-  the nearest hidden habit, points to them.
+  Without a header they slide behind the round edge, as they do at the bottom. A small triangle at the top or
+  bottom edge, in the colour of the nearest hidden habit, points to them.
 
 ### Month view
 

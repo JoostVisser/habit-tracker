@@ -104,6 +104,7 @@ static void list_days_not_saved(void);
 static void this_week_after_a_restart(void);
 static void choose_this_week(void);
 static void no_header_and_back(void);
+static void month_from_a_high_row(void);
 static void message_numbers(void);
 static void ignored_messages(void);
 static void message_not_saved(void);
@@ -251,6 +252,7 @@ int main(void) {
   RUN(list_days_not_saved);
   RUN_WITH(choose_this_week, this_week_after_a_restart);
   RUN(no_header_and_back);
+  RUN(month_from_a_high_row);
   RUN(message_numbers);
   RUN(ignored_messages);
   RUN(message_not_saved);
@@ -1157,6 +1159,18 @@ static void no_header_and_back(void) {
   CHECK_INT(s_keys[KEY_HEADER].bytes[1], HEADER_DOTS);
   CHECK(shown.list.header_dots[0].shown && shown.list.header_line.shown);
   CHECK_INT(shown.list.rows[0].top, below_the_dots);
+}
+
+// Without a header, from the first row to its month and back to that row.
+static void month_from_a_high_row(void) {
+  send_header(1);
+  const int top = shown.list.rows[READ].top;
+  go_to_month();
+  press(BACK);
+  wait_ms(1000);
+  CHECK_INT(shown.view, LIST);
+  CHECK(shown.list.rows[READ].filled);
+  CHECK_INT(shown.list.rows[READ].top, top);
 }
 
 // Each number that is read too wide takes in bytes of the field after it.

@@ -919,19 +919,17 @@ static void check_day_moves(void) {
 // placed them.
 static void check_last_7_days(void) {
   uint32_t hash = HASH_START;
-  for (int header = HEADER_DOTS; header <= HEADER_DOTS; header++) {
-    for (int count = 1; count <= SLOTS; count++) {
-      Overview overview = new_habits(count);
-      for (int a = 0; a < count; a++) {
-        for (int b = a - 1; b <= a + 1; b++) {
-          if (b < 0 || b >= count) continue;
-          Layout from = at_rest(count, a, header), to = at_rest(count, b, header);
-          for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
-            Frame frame;
-            layout_frame(&frame, &from, &to, progress, header, s_today_column);
-            layout_specks(&frame, &overview);
-            for (int i = 0; i < count; i++) hash = hash_row(hash, &frame.rows[i]);
-          }
+  for (int count = 1; count <= SLOTS; count++) {
+    Overview overview = new_habits(count);
+    for (int a = 0; a < count; a++) {
+      for (int b = a - 1; b <= a + 1; b++) {
+        if (b < 0 || b >= count) continue;
+        Layout from = at_rest(count, a, HEADER_DOTS), to = at_rest(count, b, HEADER_DOTS);
+        for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
+          Frame frame;
+          layout_frame(&frame, &from, &to, progress, HEADER_DOTS, s_today_column);
+          layout_specks(&frame, &overview);
+          for (int i = 0; i < count; i++) hash = hash_row(hash, &frame.rows[i]);
         }
       }
     }
