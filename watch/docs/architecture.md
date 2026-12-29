@@ -688,7 +688,7 @@ read", "Not restored, try again", "Reopen app to restore", "Close and reopen the
 - Without habits, the title and the date show above "Add habits in Settings", whatever the choice.
 - Unless a finger scrolls it away or taps it (see Touch), the selected row stays between 46 and 214/212/212 px from
   the top, where the screen is wide enough for its week strip; without a header the first rows stand
-  higher. At regular with dots the last habit of a list that scrolls stands lower, from 154 to 226 px, so that
+  higher. At regular with dots the last of four habits or more stands lower, from 154 to 226 px, so that
   three rows fit above it. They stay where they are when the selection goes there from the habit before.
   When the next selection would leave that band, or the row after it wouldn't show whole, the list
   scrolls. It scrolls by whole rows, so the selected row keeps its place on the screen until the last

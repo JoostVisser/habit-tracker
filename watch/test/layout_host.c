@@ -224,7 +224,7 @@ static Frame rest_frame(int count, int selected, Header header) {
   return frame;
 }
 
-// Where the last habit's bar ends in a list that scrolls. No selected one is lower without touch.
+// Where the last habit's bar ends in a list that fills the screen. No selected one is lower without touch.
 static int lowest_bar(Header header) {
   if (s_size == &SMALLER) return 214;
   return s_size == &REGULAR && header == HEADER_DOTS ? 226 : 212;
@@ -1611,7 +1611,7 @@ static void check_one_more_row(void) {
   CHECK_INT(f.hidden_below, 6);
 }
 
-// It covers a selected row that is scrolled to the bottom, and starts at the end of any other.
+// It covers the end of a selected row that stands that low, and starts at the end of any other.
 static void check_notice_top(void) {
   s_size = &REGULAR;
   Frame f = rest_frame(6, 0, HEADER_DOTS); // Journal: 194 to 226
