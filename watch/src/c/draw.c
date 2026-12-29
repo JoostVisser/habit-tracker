@@ -327,7 +327,7 @@ static void draw_spaced(GContext *ctx, const SpacedText *line, int baseline, uin
 }
 
 // In place of the list's last row, which it covers whole, wherever that starts. The selected row
-// stays clear of it.
+// stays clear of it, unless a finger scrolled it down there.
 static void draw_notice(GContext *ctx, const Frame *frame, const char *notice) {
   int top = layout_notice_top(frame);
   graphics_context_set_fill_color(ctx, GColorBlack);

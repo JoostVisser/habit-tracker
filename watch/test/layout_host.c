@@ -444,6 +444,22 @@ static void check_first_name_room(void) {
   }
 }
 
+// Another row scrolled up to where the first one stands has the same room, and the same one gives way.
+static void check_name_room_scrolled_up(void) {
+  const Frame first = rest_frame(SLOTS, 0, HEADER_NONE);
+  for (int selected = 1; selected < 4; selected++) {
+    Layout rest = at_rest(SLOTS, selected, HEADER_NONE);
+    Layout up = layout_scrolled(&rest, rest.opening_top - selected * (s_size->metrics->row_height + 4));
+    Frame f;
+    layout_frame(&f, &up, &up, PROGRESS_ONE, HEADER_NONE, s_today_column);
+    CHECK_INT(f.rows[selected].top, first.rows[0].top);
+    CHECK_INT(f.rows[selected].name_room, first.rows[0].name_room);
+    for (int name = 20; name <= 230; name++) {
+      CHECK_INT(shows_streak(&f.rows[selected], name, 68), shows_streak(&first.rows[0], name, 68));
+    }
+  }
+}
+
 // At the larger size a name that fits its line only without the streak has it alone, on every row. At the
 // other sizes only the first row without a header lets a streak go. What a row has is what it has at rest,
 // also while it moves.
@@ -1337,6 +1353,7 @@ static void check_size(const Size *size) {
   check_whole_row_steps();
   check_scrolling_without_header();
   check_first_name_room();
+  check_name_room_scrolled_up();
   check_streak_gives_way();
   check_title();
   check_staying_dots();

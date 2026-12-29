@@ -617,15 +617,17 @@ read", "Not restored, try again", "Reopen app to restore", "Close and reopen the
   too long even alone is cut there, beside its streak.
 - The other is the first row without a header, high in the circle: selected, it has 98/120/138 px for its
   name and its streak in a long list. The streak shows if the whole name fits beside it, or if a cut name
-  keeps 64 px. Otherwise the name has the whole line.
+  keeps 64 px. Otherwise the name has the whole line. Another selected row that is scrolled up to there
+  does the same.
 - Both go by what the row has at rest, so the streak doesn't come and go while the list moves.
 - Known: once another habit is selected, the first row without a header has about 56 px for its name at
   smaller, so "Meditate" is cut there. The lowest row cuts names the same way.
 - Without habits, the title and the date show above "Add habits in Settings", whatever the choice.
-- The selected row stays between 46 and 214/212/212 px from the top, where the screen is wide
-  enough for its week strip; without a header the first rows stand higher. When the next selection would
-  leave that band, or the row after it wouldn't show whole, the list scrolls. It scrolls by whole rows, so
-  the selected row keeps its place on the screen until the last habit, which stands lower.
+- Unless a finger scrolls it away (see Motion), the selected row stays between 46 and 214/212/212 px from
+  the top, where the screen is wide enough for its week strip; without a header the first rows stand
+  higher. When the next selection would leave that band, or the row after it wouldn't show whole, the list
+  scrolls. It scrolls by whole rows, so the selected row keeps its place on the screen until the last
+  habit, which stands lower.
 - Below the dots no row shows above 46 px: rows that scroll off slide behind that line, clear of the dots.
   Without a header they slide behind the round edge, as they do at the bottom. A small triangle at the top or
   bottom edge, its point 3 px from it, in the colour of the nearest hidden habit, points to them.
@@ -734,7 +736,7 @@ its frames only read it.
   - It rests only where every row is whole or hidden: with some habit's row where the first one stands on the
     opening screen. The first such place is the opening screen, the last one the first where the last
     habit is whole in view. A list that shows whole doesn't move.
-  - The last habit, when selected, stands 14 to 42 px further than that end in a list that scrolls. A drag there only
+  - The last habit, when selected, can stand up to 29 px further than that end. A drag there only
     goes back.
   - Between two places the frame is the tween's between two layouts. So a row that comes into view slides
     from behind the edge, a bit faster than the finger, and the triangles switch halfway.
