@@ -2,6 +2,8 @@
 
 #include <pebble.h>
 
+#include "draw.h"
+
 #define DESCENT 6 // room below a block's last line for its g and y
 
 // The line breaks are set by hand: each line has to fit the round screen at its height.
@@ -15,11 +17,14 @@ static const char STEP_3_NOTE[] =
     "This deletes your data,\n"
     "so try it last";
 
+static GFont s_font;
+
 static void create_message(TextLayer *blocks[3], GRect screen);
 static TextLayer *create_block(const char *text, GRect frame, GTextAlignment alignment);
 static GSize text_size(const char *text);
 
-void storage_error_run(void) {
+void storage_error_run(const Metrics *metrics) {
+  s_font = gothic_bold(metrics->text_size);
   Window *window = window_create();
   window_set_background_color(window, GColorBlack);
   Layer *root = window_get_root_layer(window);
@@ -59,14 +64,13 @@ static TextLayer *create_block(const char *text, GRect frame, GTextAlignment ali
   TextLayer *block = text_layer_create(frame);
   text_layer_set_background_color(block, GColorClear);
   text_layer_set_text_color(block, GColorWhite);
-  text_layer_set_font(block, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD));
+  text_layer_set_font(block, s_font);
   text_layer_set_text_alignment(block, alignment);
   text_layer_set_text(block, text);
   return block;
 }
 
 static GSize text_size(const char *text) {
-  return graphics_text_layout_get_content_size(
-      text, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD), GRect(0, 0, 1000, 1000),
-      GTextOverflowModeWordWrap, GTextAlignmentLeft);
+  return graphics_text_layout_get_content_size(text, s_font, GRect(0, 0, 1000, 1000),
+                                               GTextOverflowModeWordWrap, GTextAlignmentLeft);
 }

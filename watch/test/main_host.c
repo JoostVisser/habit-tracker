@@ -141,6 +141,14 @@ static void two_damaged_records(void);
 static void two_unreadable_habits(void);
 static void unreadable_storage(void);
 static void error_screen_only(void);
+static void larger_error_screen(void);
+static void text_size_smallest(void);
+static void text_size_smaller(void);
+static void text_size_larger(void);
+static void unreadable_and_larger(void);
+static void sizes_are_normal(void);
+static void sizes_are_larger(void);
+static void text_size_changes_while_open(void);
 static void select_and_close(void);
 static void menu_has_the_count(void);
 static void select_unsaved_and_close(void);
@@ -259,6 +267,12 @@ int main(void) {
   RUN_WITH(one_damaged_record, one_unreadable_habit);
   RUN_WITH(two_damaged_records, two_unreadable_habits);
   run((Test){"unreadable_storage", unreadable_storage, NULL, error_screen_only});
+  run((Test){"larger_error_screen", unreadable_and_larger, NULL, larger_error_screen});
+  RUN(sizes_are_normal);
+  RUN_WITH(text_size_smallest, sizes_are_normal);
+  RUN_WITH(text_size_smaller, sizes_are_normal);
+  RUN_WITH(text_size_larger, sizes_are_larger);
+  RUN(text_size_changes_while_open);
   RUN_CLOSED(select_and_close, menu_has_the_count);
   RUN_CLOSED(select_unsaved_and_close, menu_has_no_text);
   return checks_done("main");
@@ -932,10 +946,10 @@ static void new_week_during_a_move(void) {
   set_clock(december(21), 3, 59, 59);
   wait_ms(860);
   press(DOWN); // 40 ms
-  CHECK_INT(shown.list.rows[1].bottom - shown.list.rows[1].top < SELECTED_HEIGHT, true);
+  CHECK_INT(shown.list.rows[1].bottom - shown.list.rows[1].top < shown.metrics->selected_height, true);
   wait_ms(100);
   CHECK_INT(shown.row, 1);
-  CHECK_INT(shown.list.rows[1].bottom - shown.list.rows[1].top, SELECTED_HEIGHT);
+  CHECK_INT(shown.list.rows[1].bottom - shown.list.rows[1].top, shown.metrics->selected_height);
   check_strip(0, "T......");
 }
 
@@ -1559,6 +1573,61 @@ static void error_screen_only(void) {
   CHECK_INT(shown.view, STORAGE_ERROR);
   CHECK_INT(s_writes, 0);
   menu_has_no_text();
+}
+
+// The watch's text size.
+
+static void text_size_smallest(void) {
+  text_size = PreferredContentSizeSmall;
+}
+
+static void text_size_smaller(void) {
+  text_size = PreferredContentSizeMedium;
+}
+
+static void text_size_larger(void) {
+  text_size = PreferredContentSizeExtraLarge;
+}
+
+static void unreadable_and_larger(void) {
+  unreadable_storage();
+  text_size = PreferredContentSizeExtraLarge;
+}
+
+static void larger_error_screen(void) {
+  CHECK_INT(shown.view, STORAGE_ERROR);
+  CHECK(shown.metrics == &METRICS_LARGER);
+}
+
+static void check_sizes(const Metrics *metrics, int text, int small, int closed, int selected) {
+  CHECK(shown.metrics == metrics);
+  CHECK_INT(shown.metrics->text_size, text);
+  CHECK_INT(shown.metrics->small_size, small);
+  CHECK_INT(shown.list.rows[0].bottom - shown.list.rows[0].top, selected);
+  CHECK_INT(shown.list.rows[1].bottom - shown.list.rows[1].top, closed);
+}
+
+static void sizes_are_normal(void) {
+  check_sizes(&METRICS_NORMAL, 18, 14, 28, 66);
+}
+
+static void sizes_are_larger(void) {
+  check_sizes(&METRICS_LARGER, 24, 18, 32, 72);
+  hold(SELECT, 600);
+  wait_ms(400);
+  CHECK_INT(shown.view, MONTH);
+}
+
+// It counts from the next start.
+static void text_size_changes_while_open(void) {
+  text_size = PreferredContentSizeExtraLarge;
+  press(DOWN);
+  wait_ms(400);
+  press(UP);
+  wait_ms(400);
+  sizes_are_normal();
+  send_list_days(LIST_THIS_WEEK);
+  sizes_are_normal();
 }
 
 static void select_and_close(void) {

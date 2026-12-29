@@ -70,6 +70,8 @@ typedef struct {
   uint8_t argb;
 } GColor;
 
+typedef struct Font *GFont;
+
 typedef struct GContext GContext;
 typedef struct Layer Layer;
 typedef void (*LayerUpdateProc)(struct Layer *layer, GContext *ctx);
@@ -125,6 +127,16 @@ typedef struct {
 void vibes_cancel(void);
 void vibes_enqueue_custom_pattern(VibePattern pattern);
 bool quiet_time_is_active(void);
+
+// The watch's text size
+typedef enum {
+  PreferredContentSizeSmall,
+  PreferredContentSizeMedium,
+  PreferredContentSizeLarge,
+  PreferredContentSizeExtraLarge,
+} PreferredContentSize;
+
+PreferredContentSize preferred_content_size(void);
 
 // Messages from and to the phone. The numbers are package.json's.
 enum {

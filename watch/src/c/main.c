@@ -7,6 +7,7 @@
 #include "draw.h"
 #include "hzlog.h"
 #include "layout.h"
+#include "metrics.h"
 #include "overview.h"
 #include "persist_store.h"
 #include "progress.h"
@@ -45,6 +46,7 @@ _Static_assert(HABITZ_DEMO_DAYS >= 60 && HABITZ_DEMO_DAYS <= 1500, "60 to 1500 d
 static Window *s_window;
 static Layer *s_screen;
 
+static const Metrics *s_metrics;
 static State s_state;
 
 static Layout s_from; // equal to s_to unless a tween runs
@@ -63,6 +65,7 @@ static const char *s_notice;
 static AppTimer *s_notice_timer;
 static AppTimer *s_quiet_timer; // only during a restore
 
+static const Metrics *text_metrics(void);
 static void init(void);
 static void deinit(void);
 static void update_glance(void);
@@ -106,19 +109,27 @@ static void show_notice(const char *text);
 static void clear_notice(void *data);
 
 int main(void) {
+  s_metrics = text_metrics();
   state_start(&s_state, local_habit_day());
   if (load_store()) {
     init();
     app_event_loop();
     deinit();
   } else {
-    storage_error_run();
+    storage_error_run(s_metrics);
   }
   update_glance();
 }
 
+// "Larger" in the watch's Text Size menu is extra large on the Round 2, and "Default" large. A change
+// counts from the next start.
+static const Metrics *text_metrics(void) {
+  bool larger = preferred_content_size() > PreferredContentSizeLarge;
+  return larger ? &METRICS_LARGER : &METRICS_NORMAL;
+}
+
 static void init(void) {
-  draw_init();
+  draw_init(s_metrics);
 
   s_window = window_create();
   window_set_background_color(s_window, GColorBlack);
@@ -270,7 +281,8 @@ static void carry_out(Press press, int step, Stopwatch pressed) {
     case PRESS_NOTHING:
       break;
     case PRESS_SELECTED:
-      s_to = layout_at_rest(s_state.overview.count, s_state.selected, s_state.store.header);
+      s_to = layout_at_rest(s_state.overview.count, s_state.selected, s_state.store.header,
+                            s_metrics);
       begin_tween(MOVING, step > 0 ? TWEEN_DOWN : TWEEN_UP, pressed);
       break;
     case PRESS_LEVEL:
@@ -429,7 +441,7 @@ static void rebuild(void) {
 
 static void show_at_rest(void) {
   draw_set_overview(&s_state.overview);
-  s_to = layout_at_rest(s_state.overview.count, s_state.selected, s_state.store.header);
+  s_to = layout_at_rest(s_state.overview.count, s_state.selected, s_state.store.header, s_metrics);
   s_from = s_to;
   layer_mark_dirty(s_screen);
   if (s_state.in_month) show_month();
@@ -492,7 +504,7 @@ static void wait_for_next(void) {
 // At the next start, or when the settings are opened, the phone goes on or gives it up.
 static void on_quiet(void *data) {
   s_quiet_timer = NULL;
-  show_notice("Reopen app to restore"); // no longer: a month's last line is 160 px wide
+  show_notice("Reopen app to restore"); // 163 px wide at 24 px: drawn in 18 px
 }
 
 // The habits that are stored now, as at a start: the list, on its first habit.

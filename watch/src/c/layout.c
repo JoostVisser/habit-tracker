@@ -6,7 +6,6 @@
 #define LIST_BOTTOM 240
 #define HEADER_HEIGHT 32
 
-#define TITLE_COUNT_MAX 3 // more habits leave no room for the title
 #define HEADER_LINE_GAP 3 // from the dots to the line below them
 // From the header's top, both centred above the first row.
 #define DATE_BASELINE 26
@@ -14,10 +13,8 @@
 #define SMALL_DOTS_Y 17
 #define TITLE_TO_DOTS 11 // from its baseline
 
-// An empty list's title, date and hint, centred together.
+// Centred together with an empty list's date and hint.
 #define EMPTY_TITLE_BASELINE 138
-#define EMPTY_DATE_BASELINE 157
-#define EMPTY_HINT_Y 169
 
 #define STREAK_CLEAR 5 // from the streak's baseline to today's marker: its letters reach 4 px below
 
@@ -31,12 +28,7 @@
 #define DOTS 3
 #define DOT_GAP 4
 
-// A selected row's day letters, from the markers' centre line: midway between today's marker and
-// its bar.
-#define LETTERS_HEIGHT 11
-#define LETTERS_HALF_WIDTH 7 // of the widest letter
-#define LETTERS_BASELINE 19
-#define BAR_TOP 21
+#define LETTERS_HALF_WIDTH 7 // of the widest day letter
 
 typedef struct {
   int size;
@@ -47,8 +39,8 @@ typedef struct {
 static int16_t row_height(const Layout *from, const Layout *to, int row, int32_t progress);
 static void push_hidden_rows(Layout *layout);
 static bool row_fits(const Layout *layout, int top, int height);
-static void row_frame(RowFrame *row, int top, int height, int32_t expansion, bool filled,
-                      int today_column);
+static void row_frame(RowFrame *row, const Metrics *metrics, int top, int height, int32_t expansion,
+                      bool filled, int today_column);
 static void marker_frame(Marker *marker, int k, int column, int center_y, int dots_right,
                          int32_t expansion, bool filled);
 static int dot_center_x2(int k, int dots_right);
@@ -56,34 +48,38 @@ static int dot_size(int k);
 static HeaderDots header_dots(int count);
 static void place_header_dots(Frame *frame, int top);
 static int hop_height(int32_t ms);
-static bool letter_fits(int center_x, int baseline);
+static bool letter_fits(int center_x, int baseline, int above);
 static int half_at(int y, int margin);
 static int min(int a, int b);
 static int max(int a, int b);
 
-Layout layout_at_rest(int count, int selected, Header header) {
-  Layout layout = {
-      .count = count, .selected = selected, .hidden_above = NO_ROW, .hidden_below = NO_ROW};
+Layout layout_at_rest(int count, int selected, Header header, const Metrics *metrics) {
+  Layout layout = {.metrics = metrics,
+                   .count = count,
+                   .selected = selected,
+                   .hidden_above = NO_ROW,
+                   .hidden_below = NO_ROW};
   if (count == 0) {
     layout.title_baseline = EMPTY_TITLE_BASELINE;
-    layout.date_baseline = EMPTY_DATE_BASELINE;
+    layout.date_baseline = metrics->empty_date_baseline;
     return layout;
   }
-  int content_height = HEADER_HEIGHT + count * (ROW_GAP + ROW_HEIGHT) + SELECTED_HEIGHT - ROW_HEIGHT;
+  int row_pitch = metrics->row_height + ROW_GAP;
+  int content_height =
+      HEADER_HEIGHT + count * row_pitch + metrics->selected_height - metrics->row_height;
   // A short list splits what it leaves above and below.
   int opening_offset = LIST_TOP + max(0, LIST_BOTTOM - LIST_TOP - content_height) / 2;
   if (header == HEADER_DOTS) {
     // High enough that a list that fits the screen never scrolls, up to its dots.
-    opening_offset = max(LIST_TOP, min(opening_offset, SAFE_BOTTOM - content_height));
+    opening_offset = max(LIST_TOP, min(opening_offset, metrics->safe_bottom - content_height));
     layout.rows_from = SAFE_TOP;
   }
 
   // Scrolled just far enough to keep the selected row in the safe band and the next one whole.
-  int selected_bottom =
-      HEADER_HEIGHT + ROW_GAP + selected * (ROW_HEIGHT + ROW_GAP) + SELECTED_HEIGHT;
-  int offset = min(opening_offset, SAFE_BOTTOM - selected_bottom);
+  int selected_bottom = HEADER_HEIGHT + ROW_GAP + selected * row_pitch + metrics->selected_height;
+  int offset = min(opening_offset, metrics->safe_bottom - selected_bottom);
   if (selected < count - 1) {
-    offset = min(offset, LIST_BOTTOM - (selected_bottom + ROW_GAP + ROW_HEIGHT));
+    offset = min(offset, LIST_BOTTOM - (selected_bottom + row_pitch));
   }
   layout.first_top = (int16_t)(offset + HEADER_HEIGHT + ROW_GAP);
 
@@ -97,10 +93,11 @@ Layout layout_at_rest(int count, int selected, Header header) {
 }
 
 static void push_hidden_rows(Layout *layout) {
+  const Metrics *metrics = layout->metrics;
   int tops[SLOTS];
   int top = layout->first_top;
   for (int i = 0; i < layout->count; i++) {
-    int height = i == layout->selected ? SELECTED_HEIGHT : ROW_HEIGHT;
+    int height = i == layout->selected ? metrics->selected_height : metrics->row_height;
     tops[i] = top;
     if (!row_fits(layout, top, height)) {
       if (top < CENTER) {
@@ -113,7 +110,7 @@ static void push_hidden_rows(Layout *layout) {
   }
   // Every row beyond the nearest hidden one moves with it, so they never overlap.
   if (layout->hidden_above != NO_ROW) {
-    int outside = max(layout->rows_from, CENTER - EDGE_RADIUS) - ROW_HEIGHT;
+    int outside = max(layout->rows_from, CENTER - EDGE_RADIUS) - metrics->row_height;
     int push = min(0, outside - tops[layout->hidden_above]);
     for (int i = 0; i <= layout->hidden_above; i++) layout->push[i] = (int16_t)push;
   }
@@ -131,13 +128,15 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
                   Header header, int today_column) {
   bool switched = progress * 2 >= PROGRESS_ONE;
   const Layout *nearest = switched ? to : from;
+  const Metrics *metrics = to->metrics;
   memset(frame, 0, sizeof(*frame));
   frame->count = to->count;
   frame->hidden_above = nearest->hidden_above;
   frame->hidden_below = nearest->hidden_below;
-  frame->title = to->count == 0 || (header == HEADER_DOTS && to->count <= TITLE_COUNT_MAX);
+  frame->title =
+      to->count == 0 || (header == HEADER_DOTS && to->count <= metrics->title_count_max);
   frame->title_baseline = to->title_baseline;
-  frame->hint_y = EMPTY_HINT_Y;
+  frame->hint_y = metrics->empty_hint_y;
   frame->date = to->count == 0 || header == HEADER_DATE;
   frame->date_baseline = (int16_t)lerp(from->date_baseline, to->date_baseline, progress);
   frame->date_scrolling = frame->date_baseline < LIST_TOP + DATE_BASELINE;
@@ -160,7 +159,8 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
     int32_t expansion = lerp(i == from->selected ? PROGRESS_ONE : 0,
                              i == to->selected ? PROGRESS_ONE : 0, progress);
     int push = lerp(from->push[i], to->push[i], progress);
-    row_frame(&frame->rows[i], top + push, height, expansion, i == nearest->selected, today_column);
+    row_frame(&frame->rows[i], metrics, top + push, height, expansion, i == nearest->selected,
+              today_column);
     if (frame->rows[i].bottom <= frame->rows_from) frame->rows[i].shown = false;
     top += height + ROW_GAP;
   }
@@ -168,18 +168,20 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
 
 // The growing row gains exactly what the shrinking one loses, so the rows below don't jitter.
 static int16_t row_height(const Layout *from, const Layout *to, int row, int32_t progress) {
-  int moved = lerp(0, SELECTED_HEIGHT - ROW_HEIGHT, progress);
+  int closed = to->metrics->row_height;
+  int open = to->metrics->selected_height;
+  int moved = lerp(0, open - closed, progress);
   bool was = row == from->selected;
   bool is = row == to->selected;
-  if (was && is) return SELECTED_HEIGHT;
-  if (was) return (int16_t)(SELECTED_HEIGHT - moved);
-  if (is) return (int16_t)(ROW_HEIGHT + moved);
-  return ROW_HEIGHT;
+  if (was && is) return (int16_t)open;
+  if (was) return (int16_t)(open - moved);
+  if (is) return (int16_t)(closed + moved);
+  return (int16_t)closed;
 }
 
 // expansion: 0 = collapsed, PROGRESS_ONE = selected.
-static void row_frame(RowFrame *row, int top, int height, int32_t expansion, bool filled,
-                      int today_column) {
+static void row_frame(RowFrame *row, const Metrics *metrics, int top, int height, int32_t expansion,
+                      bool filled, int today_column) {
   row->top = (int16_t)top;
   row->bottom = (int16_t)(top + height);
   row->shown = row->bottom > CENTER - EDGE_RADIUS && top < CENTER + EDGE_RADIUS;
@@ -188,20 +190,21 @@ static void row_frame(RowFrame *row, int top, int height, int32_t expansion, boo
 
   // The name follows the circle at its own height, and so do the dots, which move down as the
   // row grows. The letter and the bar keep their distance below the marker.
-  int line = top + ROW_HEIGHT / 2;
-  int marker_y = lerp(line, top + 38, expansion);
+  int line = top + metrics->row_height / 2;
+  int marker_y = lerp(line, top + metrics->markers_y, expansion);
   int half_name = lerp(half_at(line, 10), half_at(line, 9), expansion);
   int dots_right = CENTER + half_at(marker_y, 6) - 7;
   row->name_x = (int16_t)(CENTER - half_name + 11);
-  row->name_baseline = (int16_t)(top + 21);
-  row->letters_baseline = (int16_t)(marker_y + LETTERS_BASELINE);
-  row->bar_y = (int16_t)(marker_y + BAR_TOP);
+  row->name_baseline = (int16_t)(top + metrics->name_baseline);
+  row->letters_baseline = (int16_t)(marker_y + metrics->letters_baseline);
+  row->bar_y = (int16_t)(marker_y + metrics->bar_top);
   row->bar = filled && row->bar_y + BAR_HEIGHT < row->bottom;
   for (int k = 0; k < ROW_DAYS; k++) {
     Marker *marker = &row->markers[k];
     marker_frame(marker, k, today_column + k - ROW_TODAY, marker_y, dots_right, expansion, filled);
     marker->letter = filled && marker->shown && row->letters_baseline < row->bottom &&
-                     letter_fits(marker->left + marker->size / 2, row->letters_baseline);
+                     letter_fits(marker->left + marker->size / 2, row->letters_baseline,
+                                 metrics->letters_above);
   }
   row->streak = filled && row->markers[ROW_TODAY].top >= row->name_baseline + STREAK_CLEAR;
   row->name_right = (int16_t)(filled ? CENTER + half_name - 11
@@ -286,10 +289,10 @@ int strip_center_x2(int column) {
   return 2 * CENTER - STRIP_WIDTH + (2 * column + 1) * STRIP_WIDTH / WEEK_DAYS;
 }
 
-static bool letter_fits(int center_x, int baseline) {
+static bool letter_fits(int center_x, int baseline, int above) {
   int reach = center_x - CENTER;
   if (reach < 0) reach = -reach;
-  return reach + LETTERS_HALF_WIDTH <= min(half_width(baseline - LETTERS_HEIGHT, EDGE_RADIUS),
+  return reach + LETTERS_HALF_WIDTH <= min(half_width(baseline - above, EDGE_RADIUS),
                                            half_width(baseline - 1, EDGE_RADIUS));
 }
 

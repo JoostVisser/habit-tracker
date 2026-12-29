@@ -54,6 +54,7 @@ bool app_open;
 Shown shown = {.notice = ""};
 Buzzed buzzed;
 bool quiet_time;
+PreferredContentSize text_size = PreferredContentSizeLarge;
 AppMenu app_menu;
 Sent sent;
 
@@ -114,7 +115,8 @@ Window *window_stack_pop(bool animated) {
   return &s_window;
 }
 
-void storage_error_run(void) {
+void storage_error_run(const Metrics *metrics) {
+  shown.metrics = metrics;
   shown.view = STORAGE_ERROR;
 }
 
@@ -263,7 +265,9 @@ static void draw(void) {
 
 // In the place of draw.c.
 
-void draw_init(void) {}
+void draw_init(const Metrics *metrics) {
+  shown.metrics = metrics;
+}
 
 void draw_deinit(void) {}
 
@@ -315,7 +319,7 @@ static void show(View view, const char *notice) {
 static bool is_hopping(const Frame *frame) {
   static Frame rest;
   if (frame->count == 0 || !frame->header_line.shown) return false;
-  Layout layout = layout_at_rest(frame->count, 0, HEADER_DOTS);
+  Layout layout = layout_at_rest(frame->count, 0, HEADER_DOTS, shown.metrics);
   layout_frame(&rest, &layout, &layout, PROGRESS_ONE, HEADER_DOTS, ROW_TODAY);
   int above = rest.header_line.top - rest.header_dots[0].top;
   for (int i = 0; i < frame->count; i++) {
@@ -430,6 +434,10 @@ void vibes_enqueue_custom_pattern(VibePattern pattern) {
 
 bool quiet_time_is_active(void) {
   return quiet_time;
+}
+
+PreferredContentSize preferred_content_size(void) {
+  return text_size;
 }
 
 // Messages.

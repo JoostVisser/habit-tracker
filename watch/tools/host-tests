@@ -7,8 +7,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out=build/host
-pure=(src/c/{days,store,archive,streaks,settings,overview,progress,layout,month,month_layout,state,stopwatch}.c)
-flags=(-std=c11 -Wall -Wextra -Werror -Isrc/c -Itest -Itest/fakes -I.)
+pure=(src/c/{days,store,archive,streaks,settings,overview,progress,metrics,layout,month,month_layout,state,stopwatch}.c)
+# -O1: the layout tests go through every progress of every move, at both text sizes.
+flags=(-std=c11 -O1 -Wall -Wextra -Werror -Isrc/c -Itest -Itest/fakes -I.)
 
 node tools/gen-cases.mjs "$out"
 failed=0

@@ -4,11 +4,15 @@
 #include <pebble.h>
 
 #include "layout.h"
+#include "metrics.h"
 #include "month_layout.h"
 #include "overview.h"
 
-void draw_init(void);
+// `metrics` must stay: the frames read it too.
+void draw_init(const Metrics *metrics);
 void draw_deinit(void);
+// Gothic Bold, in one of the metrics' sizes.
+GFont gothic_bold(int size);
 // Takes over what the frames read from the overview; call it after every rebuild.
 void draw_set_overview(const Overview *overview);
 // Draws `frame`, with `notice` (may be NULL) over the bottom of the list.

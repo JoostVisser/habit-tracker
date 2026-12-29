@@ -388,6 +388,7 @@ HZ1 error store key=<k> code=<n>
 HZ1 error glance code=<n>
 HZ1 error message code=<n>
 HZ1 error backup code=<n>
+HZ1 error font size=<n>
 ```
 
 - `n` counts tweens from 1 after each `start`; a Select is a tween of kind `select` with 1 frame,
@@ -504,26 +505,43 @@ What the spike ([report](spike-alloy-or-c.md)) showed for each question asked be
 ## Screen design
 
 As settled on the real watch. Only "This week", the specks in the list, a selected day before the habit's
-first one and a month with only specks have been on the emulator only. Sizes are in screen pixels on the
-260×260 round screen.
+first one, a month with only specks and the larger text size have been on the emulator only. Sizes are in
+screen pixels on the 260×260 round screen.
 
 ### Fonts
 
-| Text | Font |
-|---|---|
-| Names and streak; the month view's texts | Gothic 18 Bold |
-| Date and day letters | Gothic 14 Bold, not dimmed |
-| Title | Silkscreen 32 |
-| Messages (an empty list's hint, "Not saved", "1 habit can't be read", "Too old to change", "Wrong date? Not saved", the fixed screen when the storage can't be read) | Gothic 18 Bold |
+The text has two sizes. The app follows the watch's own setting (Settings, Display, Text Size), which it
+reads once, at the start, so a change counts from the next start. It has no setting of its own.
+
+| Text Size on the Round 2 | `preferred_content_size()` | The app |
+|---|---|---|
+| Smaller | 1, medium | normal |
+| Default, also when never set | 2, large | normal |
+| Larger | 3, extra large | larger |
+
+The SDK's `pebble.h` says that only Emery has extra large; the Round 2 has it too. All that differs between
+the two is in `metrics`. Sizes below are the normal ones, with the larger ones where they differ.
+
+| Text | Normal | Larger |
+|---|---|---|
+| Names and streak; the month view's texts | Gothic 18 Bold | Gothic 24 Bold |
+| Date and day letters, not dimmed | Gothic 14 Bold | Gothic 18 Bold |
+| Title | Silkscreen 32 | the same |
+| Messages (an empty list's hint, "Not saved", "1 habit can't be read", "Too old to change", "Wrong date? Not saved", the fixed screen when the storage can't be read) | Gothic 18 Bold | Gothic 24 Bold |
+
+A notice or a line of the month view wider than 162 px at the larger size is in Gothic 18 Bold there, whole,
+as the circle has no more room at the month's last line: "Wrong date? Not saved", "10 habits can't be
+read", "Not restored, try again", "Reopen app to restore", "Close and reopen the app" and streaks from
+1000 days ("Streak 1000, best 1000").
 
 ### List
 
 - One row per habit, stacked with 4 px between them. A row's left and right edges follow a
   circle 6 px inside the screen's edge, so rows narrow towards the top and bottom.
-- A collapsed row (28 px) has a 2 px outline in the habit's colour, its name on the left, and on
+- A collapsed row (28 px, larger 32) has a 2 px outline in the habit's colour, its name on the left, and on
   the right three dots for the last three days: 10 px, with today 14 px, and a speck for a day before
   the habit's first one (below). A name that doesn't fit ends in "…"; the dots always stay.
-- The selected row (66 px) is filled with the habit's colour, its text black. Line one: the
+- The selected row (66 px, larger 72) is filled with the habit's colour, its text black. Line one: the
   name and, on the right, the streak ("5 days") on the same baseline, hidden when the streak is
   zero. Line two: the week strip. The name line uses the full width at its height; the week strip
   has a fixed width (below).
@@ -561,11 +579,13 @@ first one and a month with only specks have been on the emulator only. Sizes are
 - The dots are cut at the screen's own edge, not at the rows' circle: during the celebration (see
   Motion) 6 to 10 dots go past that circle.
 - With three habits or fewer the large title "Habitz" stands above the dots, and nothing scrolls.
-  With four or more there are only the dots.
+  With four or more there are only the dots. At the larger text size the title shows with one or two
+  habits: with three the circle is too narrow where it would stand.
+- The opening screen shows five habits whole, or four at the larger size.
 - With "Date" chosen on the settings page, the date ("FRI 18 DEC") stands there alone, without
   title, dots or line, and scrolls away with the list.
 - Without habits, the title and the date show above "Add habits in Settings", whatever the choice.
-- The selected row stays between 46 and 214 px from the top, where the screen is wide
+- The selected row stays between 46 and 214 px (larger 212) from the top, where the screen is wide
   enough for its week strip. When the next selection would leave that band, the list
   scrolls just far enough to keep it inside and to show the row after it whole.
 - No row shows above 46 px: rows that scroll off slide behind that line, clear of the dots, or
@@ -577,7 +597,7 @@ first one and a month with only specks have been on the emulator only. Sizes are
 One habit's month, over the whole screen in its colour, all else black. Holding Select on a habit
 opens it.
 
-- From the top: the name (cut to 134 px with "…", which most 24-character names need), the month's
+- From the top: the name (cut to 134 px, larger 124, with "…", which most 24-character names need), the month's
   name, the day letters, the days and a line of text.
 - Weeks start on Monday, Saturday or Sunday, as the [settings page](#the-page) says, and the day letters go
   along. They have the week strip's columns and are 21 px apart. A month takes 4 to 6 of them.
@@ -643,7 +663,8 @@ its frames only read it.
   Until then the name keeps the width it has beside the streak.
 - Known: in "This week", early in the week, the dots of a row that isn't filled reach far to the left around
   halfway, and its name is cut shorter there for a frame or two. With today in the first column the narrowest
-  row leaves its name 37 px halfway; the same row has 112 px at that moment in "Last 7 days".
+  row leaves its name 37 px halfway (larger 41); the same row has 112 px (larger 116) at that moment in
+  "Last 7 days".
 - A press during a tween jumps to its end and starts the next. One with nowhere to go changes nothing,
   except that it ends the celebration.
 - Opening a month is one tween of 320 ms, over the list at rest. The row's colour grows to the whole
@@ -723,6 +744,7 @@ what was saved, shown and felt. Drawing isn't part of that.
 | `state` | What the app shows, and what a press changes in it | yes |
 | `draw` | Draws a frame: shapes straight into the frame buffer, then the text | no |
 | `layout` | Positions: the layout at rest for a selection, and any frame between two | yes |
+| `metrics` | The sizes that differ between the two text sizes: fonts, rows and what moves with them | yes |
 | `month` | One habit's month: how far back it goes and what shows of it | yes |
 | `month_layout` | Positions in the month view, and any frame of its opening | yes |
 | `overview` | The one shape the list reads (see below) | yes |

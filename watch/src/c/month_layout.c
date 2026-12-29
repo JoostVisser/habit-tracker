@@ -9,18 +9,14 @@
 #define FULL_RADIUS 133 // covers the whole screen
 #define GROW_FROM (PROGRESS_ONE * 3 / 5) // from here the month's other days grow in
 
-// How far the texts reach from their baseline, and from the centre: the widest is
-// "Streak 1365, best 1365", 153 px.
-#define TEXT_ABOVE 11
-#define TEXT_BELOW 4
-#define TEXT_HALF_WIDTH 77
+#define TEXT_BELOW 4 // how far the texts reach below their baseline, at most
 #define LETTERS_HALF_WIDTH 83 // a whole week's
 
 static Marker day_marker(const Month *month, int i, int offset, int size);
 static int day_size(const Month *month, int i);
 static Marker moving_day(const Marker *from, const Month *month, int i, int32_t progress);
 static void grow_days(OpeningFrame *frame, const Month *month, int32_t growth);
-static bool text_shows(const OpeningFrame *frame, int baseline, int reach);
+static bool text_shows(const OpeningFrame *frame, int baseline, int above, int reach);
 
 void month_days(Marker days[MONTH_DAYS_MAX], const Month *month, int offset) {
   memset(days, 0, MONTH_DAYS_MAX * sizeof(*days));
@@ -43,7 +39,7 @@ int month_offset(int32_t progress, bool earlier, bool arriving) {
 }
 
 void opening_frame(OpeningFrame *frame, const RowFrame *row, const Month *month, int name_width,
-                   int32_t progress) {
+                   int32_t progress, const Metrics *metrics) {
   memset(frame, 0, sizeof(*frame));
   frame->top = (int16_t)lerp(row->top, CENTER - FULL_RADIUS, progress);
   frame->bottom = (int16_t)lerp(row->bottom, CENTER + FULL_RADIUS, progress);
@@ -56,9 +52,10 @@ void opening_frame(OpeningFrame *frame, const RowFrame *row, const Month *month,
   }
   if (progress <= GROW_FROM) return;
   grow_days(frame, month, (progress - GROW_FROM) * PROGRESS_ONE / (PROGRESS_ONE - GROW_FROM));
-  frame->title = text_shows(frame, MONTH_TITLE_BASELINE, TEXT_HALF_WIDTH);
-  frame->letters = text_shows(frame, MONTH_LETTERS_BASELINE, LETTERS_HALF_WIDTH);
-  frame->summary = text_shows(frame, MONTH_SUMMARY_BASELINE, TEXT_HALF_WIDTH);
+  int above = metrics->text_above, reach = metrics->month_text_half_width;
+  frame->title = text_shows(frame, MONTH_TITLE_BASELINE, above, reach);
+  frame->letters = text_shows(frame, MONTH_LETTERS_BASELINE, above, LETTERS_HALF_WIDTH);
+  frame->summary = text_shows(frame, metrics->month_summary_baseline, above, reach);
 }
 
 // From the row to its place in the month. A day of the month before or after has none: it stays where
@@ -108,8 +105,8 @@ static int day_size(const Month *month, int i) {
 }
 
 // Clear of the name above it, and wholly inside the colour.
-static bool text_shows(const OpeningFrame *frame, int baseline, int reach) {
-  int top = baseline - TEXT_ABOVE;
+static bool text_shows(const OpeningFrame *frame, int baseline, int above, int reach) {
+  int top = baseline - above;
   int bottom = baseline + TEXT_BELOW;
   if (frame->name_baseline + TEXT_BELOW > top) return false;
   if (top < frame->top || bottom > frame->bottom) return false;
