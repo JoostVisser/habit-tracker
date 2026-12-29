@@ -34,7 +34,9 @@ function createCopies(deps) {
     var copy = { version: APP_VERSION, id: backup.id, text: text };
     var last = lastGood();
     try {
-      if (last && (last.version !== copy.version || last.id !== copy.id)) write(BEFORE, last);
+      if (last && (last.version !== copy.version || last.id !== copy.id) && isWorthBefore(last)) {
+        write(BEFORE, last);
+      }
       if (isComplete(made)) write(COMPLETE, copy);
       write(NEWEST, copy);
       deps.storage.setItem(DAY_KEY, today());
@@ -47,6 +49,12 @@ function createCopies(deps) {
   function lastGood() {
     var newest = read(NEWEST);
     return newest && isComplete(newest.backup) ? newest : read(COMPLETE) || newest;
+  }
+
+  // An incomplete one never takes the place of a complete one from before.
+  function isWorthBefore(copy) {
+    var before = read(BEFORE);
+    return isComplete(copy.backup) || !before || !isComplete(before.backup);
   }
 
   // For the page: {title, kind, text} each, and one that is there twice only once.

@@ -27,8 +27,8 @@ The page has two tabs, **Habits** and **Settings**, and one bar with **Save** be
 - Colour: one of the eight hue names of [0008](../../docs/decisions/0008-colors-are-hue-names.md), as dots.
 - "A day can be": "Done" (max level 1) or "Half or fully done" (max level 2).
 
-**Settings** has the settings of the watch, then "Make a backup", "Saved backups" and "Restore a backup" as closed rows
-(see [Backup](#backup)). **Header** chooses what stands above the list on the watch: "Dots" (the default)
+**Settings** has the settings of the watch, then "Make a backup", "Saved backups" and "Restore a
+backup" as closed rows (see [Backup](#backup)). **Header** chooses what stands above the list on the watch: "Dots" (the default)
 or "None" (see [Header and scrolling](#header-and-scrolling)). **Text size** chooses "Auto" (the default),
 "Smaller", "Regular" or "Larger" (see [Fonts](#fonts)). The line below it is about the chosen one: how many
 habits fit on the screen, which also depends on the header chosen on the page, or that Auto follows the
@@ -282,7 +282,8 @@ doesn't fit goes without its `BackupResult`, and the phone gives up.
   `BackupState` does too, and the phone starts over, three runs at most. It also does when the
   records aren't those of the head's slots.
 - A question without an answer is sent again after 3 s, or 1 s after one that wasn't delivered, three times
-  in all. The page opens after 6 s, and that ends the export: a watch that doesn't answer at all gets two.
+  in all. The page opens after 6 s, and that ends an export for the page: a watch that doesn't answer at
+  all gets two. An automatic backup has no such limit.
   An answer to another question than the last one is ignored.
 - **The number of questions grows with the years,** and the 6 s don't: 6 for six habits with 1,100 days,
   and for ten habits about 5 after one year, 13 after five and 23 after ten. The time per question over

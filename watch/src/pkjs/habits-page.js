@@ -1,6 +1,7 @@
 // The settings page's own script: puts Clay's items in the tabs "Habits" and "Settings", a row per
 // habit, with only the slots that hold one, "Add habit" and "Remove habit", tells of unsaved
-// changes, shows an example of the week settings, the backup's text, the backups that the phone saved, and the field to put one back.
+// changes, shows an example of the week settings, the backup's text, the backups that the phone saved,
+// and the field to put one back.
 // The functions are copied into the page with toString() (habitsPage as Clay's custom function, the
 // others, page-frame.js's and backup-text.js's readBackup and missingLines through
 // clay.meta.userData), so none may use anything from outside itself. ES5, and no "$" followed by
@@ -466,7 +467,7 @@ function habitsPage() {
       restoreButton.$manipulatorTarget[0].setAttribute('aria-label', 'Restore, ' + copy.title);
 
       copyButton.on('click', function () {
-        notes.forEach(function (other) { if (other !== note) tell(other, []); });
+        notes.forEach(function (other) { tell(other, []); }); // its own too: "Copied" is told every time
         region.parentNode.insertBefore(holder.$element[0], region.nextSibling);
         area.value = text;
         holder.show();

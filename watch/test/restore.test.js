@@ -358,8 +358,9 @@ test('the page\'s answer with a backup, decoded or not, and no other', () => {
 
 // A phone with this storage and a watch with other habits. watch: loseAnswers(message, count) says whether
 // the answer to it gets lost, fail: {step, result} refuses one, offline delivers nothing. asked: the
-// backup's messages by name; saves: the others; ended: at each `settled`, whether a restore still waits. reopen(ms) is the same phone and watch with the app
-// started again that much later; its ready() does what index.js does.
+// backup's messages by name; saves: the others; ended: at each `settled`, whether a restore still
+// waits. reopen(ms) is the same phone and watch with the app started again that much later; its ready()
+// does what index.js does.
 function start(stored = {}, before = null) {
   const names = Object.fromEntries(Object.entries(messageKeys).map(([name, number]) => [number, name]));
   const store = before ? before.store : new Map(Object.entries(stored));

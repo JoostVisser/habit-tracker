@@ -32,6 +32,16 @@ test('an incomplete backup never replaces the last complete one', () => {
   }
 });
 
+test('with a damaged last complete one, an incomplete newest never replaces a complete one from before', () => {
+  const phone = start();
+  const old = phone.keep(25, { id: 77 });
+  phone.keep(26, { id: 88 });
+  phone.keep(27, { id: 88, marks: '20?1' });
+  phone.store.set(COMPLETE, 'damaged');
+  phone.keep(28, { id: 99, marks: '20?1' });
+  assert.equal(phone.text(BEFORE), old);
+});
+
 test('on the same version and with the same habits, the copy from before stays as it was', () => {
   const phone = start();
   const old = phone.keep(26, { id: 77 });

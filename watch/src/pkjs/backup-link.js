@@ -30,8 +30,8 @@ function createLink(deps) {
   var job = null;
   var lastRun = 0;
 
-  // done(error, text, backup), once; backup: what the text was made from, and id: the head's. A give up that isn't answered
-  // yet goes first, or the watch would never hear of it.
+  // done(error, text, backup), once; backup: what the text was made from, and id: the
+  // head's. A give up that isn't answered yet goes first, or the watch would never hear of it.
   function exportAll(done) {
     if (isGivingUp()) {
       job.done = function () { exportAll(done); };
