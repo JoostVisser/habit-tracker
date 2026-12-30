@@ -934,17 +934,21 @@ Known limits:
 
 ## Layout
 
-"Pure" modules don't use the Pebble SDK, so their tests run on the computer. `main.c` runs there too, on
-a fake of the SDK (`test/fakes`): its tests press buttons, send messages and move the clock, and check
-what was saved, shown and felt. Drawing isn't part of that.
+"Pure" modules don't use the Pebble SDK, so their tests run on the computer. The whole app,
+`main.c`, `motion`, `touch` and `moment` included, runs there too, on a fake of the SDK
+(`test/fakes`): its tests press buttons, send messages and move the clock, and check what was saved,
+shown and felt. Drawing isn't part of that.
 
 | Module in `src/c/` | What | Pure |
 |---|---|---|
-| `main.c` | The window, its buttons, touch and motion; wires the other modules together | no |
+| `main.c` | The window, its buttons, notices and messages, and carrying out a press; wires the other modules together | no |
+| `motion` | What the screen shows of the list and the month: at rest, in a tween, or where a finger or a roll has the list | no |
+| `touch` | Which press a finger means, and what ends a touch without one | no |
 | `state` | What the app shows, and what a press or a touch changes in it | yes |
 | `gesture` | What a finger does: a tap, a drag or a swipe | yes |
 | `draw` | Draws a frame: shapes straight into the frame buffer, then the text | no |
 | `layout` | Positions: the layout at rest for a selection, any frame between two, and the row at a point | yes |
+| `screen` | The screen's size, centre and edge, and what lies inside it | yes |
 | `metrics` | The sizes that differ between the three text sizes: fonts, rows and what moves with them | yes |
 | `month` | One habit's month: how far back it goes and what shows of it | yes |
 | `month_layout` | Positions in the month view, and any frame of its opening | yes |
@@ -961,6 +965,7 @@ what was saved, shown and felt. Drawing isn't part of that.
 | `backup_message` | Reads that question and sends the answer | no |
 | `storage_error` | The fixed screen when the storage can't be read | no |
 | `stopwatch` | Milliseconds since a press, for the tween | yes |
+| `moment` | A stopwatch on the watch's own clock | no |
 | `hzlog` | The frame timer; empty in a normal build (see Measuring frames) | no |
 
 The standalone app computes streaks on the watch, where the days are

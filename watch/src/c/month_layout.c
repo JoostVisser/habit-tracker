@@ -6,7 +6,9 @@
 #define WEEK_PITCH 21
 #define MONTHS_APART 145 // more than the height their days show in, so they never meet
 
-#define FULL_RADIUS 133 // covers the whole screen
+// The opened month's colour, from the centre: it covers the whole screen.
+#define FULL_REACH 133
+#define FULL_HALF_HEIGHT 133
 #define GROW_FROM (PROGRESS_ONE * 3 / 5) // from here the month's other days grow in
 
 #define TEXT_BELOW 4 // how far the texts reach below their baseline, at most
@@ -60,10 +62,10 @@ int month_offset(int32_t progress, bool earlier, bool arriving) {
 void opening_frame(OpeningFrame *frame, const RowFrame *row, const Month *month, int name_width,
                    int32_t progress, const Metrics *metrics) {
   memset(frame, 0, sizeof(*frame));
-  frame->top = (int16_t)lerp(row->top, CENTER - FULL_RADIUS, progress);
-  frame->bottom = (int16_t)lerp(row->bottom, CENTER + FULL_RADIUS, progress);
-  frame->radius = (int16_t)lerp(EDGE_RADIUS, FULL_RADIUS, progress);
-  frame->name_x = (int16_t)lerp(row->name_x, CENTER - name_width / 2, progress);
+  frame->top = (int16_t)lerp(row->top, CENTER_Y - FULL_HALF_HEIGHT, progress);
+  frame->bottom = (int16_t)lerp(row->bottom, CENTER_Y + FULL_HALF_HEIGHT, progress);
+  frame->reach = (int16_t)lerp(EDGE_REACH, FULL_REACH, progress);
+  frame->name_x = (int16_t)lerp(row->name_x, CENTER_X - name_width / 2, progress);
   frame->name_baseline =
       (int16_t)lerp(row->name_baseline, metrics->month_name_baseline, progress);
   int room = row->name_right - row->name_x;
@@ -137,13 +139,13 @@ static bool text_shows(const OpeningFrame *frame, int baseline, int above, int r
   int bottom = baseline + TEXT_BELOW;
   if (frame->name_baseline + TEXT_BELOW > top) return false;
   if (top < frame->top || bottom > frame->bottom) return false;
-  return reach <= half_width(top, frame->radius) && reach <= half_width(bottom - 1, frame->radius);
+  return reach <= half_width(top, frame->reach) && reach <= half_width(bottom - 1, frame->reach);
 }
 
 static bool holds_name(const OpeningFrame *frame, int width, int above) {
-  int left = CENTER - frame->name_x;
+  int left = CENTER_X - frame->name_x;
   int right = width - left;
   int reach = left > right ? left : right;
-  return reach <= half_width(frame->name_baseline - above, frame->radius) &&
-         reach <= half_width(frame->name_baseline + TEXT_BELOW - 1, frame->radius);
+  return reach <= half_width(frame->name_baseline - above, frame->reach) &&
+         reach <= half_width(frame->name_baseline + TEXT_BELOW - 1, frame->reach);
 }
