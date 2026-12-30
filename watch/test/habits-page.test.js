@@ -213,7 +213,7 @@ test('page: it opens on Habits, with a closed row for each habit', () => {
   const env = fakePage(SEED_NAMES, 'text');
   assert.deepEqual(env.tabs().map((tab) => [tab.textContent, tab.getAttribute('aria-selected')]),
     [['Habits', 'true'], ['Settings', 'false']]);
-  assert.deepEqual(seenRows(env), [...SEED_NAMES.filter(Boolean), 'How to use Habitz']);
+  assert.deepEqual(seenRows(env), [...SEED_NAMES.filter(Boolean), 'Habitz controls']);
   assert.deepEqual(env.openRows(), []);
   assert.equal(env.isSeen(env.nameField(0)), false);
   assert.equal(env.shownText('AddHabit'), 'Add habit');
@@ -915,9 +915,9 @@ test('page: the check\'s result is written only when it changes, as a screen rea
   assert.deepEqual(writes(), before);
 });
 
-test('page: How to use Habitz is a closed row below Add, open apart from the habits', () => {
+test('page: Habitz controls is a closed row below Add, open apart from the habits', () => {
   const env = fakePage(SEED_NAMES);
-  assert.deepEqual(seenRows(env), [...SEED_NAMES.filter(Boolean), 'How to use Habitz']);
+  assert.deepEqual(seenRows(env), [...SEED_NAMES.filter(Boolean), 'Habitz controls']);
   const help = env.items.HelpHeading.$element[0].parentNode;
   const below = help.parentNode.children;
   assert.equal(below.indexOf(help), below.length - 1);
@@ -931,13 +931,14 @@ test('page: How to use Habitz is a closed row below Add, open apart from the hab
   assert.deepEqual(env.openRows(), ['Heading2']);
 });
 
-test('How to use Habitz says what each button does', () => {
-  const lines = defaultOf('HelpText').split(/<\/?(?:h5|dl|dt|dd)>/).filter(Boolean);
-  assert.deepEqual(lines, ['In the list', 'Up, Down', 'Choose a habit', 'Select', 'Mark today',
-    'Hold Select', 'Open the habit\'s month',
-    'In the month', 'Up, Down', 'Another month',
-    'Select', 'Edit earlier days: Up and Down choose a day, Select marks it',
-    'Back', 'One step back. Every change is saved at once']);
+test('Habitz controls says how to open a month and change an earlier day, with buttons and by touch', () => {
+  assert.equal(defaultOf('HelpHeading'), 'Habitz controls');
+  const lines = defaultOf('HelpText').split(/<\/?(?:h5|div|dl|dt|dd)[^>]*>/).filter(Boolean);
+  assert.deepEqual(lines, [
+    'Open a habit\'s month', 'Buttons', 'Choose a habit → hold Select', 'Touch', 'Hold a habit',
+    'Change an earlier day', 'Open the habit\'s month, then:',
+    'Buttons', 'Select → pick a day → Select', 'Touch', 'Tap a day → hold anywhere'
+  ]);
 });
 
 test('page: the strip, the help and the lines that warn have their look', () => {

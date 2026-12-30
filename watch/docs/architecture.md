@@ -40,8 +40,9 @@ list's "This week".
 on a Tuesday, whatever day it is, as all four forms differ then. The line "Example, on a Tuesday" is under
 it, hidden from a screen reader, which hears the day in the strip's label.
 
-Below Add habit, **How to use Habitz** is a closed row with what the [buttons](#buttons) do, in short: change
-it with them. It opens apart from the habits.
+Below Add habit, **Habitz controls** is a closed row with how to open a habit's month and how to change an
+earlier day, each with the [buttons](#buttons) and by [touch](#touch). It leaves out what people can guess, such
+as marking and scrolling: change it when one of the two changes. It opens apart from the habits.
 
 Its defaults are the six sample habits (Read, Meditate, Stretch, Journal, No social media,
 Water). After a save the page shows the names as sent to the watch.

@@ -57,20 +57,14 @@ function buildConfig(seed, palette, nameMax) {
   config.push({
     type: 'section',
     items: [
-      { type: 'heading', id: 'HelpHeading', defaultValue: 'How to use Habitz' },
-      // The buttons in short; all of it is under "Buttons" in docs/architecture.md.
+      { type: 'heading', id: 'HelpHeading', defaultValue: 'Habitz controls' },
+      // Only what can't be guessed; all of it is under "Buttons" and "Touch" in docs/architecture.md.
       {
         type: 'text',
         id: 'HelpText',
-        defaultValue: buttonList('In the list', [
-          ['Up, Down', 'Choose a habit'],
-          ['Select', 'Mark today'],
-          ['Hold Select', 'Open the habit\'s month']
-        ]) + buttonList('In the month', [
-          ['Up, Down', 'Another month'],
-          ['Select', 'Edit earlier days: Up and Down choose a day, Select marks it'],
-          ['Back', 'One step back. Every change is saved at once']
-        ])
+        defaultValue: howTo('Open a habit\'s month', '', 'Choose a habit → hold Select', 'Hold a habit') +
+          howTo('Change an earlier day', 'Open the habit\'s month, then:',
+            'Select → pick a day → Select', 'Tap a day → hold anywhere')
       }
     ]
   });
@@ -198,11 +192,10 @@ function circles(kinds) {
   }).join('') + '</span>';
 }
 
-// What each button does on one of the app's screens.
-function buttonList(title, buttons) {
-  return '<h5>' + title + '</h5><dl>' + buttons.map(function (button) {
-    return '<dt>' + button[0] + '</dt><dd>' + button[1] + '</dd>';
-  }).join('') + '</dl>';
+// One thing to do: what comes first, if anything, then how with the buttons and by touch.
+function howTo(title, first, buttons, touch) {
+  return '<h5>' + title + '</h5>' + (first && '<div class="first">' + first + '</div>') +
+    '<dl><dt>Buttons</dt><dd>' + buttons + '</dd><dt>Touch</dt><dd>' + touch + '</dd></dl>';
 }
 
 function capitalise(word) {
