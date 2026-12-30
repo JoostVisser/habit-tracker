@@ -96,7 +96,7 @@ static int demo_level(int slot, int32_t day, int32_t today) {
     case 1: return 2;                                      // never missed
     case 2: return ago % 5 == 3 ? 0 : 2;                   // most days
     case 3: return ago == 0 || weekday(day) < 5 ? 2 : 0;   // on weekdays, and today
-    case 4: return ago % 40 != 12;                         // a streak, broken now and then
-    default: return ago % 45 == 0;                         // mostly empty
+    case 4: return ago % 40 != 12 ? 2 : 0;                 // a streak, broken now and then
+    default: return ago % 45 == 0 ? 2 : 0;                 // mostly empty
   }
 }
