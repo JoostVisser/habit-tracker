@@ -421,7 +421,7 @@ function habitsPage() {
     }
   }
 
-  // text: '' when the watch didn't send its habits. missingLines: what the text lacks. row: its row,
+  // text: '' when the backup wasn't there in time. missingLines: what the text lacks. row: its row,
   // which says it in a word while it is closed. Returns {render}.
   function showBackup(text, missingLines, row) {
     var missing = clayConfig.getItemById('BackupMissing');

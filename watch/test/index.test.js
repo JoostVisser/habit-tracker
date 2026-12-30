@@ -33,6 +33,14 @@ test('an untouched Save sends the watch\'s habits as they are, and nothing of th
   assert.equal(Object.keys(msg).length, 6 * 3 + 5);
 });
 
+test('an untouched Save leaves a habit that can\'t be read alone', () => {
+  const phone = loadPhone();
+  const page = pageOf(phone.open(headOf(SIX.filter(({ slot }) => slot !== 2), { unreadable: [2] })));
+  assert.equal(page.heading(2), 'Habit 3, Can\'t be read');
+  phone.close(saved(page));
+  assert.deepEqual([10102 in phone.sent[0], phone.sent[0][10103]], [false, 'Journal']);
+});
+
 test('a slot that is only half removed on the watch is never free, and Save empties it again', () => {
   const phone = loadPhone();
   const page = pageOf(phone.open(headOf(SIX.filter(({ slot }) => slot !== 2), { stored: [2] })));
@@ -82,6 +90,18 @@ test('a Save that still waits is on the page, also when the watch gets it before
     assert.equal(settings.toMessage(saved(page), messageKeys)[10105], '');
   }
   assert.deepEqual(shownNames(pageOf(phone.open(headOf(SIX)))), SIX.map(({ name }) => name)); // the watch knows better by now
+});
+
+test('a Save from one page is on the next one, also when that one was opened first and still waits', () => {
+  const phone = loadPhone();
+  const page = pageOf(phone.open(headOf(SIX)));
+  phone.show();
+  phone.answer(headOf(SIX), 1);
+  page.type(0, 'Books');
+  phone.close(saved(page));
+  phone.ack();
+  phone.wait(6000);
+  assert.equal(shownNames(pageOf(phone.userData()))[0], 'Books');
 });
 
 test('names come from the watch through the real Clay as they are, and a grey habit gets its slot\'s colour', () => {
@@ -371,7 +391,10 @@ test('a restore that failed is told on the next page, once', () => {
   phone.answer(headOf([]));
   assert.deepEqual(phone.steps(), [1, 5]); // the watch tells it too
   phone.answer('');
-  assert.deepEqual([phone.open().restoreFailed, phone.open().restoreFailed], ['late', '']);
+  phone.show();
+  phone.wait(6000);
+  assert.equal(phone.userData().restoreFailed, ''); // no answer: that page doesn't show it
+assert.deepEqual([phone.open().restoreFailed, phone.open().restoreFailed], ['late', '']);
 });
 
 test('a second page that still waits for its backup doesn\'t stop a restore', () => {

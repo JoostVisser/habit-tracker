@@ -39,7 +39,7 @@ function createRestore(deps) {
       busy = false;
       if (error) return;
       var age = deps.now().getTime() - stored.time;
-      if (head.id === stored.id) arrived(stored.backup);
+      if (head.id === stored.id) arrived();
       else if (age >= 0 && age < KEEP_MS) send(stored.id, stored.backup);
       else failed(stored.id, LATE);
     });

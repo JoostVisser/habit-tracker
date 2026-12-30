@@ -33,6 +33,8 @@ bool persist_save(const Store *store, uint16_t slots);
 // The header, the week start, the list's days and the text size, with the side in use and its id. Also
 // over a meta that can't be read: the id is 0 then. False when it isn't saved.
 bool persist_save_meta(const Store *store);
+// False after a load that failed, when the store is empty whatever is stored.
+bool persist_loaded(void);
 // Storage holds all of the store, those four choices too.
 bool persist_all_saved(void);
 // Tries again what this slot's last save couldn't write. While it is false the habit's window may

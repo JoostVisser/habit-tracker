@@ -3299,6 +3299,9 @@ static void restored_but_not_loaded(void) {
   CHECK_INT(sent_number(MESSAGE_KEY_BackupResult), 1);
   CHECK_STR(shown.notice, "Close and reopen the app");
   CHECK_INT(shown.overview.count, 0);
+  ask_backup(0); // it doesn't know which slots have a habit, so the settings page mustn't offer any
+  CHECK_INT(sent_number(MESSAGE_KEY_BackupResult), 3);
+  CHECK(sent_field(MESSAGE_KEY_BackupData) == NULL);
   s_missed = -1;
   int writes = s_writes;
   press(SELECT);

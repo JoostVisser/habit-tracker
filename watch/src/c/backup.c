@@ -70,6 +70,8 @@ bool backup_importing(void) {
 
 static void answer_read(const BackupRequest *request, const Store *store, int32_t today,
                         BackupAnswer *answer) {
+  // The settings page would show no habits, and every slot as free.
+  if (!persist_loaded()) return;
   bool known = request->at >= 0 && request->at <= LAST_CURSOR;
   if (known) answer->result = BACKUP_OK;
   if (known && request->at == 0) {

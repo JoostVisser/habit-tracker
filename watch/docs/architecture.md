@@ -174,8 +174,8 @@ when the app stopped during the tries. The page shows a Save that waits as saved
 [restored backup](#putting-a-backup-back). A run that couldn't read the
 [storage](#storage) at its start acknowledges nothing, so a save made then arrives at the next start that
 can. Known: after a restore whose habits can't be loaded ("Close and reopen the app") messages are still
-acknowledged, so a save made before reopening is lost, with "Not saved" on the watch. A backup made then has
-no habits and says that the last changes aren't saved.
+acknowledged, so a save made before reopening is lost, with "Not saved" on the watch. The watch refuses to send
+its habits then, so a page opened meanwhile has none, and no Save.
 
 ## Backup
 
