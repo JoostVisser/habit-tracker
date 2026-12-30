@@ -6,10 +6,10 @@
 # Wrap a whole session in one call (install → presses → screenshots), at most 10 minutes:
 #   tools/emu-lock bash -c 'pebble install --emulator gabbro && …'
 # Inside tools/emu-own the emulator is nobody else's: the command runs as it is, without the lock.
-[ -z "${HABITZ_OWN_EMU:-}" ] || exec "$@"
+[ -z "${HABITY_OWN_EMU:-}" ] || exec "$@"
 # The pebble tool keeps its emulator registry (pb-emulator.json) under $TMPDIR: with another
 # TMPDIR it would not find the running emulator and start a second one on the same flash image.
 export TMPDIR=/tmp
 # -o: the lock fd is closed in the command, so a child it leaves behind cannot keep the lock.
-# The file's name is from before the Time 2: a new one wouldn't hold off checkouts from then.
+# The file's name is from before the Time 2 and the name Habity: a new one wouldn't hold off checkouts from then.
 exec flock -o -w 1800 /tmp/habitz-gabbro.lock "$@"

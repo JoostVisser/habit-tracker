@@ -819,7 +819,8 @@ static void check_title(void) {
   for (int count = 1; count <= SLOTS; count++) CHECK(!rest_frame(count, 0, HEADER_NONE).title);
 }
 
-static void check_title_in_edge(const Frame *f) { // "Habitz": 130 px wide, 20 px high
+// "Habity": 129 px of ink, from 65 px left of the centre to 64 px right, 20 px high.
+static void check_title_in_edge(const Frame *f) {
   CHECK(pixels_in_edge(CENTER_X - 65, CENTER_X + 65, f->title_baseline - 20));
   CHECK(f->title_baseline - 20 >= 0);
 }

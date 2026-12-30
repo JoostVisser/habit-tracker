@@ -44,14 +44,14 @@ test("the emulator is the Round 2's, or that of the platform asked for", (t) => 
 // Runs emu-s1, with everything the wscript reads set in the caller's environment, and a
 // `pebble` whose given command fails; returns the commands it got, each with the settings it saw.
 function runWithFailing(t, command, extra = []) {
-  const dir = mkdtempSync(join(tmpdir(), "habitz-emu-s1-"));
+  const dir = mkdtempSync(join(tmpdir(), "habity-emu-s1-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const callLog = join(dir, "calls");
   const argLog = join(dir, "args");
   writeFileSync(
     join(dir, "pebble"),
     `#!/usr/bin/env bash
-echo "$1\${HABITZ_TIMING:+ timing}\${HABITZ_DEMO_DAYS:+ demo}\${TWEEN_MS:+ slow}" >>"${callLog}"
+echo "$1\${HABITY_TIMING:+ timing}\${HABITY_DEMO_DAYS:+ demo}\${TWEEN_MS:+ slow}" >>"${callLog}"
 echo "$*" >>"${argLog}"
 if [ "$1" = ${command} ]; then
   echo "$1 failed" >&2
@@ -63,13 +63,13 @@ if [ "$1" = logs ]; then exec sleep 60; fi
   chmodSync(join(dir, "pebble"), 0o755);
   const run = spawnSync(script, [join(dir, "out"), ...extra], {
     encoding: "utf8",
-    // HABITZ_OWN_EMU: no lock, so a real emulator session doesn't hold the test up.
+    // HABITY_OWN_EMU: no lock, so a real emulator session doesn't hold the test up.
     env: {
       ...process.env,
       PATH: `${dir}:${process.env.PATH}`,
-      HABITZ_OWN_EMU: "1",
-      HABITZ_DEMO_DAYS: "120",
-      HABITZ_TIMING: "1",
+      HABITY_OWN_EMU: "1",
+      HABITY_DEMO_DAYS: "120",
+      HABITY_TIMING: "1",
       TWEEN_MS: "12000",
     },
   });

@@ -26,7 +26,7 @@ test('without a record of the used slots, a habit the page has stored can still 
 });
 
 test('with every slot of the eight-slot page in use, Add takes the ninth and the tenth', () => {
-  const phone = loadPhone({ 'habitz-used-slots': JSON.stringify(Array(8).fill(true)) });
+  const phone = loadPhone({ 'habity-used-slots': JSON.stringify(Array(8).fill(true)) });
   const { usedSlots, createHabitSlots } = phone.open();
   const slots = createHabitSlots(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', '', ''], usedSlots);
   assert.deepEqual([slots.addState(), slots.add(), slots.add(), slots.add()], ['add', 8, 9, -1]);
@@ -324,13 +324,13 @@ test('a page opened during a restore only says so, and a Save from it sends noth
 });
 
 test('at the start a restore that was cut off goes on, and a Save that waits stays', () => {
-  const phone = loadPhone({ ...waitingImport(), 'habitz-pending': '{"10100":"Renamed"}' });
+  const phone = loadPhone({ ...waitingImport(), 'habity-pending': '{"10100":"Renamed"}' });
   phone.ready();
   assert.deepEqual([phone.steps(), phone.sent], [[1], []]);
   phone.answer(headOf([]));
   phone.answerAll();
   assert.deepEqual([phone.steps(), phone.sent], [[1, 2, 3, 4], []]);
-  const plain = loadPhone({ 'habitz-pending': '{"10100":"Renamed"}' });
+  const plain = loadPhone({ 'habity-pending': '{"10100":"Renamed"}' });
   plain.ready();
   assert.deepEqual([plain.steps(), plain.sent], [[], [{ 10100: 'Renamed' }]]);
 });
@@ -553,7 +553,7 @@ test('both copies come through the real Clay as they are, whatever a habit\'s na
   };
   const texts = ["$'</script>", '100% $&'].map(text);
   const stored = Object.fromEntries(['newest', 'previous'].map((name, i) =>
-    [`habitz-backup-${name}`, JSON.stringify({ id: i, text: texts[i] })]));
+    [`habity-backup-${name}`, JSON.stringify({ id: i, text: texts[i] })]));
   const phone = loadPhone(stored, realClay);
   phone.show();
   phone.wait(6000);
@@ -566,14 +566,14 @@ test('both copies come through the real Clay as they are, whatever a habit\'s na
 function copiedOn(day) {
   const phone = loadPhone();
   phone.openPage(shared.recordsAnswer);
-  return { ...phone.storage(), 'habitz-backup-day': day };
+  return { ...phone.storage(), 'habity-backup-day': day };
 }
 
 // A restore that a run before this one stored and didn't finish, that long ago.
 function waitingImport(age = 1000) {
   const phone = loadPhone();
   phone.openPage(shared.recordsAnswer);
-  return { 'habitz-import': JSON.stringify({ id: 9, time: Date.now() - age, text: phone.text() }) };
+  return { 'habity-import': JSON.stringify({ id: 9, time: Date.now() - age, text: phone.text() }) };
 }
 
 function pageOf(list) {
@@ -742,7 +742,7 @@ function loadPhone(stored = {}, loadClay = null) {
     show,
     answer,
     answerExport,
-    copy: (name) => JSON.parse(store.get(`habitz-backup-${name}`) || 'null'),
+    copy: (name) => JSON.parse(store.get(`habity-backup-${name}`) || 'null'),
     storage: () => Object.fromEntries(store),
     fill: () => { isFull = true; },
     opened: () => opened.length,

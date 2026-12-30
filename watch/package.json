@@ -1,5 +1,5 @@
 {
-  "name": "habitz",
+  "name": "habity",
   "author": "MakeAwesomeHappen",
   "version": "1.0.0",
   "keywords": [
@@ -10,7 +10,7 @@
     "@rebble/clay": "1.1.0"
   },
   "pebble": {
-    "displayName": "Habitz",
+    "displayName": "Habity",
     "uuid": "08ed0160-de2c-4176-9291-f93b55203b1a",
     "projectType": "native",
     "sdkVersion": "3",

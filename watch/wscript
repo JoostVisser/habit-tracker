@@ -33,19 +33,19 @@ def build(ctx):
     cached_env = ctx.env
     for platform in ctx.env.TARGET_PLATFORMS:
         ctx.env = ctx.all_envs[platform]
-        # Developer builds: `HABITZ_TIMING=1 pebble build` logs frame times (src/c/hzlog.h), and
+        # Developer builds: `HABITY_TIMING=1 pebble build` logs frame times (src/c/hzlog.h), and
         # `TWEEN_MS=12000 pebble build` slows the tweens down for screenshots.
-        for name in ('HABITZ_TIMING', 'TWEEN_MS'):
+        for name in ('HABITY_TIMING', 'TWEEN_MS'):
             if os.environ.get(name):
                 ctx.env.append_value('DEFINES', '{}={}'.format(name, os.environ[name]))
         sources = ctx.path.ant_glob('src/c/**/*.c')
-        # `HABITZ_DEMO_DAYS=120 pebble build` replaces the habits on the watch with demo habits, once
+        # `HABITY_DEMO_DAYS=120 pebble build` replaces the habits on the watch with demo habits, once
         # per build: that is what the build time is for.
-        if os.environ.get('HABITZ_DEMO_DAYS'):
+        if os.environ.get('HABITY_DEMO_DAYS'):
             sources += ctx.path.ant_glob('demo/*.c')
             ctx.env.append_value('DEFINES', [
-                'HABITZ_DEMO_DAYS={}'.format(os.environ['HABITZ_DEMO_DAYS']),
-                'HABITZ_DEMO_BUILD={}'.format(int(time.time())),
+                'HABITY_DEMO_DAYS={}'.format(os.environ['HABITY_DEMO_DAYS']),
+                'HABITY_DEMO_BUILD={}'.format(int(time.time())),
             ])
         ctx.set_group(ctx.env.PLATFORM_NAME)
         app_elf = '{}/pebble-app.elf'.format(ctx.env.BUILD_DIR)

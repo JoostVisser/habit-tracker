@@ -213,7 +213,7 @@ test('page: it opens on Habits, with a closed row for each habit', () => {
   const env = fakePage(SEED_NAMES, 'text');
   assert.deepEqual(env.tabs().map((tab) => [tab.textContent, tab.getAttribute('aria-selected')]),
     [['Habits', 'true'], ['Settings', 'false']]);
-  assert.deepEqual(seenRows(env), [...SEED_NAMES.filter(Boolean), 'Habitz controls']);
+  assert.deepEqual(seenRows(env), [...SEED_NAMES.filter(Boolean), 'Habity controls']);
   assert.deepEqual(env.openRows(), []);
   assert.equal(env.isSeen(env.nameField(0)), false);
   assert.equal(env.shownText('AddHabit'), 'Add habit');
@@ -625,9 +625,9 @@ test('page: tabs, rows and choices have the roles and names that a screen reader
 });
 
 test('page: the backup\'s text is shown to read, and Copy copies all of it', () => {
-  const env = fakePage(SEED_NAMES, 'Habitz backup 1\n100% $\' \u{1F3C3}');
+  const env = fakePage(SEED_NAMES, 'Habity backup 1\n100% $\' \u{1F3C3}');
   openBackup(env);
-  assert.equal(env.area().value, 'Habitz backup 1\n100% $\' \u{1F3C3}');
+  assert.equal(env.area().value, 'Habity backup 1\n100% $\' \u{1F3C3}');
   assert.equal(env.area().readOnly, true);
   assert.equal(env.items.BackupNote.hidden, true);
   env.tap('CopyBackup');
@@ -695,7 +695,7 @@ test('page: a text that isn\'t a backup is refused, with its line when it has on
   assert.equal(env.items.RestoreNote.hidden, true);
   assert.equal(env.items.Restore.get(), 'Check backup');
   env.tap('Restore');
-  assert.equal(env.restoreNote(), 'This isn\'t a Habitz backup. Paste a text from "Copy backup".');
+  assert.equal(env.restoreNote(), 'This isn\'t a Habity backup. Paste a text from "Copy backup".');
   env.paste(textOf({}).replace('.2', '.3'));
   assert.equal(env.items.RestoreNote.hidden, true); // until it is checked
   env.tap('Restore');
@@ -765,7 +765,7 @@ test('page: a tap elsewhere takes the question back, and another text has to be 
   env.showTab(1);
   assert.equal(env.items.Restore.get(), 'Replace everything on the watch');
   env.tap('Restore');
-  env.paste('Habitz backup 1');
+  env.paste('Habity backup 1');
   assert.equal(env.items.Restore.get(), 'Check backup');
   env.tap('Restore');
   assert.equal(env.restoreNote(), 'This text isn\'t complete. Copy all of it.');
@@ -875,7 +875,7 @@ test('page: a checked backup says that unsaved changes will be lost, and replace
 
 test('page: a screen reader hears what the check found, from a region that is there before it', () => {
   const env = fakePage(SEED_NAMES, 'text');
-  const REFUSED = 'This isn\'t a Habitz backup. Paste a text from "Copy backup".';
+  const REFUSED = 'This isn\'t a Habity backup. Paste a text from "Copy backup".';
   openRestore(env);
   env.choose('WeekStart', '6');
   const panel = env.items.Restore.$element[0].parentNode;
@@ -915,9 +915,9 @@ test('page: the check\'s result is written only when it changes, as a screen rea
   assert.deepEqual(writes(), before);
 });
 
-test('page: Habitz controls is a closed row below Add, open apart from the habits', () => {
+test('page: Habity controls is a closed row below Add, open apart from the habits', () => {
   const env = fakePage(SEED_NAMES);
-  assert.deepEqual(seenRows(env), [...SEED_NAMES.filter(Boolean), 'Habitz controls']);
+  assert.deepEqual(seenRows(env), [...SEED_NAMES.filter(Boolean), 'Habity controls']);
   const help = env.items.HelpHeading.$element[0].parentNode;
   const below = help.parentNode.children;
   assert.equal(below.indexOf(help), below.length - 1);
@@ -931,8 +931,8 @@ test('page: Habitz controls is a closed row below Add, open apart from the habit
   assert.deepEqual(env.openRows(), ['Heading2']);
 });
 
-test('Habitz controls says how to open a month and change an earlier day, with buttons and by touch', () => {
-  assert.equal(defaultOf('HelpHeading'), 'Habitz controls');
+test('Habity controls says how to open a month and change an earlier day, with buttons and by touch', () => {
+  assert.equal(defaultOf('HelpHeading'), 'Habity controls');
   const lines = defaultOf('HelpText').split(/<\/?(?:h5|div|dl|dt|dd)[^>]*>/).filter(Boolean);
   assert.deepEqual(lines, [
     'Open a habit\'s month', 'Buttons', 'Choose a habit → hold Select', 'Touch', 'Hold a habit',
@@ -1166,7 +1166,7 @@ test('page: the saved backups are listed with what they are, and other places ar
 });
 
 test('page: when today\'s backup isn\'t saved, the closed row says so, and the open one what happens next', () => {
-  const again = 'Today\'s backup isn\'t saved. Habitz tries again the next time you open it on your watch.';
+  const again = 'Today\'s backup isn\'t saved. Habity tries again the next time you open it on your watch.';
   const byHand = ' To keep one now, use "Copy backup" under "Make a backup".';
   for (const copies of [[], [copyOf(28, 'Newest, complete')]]) {
     for (const [backup, line] of [['text', again + byHand], ['', again]]) {
@@ -1187,7 +1187,7 @@ test('page: without saved backups it says when one is made, and has no buttons',
   const env = openSaved([]);
   assert.deepEqual(env.savedCopies(), []);
   assert.equal(env.shownText('SavedAbout'), 'There are no saved backups yet. One is made once a day, when you ' +
-    'open Habitz on your watch with the phone connected.');
+    'open Habity on your watch with the phone connected.');
   const panel = env.items.SavedAbout.$element[0].parentNode;
   assert.deepEqual(panel.querySelectorAll('button').filter(env.isSeen), []);
 });
@@ -1261,7 +1261,7 @@ test('page: a saved backup that fails its check doesn\'t leave the one before it
   env.openRow('SavedHeading');
   env.tap('RestoreSaved1');
   assert.equal(env.items.Restore.get(), 'Check backup');
-  assert.match(env.restoreNote(), /^This isn't a Habitz backup/);
+  assert.match(env.restoreNote(), /^This isn't a Habity backup/);
 });
 
 test('page: Restore on a saved backup is no unsaved change, and says when those will be lost', () => {

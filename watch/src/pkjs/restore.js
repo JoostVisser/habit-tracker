@@ -6,8 +6,8 @@ var readBackup = require('./backup-text').readBackup;
 var settings = require('./settings');
 var NO_ANSWER = require('./backup-link').NO_ANSWER;
 
-var IMPORT_KEY = 'habitz-import'; // {id, time, text}
-var FAILED_KEY = 'habitz-import-failed'; // until a page has told it
+var IMPORT_KEY = 'habity-import'; // {id, time, text}
+var FAILED_KEY = 'habity-import-failed'; // until a page has told it
 var LATE = 'late';
 var REFUSED = 'refused';
 var KEEP_MS = 120000; // an older one would replace days that the user has set since

@@ -42,7 +42,7 @@ list's "This week".
 on a Tuesday, whatever day it is, as all four forms differ then. The line "Example, on a Tuesday" is under
 it, hidden from a screen reader, which hears the day in the strip's label.
 
-Below Add habit, **Habitz controls** is a closed row with how to open a habit's month and how to change an
+Below Add habit, **Habity controls** is a closed row with how to open a habit's month and how to change an
 earlier day, each with the [buttons](#buttons) and by [touch](#touch). It leaves out what people can guess, such
 as marking and scrolling: change it when one of the two changes. It opens apart from the habits.
 
@@ -61,7 +61,7 @@ Underneath are ten fixed slots, in the watch's order; the page hides the empty o
 - **A new habit never inherits a removed one's history.** The watch keeps a slot's history
   when its name changes, so Add only takes slots that were empty when the page opened and are
   empty on the watch too. The phone tracks the second in its localStorage
-  (`habitz-used-slots`): a slot counts as used from the first send that names it, and as empty
+  (`habity-used-slots`): a slot counts as used from the first send that names it, and as empty
   once the watch acknowledges a save without it. When only
   removed slots are left, the page says to save first. Four cases the phone can't see:
   - The watch's storage is gone and it starts over with the sample habits, as it also does at the
@@ -169,7 +169,10 @@ key a 7-byte header and its value. Ten names of 48 bytes plus the terminating ze
 
 ### The phone's retry
 
-The phone keeps the message in its localStorage (`habitz-pending`) from the save until the
+What the phone keeps for the app is under `habity-…` in its localStorage. Only `clay-settings`, the page's
+names, colours and settings, is Clay's own key.
+
+The phone keeps the message in its localStorage (`habity-pending`) from the save until the
 watch acknowledges it, and tries to send it up to 3 times, 1 s apart. A message still there
 is resent on the next `ready` (the next time the app starts with the phone connected), also
 when the app stopped during the tries. A newer save replaces it, and so does a
@@ -190,7 +193,7 @@ the watch. The watch sends and takes its records, and the phone turns them into 
 ### The text
 
 ```
-Habitz backup 1
+Habity backup 1
 Made: 2026-12-28 09:14
 Header: dots
 Week starts on: Monday
@@ -299,15 +302,15 @@ When the storage can't be read, AppMessage stays closed and the page opens witho
 The phone makes a backup by itself, so that nobody has to think of it. It keeps at most two texts in its
 localStorage (`src/pkjs/backup-copies.js`):
 
-- `habitz-backup-newest`: the last one.
-- `habitz-backup-previous`: the last one from before other habits (a reset, a fresh start or a restore), or from
+- `habity-backup-newest`: the last one.
+- `habity-backup-previous`: the last one from before other habits (a reset, a fresh start or a restore), or from
   before the first incomplete one. Without it the first backup of a watch that starts over, with its sample
   habits, would replace the only one, and so would the first after a damaged block.
 
 Each is `{id, text}`, with the [id of the stored habits](#an-import). The date and whether it is complete
 (`missingLines`) come from the text itself.
 
-**When:** 1 s after the app starts, and 1 s after a restore ended, if one is due: `habitz-backup-day` isn't
+**When:** 1 s after the app starts, and 1 s after a restore ended, if one is due: `habity-backup-day` isn't
 today, or the newest copy can't be read. A day starts at 04:00, as on the watch. A restore that arrived takes
 that day away before it is done, so the backup after it also comes when the app closes first.
 
@@ -343,7 +346,7 @@ nothing by itself, on the watch or the phone.
 Known:
 
 - What is marked later on a day is in the next backup.
-- The copies are on this phone only. Removing Habitz from the phone may delete them, and an update of the app
+- The copies are on this phone only. Removing Habity from the phone may delete them, and an update of the app
   should leave them; neither was tried on a phone.
 - The next such change, however much later, replaces the previous copy: a second wrong restore, or a reset after
   damaged days, which leaves the last incomplete backup and not the complete one from before the damage. Accepted.
@@ -401,7 +404,7 @@ start, the list's days and the text size: 8 B.
   replaced with the rest. After the end it shows the list from the first habit and "Backup restored". From
   that last write until the new habits are loaded nothing is saved.
 
-**The phone keeps the text** (`habitz-import`) from before the first message until its last step, as the app
+**The phone keeps the text** (`habity-import`) from before the first message until its last step, as the app
 can close at any moment (`src/pkjs/restore.js`). At the next `ready`, and when the settings are opened while
 it waits, it asks for the watch's head first:
 
@@ -439,9 +442,12 @@ the restore failed. A page opened meanwhile says only that a backup is being res
 
 ## Measuring frames
 
-A developer tool, compiled in only on request: `HABITZ_TIMING=1 pebble build` logs the time of
+A developer tool, compiled in only on request: `HABITY_TIMING=1 pebble build` logs the time of
 every frame. `tools/hz-summary.mjs` reads these lines from a log; `tools/emu-s1` makes such a
 build, plays a fixed press sequence on the emulator and leaves a normal build behind.
+
+The `HZ1` that starts a log line, and `hz` in the code, are from the app's first name. They stay: the summary, its
+sample log and CI look for them.
 
 ### Log lines
 
@@ -525,7 +531,7 @@ the watch**, archives included, without asking. Over 365 days fills the archive 
 To get your own habits back afterwards, copy a [backup](#backup) from the settings page first. Then install
 the normal app again and [put the backup back](#putting-a-backup-back).
 
-The code is in `demo/`, outside `src/`, and only a build with `HABITZ_DEMO_DAYS` compiles it. Both
+The code is in `demo/`, outside `src/`, and only a build with `HABITY_DEMO_DAYS` compiles it. Both
 commands build it into `build/demo.pbw` and leave the normal app in `build/watch.pbw`.
 
 The names, colours and steps are those of the sample habits:
@@ -670,7 +676,7 @@ read", "Not restored, try again", "Reopen app to restore", "Close and reopen the
   colour.
 - The dots are cut at the screen's own edge, not at the rows' circle: during the celebration (see
   Motion) 6 to 10 dots go past that circle.
-- On the Round 2, with three habits or fewer the large title "Habitz" stands above the dots, and nothing scrolls.
+- On the Round 2, with three habits or fewer the large title "Habity" stands above the dots, and nothing scrolls.
   With four or more there are only the dots. At the regular and larger text size the title shows with one
   or two habits: with three there is no room for it.
 - The opening screen shows 5/4/3 habits whole. At larger, three rows fill the list below the dots

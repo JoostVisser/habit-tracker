@@ -17,9 +17,10 @@ main() {
   fi
 
   watch_dir=$(dirname "$(dirname "$(realpath "$0")")")
+  # From before the name Habity: a new one would leave an emulator from then running after --stop.
   dir=${XDG_RUNTIME_DIR:-/tmp}/habitz-emu-$(printf %s "$watch_dir" | sha1sum | cut -c1-12)
   # Kept across nested calls, where XDG_DATA_HOME already points into the folder.
-  real_data=${HABITZ_REAL_DATA_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}}
+  real_data=${HABITY_REAL_DATA_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}}
 
   if [ "$1" = --stop ]; then
     stop
@@ -35,7 +36,7 @@ run() {
     exit 1
   fi
   make_folder
-  export HABITZ_OWN_EMU=1 HABITZ_REAL_DATA_HOME=$real_data
+  export HABITY_OWN_EMU=1 HABITY_REAL_DATA_HOME=$real_data
   export XDG_DATA_HOME=$dir/data TMPDIR=$dir/tmp SDL_VIDEODRIVER=dummy
   exec "$@"
 }

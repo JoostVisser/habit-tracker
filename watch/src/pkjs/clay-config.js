@@ -57,7 +57,7 @@ function buildConfig(seed, palette, nameMax) {
   config.push({
     type: 'section',
     items: [
-      { type: 'heading', id: 'HelpHeading', defaultValue: 'Habitz controls' },
+      { type: 'heading', id: 'HelpHeading', defaultValue: 'Habity controls' },
       // Only what can't be guessed; all of it is under "Buttons" and "Touch" in docs/architecture.md.
       {
         type: 'text',
@@ -146,8 +146,8 @@ function buildConfig(seed, palette, nameMax) {
       {
         type: 'text',
         id: 'SavedAbout',
-        defaultValue: 'Habitz saves a backup once a day, when you open it on your watch. They are on this ' +
-          'phone only, and go when you remove Habitz.'
+        defaultValue: 'Habity saves a backup once a day, when you open it on your watch. They are on this ' +
+          'phone only, and go when you remove Habity.'
       },
       { type: 'text', id: 'NotSaved', defaultValue: '' }
     ].concat(savedCopy(0), savedCopy(1), { type: 'text', id: 'SavedText', defaultValue: '' })
