@@ -28,8 +28,8 @@ void hz_tween_end(bool cut);
 #else
 static inline void hz_start(void) {}
 static inline void hz_day(void) {}
-static inline void hz_store(int bytes) {}
-static inline void hz_tween_begin(TweenKind kind) {}
-static inline void hz_frame(uint32_t start, uint32_t draw) {}
-static inline void hz_tween_end(bool cut) {}
+static inline void hz_store(int bytes) { (void)bytes; }
+static inline void hz_tween_begin(TweenKind kind) { (void)kind; }
+static inline void hz_frame(uint32_t start, uint32_t draw) { (void)start, (void)draw; }
+static inline void hz_tween_end(bool cut) { (void)cut; }
 #endif

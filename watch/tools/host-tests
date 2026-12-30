@@ -20,12 +20,17 @@ for test in test/*_host.c; do
   if [ "$test" = test/persist_store_host.c ]; then sources+=({src/c/persist_store,demo/demo}.c); fi
   if [ "$test" = test/backup_host.c ]; then sources+=(src/c/{persist_store,backup}.c); fi
   if [ "$test" = test/main_host.c ]; then
-    # SDK handlers have parameters main.c doesn't use, and only a real `main` may end without return.
-    cc "${flags[@]}" -Dmain=app_main -Wno-unused-parameter -Wno-return-type \
-      -c src/c/main.c -o "$out/main.o"
-    sources=("$test" test/fakes/app.c "$out/main.o")
+    # SDK handlers have parameters these three don't use, and only a real `main` may end without return.
+    handlers=("${flags[@]}" -Wno-unused-parameter)
+    cc "${handlers[@]}" -Dmain=app_main -Wno-return-type -c src/c/main.c -o "$out/main.o"
+    cc "${handlers[@]}" -c src/c/motion.c -o "$out/motion.o"
+    cc "${handlers[@]}" -c src/c/touch.c -o "$out/touch.o"
+    sources=("$test" test/fakes/app.c "$out"/{main,motion,touch}.o)
     for source in src/c/*.c; do
-      case "$source" in */main.c | */draw.c | */hzlog.c | */storage_error.c) continue ;; esac
+      case "$source" in
+        */main.c | */motion.c | */touch.c) continue ;; # above
+        */draw.c | */hzlog.c | */storage_error.c) continue ;;
+      esac
       sources+=("$source")
     done
   fi

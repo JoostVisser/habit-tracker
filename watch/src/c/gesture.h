@@ -1,5 +1,5 @@
 // What a finger on the screen means: a tap, a drag up or down, or a swipe to the side. Pure: it gets
-// the positions and the time since the finger came down. Where it is and what it does is main.c's.
+// the positions and the time since the finger came down. Where it is and what it does is touch.c's.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
