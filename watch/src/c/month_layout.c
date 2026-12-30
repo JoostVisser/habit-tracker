@@ -2,17 +2,25 @@
 
 #include <string.h>
 
+#if defined(PBL_ROUND)
 #define FIRST_WEEK_Y 97 // its centre line
 #define WEEK_PITCH 21
-#define MONTHS_APART 145 // more than the height their days show in, so they never meet
-
 // The opened month's colour, from the centre: it covers the whole screen.
 #define FULL_REACH 133
 #define FULL_HALF_HEIGHT 133
+#define LETTERS_HALF_WIDTH 83 // a whole week's
+#else
+#define FIRST_WEEK_Y 83
+#define WEEK_PITCH 20
+#define FULL_REACH CENTER_X
+#define FULL_HALF_HEIGHT CENTER_Y
+#define LETTERS_HALF_WIDTH 85
+#endif
+
+#define MONTHS_APART 145 // more than the height their days show in, so they never meet
 #define GROW_FROM (PROGRESS_ONE * 3 / 5) // from here the month's other days grow in
 
 #define TEXT_BELOW 4 // how far the texts reach below their baseline, at most
-#define LETTERS_HALF_WIDTH 83 // a whole week's
 
 static Marker day_marker(const Month *month, int i, int offset, int size);
 static int week_center_y(int place);

@@ -4,7 +4,6 @@
 #define MARKER_RING 2
 #define MARKER_SIZE_MAX 14
 #define HEADER_LETTER_SPACING 1
-#define NOTICE_Y 226
 
 // The Pebble font engine puts the baseline `size` px below a text box's top.
 typedef struct {
@@ -330,13 +329,12 @@ static void draw_spaced(GContext *ctx, const SpacedText *line, int baseline, uin
 }
 
 // In place of the list's last row, which it covers whole, wherever that starts. The selected row
-// stays clear of it, unless it stands that low: scrolled there, or at the regular size below the
-// dots the last one, or a low one after a tap.
+// stays clear of it, unless it stands that low (see layout_notice_top).
 static void draw_notice(GContext *ctx, const Frame *frame, const char *notice) {
   int top = layout_notice_top(frame);
   graphics_context_set_fill_color(ctx, GColorBlack);
-  graphics_fill_rect(ctx, GRect(0, top, SCREEN_WIDTH, NOTICE_Y + 15 - top), 0, GCornerNone);
-  draw_centered(ctx, notice, NOTICE_Y + 4, GColorWhiteARGB8);
+  graphics_fill_rect(ctx, GRect(0, top, SCREEN_WIDTH, NOTICE_BOTTOM - top), 0, GCornerNone);
+  draw_centered(ctx, notice, NOTICE_BASELINE, GColorWhiteARGB8);
 }
 
 void draw_month(GContext *ctx, int row, const Month *from, const Month *to, bool earlier,

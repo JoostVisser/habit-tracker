@@ -9,21 +9,39 @@
 #include "overview.h"
 #include "screen.h"
 
-#define SAFE_TOP 46
+#if defined(PBL_ROUND)
+#define SAFE_TOP 46 // below the header's dots no row shows above this line
 #define STRIP_WIDTH 176
 #define ROW_GAP 4
-#define HEADER_LINE_HEIGHT 2
-#define NAME_TO_STREAK 6
-#define BAR_WIDTH 14 // as wide as today's marker
-#define BAR_HEIGHT 3
 #define TRIANGLE_WIDTH 12
 #define TRIANGLE_HEIGHT 7
 #define TRIANGLE_UP_Y 3     // its point, near the screen's edge
 #define TRIANGLE_DOWN_Y 256 // its point, as near the edge
+#define NOTICE_TOP 212 // a notice covers the list from here at the latest, or from a selected row's end
+#define NOTICE_TOP_NO_HEADER NOTICE_TOP // the same without the header's dots
+#define NOTICE_TEXT_TOP 214
+#define NOTICE_BASELINE 230
+#define NOTICE_BOTTOM 241 // the triangle below it stays
+#else
+#define SAFE_TOP 30
+#define STRIP_WIDTH 182
+#define ROW_GAP 2
+#define TRIANGLE_WIDTH 10
+#define TRIANGLE_HEIGHT 5
+#define TRIANGLE_UP_Y 0
+#define TRIANGLE_DOWN_Y 227
+#define NOTICE_TOP 208
+#define NOTICE_TOP_NO_HEADER 202 // the last habit's bar ends lower there: its letters are covered whole
+#define NOTICE_TEXT_TOP 209
+#define NOTICE_BASELINE 223
+#define NOTICE_BOTTOM SCREEN_HEIGHT
+#endif
+#define HEADER_LINE_HEIGHT 2
+#define NAME_TO_STREAK 6
+#define BAR_WIDTH 14 // as wide as today's marker
+#define BAR_HEIGHT 3
 #define PROGRESS_ONE 1024
 #define NO_ROW (-1)
-#define NOTICE_TOP 212 // a notice covers the list from here at the latest, or from a selected row's end
-#define NOTICE_TEXT_TOP 214
 // The days' diameters. Even, so that a ring's inside splits exactly in half.
 #define DOT_PAST 10
 #define DOT_TODAY 14
@@ -143,8 +161,8 @@ int layout_row_at(const Frame *frame, int x, int y);
 // row can end. So a second tap on a low row still finds it after layout_tapped() has moved its bar up.
 int layout_touched_row(const Layout *layout, const Frame *frame, int x, int y);
 // Where a notice over the bottom of the list starts: no row is half under it, except a selected one that
-// stands that low: scrolled there, or at the regular size below the dots the last one, or a low one after
-// a tap.
+// stands that low: scrolled there, or the last one or a low one after a tap, on the round screen only at the
+// regular size below the dots. On the rectangular one today's marker stays clear of it.
 int layout_notice_top(const Frame *frame);
 // Shrinks the rows' markers of days without a level to specks, around the same centre.
 void layout_specks(Frame *frame, const Overview *overview);
