@@ -6,7 +6,7 @@ default:
 build:
     pebble build
 
-# Build, then install on an emulator, the Round 2's or: just watch emulator emery
+# Build, then install on the Round 2's emulator; the Time 2's: just watch emulator emery
 emulator platform="gabbro": build
     tools/emu-lock pebble install --emulator {{platform}}
 
