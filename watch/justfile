@@ -26,7 +26,7 @@ emu-s1 out platform="gabbro":
 
 # Build with demo habits, 60 to 1500 days of them, into build/demo.pbw; build/watch.pbw is the normal app again, or gone if that build fails
 build-demo days="120":
-    HABITZ_DEMO_DAYS={{days}} pebble build
+    HABITY_DEMO_DAYS={{days}} pebble build
     mv build/watch.pbw build/demo.pbw
     pebble build
 

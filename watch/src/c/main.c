@@ -19,9 +19,9 @@
 #include "stopwatch.h"
 #include "storage_error.h"
 #include "touch.h"
-#ifdef HABITZ_DEMO_DAYS // a demo build (wscript)
+#ifdef HABITY_DEMO_DAYS // a demo build (wscript)
 #include "../../demo/demo.h"
-_Static_assert(HABITZ_DEMO_DAYS >= 60 && HABITZ_DEMO_DAYS <= 1500, "60 to 1500 demo days");
+_Static_assert(HABITY_DEMO_DAYS >= 60 && HABITY_DEMO_DAYS <= 1500, "60 to 1500 demo days");
 #endif
 
 // Between the steps of a held Up or Down; the firmware waits 400 ms before the first one.
@@ -192,8 +192,8 @@ static void add_slice(AppGlanceReloadSession *session, const char *text, time_t 
 // False when the storage can't be read. No notice then: only the list shows them.
 static bool load_store(void) {
   bool demo_saved = true;
-#ifdef HABITZ_DEMO_DAYS
-  demo_saved = demo_seed(s_state.today, HABITZ_DEMO_DAYS, HABITZ_DEMO_BUILD);
+#ifdef HABITY_DEMO_DAYS
+  demo_saved = demo_seed(s_state.today, HABITY_DEMO_DAYS, HABITY_DEMO_BUILD);
 #endif
   LoadResult result = persist_load(&s_state.store, s_state.today);
   if (result == LOAD_FAILED) return false;

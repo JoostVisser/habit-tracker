@@ -441,7 +441,7 @@ the restore failed. A page opened meanwhile says only that a backup is being res
 
 ## Measuring frames
 
-A developer tool, compiled in only on request: `HABITZ_TIMING=1 pebble build` logs the time of
+A developer tool, compiled in only on request: `HABITY_TIMING=1 pebble build` logs the time of
 every frame. `tools/hz-summary.mjs` reads these lines from a log; `tools/emu-s1` makes such a
 build, plays a fixed press sequence on the emulator and leaves a normal build behind.
 
@@ -527,7 +527,7 @@ the watch**, archives included, without asking. Over 365 days fills the archive 
 To get your own habits back afterwards, copy a [backup](#backup) from the settings page first. Then install
 the normal app again and [put the backup back](#putting-a-backup-back).
 
-The code is in `demo/`, outside `src/`, and only a build with `HABITZ_DEMO_DAYS` compiles it. Both
+The code is in `demo/`, outside `src/`, and only a build with `HABITY_DEMO_DAYS` compiles it. Both
 commands build it into `build/demo.pbw` and leave the normal app in `build/watch.pbw`.
 
 The names, colours and steps are those of the sample habits:

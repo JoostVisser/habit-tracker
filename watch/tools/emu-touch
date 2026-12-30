@@ -21,7 +21,7 @@ const ANSWERS = ["ok", "busy with another touch", "invalid, or touch is off"];
 
 const [platform, gesture] = readPlatform(process.argv.slice(2));
 const [x1, y1, x2, y2, ms] = readArguments(gesture);
-if (process.env.HABITZ_OWN_EMU !== "1") fail("run it through tools/emu-own");
+if (process.env.HABITY_OWN_EMU !== "1") fail("run it through tools/emu-own");
 const status = await send(touchMessage());
 if (status !== 0) fail(ANSWERS[status] ?? `status ${status}`);
 await sleep(ms + 100);

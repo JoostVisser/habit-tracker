@@ -1,6 +1,6 @@
 #include "hzlog.h"
 
-#if HABITZ_TIMING
+#if HABITY_TIMING
 
 #include <pebble.h>
 

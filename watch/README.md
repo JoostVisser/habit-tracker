@@ -34,7 +34,7 @@ emulator: `just watch emulator-demo 120 emery`.
 `emu-s1` measures frame times. For a developer build by hand, from `watch/`:
 
 ```sh
-HABITZ_TIMING=1 pebble build     # logs every frame (docs/architecture.md, Measuring frames)
+HABITY_TIMING=1 pebble build     # logs every frame (docs/architecture.md, Measuring frames)
 TWEEN_MS=12000 pebble build      # slow tweens, to take a screenshot halfway
 pebble build                     # the normal app again
 ```

@@ -1,5 +1,5 @@
 // Demo habits with months or years of days, for looking at the app with some history. Only in a
-// build with HABITZ_DEMO_DAYS (wscript): these files aren't in a normal build.
+// build with HABITY_DEMO_DAYS (wscript): these files aren't in a normal build.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

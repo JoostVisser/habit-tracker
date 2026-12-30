@@ -1,4 +1,4 @@
-// The frame timer, a developer tool: only a build with HABITZ_TIMING in its environment has it.
+// The frame timer, a developer tool: only a build with HABITY_TIMING in its environment has it.
 // It logs frame times per tween and the lowest free heap, as `HZ1` lines that
 // tools/hz-summary.mjs reads. Lines are kept in memory while tweens run and printed when none has
 // run for a while, so logging never falls inside a measured frame.
@@ -16,7 +16,7 @@ typedef enum {
   TWEEN_HOP
 } TweenKind;
 
-#if HABITZ_TIMING
+#if HABITY_TIMING
 void hz_start(void);
 void hz_day(void);
 void hz_store(int bytes);
