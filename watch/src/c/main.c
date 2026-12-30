@@ -89,8 +89,9 @@ static int32_t s_touched_day;  // the day it was then
 static int32_t s_month_day;    // in the month: the day nearest to the finger when it came down, or NO_DAY
 static int32_t s_edited_day;   // and the one under the cursor then, or NO_DAY
 static bool s_touched_notice;  // it came down on a notice
-static bool s_select_is_down;  // in the list its release or hold can still act
 static bool s_covered;         // by a notification: the touches are its own
+// In the list, and its release or hold can still act; also in the month, where it only blocks touches.
+static bool s_select_is_down;
 
 static Layout s_drag_start; // the list when the drag began
 static int s_drag_top;      // where the first row was then; also not at rest, when it caught a roll

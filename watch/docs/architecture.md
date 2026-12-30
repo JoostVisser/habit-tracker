@@ -727,10 +727,10 @@ opens it.
 - Up goes a month earlier and Down a month later, to today's. Up stops at the month of the day a year
   before today, also when the habit is newer: days before its first one can be filled in. When the first
   day is older, Up stops at that day's month. A black triangle at that edge shows that there is one.
-- Select starts editing: a frame of 24 × 22 px surrounds one day, the month's name makes place for
-  that day ("Today, 18 Dec", "Yesterday, 17 Dec", "Wed 16 Dec", in another year
-  "Fri 19 Dec 2025") and the line below says "Edit days".
-  It starts on today, in an earlier month on that month's last day.
+- Select (or a tap, see Touch) starts editing: a frame of 24 × 22 px surrounds one day, the month's name
+  makes place for that day ("Today, 18 Dec", "Yesterday, 17 Dec", "Wed 16 Dec", in another year
+  "Fri 19 Dec 2025") and the line below says "Edit days". Select starts on today, in an earlier month on
+  that month's last day; a tap starts on the tapped day.
 - Days before the habit's first one can be filled in. The earliest one becomes the first day, so the
   empty days after it are missed ones; clearing it makes them specks again. Left empty, a day is a speck
   again once another one is selected.

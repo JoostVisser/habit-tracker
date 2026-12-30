@@ -41,6 +41,7 @@ typedef struct {
 // Days in the month view of December 2026.
 #define ON_16TH 104, 139
 #define ON_11TH 155, 118
+#define ON_1ST 83, 97
 
 // To check later that nothing came of a touch.
 typedef struct {
@@ -123,6 +124,7 @@ static void touch_after_leaving(void);
 static void tap_places_the_cursor(void);
 static void taps_beside_the_days(void);
 static void taps_while_a_month_moves(void);
+static void hold_while_a_month_moves(void);
 static void hold_changes_the_day(void);
 static void hold_beside_the_cursor(void);
 static void other_touches_change_no_day(void);
@@ -366,6 +368,7 @@ int main(void) {
   RUN(tap_places_the_cursor);
   RUN(taps_beside_the_days);
   RUN(taps_while_a_month_moves);
+  RUN(hold_while_a_month_moves);
   RUN(hold_changes_the_day);
   RUN(hold_beside_the_cursor);
   RUN(other_touches_change_no_day);
@@ -1920,6 +1923,31 @@ static void taps_while_a_month_moves(void) {
   wait_ms(300);
   tap(ON_16TH);
   CHECK_STR(shown.month.title, "Wed 14 Oct");
+}
+
+// The cursor is already on the last day of the month that slides in.
+static void hold_while_a_month_moves(void) {
+  go_to_month();
+  tap(ON_1ST);
+  CHECK_STR(shown.month.title, "Tue 1 Dec");
+  Seen seen = seen_now();
+  press(UP);
+  wait_ms(100);
+  touch_down(ON_16TH);
+  wait_ms(500);
+  CHECK_STR(shown.month.title, "Mon 30 Nov");
+  CHECK_INT(shown.month.levels[29], 0);
+  check_nothing_saved_since(seen);
+  wait_ms(1000);
+  touch_up();
+  wait_ms(500);
+  CHECK_STR(shown.month.title, "Mon 30 Nov");
+  CHECK_INT(shown.month.levels[29], 0);
+  check_nothing_saved_since(seen);
+
+  hold_at(ON_16TH, 600); // at rest it does change that day
+  CHECK_INT(s_writes, seen.writes + 1);
+  CHECK_INT(shown.month.levels[29], 1);
 }
 
 // The finger may lie anywhere: the day under the cursor changes, once.
