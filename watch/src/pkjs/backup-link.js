@@ -31,13 +31,14 @@ function createLink(deps) {
   var lastRun = 0;
 
   // done(error, text, backup), once; backup: what the text was made from, and id: the
-  // head's. A give up that isn't answered yet goes first, or the watch would never hear of it.
-  function exportAll(done) {
+  // head's. onHead(head), if any, before that: the head of each run, as soon as it is there.
+  // A give up that isn't answered yet goes first, or the watch would never hear of it.
+  function exportAll(done, onHead) {
     if (isGivingUp()) {
-      job.done = function () { exportAll(done); };
+      job.done = function () { exportAll(done, onHead); };
       return;
     }
-    job = { done: done, received: gotRecords, runs: 0 };
+    job = { done: done, onHead: onHead, received: gotRecords, runs: 0 };
     startRun();
   }
 
@@ -137,6 +138,7 @@ function createLink(deps) {
     } catch (e) {
       return finish(e.message);
     }
+    if (job.asked.at === 0 && job.onHead) job.onHead(job.head);
     if (next >= 0) ask({ step: READ, run: job.run, at: next });
     else if (backup.text) finish(null, backup.text, backup);
     else startOver(); // a backup without some of the habits must not look like a whole one
@@ -146,7 +148,7 @@ function createLink(deps) {
     if (field(payload, 'BackupResult') !== OK) return finish('refused');
     var head;
     try {
-      head = records.readHead(dataOf(payload));
+      head = records.readHead(dataOf(payload), PALETTE);
     } catch (e) {
       return finish(e.message);
     }
@@ -173,7 +175,7 @@ function createLink(deps) {
   }
 
   function keep(data) {
-    if (job.asked.at === 0) job.head = records.readHead(data);
+    if (job.asked.at === 0) job.head = records.readHead(data, PALETTE);
     else job.records = job.records.concat(records.readRecords(data));
   }
 

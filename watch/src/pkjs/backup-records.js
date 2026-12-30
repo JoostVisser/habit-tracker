@@ -6,6 +6,9 @@ var HABIT = 1;
 var BLOCK = 2;
 var NO_HABIT = 3;
 var NO_BLOCK = 4;
+var SHOWN = 5;
+
+var SLOTS = 10;
 
 var PART_BYTES = 560; // the most that a message holds
 
@@ -22,19 +25,57 @@ var COUNT_MAX = 65535; // of days in a streak, in two bytes
 
 // The first answer: the header above the watch's list, which slots have a habit (a bit each) and which
 // can't be read, the id of what is stored, whether something isn't saved, the weekday that a week starts
-// on, the list's days and the text size. Throws when it can't be right.
-function readHead(head) {
+// on, the list's days and the text size: all as stored. shown: what is on the watch's screen, for the
+// settings page. Throws when it can't be right. palette: settings.js, PALETTE.
+function readHead(head, palette) {
   if (head.length < HEAD_BYTES || head[0] !== HEAD_VERSION) throw new Error('unknown head');
   return {
-    header: head[1] === 1 ? 'none' : 'dots',
+    header: headerOf(head[1]),
     habits: u16(head, 4),
     missing: u16(head, 6),
     id: u16(head, 8) + 65536 * u16(head, 10),
     unsaved: head[12] !== 0,
     weekStart: head[13],
     listDays: head[14],
-    textSize: head[15]
+    textSize: head[15],
+    shown: readShown(head, palette)
   };
+}
+
+// used: for each slot whether it is taken: also by a habit that can't be read, isn't saved yet or is only
+// half removed. unreadable: the slots with a habit that can't be read.
+function readShown(head, palette) {
+  var habits = readRecords(head.slice(HEAD_BYTES)).map(function (record) {
+    if (record.kind !== SHOWN || record.slot >= SLOTS) throw new Error('unknown record in the head');
+    return {
+      slot: record.slot,
+      name: textOf(record.bytes.slice(2)),
+      color: palette[record.bytes[0]] || COLOR_UNKNOWN,
+      maxLevel: record.bytes[1]
+    };
+  });
+  var onScreen = bitsOf(habits.map(function (habit) { return habit.slot; }));
+  var missing = u16(head, 6);
+  var used = [];
+  var unreadable = [];
+  for (var slot = 0; slot < SLOTS; slot++) {
+    var bit = 1 << slot;
+    used.push(((u16(head, 4) | missing | onScreen) & bit) !== 0);
+    if (missing & ~onScreen & bit) unreadable.push(slot);
+  }
+  return {
+    habits: habits,
+    header: headerOf(head[16]),
+    weekStart: head[17],
+    listDays: head[18],
+    textSize: head[19],
+    used: used,
+    unreadable: unreadable
+  };
+}
+
+function headerOf(byte) {
+  return byte === 1 ? 'none' : 'dots';
 }
 
 // An answer's records: [{kind, slot, bytes}, ...]. Throws when one is cut off.
@@ -73,11 +114,12 @@ function toHabits(records, palette) {
 
 // Whether these are all the habits that the head names, and no others.
 function matchesHead(backup, head) {
-  function bits(slots) {
-    return slots.reduce(function (mask, slot) { return mask | (1 << slot); }, 0);
-  }
-  return bits(backup.habits.map(function (habit) { return habit.slot; })) === head.habits &&
-    bits(backup.missing) === head.missing;
+  return bitsOf(backup.habits.map(function (habit) { return habit.slot; })) === head.habits &&
+    bitsOf(backup.missing) === head.missing;
+}
+
+function bitsOf(slots) {
+  return slots.reduce(function (mask, slot) { return mask | (1 << slot); }, 0);
 }
 
 function toHabit(record, blocks, palette) {

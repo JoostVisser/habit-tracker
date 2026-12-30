@@ -127,6 +127,20 @@ test('a run that starts over keeps nothing of the first', () => {
   assert.deepEqual(readBackup(results[0].text).backup.habits.map(({ slot }) => slot), [1]);
 });
 
+test('each run gives its head before it asks for the records, and one that makes no sense isn\'t given', () => {
+  const { link, asked, heads } = start();
+  link.received(answer(asked[0], { data: hex(shared.headAnswer), next: 1, state: 5 }));
+  assert.deepEqual(heads.map(({ shown }) => shown.habits.map(({ name }) => name)), [['Read', 'Café 🏃']]);
+  link.received(answer(asked[1], { data: [], state: 6 })); // changed meanwhile
+  assert.equal(heads.length, 1);
+  link.received(answer(asked[2], { data: head(), next: 1, state: 6 }));
+  assert.deepEqual(heads.map(({ shown }) => shown.habits.length), [2, 0]);
+
+  const wrong = start();
+  wrong.link.received(answer(wrong.asked[0], { data: head().slice(1), next: 1 }));
+  assert.deepEqual([wrong.heads.length, wrong.results.length], [0, 1]);
+});
+
 test('a refusal or bytes that make no sense give no text', () => {
   const refusal = start();
   refusal.link.received(answer(refusal.asked[0], { result: 3 }));
@@ -280,7 +294,7 @@ test('a page that opens before the watch answered a give up: that goes on, and t
     phone.asked.length = 0;
     phone.link.giveUp(5000);
     const steps = () => phone.asked.map(({ BackupStep }) => BackupStep);
-    return { ...phone, steps, exported: phone.link.exportAll((error) => phone.results.push(error)) };
+    return { ...phone, steps, exported: phone.link.exportAll((error) => phone.results.push(error), (head) => phone.heads.push(head)) };
   };
 
   const answered = givingUp();
@@ -288,6 +302,8 @@ test('a page that opens before the watch answered a give up: that goes on, and t
   assert.deepEqual(answered.steps(), [5, 5]);
   answered.link.received(answer(answered.asked.at(-1), {}));
   assert.deepEqual(answered.steps(), [5, 5, 1]);
+  answered.link.received(answer(answered.asked.at(-1), { data: head(), next: 1 }));
+  assert.equal(answered.heads.length, 1);
 
   const silent = givingUp();
   silent.wait(9000);
@@ -302,12 +318,13 @@ test('a page that opens before the watch answered a give up: that goes on, and t
 });
 
 // exportAll has asked for the head. asked: the messages sent, by name; nack(i): the ith wasn't
-// delivered; results: what exportAll gave; wait(ms) runs the timers.
+// delivered; results: what exportAll gave, and heads: before that; wait(ms) runs the timers.
 function start() {
   const names = Object.fromEntries(Object.entries(messageKeys).map(([name, number]) => [number, name]));
   const asked = [];
   const nacks = [];
   const results = [];
+  const heads = [];
   let timers = [];
   let time = 0;
   const link = createLink({
@@ -319,7 +336,7 @@ function start() {
     now: () => new Date(2026, 11, 28, 9, 4),
     keys: messageKeys
   });
-  link.exportAll((error, text) => results.push({ error, text }));
+  link.exportAll((error, text) => results.push({ error, text }), (head) => heads.push(head));
   assert.deepEqual([asked[0].BackupStep, asked[0].BackupAt], [1, 0]);
 
   function wait(ms) {
@@ -333,7 +350,7 @@ function start() {
     }
     time = end;
   }
-  return { link, asked, results, wait, now: () => time, nack: (i) => nacks[i]() };
+  return { link, asked, results, heads, wait, now: () => time, nack: (i) => nacks[i]() };
 }
 
 function exported(records, stored) {
