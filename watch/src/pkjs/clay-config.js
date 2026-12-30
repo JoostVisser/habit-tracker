@@ -62,22 +62,22 @@ function buildConfig(seed, palette, nameMax) {
       {
         type: 'text',
         id: 'HelpText',
-        defaultValue: buttonList('In the list', [
+        defaultValue: helpList('In the list', [
           ['Up, Down', 'Choose a habit'],
           ['Select', 'Mark today'],
           ['Hold Select', 'Open the habit\'s month']
-        ]) + buttonList('In the month', [
+        ]) + helpList('In the month', [
           ['Up, Down', 'Another month'],
           ['Select', 'Edit earlier days: Up and Down choose a day, Select marks it'],
           ['Back', 'One step back. Every change is saved at once']
-        ]) + buttonList('Touch in the list', [
-          ['Tap a habit', 'Choose it; tap again to mark today'],
+        ]) + helpList('Touch in the list', [
+          ['Tap a habit', 'Choose it, or mark today if already chosen'],
           ['Hold a habit', 'Open its month'],
           ['Swipe up, down', 'Scroll the list'],
           ['Swipe right', 'Leave the app']
-        ]) + buttonList('Touch in the month', [
+        ]) + helpList('Touch in the month', [
           ['Tap a day', 'Choose it'],
-          ['Then hold', 'Change the chosen day'],
+          ['Then hold', 'Mark the chosen day'],
           ['Swipe up, down', 'Another month'],
           ['Swipe right', 'Go back']
         ])
@@ -208,10 +208,10 @@ function circles(kinds) {
   }).join('') + '</span>';
 }
 
-// What each button, or each gesture, does on one of the app's screens.
-function buttonList(title, buttons) {
-  return '<h5>' + title + '</h5><dl>' + buttons.map(function (button) {
-    return '<dt>' + button[0] + '</dt><dd>' + button[1] + '</dd>';
+// A titled list for one of the app's screens.
+function helpList(title, lines) {
+  return '<h5>' + title + '</h5><dl>' + lines.map(function (line) {
+    return '<dt>' + line[0] + '</dt><dd>' + line[1] + '</dd>';
   }).join('') + '</dl>';
 }
 

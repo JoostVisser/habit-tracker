@@ -938,9 +938,9 @@ test('How to use Habitz says what each button does, and then what touch does', (
     'In the month', 'Up, Down', 'Another month',
     'Select', 'Edit earlier days: Up and Down choose a day, Select marks it',
     'Back', 'One step back. Every change is saved at once',
-    'Touch in the list', 'Tap a habit', 'Choose it; tap again to mark today', 'Hold a habit', 'Open its month',
+    'Touch in the list', 'Tap a habit', 'Choose it, or mark today if already chosen', 'Hold a habit', 'Open its month',
     'Swipe up, down', 'Scroll the list', 'Swipe right', 'Leave the app',
-    'Touch in the month', 'Tap a day', 'Choose it', 'Then hold', 'Change the chosen day',
+    'Touch in the month', 'Tap a day', 'Choose it', 'Then hold', 'Mark the chosen day',
     'Swipe up, down', 'Another month', 'Swipe right', 'Go back']);
 });
 
