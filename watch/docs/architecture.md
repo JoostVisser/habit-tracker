@@ -169,6 +169,9 @@ key a 7-byte header and its value. Ten names of 48 bytes plus the terminating ze
 
 ### The phone's retry
 
+What the phone keeps for the app is under `habity-…` in its localStorage. Only `clay-settings`, the page's
+names, colours and settings, is Clay's own key.
+
 The phone keeps the message in its localStorage (`habity-pending`) from the save until the
 watch acknowledges it, and tries to send it up to 3 times, 1 s apart. A message still there
 is resent on the next `ready` (the next time the app starts with the phone connected), also
@@ -444,6 +447,9 @@ the restore failed. A page opened meanwhile says only that a backup is being res
 A developer tool, compiled in only on request: `HABITY_TIMING=1 pebble build` logs the time of
 every frame. `tools/hz-summary.mjs` reads these lines from a log; `tools/emu-s1` makes such a
 build, plays a fixed press sequence on the emulator and leaves a normal build behind.
+
+The `HZ1` that starts a log line, and `hz` in the code, are from the app's first name. They stay: the summary, its
+sample log and CI look for them.
 
 ### Log lines
 
