@@ -17,7 +17,7 @@ var restoring = require('./restore');
 var PAGE_WAIT_MS = 6000; // the phone app gives up on a page that isn't there within 10 s
 var BACKUP_DELAY_MS = 1000; // the watch app has started by then, or loaded the restored habits
 
-var clay = new Clay(buildConfig(settings.SEED, settings.PALETTE, settings.NAME_MAX), page.habitsPage, {
+var clay = new Clay(buildConfig(settings.SLOT_COLORS, settings.PALETTE, settings.NAME_MAX), page.habitsPage, {
   autoHandleEvents: false
 });
 

@@ -1,11 +1,11 @@
 // The Clay settings page: every value on it, and the texts and buttons around them. One section per
 // slot, "Add habit", how to use the app, the choices for the whole app, the backup, the field to put
-// one back, and Save. Defaults are the seed habits; after the first save Clay shows the last saved
-// values instead. habits-page.js puts it all in tabs and rows, hides the empty slots, fills in the
-// backup's parts and handles the buttons. It finds them by their ids.
+// one back, and Save. Without a save every slot is empty, in its own colour (colors); after the first
+// one Clay shows the last saved values instead. habits-page.js puts it all in tabs and rows, hides the
+// empty slots, fills in the backup's parts and handles the buttons. It finds them by their ids.
 
-function buildConfig(seed, palette, nameMax) {
-  var config = seed.map(function (habit, i) {
+function buildConfig(colors, palette, nameMax) {
+  var config = colors.map(function (color, i) {
     return {
       type: 'section',
       items: [
@@ -14,7 +14,7 @@ function buildConfig(seed, palette, nameMax) {
           type: 'input',
           messageKey: 'Name[' + i + ']',
           label: 'Name',
-          defaultValue: habit.name,
+          defaultValue: '',
           attributes: {
             maxlength: nameMax || 24,
             placeholder: 'Name of the habit',
@@ -27,7 +27,7 @@ function buildConfig(seed, palette, nameMax) {
           type: 'radiogroup',
           messageKey: 'Color[' + i + ']',
           label: 'Colour',
-          defaultValue: habit.color,
+          defaultValue: color,
           options: palette.map(function (hue) {
             // A dot of that colour stands next to it (page-style.js).
             return { label: '<span class="unseen">' + capitalise(hue) + '</span>', value: hue };
@@ -37,7 +37,7 @@ function buildConfig(seed, palette, nameMax) {
           type: 'radiogroup',
           messageKey: 'MaxLevel[' + i + ']',
           label: 'A day can be',
-          defaultValue: String(habit.maxLevel),
+          defaultValue: '1',
           options: [
             { label: circles(['empty', 'full']) + 'Done', value: '1' },
             { label: circles(['empty', 'half', 'full']) + 'Half or fully done', value: '2' }

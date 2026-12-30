@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { messageKeys } = require('../package.json').pebble;
-const { SEED } = require('../src/pkjs/settings');
+const { SLOT_COLORS } = require('../src/pkjs/settings');
 
 const FIRST = 10100; // every number below it is retired: earlier builds used some of them
 const PER_FIELD = 16; // numbers set aside for a field with one value per slot
@@ -22,8 +22,15 @@ test('the numbers stay where they are', () => {
 });
 
 test('the watch and the settings page have the same slots, and they fit a field\'s numbers', () => {
-  assert.equal(watchSlots(), SEED.length);
+  assert.equal(watchSlots(), SLOT_COLORS.length);
   assert.ok(watchSlots() <= PER_FIELD);
+});
+
+test('an empty slot has the same colour on the watch and on the settings page', () => {
+  const store = fs.readFileSync(path.join(__dirname, '../src/c/store.c'), 'utf8');
+  const list = store.match(/SLOT_COLORS\[SLOTS\] = \{([^}]*)\}/);
+  assert.ok(list, 'no SLOT_COLORS in src/c/store.c');
+  assert.deepEqual(list[1].match(/\w+/g), SLOT_COLORS);
 });
 
 test('no key takes a retired number or one set aside for another field', () => {

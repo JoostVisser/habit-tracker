@@ -6,7 +6,7 @@ const page = require('../src/pkjs/habits-page');
 const frame = require('../src/pkjs/page-frame');
 const { readBackup, missingLines } = require('../src/pkjs/backup-text');
 const { buildConfig } = require('../src/pkjs/clay-config');
-const { SEED, PALETTE } = require('../src/pkjs/settings');
+const { SLOT_COLORS, PALETTE } = require('../src/pkjs/settings');
 
 // Six habits in the first slots, the rest empty. The first four can be half done.
 const SAMPLE_NAMES = ['Read', 'Meditate', 'Stretch', 'Journal', 'No social media', 'Water', '', '', '', ''];
@@ -151,7 +151,7 @@ function buildItems(document, form, stored, scrolled) {
     item.set(itemConfig.messageKey in stored ? stored[itemConfig.messageKey] : itemConfig.defaultValue);
     parent.appendChild(item.$element[0]);
   });
-  build(buildConfig(SEED, PALETTE), form);
+  build(buildConfig(SLOT_COLORS, PALETTE), form);
   return { items, byKey };
 }
 

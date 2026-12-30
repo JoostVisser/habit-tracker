@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const {
-  PALETTE, SEED, PENDING_KEY, toMessage, messageFromResponse, sentNames, usedSlots, keepUsedSlots, oddNames, escapeName,
+  PALETTE, SLOT_COLORS, PENDING_KEY, toMessage, messageFromResponse, sentNames, usedSlots, keepUsedSlots, oddNames, escapeName,
   createSender
 } = require('../src/pkjs/settings');
 const { buildConfig } = require('../src/pkjs/clay-config');
@@ -11,20 +11,12 @@ const { buildConfig } = require('../src/pkjs/clay-config');
 const KEYS = require('../package.json').pebble.messageKeys;
 const OLD_NAME = 10000; // the numbers of earlier builds, now retired
 const OLD_FORMAT = 10024;
-const ALL_USED = SEED.map(() => true);
+const ALL_USED = SLOT_COLORS.map(() => true);
 
-test('toMessage on the Clay defaults gives the seed slots and Format 1', () => {
-  const msg = toMessage(clayDefaults(buildConfig(SEED, PALETTE)), KEYS, ALL_USED);
-  const range = (from) => Array.from({ length: 10 }, (_, i) => msg[from + i]);
-  assert.deepEqual(range(10100), ['Read', 'Meditate', 'Stretch', 'Journal', 'No social media', 'Water', '', '', '', '']);
-  assert.deepEqual(range(10116), ['purple', 'teal', 'orange', 'blue', 'pink', 'yellow', 'red', 'green', 'purple', 'teal']);
-  assert.deepEqual(range(10132), [2, 2, 2, 2, 1, 1, 1, 1, 1, 1]);
-  assert.equal(msg[10148], 1);
-  assert.equal(msg[10149], 0); // the page without a stored Header shows Dots
-  assert.equal(msg[10158], 0); // nor Week starts on: Monday
-  assert.equal(msg[10159], 0); // and Last 7 days
-  assert.equal(msg[10160], 0); // and Auto
-  assert.equal(Object.keys(msg).length, 35);
+test('a page that was never saved sends no habit, only the choices for the whole app and Format 1', () => {
+  const msg = toMessage(clayDefaults(buildConfig(SLOT_COLORS, PALETTE)), KEYS, usedSlots(fakeEnv([]).storage));
+  // Dots, Monday, Last 7 days and Auto.
+  assert.deepEqual(msg, { 10148: 1, 10149: 0, 10158: 0, 10159: 0, 10160: 0 });
 });
 
 test('Header is sent as 0 or 1, and left out when the page has no value', () => {
@@ -56,8 +48,8 @@ test('the text size is sent as 0 to 3, and left out when the page has no value',
 });
 
 test('an empty slot is sent only when the watch may hold a habit there', () => {
-  const values = Object.fromEntries(SEED.map((_, i) => [`Name[${i}]`, { value: '' }]));
-  const used = SEED.map((_, i) => i === 2 || i === 9);
+  const values = Object.fromEntries(SLOT_COLORS.map((_, i) => [`Name[${i}]`, { value: '' }]));
+  const used = SLOT_COLORS.map((_, i) => i === 2 || i === 9);
   const msg = toMessage(values, KEYS, used);
   assert.deepEqual(Object.keys(msg), ['10102', '10109', '10118', '10125', '10134', '10141', '10148']);
   assert.deepEqual([msg[10102], msg[10109]], ['', '']);
@@ -66,7 +58,7 @@ test('an empty slot is sent only when the watch may hold a habit there', () => {
 test('the largest message is 866 bytes, within the watch\'s inbox', () => {
   const values = { Header: { value: '1' }, WeekStart: { value: '6' }, ListDays: { value: '1' },
     TextSize: { value: '3' } };
-  SEED.forEach((_, i) => {
+  SLOT_COLORS.forEach((_, i) => {
     values[`Name[${i}]`] = { value: 'é'.repeat(24) };
     values[`Color[${i}]`] = { value: 'yellow' };
     values[`MaxLevel[${i}]`] = { value: '2' };
@@ -112,7 +104,7 @@ test('names are also cut to 48 UTF-8 bytes at a character boundary', () => {
 });
 
 test('steps "2" and "1" pass, anything else is 1; an unknown colour is the slot default', () => {
-  const named = Object.fromEntries(SEED.map((_, i) => [`Name[${i}]`, { value: 'x' }]));
+  const named = Object.fromEntries(SLOT_COLORS.map((_, i) => [`Name[${i}]`, { value: 'x' }]));
   const msg = toMessage(
     {
       ...named,
@@ -132,7 +124,7 @@ test('steps "2" and "1" pass, anything else is 1; an unknown colour is the slot 
 });
 
 test('buildConfig: a line on top, ten habit sections with name, colour, steps, Remove and their lines, then Add, the help, Header, text size and its line, week start, list and its example, Backup, Saved backups and Restore, Save', () => {
-  const [top, ...config] = buildConfig(SEED, PALETTE);
+  const [top, ...config] = buildConfig(SLOT_COLORS, PALETTE);
   assert.deepEqual([top.type, top.id], ['text', 'TopNote']);
   const sections = config.slice(0, 10);
   assert.ok(sections.every((item) => item.type === 'section'));
@@ -142,11 +134,11 @@ test('buildConfig: a line on top, ten habit sections with name, colour, steps, R
     assert.deepEqual([remove.type, remove.id], ['button', `Remove${i}`]);
     assert.deepEqual([removeNote.type, removeNote.id], ['text', `RemoveNote${i}`]);
     assert.deepEqual([name.type, name.messageKey, name.attributes.maxlength, name.defaultValue],
-      ['input', `Name[${i}]`, 24, SEED[i].name]);
+      ['input', `Name[${i}]`, 24, '']);
     assert.deepEqual([name.attributes.autocomplete, name.attributes.enterkeyhint], ['off', 'done']);
     assert.deepEqual([nameNote.id, nameNote.defaultValue], [`NameNote${i}`, 'Short names fit best on the watch.']);
     assert.equal(stepsNote.id, `StepsNote${i}`);
-    assert.deepEqual([color.type, color.messageKey, color.defaultValue], ['radiogroup', `Color[${i}]`, SEED[i].color]);
+    assert.deepEqual([color.type, color.messageKey, color.defaultValue], ['radiogroup', `Color[${i}]`, SLOT_COLORS[i]]);
     assert.deepEqual(color.options.map((o) => o.value), PALETTE);
     assert.equal(words(color.options[0].label), 'Red');
     assert.deepEqual([steps.type, steps.messageKey], ['radiogroup', `MaxLevel[${i}]`]);
@@ -315,12 +307,12 @@ test('sentNames gives the names as the watch gets them, for the page to show', (
     { 'Name[0]': 'Read', 'Name[2]': '水'.repeat(16), 'Name[9]': 'Draw' });
 });
 
-test('usedSlots: the seed habits before any save, also when the stored value is damaged', () => {
+test('usedSlots: every slot is free before any save, also when the stored value is damaged', () => {
   const env = fakeEnv([]);
-  const seed = [true, true, true, true, true, true, false, false, false, false];
-  assert.deepEqual(usedSlots(env.storage), seed);
+  const free = Array(10).fill(false);
+  assert.deepEqual(usedSlots(env.storage), free);
   env.storage.setItem('habity-used-slots', '{oops');
-  assert.deepEqual(usedSlots(env.storage), seed);
+  assert.deepEqual(usedSlots(env.storage), free);
 });
 
 test('usedSlots: a list of eight, from an older page, leaves slots 9 and 10 free', () => {
@@ -359,6 +351,7 @@ test('usedSlots: a habit the page has stored counts as used until an ack, also w
 
 test('usedSlots: an emptied slot stays used until the watch acknowledges it', () => {
   const env = fakeEnv([false, false, false, true]);
+  env.storage.setItem('habity-used-slots', JSON.stringify([true, true]));
   env.sender.save({ 10100: '', 10148: 1 });
   env.run();
   assert.equal(usedSlots(env.storage)[0], true);

@@ -5,21 +5,10 @@
 // The hue names of ADR 0008, in its order.
 var PALETTE = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'];
 
-// The slots on first launch: the design canvas's sample habits, then the empty ones.
-var SEED = [
-  { name: 'Read', color: 'purple', maxLevel: 2 },
-  { name: 'Meditate', color: 'teal', maxLevel: 2 },
-  { name: 'Stretch', color: 'orange', maxLevel: 2 },
-  { name: 'Journal', color: 'blue', maxLevel: 2 },
-  { name: 'No social media', color: 'pink', maxLevel: 1 },
-  { name: 'Water', color: 'yellow', maxLevel: 1 },
-  { name: '', color: 'red', maxLevel: 1 },
-  { name: '', color: 'green', maxLevel: 1 },
-  { name: '', color: 'purple', maxLevel: 1 },
-  { name: '', color: 'teal', maxLevel: 1 }
-];
+// The colour of each slot until its habit has one, as in the watch's store.c.
+var SLOT_COLORS = ['purple', 'teal', 'orange', 'blue', 'pink', 'yellow', 'red', 'green', 'purple', 'teal'];
 
-var SLOTS = SEED.length;
+var SLOTS = SLOT_COLORS.length;
 var NAME_MAX = 24; // characters, on the page and in the message
 var NAME_MAX_BYTES = 48; // UTF-8, as the watch stores it
 var FORMAT = 1;
@@ -45,7 +34,7 @@ function toMessage(values, keys, used) {
     var name = cleanName(typed);
     if (name === '' && (!used[i] || String(typed).trim() !== '')) continue;
     msg[keys.Name + i] = name;
-    msg[keys.Color + i] = cleanColor(valueOf(values, 'Color[' + i + ']'), SEED[i].color);
+    msg[keys.Color + i] = cleanColor(valueOf(values, 'Color[' + i + ']'), SLOT_COLORS[i]);
     msg[keys.MaxLevel + i] = cleanMaxLevel(valueOf(values, 'MaxLevel[' + i + ']'));
   }
   var header = String(valueOf(values, 'Header'));
@@ -96,16 +85,16 @@ function escapeName(name) {
 }
 
 // Per slot, whether the watch may hold a habit there: it was named in the last save the watch
-// acknowledged, or in one sent since. Without a record (no save yet) the watch has the seed habits.
+// acknowledged, or in one sent since. Without a record (no save yet) every slot is free.
 // A shorter record is that of a build with fewer slots: the ones it lacks were never used.
 function usedSlots(storage) {
   try {
     var used = JSON.parse(storage.getItem(USED_KEY));
-    if (Array.isArray(used)) return SEED.map(function (habit, i) { return used[i] === true; });
+    if (Array.isArray(used)) return SLOT_COLORS.map(function (color, i) { return used[i] === true; });
   } catch (e) {
     // Unreadable: as if never stored.
   }
-  return SEED.map(function (habit) { return habit.name !== ''; });
+  return SLOT_COLORS.map(function () { return false; });
 }
 
 // Stores what usedSlots says now, for when Clay's storage no longer tells. A slot with a stored name
@@ -120,7 +109,7 @@ function keepUsedSlots(storage) {
 
 // After a restore: the watch has a habit in these slots, and in no other.
 function setUsedSlots(storage, slots) {
-  storage.setItem(USED_KEY, JSON.stringify(SEED.map(function (habit, i) { return slots.indexOf(i) >= 0; })));
+  storage.setItem(USED_KEY, JSON.stringify(SLOT_COLORS.map(function (color, i) { return slots.indexOf(i) >= 0; })));
 }
 
 // A backup's habits and choices (backup-text.js) as the page's values, all of them, for
@@ -132,11 +121,11 @@ function pageValues(backup) {
     ListDays: String(backup.listDays),
     TextSize: String(backup.textSize)
   };
-  SEED.forEach(function (seed, i) {
+  SLOT_COLORS.forEach(function (color, i) {
     var habit = backup.habits.filter(function (read) { return read.slot === i; })[0];
     values['Name[' + i + ']'] = habit ? habit.name : '';
-    values['Color[' + i + ']'] = cleanColor(habit && habit.color, seed.color);
-    values['MaxLevel[' + i + ']'] = String((habit || seed).maxLevel);
+    values['Color[' + i + ']'] = cleanColor(habit && habit.color, color);
+    values['MaxLevel[' + i + ']'] = habit ? String(habit.maxLevel) : '1';
   });
   return values;
 }
@@ -259,7 +248,7 @@ function cleanMaxLevel(value) {
 
 module.exports = {
   PALETTE: PALETTE,
-  SEED: SEED,
+  SLOT_COLORS: SLOT_COLORS,
   NAME_MAX: NAME_MAX,
   PENDING_KEY: PENDING_KEY,
   toMessage: toMessage,

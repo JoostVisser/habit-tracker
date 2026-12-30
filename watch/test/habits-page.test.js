@@ -8,7 +8,7 @@ const frame = require('../src/pkjs/page-frame');
 const { PAGE_CSS, HUES } = require('../src/pkjs/page-style');
 const { readBackup, writeBackup, missingLines } = require('../src/pkjs/backup-text');
 const { buildConfig } = require('../src/pkjs/clay-config');
-const { SEED, PALETTE, toMessage, escapeName } = require('../src/pkjs/settings');
+const { SLOT_COLORS, PALETTE, toMessage, escapeName } = require('../src/pkjs/settings');
 const { fakePage, fromSource, linesOf, SAMPLE_NAMES } = require('./fake-page');
 const { messageKeys } = require('../package.json').pebble;
 
@@ -359,6 +359,25 @@ test('page: a colour is unused when no habit that shows has it', () => {
   assert.equal(env.valuesOf(6)[1], 'red');
 });
 
+test('page: never saved, it has no habits, only Add and Habity controls, and an untouched Save adds none', () => {
+  const env = fakePage(null);
+  assert.ok(TEN.every((_, i) => env.isHidden(i)));
+  assert.ok(env.isSeen(env.items.AddHabit.$element[0]));
+  assert.ok(env.isSeen(env.items.HelpHeading.$element[0]));
+  assert.equal(env.save(), true);
+  assert.deepEqual(Object.keys(sentBy(env)).map(Number), [10148, 10149, 10158, 10159, 10160]);
+});
+
+test('page: the first habit goes to the watch\'s first slot, red and with one step', () => {
+  const env = fakePage(null);
+  env.tap('AddHabit');
+  env.type(0, 'Run');
+  assert.equal(env.save(), true);
+  const msg = sentBy(env);
+  assert.deepEqual([msg[10100], msg[10116], msg[10132]], ['Run', 'red', 1]);
+  assert.equal(Object.keys(msg).length, 8);
+});
+
 test('page: with only removed slots left, it says to save first', () => {
   const env = fakePage(TEN);
   assert.equal(env.shownText('AddNote'), 'Ten habits is the most.');
@@ -549,7 +568,7 @@ test('page: a text that is refused changes nothing in the bar', () => {
 
 test('page: Save with a checked backup still sends the settings, and restores nothing', () => {
   const env = fakePage(SAMPLE_NAMES, 'text');
-  const habits = () => SEED.map((_, i) => env.valuesOf(i));
+  const habits = () => SLOT_COLORS.map((_, i) => env.valuesOf(i));
   const settings = () => ['Header', 'TextSize', 'WeekStart', 'ListDays'].map((key) => env.items[key].get());
   const before = habits();
   openRestore(env);
@@ -1347,7 +1366,7 @@ function aboutRestore() {
 
 // What clay-config.js gives an item to start with.
 function defaultOf(id) {
-  const items = buildConfig(SEED, PALETTE).flatMap((part) => part.items || [part]);
+  const items = buildConfig(SLOT_COLORS, PALETTE).flatMap((part) => part.items || [part]);
   return items.find((item) => item.id === id).defaultValue;
 }
 
@@ -1359,4 +1378,12 @@ function shown(slots) {
 function seenRows(env) {
   return env.all('button').filter((button) => button.getAttribute('aria-expanded') !== null && env.isSeen(button))
     .map((button) => button.textContent);
+}
+
+// The message that Save makes of the page, on a phone that never saved before.
+function sentBy(env) {
+  const keys = [...TEN.flatMap((_, i) => [`Name[${i}]`, `Color[${i}]`, `MaxLevel[${i}]`]),
+    'Header', 'WeekStart', 'ListDays', 'TextSize'];
+  const values = Object.fromEntries(keys.map((key) => [key, { value: env.items[key].get() }]));
+  return toMessage(values, messageKeys, TEN.map(() => false));
 }

@@ -9,11 +9,11 @@ const { readBackup, writeBackup } = require('../src/pkjs/backup-text');
 const { messageKeys } = require('../package.json').pebble;
 const shared = require('./fixtures/backup-records.json');
 
-test('a fresh install: its first save, not yet acknowledged, leaves slots 7 to 10 free', () => {
+test('a fresh install: its first save, not yet acknowledged, leaves slots 2 to 10 free', () => {
   const phone = loadPhone();
   phone.open();
   phone.close({ 'Name[0]': { value: 'Read' } });
-  assert.deepEqual(phone.open().usedSlots.slice(6), [false, false, false, false]);
+  assert.deepEqual(phone.open().usedSlots, [true, ...Array(9).fill(false)]);
 });
 
 test('without a record of the used slots, a habit the page has stored can still be removed', () => {
@@ -32,13 +32,11 @@ test('with every slot of the eight-slot page in use, Add takes the ninth and the
   assert.deepEqual([slots.addState(), slots.add(), slots.add(), slots.add()], ['add', 8, 9, -1]);
 });
 
-test('a phone that lost its storage sends nothing for slots 7 to 10', () => {
+test('a phone that lost its storage sends only the habits that its page has', () => {
   const phone = loadPhone();
   phone.open();
-  phone.close(names(['Read', 'Meditate', 'Stretch', 'Journal', 'No social media', 'Water']));
-  const sent = Object.keys(phone.sent[0]).map(Number);
-  const slots1To6 = (first) => Array.from({ length: 6 }, (_, i) => first + i);
-  assert.deepEqual(sent, [...slots1To6(10100), ...slots1To6(10116), ...slots1To6(10132), 10148]);
+  phone.close(names(['Read']));
+  assert.deepEqual(Object.keys(phone.sent[0]).map(Number), [10100, 10116, 10132, 10148]);
 });
 
 test('a removed habit is sent as an empty slot', () => {
