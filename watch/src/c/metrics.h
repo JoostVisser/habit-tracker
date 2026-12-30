@@ -18,7 +18,9 @@ typedef struct {
   int16_t row_height;
   int16_t selected_height;
   int16_t safe_bottom;     // the selected row ends here at the latest
-  int16_t dots_safe_bottom; // the same below the header's dots; a shorter list is placed by the lower of the two
+  // The same below the header's dots; a shorter list is placed by the lower of the two. A list whose title
+  // needs the room ends lower: see lowest_bar() in layout.c.
+  int16_t dots_safe_bottom;
   int16_t name_baseline;   // from the row's top
   int16_t selected_name_baseline; // the same in a selected row; it moves there as the row grows
   int16_t markers_y;       // the centre line of a selected row's markers, from its top
