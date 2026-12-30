@@ -9,8 +9,8 @@ The app for the Pebble Round 2 (`gabbro`) and the Pebble Time 2 (`emery`): C on 
 - Message key numbers (`package.json`) are append-only: a number never moves and is never reused.
   A field with a value per slot has 16 numbers; everything below 10100 is retired.
 - One build makes both watches' apps. What differs is chosen when compiling, with `PBL_ROUND` and
-  `PBL_RECT`, in `screen` and the constants of `layout`, `month_layout` and `metrics`: a change there needs
-  both, and a look at both emulators.
+  `PBL_RECT`, in `screen`, the constants of `layout`, `month_layout` and `metrics`, and the font of
+  `storage_error`: a change there needs both, and a look at both emulators.
 - The app's UUID never changes: a new one starts without the user's habits.
 - A message about a failure says what to do next.
 - Anything the settings page starts on the watch ends with a notice on the watch, also when it is

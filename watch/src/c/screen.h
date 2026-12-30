@@ -1,6 +1,6 @@
 // The screen's shape: its size, its centre and what lies inside its edge. Pure. What differs between a
-// round and a rectangular screen is chosen when compiling (PBL_ROUND, PBL_RECT): here, and in the numbers
-// of layout, month_layout and metrics.
+// round and a rectangular screen is chosen when compiling (PBL_ROUND, PBL_RECT): here, in the numbers of
+// layout, month_layout and metrics, and in the font of storage_error.
 #pragma once
 #include <stdbool.h>
 

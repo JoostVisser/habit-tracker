@@ -924,7 +924,8 @@ changes. The app reads the raw touch events
 The Time 2 has a rectangular screen of 200 × 228 px. The app looks and works there as on the Round 2, with the
 same fonts, motion, buttons and touch; only places and sizes differ. A line goes to Gothic 18 Bold only above 192 px, so
 more of them stay in 24 px, such as "Close and reopen the app". `metrics` and the constants of `screen`,
-`layout` and `month_layout` hold both shapes' numbers, and each watch's build takes its own.
+`layout` and `month_layout` hold both shapes' numbers, `storage_error` picks its font by shape, and each watch's
+build takes its own.
 
 | | Smaller | Regular | Larger |
 |---|---|---|---|
