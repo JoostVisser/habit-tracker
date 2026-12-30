@@ -53,9 +53,13 @@
 #define ROLL_MS 240 // at the finger's speed, this is how far a roll goes; as in the firmware
 #define ROLL_LEAST_MS 100
 
-// The furthest that layout_tapped() leaves a bar above a finger on its row. That is on the round screen:
-// on the rectangle no row ends lower than a bar can, so there the bar always reaches the finger.
+// The furthest that layout_tapped() leaves a bar above a finger on its row. On the rectangle no row ends
+// lower than a bar can, so there the bar always reaches the finger, and a tap under it does nothing.
+#if defined(PBL_ROUND)
 #define UNDER_BAR 29
+#else
+#define UNDER_BAR 0
+#endif
 
 #define LETTERS_HALF_WIDTH 7 // of the widest day letter
 

@@ -156,9 +156,10 @@ bool layout_shows_all(const Layout *layout);
 int layout_middle_row(const Layout *layout);
 // The row at a pixel, or NO_ROW: beside the rows, in a gap, or outside the edge.
 int layout_row_at(const Frame *frame, int x, int y);
-// The row that a finger there is on, in the frame of a layout at rest. When the selected row is the lowest
-// one, the empty space right under it counts as that row: UNDER_BAR px, but not below the lowest y where a
-// row can end. So a second tap on a low row still finds it after layout_tapped() has moved its bar up.
+// The row that a finger there is on, in the frame of a layout at rest. On the round screen, when the selected
+// row is the lowest one, the empty space right under it counts as that row: UNDER_BAR px, but not below the
+// lowest y where a row can end. So a second tap on a low row still finds it after layout_tapped() has moved
+// its bar up. The rectangle doesn't need that: there it is only the row itself.
 int layout_touched_row(const Layout *layout, const Frame *frame, int x, int y);
 // Where a notice over the bottom of the list starts: no row is half under it, except a selected one that
 // stands that low: scrolled there, or the last one or a low one after a tap, on the round screen only at the

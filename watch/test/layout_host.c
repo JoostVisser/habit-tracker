@@ -1773,7 +1773,8 @@ static void check_tap_example(void) {
   CHECK(!layout_shows(&tapped, 1));
 }
 
-// With one and with two habits, the last one selected: the lowest y that still counts as it.
+// With one and with two habits, the last one selected: the lowest y that still counts as it. On the
+// rectangle that is the bar's last pixel row: below it nothing is touched.
 static void check_space_under_short_lists(void) {
   static const Size *const SIZES[] = {&SMALLER, &REGULAR, &LARGER};
 #if defined(PBL_ROUND)
@@ -1784,9 +1785,9 @@ static void check_space_under_short_lists(void) {
   };
 #else
   static const int ENDS[][HEADER_VALUES][2] = {
-      {[HEADER_DOTS] = {184, 196}, [HEADER_NONE] = {172, 184}},
-      {[HEADER_DOTS] = {187, 202}, [HEADER_NONE] = {175, 190}},
-      {[HEADER_DOTS] = {192, 209}, [HEADER_NONE] = {180, 197}},
+      {[HEADER_DOTS] = {155, 167}, [HEADER_NONE] = {143, 155}},
+      {[HEADER_DOTS] = {158, 173}, [HEADER_NONE] = {146, 161}},
+      {[HEADER_DOTS] = {163, 180}, [HEADER_NONE] = {151, 168}},
   };
 #endif
   for (int size = 0; size < 3; size++) {
@@ -1796,6 +1797,7 @@ static void check_space_under_short_lists(void) {
         Layout layout = at_rest(count, count - 1, (Header)header);
         Frame frame = rest_frame(count, count - 1, (Header)header);
         int end = ENDS[size][header][count - 1];
+        if (IS_RECT) CHECK_INT(end, frame.rows[count - 1].bottom - 1);
         CHECK_INT(layout_touched_row(&layout, &frame, CENTER_X, end), count - 1);
         CHECK_INT(layout_touched_row(&layout, &frame, CENTER_X, end + 1), NO_ROW);
       }
@@ -1869,7 +1871,8 @@ static void check_tap(const Layout *layout, int row, Header header) {
 }
 
 // Each pixel belongs to the row drawn there, and the space under the selected one to it when that is the
-// lowest row: 29 px at most, and to where the lowest row on the opening screen of a long list ends.
+// lowest row: on the round screen 29 px at most, and to where the lowest row on the opening screen of a long
+// list ends; on the rectangle none.
 static void check_touched_rows(const Layout *layout, Header header) {
   static const int LOWEST[][HEADER_VALUES] = {
       [TEXT_SMALLER] = {[HEADER_DOTS] = BY_SHAPE(240, 215), [HEADER_NONE] = BY_SHAPE(243, 219)},
@@ -1891,7 +1894,7 @@ static void check_touched_rows(const Layout *layout, Header header) {
       int left = x, right = x + 1;
       int row = layout_row_at(&frame, x, y);
       int bottom = frame.rows[selected].bottom;
-      bool under = last == selected && y >= bottom && y < bottom + 29 && y < lowest;
+      bool under = last == selected && y >= bottom && y < bottom + BY_SHAPE(29, 0) && y < lowest;
       if (row == NO_ROW && under && clip_to_edge(y, &left, &right)) row = selected;
       CHECK_INT(layout_touched_row(layout, &frame, x, y), row);
     }

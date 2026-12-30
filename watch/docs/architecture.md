@@ -895,7 +895,8 @@ changes. The app reads the raw touch events
 - So the bar of a low row can end up to 29 px above the finger. When the selected habit is the lowest one on
   the screen, the empty space right under its bar therefore counts as that habit, for a tap and a long press:
   29 px at most, and down to where the lowest row on the opening screen of a long list ends (240/226/212 px, or 243/238/234
-  without a header), and inside the circle.
+  without a header), and inside the circle. On the Time 2's rectangle a row's bar always
+  reaches the finger, so there a touch under the last bar does nothing.
 - A button, 04:00, an applied settings message, a finished restore and a notification (the app loses the
   focus) end the touch, and a roll after it: the rest of it does nothing. After a button a dragged list is at the
   nearest place to rest, and the button acts from there; after the others it is back at its selected habit.
