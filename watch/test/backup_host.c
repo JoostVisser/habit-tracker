@@ -118,7 +118,7 @@ static void check_shared_records(void) {
   uint8_t block[ARCHIVE_BYTES];
   encode_archive(STORED_BLOCK_DAYS, block);
   put(STORED_BLOCK_KEY, block, sizeof(block));
-  CHECK_INT(persist_load(&s_store, STORED_TODAY), LOADED);
+  CHECK_INT(persist_load(&s_store), LOADED);
 
   ask(BACKUP_READ, 0);
   CHECK_INT(s_answer.size, sizeof(HEAD_ANSWER));
@@ -201,7 +201,7 @@ static void check_damaged_block(void) {
 static void check_damaged_habit(void) {
   start();
   s_keys[42].bytes[0] = 9;
-  CHECK_INT(persist_load(&s_store, TODAY), LOADED);
+  CHECK_INT(persist_load(&s_store), LOADED);
   ask(BACKUP_READ, 0);
   CHECK_INT(s_answer.data[4], 0x3b);
   CHECK_INT(s_answer.data[6], 0x04);
@@ -216,7 +216,7 @@ static void check_missed_habit(void) {
   start();
   s_missed = 42;
   s_misses = 1;
-  CHECK_INT(persist_load(&s_store, TODAY), LOADED);
+  CHECK_INT(persist_load(&s_store), LOADED);
   CHECK_INT(s_store.mask, 0x3b);
   ask(BACKUP_READ, 0);
   CHECK_INT(s_answer.data[4], 0x3b);
@@ -277,7 +277,7 @@ static void check_state(void) {
   CHECK_INT(s_answer.state, state);
 
   for (int i = 0; i < 2; i++) { // loaded again, also within a second
-    CHECK_INT(persist_load(&s_store, TODAY), LOADED);
+    CHECK_INT(persist_load(&s_store), LOADED);
     CHECK(persist_state() != state);
     state = persist_state();
   }
@@ -355,7 +355,7 @@ static void check_refused(void) {
 static void check_no_habits(void) {
   empty_storage();
   put(3, (const uint8_t[]){3, 0}, 2);
-  CHECK_INT(persist_load(&s_store, TODAY), LOADED);
+  CHECK_INT(persist_load(&s_store), LOADED);
   ask(BACKUP_READ, 0);
   CHECK_INT(s_answer.data[4], 0);
   ask(BACKUP_READ, s_answer.next);
@@ -421,7 +421,7 @@ static void check_export_restored(void) {
                          before.head[13], before.head[14], before.head[15]};
   tell(BACKUP_END, IMPORT, before.count, end, sizeof(end));
   check_answer(BACKUP_OK, BACKUP_NO_NEXT, BACKUP_RESTORED);
-  CHECK_INT(persist_load(&s_store, TODAY), LOADED);
+  CHECK_INT(persist_load(&s_store), LOADED);
   export(&after);
   CHECK(memcmp(before.head, after.head, 8) == 0);
   CHECK_INT(after.head[13], WEEK_FROM_SATURDAY);
@@ -464,7 +464,7 @@ static void check_parts_in_order(void) {
   CHECK_INT(s_writes, 1);
   end_import(IMPORT, 2, 1, 2);
   check_answer(BACKUP_OK, BACKUP_NO_NEXT, BACKUP_RESTORED);
-  CHECK_INT(persist_load(&s_store, TODAY), LOADED);
+  CHECK_INT(persist_load(&s_store), LOADED);
   CHECK_INT(s_store.mask, 1);
 }
 
@@ -538,7 +538,7 @@ static void check_end_twice(void) {
   check_answer(BACKUP_OK, BACKUP_NO_NEXT, BACKUP_RESTORED);
   end_import(IMPORT, 1, 8, 1); // also before the load
   check_answer(BACKUP_DONE_BEFORE, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
-  CHECK_INT(persist_load(&s_store, TODAY), LOADED);
+  CHECK_INT(persist_load(&s_store), LOADED);
   s_writes = 0;
   end_import(IMPORT, 1, 8, 1);
   check_answer(BACKUP_DONE_BEFORE, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
@@ -565,7 +565,7 @@ static void check_restarted_import(void) {
     check_answer(BACKUP_OK, 1, BACKUP_NO_EVENT);
     end_import(id, 1, 0x80, 1);
     check_answer(BACKUP_OK, BACKUP_NO_NEXT, BACKUP_RESTORED);
-    CHECK_INT(persist_load(&s_store, TODAY), LOADED);
+    CHECK_INT(persist_load(&s_store), LOADED);
     CHECK_INT(s_store.mask, 0x80);
     CHECK_STR(s_store.habits[7].name, "Run");
   }
@@ -625,7 +625,7 @@ static void check_given_up(void) {
   CHECK(!backup_importing());
   tell(BACKUP_GIVE_UP, IMPORT, 0, NULL, 0);
   check_answer(BACKUP_DONE_BEFORE, BACKUP_NO_NEXT, BACKUP_NO_EVENT);
-  CHECK_INT(persist_load(&s_store, TODAY), LOADED);
+  CHECK_INT(persist_load(&s_store), LOADED);
   CHECK_INT(s_store.mask, 8);
 }
 
@@ -681,7 +681,7 @@ static void check_old_habits(int text_size) {
   sample_store(&samples, TODAY);
   samples.header = HEADER_DOTS;
   samples.text_size = (uint8_t)text_size;
-  CHECK_INT(persist_load(&s_store, TODAY), LOADED);
+  CHECK_INT(persist_load(&s_store), LOADED);
   CHECK(memcmp(&s_store, &samples, sizeof(samples)) == 0);
 }
 
@@ -725,7 +725,7 @@ static void check_block(int index, int kind, int block) {
 static void start(void) {
   empty_storage();
   put_samples(TODAY);
-  CHECK_INT(persist_load(&s_store, TODAY), LOADED);
+  CHECK_INT(persist_load(&s_store), LOADED);
   CHECK(persist_all_saved());
 }
 
@@ -733,7 +733,7 @@ static void start(void) {
 static void add_long_habit(int slot, bool in_54) {
   settings(slot, "", NULL);
   s_store.mask |= (uint16_t)(1u << slot);
-  store_default_habit(&s_store.habits[slot], slot, 19844);
+  s_store.habits[slot] = sample_habit(slot, 19844);
   set_level(slot, 19844, 1);
   if (in_54) set_level(slot, BLOCK_54 + 28, 2);
   set_level(slot, 20300, 1);

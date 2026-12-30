@@ -221,12 +221,16 @@ static void restore_goes_quiet_in_a_month(void);
 
 static void nothing_stored(void);
 static void first_start(void);
-static void unwritable_habit(void);
-static void first_start_not_saved(void);
 static void unwritable_header(void);
 static void first_start_without_header(void);
-static void unwritable_stretch(void);
-static void first_start_completed_later(void);
+static void first_habit(void);
+static void last_habit_removed(void);
+static void last_habit_is_gone(void);
+static void after_the_last_habit(void);
+static void empty_after_a_restart(void);
+static void only_an_unreadable_habit(void);
+static void nothing_but_unreadable(void);
+static void habit_missed_at_the_start(void);
 static void one_damaged_record(void);
 static void one_unreadable_habit(void);
 static void two_damaged_records(void);
@@ -314,7 +318,7 @@ int main(void) {
   RUN(another_habit_under_select);
   RUN(another_day_under_select);
   RUN(removed_habit_under_select);
-  RUN(buttons_without_habits);
+  run((Test){"buttons_without_habits", nothing_stored, buttons_without_habits, menu_has_no_text});
 
   RUN(tap_selects_and_checks_in);
   RUN(quick_taps_each_count);
@@ -367,7 +371,7 @@ int main(void) {
   RUN(curved_drag_is_no_swipe);
   RUN(touches_on_a_notice);
   RUN(tap_during_a_restore);
-  RUN(touches_without_habits);
+  run((Test){"touches_without_habits", nothing_stored, touches_without_habits, menu_has_no_text});
   RUN(touches_that_do_not_count);
   RUN(touch_after_leaving);
 
@@ -462,11 +466,13 @@ int main(void) {
   RUN(restore_goes_quiet_in_a_month);
 
   RUN_WITH(nothing_stored, first_start);
-  RUN_WITH(unwritable_habit, first_start_not_saved);
   run((Test){"first_start_without_header", unwritable_header, first_start_without_header,
              menu_has_no_text});
-  run((Test){"first_start_completed_later", unwritable_stretch, first_start_completed_later,
-             menu_has_the_count});
+  RUN_WITH(nothing_stored, first_habit);
+  run((Test){"last_habit_removed", done_since_august_2025, last_habit_removed, last_habit_is_gone});
+  RUN_WITH(after_the_last_habit, empty_after_a_restart);
+  RUN_WITH(only_an_unreadable_habit, nothing_but_unreadable);
+  run((Test){"habit_missed_at_the_start", habit_missed_at_the_start, NULL, error_screen_only});
   RUN_WITH(one_damaged_record, one_unreadable_habit);
   RUN_WITH(two_damaged_records, two_unreadable_habits);
   run((Test){"unreadable_storage", unreadable_storage, NULL, error_screen_only});
@@ -677,9 +683,6 @@ static void removed_habit_under_select(void) {
 // Not saved, or refused.
 
 static void buttons_without_habits(void) {
-  add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1);
-  for (int i = 0; i < SAMPLE_HABITS; i++) add_text(MESSAGE_KEY_Name + i, "");
-  send_message();
   CHECK_INT(shown.overview.count, 0);
   int writes = s_writes;
   const ButtonId buttons[] = {SELECT, UP, DOWN};
@@ -692,6 +695,8 @@ static void buttons_without_habits(void) {
   CHECK_INT(s_writes, writes);
   CHECK_INT(buzzed.started, 0);
   CHECK_STR(shown.notice, "");
+  press(BACK);
+  CHECK(!app_open);
 }
 
 // Touch in the list. At the start Read is at 46 to 118, Meditate at 122 to 154, Stretch at 158 to 190.
@@ -1855,7 +1860,6 @@ static void tap_during_a_restore(void) {
 }
 
 static void touches_without_habits(void) {
-  for (int slot = 0; slot < SAMPLE_HABITS; slot++) send_name(slot, "");
   CHECK_INT(shown.overview.count, 0);
   int writes = s_writes;
   for (int y = 10; y < SCREEN_HEIGHT; y += 40) tap(130, y);
@@ -2408,8 +2412,7 @@ static void another_habit_is_saved_on_a_new_day(void) {
 
 // While the clock was wrong.
 static void added_in_2028(void) {
-  Habit habit;
-  store_default_habit(&habit, READ, day_number(2028, 1, 22));
+  Habit habit = sample_habit(READ, day_number(2028, 1, 22));
   store_habit(READ, &habit);
 }
 
@@ -2429,8 +2432,7 @@ static void today_is_before_the_window(void) {
 
 static void done_since_august_2025(void) {
   int32_t first = day_number(2025, 8, 5);
-  Habit habit;
-  store_default_habit(&habit, READ, first);
+  Habit habit = sample_habit(READ, first);
   habit_set_level(&habit, first, 1);
   habit_set_level(&habit, december(18), 1);
   store_habit(READ, &habit);
@@ -2715,8 +2717,7 @@ static void held_up_steps_months(void) {
 
 // Added on 9 September 2026, with one earlier day filled in.
 static void read_since_september_2025(void) {
-  Habit habit;
-  store_default_habit(&habit, READ, day_number(2026, 9, 9));
+  Habit habit = sample_habit(READ, day_number(2026, 9, 9));
   habit_set_level(&habit, day_number(2025, 9, 24), 1);
   store_habit(READ, &habit);
 }
@@ -3384,26 +3385,15 @@ static void restore_goes_quiet_in_a_month(void) {
 
 // Start and close.
 
-static void first_start(void) {
-  CHECK_INT(s_writes, SAMPLE_HABITS + 1);
-  for (int i = 0; i < SAMPLE_HABITS; i++) CHECK_INT(s_written[i], KEY_HABITS + i);
-  CHECK_INT(s_written[SAMPLE_HABITS], KEY_HEADER);
-  CHECK_INT(shown.view, LIST);
-  CHECK_INT(shown.row, READ);
-  CHECK_INT(shown.overview.count, SAMPLE_HABITS);
-  CHECK_STR(shown.notice, "");
-}
-
 static void nothing_stored(void) {}
 
-static void unwritable_habit(void) {
-  s_failing_write = KEY_HABITS + READ;
-}
-
-static void first_start_not_saved(void) {
-  CHECK_INT(shown.overview.count, SAMPLE_HABITS);
-  CHECK_STR(shown.notice, "Not saved");
-  CHECK_INT(buzzed.started, 0);
+static void first_start(void) {
+  CHECK_INT(s_writes, 1);
+  CHECK_INT(s_written[0], KEY_HEADER);
+  CHECK_INT(shown.view, LIST);
+  CHECK_INT(shown.overview.count, 0);
+  CHECK(!shown.overview.unreadable);
+  CHECK_STR(shown.notice, "");
 }
 
 static void unwritable_header(void) {
@@ -3411,28 +3401,74 @@ static void unwritable_header(void) {
 }
 
 static void first_start_without_header(void) {
+  CHECK_INT(shown.overview.count, 0);
   CHECK_STR(shown.notice, "Not saved");
-  wait_ms(3100);
-  press(SELECT);
-  check_saved("180");
+  CHECK_INT(buzzed.started, 0);
+  wait_ms(3000);
+  CHECK_STR(shown.notice, "");
 }
 
-static void unwritable_stretch(void) {
-  s_failing_write = KEY_HABITS + STRETCH;
-}
-
-static void first_start_completed_later(void) {
-  CHECK_STR(shown.notice, "Not saved");
-  wait_ms(3100);
+// Added at the first start: from that day, with nothing done.
+static void first_habit(void) {
+  send_name(READ, "Run");
+  CHECK_INT(shown.overview.count, 1);
+  CHECK_STR(shown.overview.habits[0].name, "Run");
+  CHECK_STR(shown.overview.habits[0].color, "purple");
+  CHECK_INT(shown.overview.habits[0].streak, 0);
+  for (int k = 0; k < ROW_TODAY; k++) CHECK_INT(shown.overview.habits[0].levels[k], DAY_BEFORE);
+  CHECK_INT(stored_level(READ, december(18)), 0);
   press(SELECT);
   check_saved("180");
-  CHECK_INT(s_keys[KEY_HEADER].size, 0);
+  CHECK_INT(stored_level(READ, december(18)), 1);
+}
 
-  s_failing_write = -1;
-  press_times(DOWN, 2);
-  press(SELECT);
-  CHECK_INT(stored_level(STRETCH, december(18)), 1);
+static void last_habit_removed(void) {
+  CHECK_INT(shown.overview.count, 1);
+  send_name(READ, "");
+  CHECK_INT(shown.view, LIST);
+  CHECK_INT(shown.overview.count, 0);
+  CHECK(!shown.overview.unreadable);
+}
+
+static void last_habit_is_gone(void) {
+  for (int key = KEY_HABITS; key < KEYS; key++) CHECK_INT(s_keys[key].size, 0);
   CHECK_INT(s_keys[KEY_HEADER].size, META_BYTES);
+  menu_has_no_text();
+}
+
+static void after_the_last_habit(void) {
+  put_samples(december(18));
+  for (int i = 0; i < SAMPLE_HABITS; i++) s_keys[KEY_HABITS + i].size = 0;
+}
+
+static void empty_after_a_restart(void) {
+  CHECK_INT(shown.view, LIST);
+  CHECK_INT(shown.overview.count, 0);
+  CHECK_STR(shown.notice, "");
+  CHECK_INT(s_writes, 0);
+}
+
+static void only_an_unreadable_habit(void) {
+  put(KEY_HABITS + READ, "?", 1);
+}
+
+// It doesn't look like a new watch, also once the notice is gone.
+static void nothing_but_unreadable(void) {
+  CHECK_INT(shown.overview.count, 0);
+  CHECK_STR(shown.notice, "1 habit can't be read");
+  wait_ms(3000);
+  CHECK_STR(shown.notice, "");
+  CHECK(shown.overview.unreadable);
+  CHECK_INT(s_keys[KEY_HABITS + READ].size, 1);
+}
+
+// The settings record is gone too, so nothing else tells that the watch isn't new.
+static void habit_missed_at_the_start(void) {
+  put_samples(december(18));
+  s_keys[KEY_HEADER].size = 0;
+  for (int i = 1; i < SAMPLE_HABITS; i++) s_keys[KEY_HABITS + i].size = 0;
+  s_missed = KEY_HABITS + READ;
+  s_misses = 1;
 }
 
 static void one_damaged_record(void) {

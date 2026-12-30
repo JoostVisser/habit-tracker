@@ -28,6 +28,7 @@ typedef struct {
   uint8_t days;
   int8_t today_column;        // in the selected habit's strip, 0 to 6
   char letters[ROW_DAYS][2]; // each day's, as text
+  bool unreadable; // a habit that isn't in `habits`: its record can't be read
   uint8_t count;
   OverviewHabit habits[SLOTS]; // in slot order, empty slots left out
 } Overview;

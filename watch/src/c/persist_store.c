@@ -17,8 +17,6 @@ static bool s_meta_doubtful;
 // What a save still has to write or delete: a bit per slot, and meta.
 static uint16_t s_unsaved;
 static bool s_meta_unsaved;
-// From a first launch until meta is written: it then waits for every habit.
-static bool s_first_launch;
 // The load couldn't tell what is stored: nothing is written until the next start. Or an import just
 // replaced it: nothing is written until the next load.
 static bool s_load_failed;
@@ -55,10 +53,9 @@ static bool delete_key(uint32_t key);
 static bool write_meta(const Store *store);
 static bool write_key(uint32_t key, const void *data, int size);
 
-LoadResult persist_load(Store *store, int32_t today) {
+LoadResult persist_load(Store *store) {
   s_unsaved = 0;
   s_meta_unsaved = false;
-  s_first_launch = false;
   s_load_failed = false;
   bool meta_there = persist_exists(KEY_META);
   Meta meta = {0};
@@ -74,6 +71,8 @@ LoadResult persist_load(Store *store, int32_t today) {
     stored = side_empty(0) ? read_habits(store) : 0;
     if (!stored) return load_failed(store);
   }
+  // Without meta and without a habit it would be a first start, unless the look above missed a record.
+  if (!meta_there && !stored && !side_empty(s_side)) return load_failed(store);
   s_id = meta.id;
   store->header = meta.header;
   store->week_start = meta.week_start;
@@ -89,15 +88,8 @@ LoadResult persist_load(Store *store, int32_t today) {
   // next start.
   if (meta_read) clear_side(!s_side);
   if (meta_there) return LOADED;
-  // With a habit stored, a first launch was cut off or meta got lost, and meta waits for none of them.
-  // Known: when meta can't be written at this start, and then every stored habit is removed while the
-  // ones added can't be written and meta can, the next start shows an empty list, not the samples.
-  if (!stored) {
-    store_seed(store, today);
-    s_unsaved = store->mask;
-    s_first_launch = true;
-    s_id = now > 0 ? (uint32_t)now : 1;
-  }
+  // A first start, or meta got lost while habits are stored: their id is 0 then.
+  if (!stored) s_id = now > 0 ? (uint32_t)now : 1;
   s_meta_unsaved = true;
   save_unsaved(store);
   return LOADED;
@@ -199,15 +191,11 @@ bool persist_settle(const Store *store, int slot) {
   return !s_load_failed && save_unsaved_slot(store, slot);
 }
 
-// Meta comes last. On a first launch it waits for every habit: it marks that the app ran before,
-// and a launch that wrote nothing starts over at the next start.
+// Each on its own: a habit that can't be written doesn't hold up another one, or meta.
 static void save_unsaved(const Store *store) {
   if (s_load_failed) return;
   for (int i = 0; i < SLOTS; i++) save_unsaved_slot(store, i);
-  if (!s_meta_unsaved || (s_first_launch && s_unsaved)) return;
-  if (!write_meta(store)) return;
-  s_meta_unsaved = false;
-  s_first_launch = false;
+  if (s_meta_unsaved && write_meta(store)) s_meta_unsaved = false;
 }
 
 static bool save_unsaved_slot(const Store *store, int slot) {
@@ -329,9 +317,9 @@ static bool no_block(int slot, uint32_t key) {
 
 // Meta has to tell the side in use before anything is on the other one: without it, an import that is
 // cut off would leave two sides with habits, and nothing to choose by. And after a switch that failed
-// it may tell the side that is emptied here. On a first launch meta still waits for the sample habits.
+// it may tell the side that is emptied here.
 ImportResult persist_import_begin(void) {
-  if (s_load_failed || s_first_launch) return IMPORT_NOT_SAVED;
+  if (s_load_failed) return IMPORT_NOT_SAVED;
   if (s_meta_doubtful && !write_meta(&s_saved)) return IMPORT_NOT_SAVED;
   return clear_side(!s_side) ? IMPORT_DONE : IMPORT_NOT_SAVED;
 }

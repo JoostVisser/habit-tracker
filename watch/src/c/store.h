@@ -82,10 +82,8 @@ typedef struct {
 extern const char *const PALETTE[PALETTE_COUNT];
 uint8_t color_index(const char *hue);
 
-// The sample habits with their last seven days, ending on `today`.
-void store_seed(Store *store, int32_t today);
-// Fills a slot's name, colour and max level with its first-launch defaults, added on `today`, with
-// no history.
+// A new habit in this slot: its colour, one step a day, added on `today`, without days. The name is
+// still empty.
 void store_default_habit(Habit *habit, int slot, int32_t today);
 bool store_has(const Store *store, int slot);
 

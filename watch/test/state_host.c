@@ -620,7 +620,7 @@ static void remove_habit(int slot) {
 // Read, with one done day.
 static void replace_read(int32_t added, int32_t done) {
   Habit *habit = &s_state.store.habits[READ];
-  store_default_habit(habit, READ, added);
+  *habit = sample_habit(READ, added);
   habit_set_level(habit, done, 1);
   state_refresh(&s_state);
 }

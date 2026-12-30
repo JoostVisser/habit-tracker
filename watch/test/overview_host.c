@@ -185,7 +185,21 @@ static void check_new_habit_in_week(void) {
   }
 }
 
+// The empty screen has to tell a new watch from one whose habits can't be read.
+static void check_unreadable(void) {
+  static Store store;
+  static Overview overview;
+  overview_build(&overview, &store, TODAY);
+  CHECK_INT(overview.count, 0);
+  CHECK(!overview.unreadable);
+  store.unreadable = 1u << 9;
+  overview_build(&overview, &store, TODAY);
+  CHECK_INT(overview.count, 0);
+  CHECK(overview.unreadable);
+}
+
 int main(void) {
+  check_unreadable();
   static Store store;
   static Overview overview;
   sample_store(&store, TODAY);
