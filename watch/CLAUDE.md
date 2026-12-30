@@ -26,8 +26,10 @@ emulator commands take the Round 2's, or the Time 2's with `emery` as the last a
 (`emulator-demo 120 emery`). Agents never run `phone-demo`, which deletes every habit and day on the
 watch. `just watch test` needs only Node, a C compiler and `unzip`; its first run fetches the npm
 packages. It runs `main.c`, `motion.c`, `touch.c` and `moment.c` on a fake of the SDK: a new SDK
-call in any of them needs its fake in `test/fakes`. For a screenshot halfway through a tween, build
-with `TWEEN_MS=12000`; end with a plain `pebble build`. The project layout is in `README.md`.
+call in any of them needs its fake in `test/fakes`. That whole-app test (`test/main_host.c`) and the
+layout tests run for both watches, with `BY_SHAPE` for a number that differs. For a screenshot
+halfway through a tween, build with `TWEEN_MS=12000`; end with a plain `pebble build`. The project
+layout is in `README.md`.
 
 CI (`.github/workflows/ci.yml`) runs `just watch test` in the job `watch`, and `just watch build` in
 `watch-build`, which installs the SDK and keeps the built `watch.pbw` with the run for 7 days. It

@@ -78,7 +78,7 @@ tools/emu-own                  Runs a command on this checkout's own emulators, 
 tools/emu-touch                Plays a tap, a long press or a swipe on one of those
 tools/emu-lock                 Runs a command under the shared emulator lock
 tools/emu-s1                   Plays press sequence S1 on the emulator and summarises it
-tools/host-tests               Builds and runs the C tests, those of the layout for both screen shapes
+tools/host-tests               Builds and runs the C tests, those of the layout and the whole app for both watches
 tools/gen-cases.mjs            Turns the fixtures into C headers for them
 tools/hz-summary.mjs           Summarises the HZ1 timing lines of a log
 package.json                   Project metadata (UUID, platforms, message keys, resources)

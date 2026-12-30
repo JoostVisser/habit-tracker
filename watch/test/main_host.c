@@ -874,7 +874,7 @@ static void drag_follows_the_finger(void) {
 }
 
 static void drag_let_go_between_places(void) {
-  static const int ENDS[] = {190 - (SCROLL_PX / 2 - 1), 190 - SCROLL_PX / 2}; // just before halfway, and halfway
+  static const int ENDS[] = {190 - (SCROLL_PX / 2 - 1), 190 - SCROLL_PX / 2}; // before halfway, and halfway
   for (int i = 0; i < 2; i++) {
     touch_down(130, 200);
     wait_ms(400);
@@ -1034,15 +1034,15 @@ static void second_tap_in_the_same_place(void) {
   int writes = s_writes;
   tap(CENTER_X, 210);
   wait_ms(1000);
-  CHECK_INT(shown.row, JOURNAL);
-  CHECK_INT(shown.list.rows[JOURNAL].top, BY_SHAPE(154, 150));
-  CHECK_INT(shown.list.rows[JOURNAL].bottom, BY_SHAPE(226, 216));
+  CHECK_INT(shown.row, lowest);
+  CHECK_INT(shown.list.rows[lowest].top, BY_SHAPE(154, 150));
+  CHECK_INT(shown.list.rows[lowest].bottom, BY_SHAPE(226, 216));
   CHECK_INT(s_writes, writes);
   tap(CENTER_X, 210);
   wait_ms(1000);
-  CHECK_INT(shown.row, JOURNAL);
+  CHECK_INT(shown.row, lowest);
   CHECK_INT(s_writes, writes + 1);
-  CHECK_INT(shown.list.rows[JOURNAL].top, BY_SHAPE(154, 150));
+  CHECK_INT(shown.list.rows[lowest].top, BY_SHAPE(154, 150));
 
   // A button goes to the next habit's own place, as after another button.
   press(UP);
@@ -1050,7 +1050,7 @@ static void second_tap_in_the_same_place(void) {
   check_list_rests_on(lowest - 1);
   tap(CENTER_X, 210);
   wait_ms(1000);
-  CHECK_INT(shown.row, JOURNAL);
+  CHECK_INT(shown.row, lowest);
   press(DOWN);
   wait_ms(1000);
   check_list_rests_on(lowest + 1);
