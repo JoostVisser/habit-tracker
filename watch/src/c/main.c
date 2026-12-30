@@ -9,6 +9,7 @@
 #include "hzlog.h"
 #include "layout.h"
 #include "metrics.h"
+#include "month_layout.h"
 #include "overview.h"
 #include "persist_store.h"
 #include "progress.h"
@@ -42,7 +43,7 @@ _Static_assert(HABITZ_DEMO_DAYS >= 60 && HABITZ_DEMO_DAYS <= 1500, "60 to 1500 d
 #define BUZZ_HALF_MS 60
 #define BUZZ_FULL_MS 180
 #define BUZZ_NOT_SAVED_MS 100 // each of three buzzes, and the pauses between them
-#define BUZZ_OPENED_MS 40 // not felt on a watch yet
+#define BUZZ_HELD_MS 40 // not felt on a watch yet
 #define INBOX_BYTES 1024 // the largest settings message is 866 B (docs/architecture.md)
 #define OUTBOX_BYTES 636 // the largest answer to a backup message is 634 B; always available
 
@@ -85,8 +86,10 @@ static Stopwatch s_since_touch;
 static AppTimer *s_hold_timer; // while the finger is down, for HOLD_OPEN_MS at most
 static int s_touched_slot;     // the habit under the finger when it came down, or NO_SLOT
 static int32_t s_touched_day;  // the day it was then
+static int32_t s_month_day;    // in the month: the day nearest to the finger when it came down, or NO_DAY
+static int32_t s_edited_day;   // and the one under the cursor then, or NO_DAY
 static bool s_touched_notice;  // it came down on a notice
-static bool s_select_is_down;  // in the list, and its release or hold can still act
+static bool s_select_is_down;  // in the list its release or hold can still act
 static bool s_covered;         // by a notification: the touches are its own
 
 static Layout s_drag_start; // the list when the drag began
@@ -111,6 +114,7 @@ static int32_t local_habit_day(void);
 
 static void configure_buttons(void *context);
 static void on_select_down(ClickRecognizerRef recognizer, void *context);
+static void on_select_down_in_month(ClickRecognizerRef recognizer, void *context);
 static void on_select_up(ClickRecognizerRef recognizer, void *context);
 static void on_select(ClickRecognizerRef recognizer, void *context);
 static void on_select_held(ClickRecognizerRef recognizer, void *context);
@@ -122,6 +126,7 @@ static void on_touch(const TouchEvent *event, void *context);
 static void on_touch_down(int x, int y);
 static void catch_roll(void);
 static void find_touched(int x, int y);
+static void find_touched_day(int x, int y);
 static void on_touch_held(void *data);
 static void on_touch_move(int x, int y);
 static void drag_list(int distance);
@@ -296,7 +301,10 @@ static void configure_buttons(void *context) {
   window_single_repeating_click_subscribe(BUTTON_ID_UP, repeat_ms, on_up_or_down);
   window_single_repeating_click_subscribe(BUTTON_ID_DOWN, repeat_ms, on_up_or_down);
   window_single_click_subscribe(BUTTON_ID_SELECT, on_select);
-  if (!s_state.in_month) {
+  if (s_state.in_month) {
+    // Only for the touches: on_select acts on the press all the same.
+    window_raw_click_subscribe(BUTTON_ID_SELECT, on_select_down_in_month, on_select_up, NULL);
+  } else {
     window_raw_click_subscribe(BUTTON_ID_SELECT, on_select_down, on_select_up, NULL);
     window_long_click_subscribe(BUTTON_ID_SELECT, HOLD_OPEN_MS, on_select_held, NULL);
   }
@@ -312,6 +320,10 @@ static void on_select_down(ClickRecognizerRef recognizer, void *context) {
   int step = s_state.selected <= s_to.hidden_above ? -1 : 1;
   bool in_view = !rolled && layout_shows(&s_to, s_state.selected);
   carry_out(state_select_down(&s_state, in_view), step, pressed);
+  s_select_is_down = true;
+}
+
+static void on_select_down_in_month(ClickRecognizerRef recognizer, void *context) {
   s_select_is_down = true;
 }
 
@@ -401,18 +413,32 @@ static void catch_roll(void) {
   s_drag_top = s_drag.top;
 }
 
-// No habit while the rows move: the finger was meant for another place.
+// No habit or day while the rows or the months move: the finger was meant for another place.
 static void find_touched(int x, int y) {
   static Frame frame;
   s_touched_slot = NO_SLOT;
   s_touched_day = s_state.today;
+  s_month_day = s_edited_day = NO_DAY;
   bool stands_still = s_motion == STILL || s_motion == LEVEL_CHANGE;
-  if (s_state.in_month || !stands_still) return;
+  if (!stands_still) return;
+  if (s_state.in_month) {
+    find_touched_day(x, y);
+    return;
+  }
   layout_frame(&frame, &s_to, &s_to, PROGRESS_ONE, s_state.store.header,
                s_state.overview.today_column);
   int row = layout_touched_row(&s_to, &frame, x, y);
   if (row != NO_ROW) s_touched_slot = s_state.overview.habits[row].id;
   s_touched_notice = s_notice && y >= layout_notice_top(&frame);
+}
+
+// The cursor's day counts from anywhere inside the circle.
+static void find_touched_day(int x, int y) {
+  int left = x, right = x + 1;
+  if (!clip_to_edge(y, &left, &right)) return;
+  s_edited_day = s_state.view.edited;
+  int day = month_day_at(&s_month, x, y);
+  if (day != NO_DAY) s_month_day = s_state.view.first + day;
 }
 
 // Runs for every touch, also one that moves: the stopwatch needs a reading in the first second.
@@ -421,8 +447,10 @@ static void on_touch_held(void *data) {
   time_since(&s_since_touch);
   if (!s_touch.still) return;
   Stopwatch pressed = start_now();
-  Press press = state_hold(&s_state, s_touched_slot, s_touched_day);
-  if (press.result == PRESS_OPENED) cancel_touch();
+  Press press = s_state.in_month ? state_hold_day(&s_state, s_edited_day, &SAVER)
+                                 : state_hold(&s_state, s_touched_slot, s_touched_day);
+  // After either, the finger's way off the screen is no swipe.
+  if (press.result == PRESS_OPENED || s_edited_day != NO_DAY) cancel_touch();
   carry_out(press, 0, pressed);
 }
 
@@ -457,7 +485,7 @@ static void on_touch_up(void) {
   }
   switch (gesture.kind) {
     case GESTURE_TAP:
-      press = tap_list();
+      press = s_state.in_month ? state_tap_day(&s_state, s_month_day) : tap_list();
       carry_out(press, s_state.selected - selected, pressed);
       break;
     case GESTURE_SWIPE_RIGHT:
@@ -613,12 +641,12 @@ static void play_buzz(Buzz buzz) {
   static const uint32_t FULL[] = {BUZZ_FULL_MS};
   static const uint32_t NOT_SAVED[] = {BUZZ_NOT_SAVED_MS, BUZZ_NOT_SAVED_MS, BUZZ_NOT_SAVED_MS,
                                       BUZZ_NOT_SAVED_MS, BUZZ_NOT_SAVED_MS};
-  static const uint32_t OPENED[] = {BUZZ_OPENED_MS};
+  static const uint32_t HELD[] = {BUZZ_HELD_MS};
   static const VibePattern PATTERNS[] = {
       [BUZZ_HALF] = {.durations = HALF, .num_segments = ARRAY_LENGTH(HALF)},
       [BUZZ_FULL] = {.durations = FULL, .num_segments = ARRAY_LENGTH(FULL)},
       [BUZZ_NOT_SAVED] = {.durations = NOT_SAVED, .num_segments = ARRAY_LENGTH(NOT_SAVED)},
-      [BUZZ_OPENED] = {.durations = OPENED, .num_segments = ARRAY_LENGTH(OPENED)},
+      [BUZZ_HELD] = {.durations = HELD, .num_segments = ARRAY_LENGTH(HELD)},
   };
   vibes_cancel();
   if (buzz == BUZZ_NONE || quiet_time_is_active()) return;

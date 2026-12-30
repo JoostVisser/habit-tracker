@@ -35,6 +35,9 @@ MonthView month_view(int32_t today);
 // Starts editing, on today or on an earlier month's last day. False, changing nothing, when that
 // day is before the window, where nothing can be edited.
 bool month_edit(MonthView *view, const Habit *habit, int32_t today);
+// The same on `day` of this month. One that Up or Down can't reach gives the nearest they can: today,
+// or the oldest one. False as above.
+bool month_edit_at(MonthView *view, const Habit *habit, int32_t today, int32_t day);
 // One month earlier (-1) or later (1); while editing one day, which can lead to another month.
 // False, changing nothing, when there is none. Both stop a year before today, or at the habit's
 // first day when that is older; the edited day never goes past the window's first day.

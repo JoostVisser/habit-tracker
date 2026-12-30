@@ -25,10 +25,20 @@ MonthView month_view(int32_t today) {
 }
 
 bool month_edit(MonthView *view, const Habit *habit, int32_t today) {
+  return month_edit_at(view, habit, today, next_month_start(view->first) - 1);
+}
+
+bool month_edit_at(MonthView *view, const Habit *habit, int32_t today, int32_t day) {
   int32_t last = next_month_start(view->first) - 1;
-  int32_t day = last < today ? last : today;
-  if (day < window_first_day(habit)) return false;
-  view->edited = day;
+  if (last > today) last = today;
+  int32_t window = window_first_day(habit);
+  if (last < window) return false;
+  int32_t oldest = earliest_day(habit, today);
+  if (oldest < window) oldest = window;
+  // Clearing the habit's first day can put the edited day itself out of Up's reach.
+  if (view->edited != NO_DAY && view->edited < oldest) oldest = view->edited;
+  if (day < oldest) day = oldest;
+  view->edited = day < last ? day : last;
   return true;
 }
 

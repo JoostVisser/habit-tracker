@@ -32,6 +32,9 @@ typedef struct {
 void month_days(Marker days[MONTH_DAYS_MAX], const Month *month, int offset);
 // The top left corner of the frame around the edited day; not shown without one.
 Marker month_edit_frame(const Month *month, int offset);
+// The day nearest to a point among the days, while nothing slides: also between two days, and on a
+// place of the month before or after. NO_DAY above and below them and outside the circle.
+int month_day_at(const Month *month, int x, int y);
 // How far below their place the days of a month are while it slides away for another one, or
 // arrives. To an earlier month they move down.
 int month_offset(int32_t progress, bool earlier, bool arriving);

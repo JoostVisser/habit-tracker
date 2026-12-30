@@ -80,6 +80,13 @@ Press state_hold(State *state, int slot, int32_t day);
 // is no such month.
 Press state_swipe_month(State *state, int step);
 
+// Touch in the month: `day` is a day number, or NO_DAY for none. Both do nothing in the list.
+// Puts the cursor on the day, or on the nearest one that can be changed, and never changes a level.
+Press state_tap_day(State *state, int32_t day);
+// Steps the level of the edited day and saves it, when that is still `day`: the one the cursor was on
+// when the finger came down.
+Press state_hold_day(State *state, int32_t day, const Saver *saver);
+
 bool state_editing(const State *state);
 // The selected habit's slot; -1 without habits.
 int state_slot(const State *state);

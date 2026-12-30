@@ -149,7 +149,7 @@ Press state_hold(State *state, int slot, int32_t day) {
   state->selected = row;
   Press press = open_month(state);
   press.has_buzz = true;
-  press.buzz = BUZZ_OPENED;
+  press.buzz = BUZZ_HELD;
   return press;
 }
 
@@ -169,6 +169,22 @@ Press state_swipe_month(State *state, int step) {
   }
   state->view = view;
   return (Press){.result = PRESS_MONTH};
+}
+
+Press state_tap_day(State *state, int32_t day) {
+  if (!state->in_month || day == NO_DAY) return (Press){.result = PRESS_NOTHING};
+  int32_t edited = state->view.edited;
+  if (!month_edit_at(&state->view, state_habit(state), state->today, day)) return too_early(state);
+  if (edited == NO_DAY) return (Press){.result = PRESS_EDITING};
+  return (Press){.result = state->view.edited == edited ? PRESS_NOTHING : PRESS_DAY};
+}
+
+Press state_hold_day(State *state, int32_t day, const Saver *saver) {
+  if (!state_editing(state) || day != state->view.edited) return (Press){.result = PRESS_NOTHING};
+  Press press = step_level(state, day, saver);
+  // The finger is still down: a clear is felt too, to tell that it is done.
+  if (press.buzz == BUZZ_NONE) press.buzz = BUZZ_HELD;
+  return press;
 }
 
 bool state_editing(const State *state) {
