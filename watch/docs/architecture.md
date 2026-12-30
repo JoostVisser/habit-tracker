@@ -904,9 +904,9 @@ changes. The app reads the raw touch events
 - Editing by touch ends with a swipe right, or with one up or down to another month; the buttons go on
   from the day that was tapped. A tap doesn't end it, and there is no time limit.
 - A touch that starts while Select is held, or while a notification covers the app or
-  still slides away, does nothing until it lifts. Select then acts as without it. One exception: starting or
-  ending the editing makes the firmware forget a button that is down, so a touch after the Select that
-  started it counts, also when Select is still held.
+  still slides away, does nothing until it lifts. Select then acts as without it. One exception: opening
+  or closing the month, and starting or ending the editing, make the firmware forget a button that is down.
+  A touch after the Select that did it counts, also when Select is still held.
 - A notice doesn't stop a touch: a tap on it selects the habit hidden under it, and a long press opens that
   habit's month. It never checks one in: when the selected row or the space under it is under the notice, a tap there does nothing.
 - The firmware can leave out the lift, when a notification comes, or report it at (0, 0): a lift counts at

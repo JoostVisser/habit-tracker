@@ -803,6 +803,7 @@ static void finger_held_in_quiet_time(void) {
   CHECK_INT(buzzed.started, 0);
 }
 
+// The six habits, from the opening screen: 76 px on, the last five are whole in view, and that is the end.
 static void drag_follows_the_finger(void) {
   int frames = shown.frames;
   touch_down(130, 200);
