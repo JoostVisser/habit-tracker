@@ -637,7 +637,8 @@ read", "Not restored, try again", "Reopen app to restore", "Close and reopen the
 ### Week strip
 
 - Seven days, each a marker with its letter below: the last 7 days, with today on the right, or this week.
-  The [settings page](#the-page) chooses. A bar of 18 × 3 px under today's letter marks today.
+  The [settings page](#the-page) chooses. A bar of 14 × 3 px under today's letter, as wide
+  as its marker, marks today.
 - **This week** is the week that today is in, from the day that weeks start on, so today moves one place to
   the right each day. The days after today are 4 px specks. On the week's last day the two are the same, and
   on its first one the days before today are only in the other rows' dots and in the month view.
@@ -694,9 +695,8 @@ read", "Not restored, try again", "Reopen app to restore", "Close and reopen the
   scrolls. It scrolls by whole rows, so the selected row keeps its place on the screen until the last
   habit, which stands lower.
 - Known: at regular with dots a selected habit that ends at 226 px, the last one or a low one after a tap (such
-  as the fourth on the opening screen), loses a corner of the line under today's letter to the round edge when
-  today is the first or the last day of the strip: 3 pixels or 1. A notice covers the lower part of its day
-  letters and that line, but not today's marker.
+  as the fourth on the opening screen), is partly under a notice while that shows: it covers the lower part
+  of the day letters and the line under today's, but not today's marker.
 - Below the dots no row shows above 46 px: rows that scroll off slide behind that line, clear of the dots.
   Without a header they slide behind the round edge, as they do at the bottom. A small triangle at the top or
   bottom edge, its point 3 px from it, in the colour of the nearest hidden habit, points to them.
