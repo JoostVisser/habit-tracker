@@ -38,6 +38,18 @@ typedef struct {
   void (*closed)(void);   // looks after it closed; NULL: nothing to see
 } Test;
 
+// Days in the month view of December 2026.
+#define ON_16TH 104, 139
+#define ON_11TH 155, 118
+#define ON_1ST 83, 97
+
+// To check later that nothing came of a touch.
+typedef struct {
+  int frames;
+  int writes;
+  int buzzes;
+} Seen;
+
 #define RUN(scenario) run((Test){#scenario, NULL, scenario, NULL})
 #define RUN_WITH(stored, scenario) run((Test){#scenario, stored, scenario, NULL})
 #define RUN_CLOSED(scenario, closed) run((Test){#scenario, NULL, scenario, closed})
@@ -64,7 +76,6 @@ static void tap_while_the_list_moves(void);
 static void finger_held_opens_the_month(void);
 static void finger_held_too_short_or_moved(void);
 static void finger_held_in_quiet_time(void);
-static void taps_in_the_month(void);
 static void drag_follows_the_finger(void);
 static void drag_let_go_between_places(void);
 static void quick_drag_goes_one_row_on(void);
@@ -109,6 +120,26 @@ static void tap_during_a_restore(void);
 static void touches_without_habits(void);
 static void touches_that_do_not_count(void);
 static void touch_after_leaving(void);
+
+static void tap_places_the_cursor(void);
+static void taps_beside_the_days(void);
+static void taps_while_a_month_moves(void);
+static void hold_while_a_month_moves(void);
+static void hold_changes_the_day(void);
+static void hold_beside_the_cursor(void);
+static void other_touches_change_no_day(void);
+static void rest_of_a_hold_does_nothing(void);
+static void hold_from_the_list_changes_no_day(void);
+static void swipes_after_a_tap(void);
+static void buttons_after_a_tap(void);
+static void button_ends_a_hold(void);
+static void hold_under_a_held_select(void);
+static void interrupted_hold(void);
+static void month_closes_under_a_hold(void);
+static void hold_not_saved(void);
+static void hold_in_quiet_time(void);
+static void tap_on_a_day_too_old(void);
+static void tap_before_the_window(void);
 
 static void failed_write_is_told(void);
 static void notice_starts_again(void);
@@ -238,7 +269,11 @@ static void store_samples(void);
 static void press_times(ButtonId button, int times);
 static int row_y(int row);
 static void tap_row(int row);
+static void hold_at(int x, int y, uint32_t ms);
 static void swipe(int across, int up_down, uint32_t ms);
+static Seen seen_now(void);
+static void check_nothing_since(Seen seen);
+static void check_nothing_saved_since(Seen seen);
 static void check_ends_touch(int (*interrupt)(void));
 static void ten_habits(void);
 static int first_top(void);
@@ -285,7 +320,6 @@ int main(void) {
   RUN(finger_held_opens_the_month);
   RUN(finger_held_too_short_or_moved);
   RUN(finger_held_in_quiet_time);
-  RUN(taps_in_the_month);
   RUN(drag_follows_the_finger);
   RUN(drag_let_go_between_places);
   RUN(quick_drag_goes_one_row_on);
@@ -330,6 +364,26 @@ int main(void) {
   RUN(touches_without_habits);
   RUN(touches_that_do_not_count);
   RUN(touch_after_leaving);
+
+  RUN(tap_places_the_cursor);
+  RUN(taps_beside_the_days);
+  RUN(taps_while_a_month_moves);
+  RUN(hold_while_a_month_moves);
+  RUN(hold_changes_the_day);
+  RUN(hold_beside_the_cursor);
+  RUN(other_touches_change_no_day);
+  RUN(rest_of_a_hold_does_nothing);
+  RUN(hold_from_the_list_changes_no_day);
+  RUN(swipes_after_a_tap);
+  RUN(buttons_after_a_tap);
+  RUN(button_ends_a_hold);
+  RUN(hold_under_a_held_select);
+  RUN(interrupted_hold);
+  RUN(month_closes_under_a_hold);
+  RUN(hold_not_saved);
+  RUN(hold_in_quiet_time);
+  RUN_WITH(done_since_august_2025, tap_on_a_day_too_old);
+  RUN_WITH(added_in_2028, tap_before_the_window);
 
   RUN(failed_write_is_told);
   RUN(notice_starts_again);
@@ -750,24 +804,6 @@ static void finger_held_in_quiet_time(void) {
   touch_up();
   CHECK_INT(shown.view, MONTH);
   CHECK_INT(buzzed.started, 0);
-}
-
-static void taps_in_the_month(void) {
-  go_to_month();
-  int writes = s_writes, frames = shown.frames, buzzes = buzzed.started;
-  for (int editing = 0; editing < 2; editing++) {
-    tap(130, 138);
-    wait_ms(1000);
-    touch_down(130, 138);
-    wait_ms(1000);
-    touch_up();
-    wait_ms(1000);
-    CHECK_INT(shown.frames, frames);
-    CHECK_INT(s_writes, writes);
-    CHECK_INT(buzzed.started, buzzes);
-    press(SELECT);
-    frames = shown.frames;
-  }
 }
 
 // The six habits, from the opening screen: 76 px on, the last five are whole in view, and that is the end.
@@ -1808,6 +1844,443 @@ static void touch_after_leaving(void) {
   touch_up();
   CHECK_INT(s_writes, writes);
   CHECK_INT(buzzed.started, 0);
+}
+
+// Changing days in the month. December: the 16th has level 0.
+
+// Without a cursor a long press does nothing, and a tap only ever moves the cursor.
+static void tap_places_the_cursor(void) {
+  go_to_month();
+  Seen seen = seen_now();
+  touch_down(ON_16TH);
+  wait_ms(1000);
+  touch_up();
+  wait_ms(1000);
+  check_nothing_since(seen);
+
+  tap(ON_16TH);
+  CHECK_INT(shown.month.edited, 15);
+  CHECK_STR(shown.month.title, "Wed 16 Dec");
+  CHECK_STR(shown.month.summary, "Edit days");
+  check_nothing_saved_since(seen);
+  seen = seen_now();
+  tap(ON_16TH);
+  wait_ms(1000);
+  check_nothing_since(seen);
+
+  tap(ON_11TH); // before the first day
+  CHECK_INT(shown.month.edited, 10);
+  CHECK_INT(shown.month.levels[10], 0);
+  CHECK_INT(shown.month.levels[9], DAY_BEFORE);
+  static const int LATER[][2] = {{155, 160}, {130, 181}}; // the 25th and the 31st: today
+  for (int i = 0; i < 2; i++) {
+    tap(ON_16TH);
+    tap(LATER[i][0], LATER[i][1]);
+    CHECK_STR(shown.month.title, "Today, 18 Dec");
+  }
+  tap(ON_16TH);
+  wait_ms(100);
+  tap(ON_11TH);
+  CHECK_STR(shown.month.title, "Fri 11 Dec");
+  check_nothing_saved_since(seen);
+}
+
+static void taps_beside_the_days(void) {
+  static const int BESIDE[][2] = {{130, 30}, {130, 61}, {130, 84}, {130, 217}, {10, 97}};
+  static const int EDGES[][2] = {{130, 85}, {130, 216}, {11, 97}};
+  go_to_month();
+  for (int editing = 0; editing < 2; editing++) {
+    Seen seen = seen_now();
+    for (int i = 0; i < 5; i++) {
+      tap(BESIDE[i][0], BESIDE[i][1]);
+      wait_ms(500);
+    }
+    check_nothing_since(seen);
+    for (int i = 0; i < 3; i++) {
+      tap(EDGES[i][0], EDGES[i][1]);
+      CHECK(shown.month.edited != NO_DAY);
+      press(BACK);
+      CHECK_INT(shown.month.edited, NO_DAY);
+    }
+    tap(ON_16TH);
+  }
+}
+
+static void taps_while_a_month_moves(void) {
+  hold(SELECT, 550);
+  CHECK_INT(shown.view, OPENING);
+  tap(ON_16TH);
+  wait_ms(1000);
+  CHECK_INT(shown.view, MONTH);
+  CHECK_INT(shown.month.edited, NO_DAY);
+  swipe(0, 60, 100);
+  wait_ms(50);
+  tap(ON_16TH);
+  wait_ms(1000);
+  CHECK_STR(shown.month.title, "November");
+  CHECK_INT(shown.month.edited, NO_DAY);
+  swipe(0, 60, 100);
+  wait_ms(300);
+  tap(ON_16TH);
+  CHECK_STR(shown.month.title, "Wed 14 Oct");
+}
+
+// The cursor is already on the last day of the month that slides in.
+static void hold_while_a_month_moves(void) {
+  go_to_month();
+  tap(ON_1ST);
+  CHECK_STR(shown.month.title, "Tue 1 Dec");
+  Seen seen = seen_now();
+  press(UP);
+  wait_ms(100);
+  touch_down(ON_16TH);
+  wait_ms(500);
+  CHECK_STR(shown.month.title, "Mon 30 Nov");
+  CHECK_INT(shown.month.levels[29], 0);
+  check_nothing_saved_since(seen);
+  wait_ms(1000);
+  touch_up();
+  wait_ms(500);
+  CHECK_STR(shown.month.title, "Mon 30 Nov");
+  CHECK_INT(shown.month.levels[29], 0);
+  check_nothing_saved_since(seen);
+
+  hold_at(ON_16TH, 600); // at rest it does change that day
+  CHECK_INT(s_writes, seen.writes + 1);
+  CHECK_INT(shown.month.levels[29], 1);
+}
+
+// The finger may lie anywhere: the day under the cursor changes, once.
+static void hold_changes_the_day(void) {
+  static const char *const BUZZES[] = {"60", "180", "40"}; // the last one clears
+  go_to_month();
+  tap(ON_16TH);
+  for (int i = 0; i < 3; i++) {
+    Seen seen = seen_now();
+    touch_down(130, 200);
+    wait_ms(499);
+    check_nothing_since(seen);
+    wait_ms(1);
+    CHECK_INT(s_writes, seen.writes + 1);
+    CHECK_INT(buzzed.started, seen.buzzes + 1);
+    CHECK_STR(buzzed.pattern, BUZZES[i]);
+    CHECK_INT(shown.month.levels[15], (i + 1) % 3);
+    wait_ms(2500);
+    touch_up();
+    wait_ms(500);
+    CHECK_INT(s_writes, seen.writes + 1);
+    CHECK_INT(buzzed.started, seen.buzzes + 1);
+    CHECK_INT(stored_level(READ, december(16)), (i + 1) % 3);
+    CHECK_STR(shown.month.title, "Wed 16 Dec");
+  }
+}
+
+static void hold_beside_the_cursor(void) {
+  static const int PLACES[][2] = {{ON_11TH}, {130, 61}, {130, 230}};
+  go_to_month();
+  tap(ON_16TH);
+  for (int i = 0; i < 3; i++) {
+    hold_at(PLACES[i][0], PLACES[i][1], 600);
+    CHECK_INT(stored_level(READ, december(16)), (i + 1) % 3);
+    CHECK_INT(stored_level(READ, december(11)), 0);
+    CHECK_INT(shown.month.edited, 15);
+  }
+  Seen seen = seen_now();
+  hold_at(130, 5, 1000); // in the black edge
+  check_nothing_since(seen);
+
+  press(BACK);
+  press(SELECT);
+  hold_at(130, 200, 600);
+  CHECK_INT(stored_level(READ, december(18)), 2);
+
+  // One before the first day makes it that.
+  CHECK_INT(shown.month.levels[11], 2);
+  tap(ON_11TH);
+  hold_at(130, 200, 600);
+  CHECK_INT(stored_level(READ, december(11)), 1);
+  tap(ON_16TH);
+  CHECK_INT(shown.month.levels[10], 1);
+}
+
+// Too short, or a finger that moved: with a cursor, nothing but the cursor changes.
+static void other_touches_change_no_day(void) {
+  go_to_month();
+  tap(ON_16TH);
+  Seen seen = seen_now();
+  hold_at(130, 200, 400);
+  hold_at(130, 200, 499);
+  static const int OFF[][2] = {{11, 0}, {-11, 0}, {0, 11}, {0, -11}};
+  for (int i = 0; i < 4; i++) {
+    touch_down(130, 130);
+    wait_ms(300);
+    touch_move(130 + OFF[i][0], 130 + OFF[i][1]);
+    wait_ms(2000);
+    touch_up();
+  }
+  swipe(-60, 0, 100);
+  swipe(-60, 0, 2000);
+  swipe(0, 29, 100);
+  swipe(40, 25, 100);
+  wait_ms(1000);
+  check_nothing_since(seen);
+  CHECK_INT(shown.month.edited, 15);
+  for (int y = 1; y < SCREEN_SIZE; y += 12) {
+    for (int x = 1; x < SCREEN_SIZE; x += 12) {
+      tap(x, y);
+      tap(x, y);
+    }
+  }
+  CHECK(shown.month.edited != NO_DAY);
+  check_nothing_saved_since(seen);
+}
+
+static void rest_of_a_hold_does_nothing(void) {
+  static const int MOVES[][2] = {{0, 60}, {0, -60}, {60, 0}};
+  go_to_month();
+  swipe(0, 60, 100); // November, with a month on both sides
+  wait_ms(1000);
+  tap(ON_16TH);
+  CHECK_STR(shown.month.title, "Wed 11 Nov");
+  for (int i = 0; i < 3; i++) {
+    touch_down(130, 130);
+    wait_ms(500);
+    CHECK_INT(stored_level(READ, day_number(2026, 11, 11)), (i + 1) % 3);
+    Seen seen = seen_now();
+    touch_move(130 + MOVES[i][0], 130 + MOVES[i][1]);
+    wait_ms(100);
+    touch_up();
+    wait_ms(1000);
+    CHECK_STR(shown.month.title, "Wed 11 Nov");
+    check_nothing_saved_since(seen);
+  }
+}
+
+static void hold_from_the_list_changes_no_day(void) {
+  Seen seen = seen_now();
+  touch_down(130, 170);
+  wait_ms(2000);
+  touch_up();
+  wait_ms(1000);
+  CHECK_INT(shown.view, MONTH);
+  CHECK_INT(shown.month.edited, NO_DAY);
+  CHECK_INT(s_writes, seen.writes);
+  CHECK_INT(buzzed.started, seen.buzzes + 1); // the opening's
+}
+
+static void swipes_after_a_tap(void) {
+  go_to_month();
+  Seen saved = seen_now();
+  tap(ON_16TH);
+  Seen seen = seen_now();
+  swipe(0, -60, 100);
+  wait_ms(1000);
+  check_nothing_since(seen);
+  CHECK_INT(shown.month.edited, 15);
+  swipe(30, 0, 100);
+  wait_ms(1000);
+  CHECK_STR(shown.month.title, "December");
+  CHECK_INT(shown.month.edited, NO_DAY);
+  tap(ON_16TH);
+  swipe(0, 60, 100);
+  wait_ms(1000);
+  CHECK_STR(shown.month.title, "November");
+  CHECK_INT(shown.month.edited, NO_DAY);
+  hold_at(ON_16TH, 1000);
+  CHECK_INT(shown.month.edited, NO_DAY);
+  check_nothing_saved_since(saved);
+  tap(ON_16TH);
+  hold_at(130, 200, 600);
+  CHECK_INT(stored_level(READ, day_number(2026, 11, 11)), 1);
+}
+
+static void buttons_after_a_tap(void) {
+  go_to_month();
+  tap(ON_16TH);
+  press(UP);
+  CHECK_STR(shown.month.title, "Tue 15 Dec");
+  press_times(DOWN, 2);
+  CHECK_STR(shown.month.title, "Yesterday, 17 Dec");
+  press(UP);
+  press(SELECT);
+  CHECK_INT(stored_level(READ, december(16)), 1);
+  hold(UP, 650); // steps at 0, 400, 500 and 600 ms
+  CHECK_STR(shown.month.title, "Sat 12 Dec");
+
+  // A tap before Up repeats: it goes on from there.
+  Seen seen = seen_now();
+  button_down(UP);
+  tap(ON_16TH);
+  CHECK_STR(shown.month.title, "Wed 16 Dec");
+  wait_ms(350);
+  CHECK_STR(shown.month.title, "Tue 15 Dec");
+  touch_down(130, 200); // each step ends the touch
+  wait_ms(1000);
+  touch_up();
+  button_up(UP);
+  check_nothing_saved_since(seen);
+
+  press(BACK);
+  CHECK_INT(shown.view, MONTH);
+  CHECK_INT(shown.month.edited, NO_DAY);
+  press(BACK);
+  wait_ms(1000);
+  CHECK_INT(shown.view, LIST);
+}
+
+// Its own job, once, and the finger that was down before it does nothing more.
+static void button_ends_a_hold(void) {
+  static const ButtonId BUTTONS[] = {UP, DOWN, SELECT, BACK};
+  static const char *const TITLES[] = {"Tue 15 Dec", "Yesterday, 17 Dec", "Wed 16 Dec", "December"};
+  go_to_month();
+  for (int i = 0; i < 4; i++) {
+    tap(ON_16TH);
+    int writes = s_writes;
+    touch_down(130, 200);
+    wait_ms(200);
+    press(BUTTONS[i]);
+    wait_ms(1000);
+    touch_up();
+    CHECK_STR(shown.month.title, TITLES[i]);
+    CHECK_INT(s_writes, writes + (BUTTONS[i] == SELECT));
+  }
+  CHECK_INT(shown.view, MONTH);
+}
+
+// One press is one step here too.
+static void hold_under_a_held_select(void) {
+  go_to_month();
+  tap(ON_16TH);
+  for (int late = 0; late < 2; late++) { // the finger lifts before Select, or after it
+    int writes = s_writes;
+    button_down(SELECT);
+    wait_ms(500);
+    touch_down(130, 200);
+    wait_ms(1000);
+    if (!late) touch_up();
+    wait_ms(500);
+    button_up(SELECT);
+    if (late) wait_ms(1000);
+    if (late) touch_up();
+    CHECK_INT(s_writes, writes + 1);
+    CHECK_INT(stored_level(READ, december(16)), late + 1);
+  }
+  hold_at(130, 200, 600);
+  CHECK_INT(stored_level(READ, december(16)), 0);
+
+  // A notification can keep the release.
+  button_down(SELECT);
+  notification();
+  hold_at(130, 200, 600);
+  CHECK_INT(stored_level(READ, december(16)), 2);
+}
+
+static void interrupted_hold(void) {
+  int (*const interrupts[])(void) = {notification, rename_water, next_day};
+  go_to_month();
+  press(SELECT);
+  int writes = 0;
+  for (int i = 0; i < 3; i++) {
+    touch_down(130, 200);
+    wait_ms(300);
+    interrupts[i]();
+    writes = s_writes;
+    int buzzes = buzzed.started;
+    wait_ms(1000);
+    touch_up();
+    CHECK_INT(s_writes, writes);
+    CHECK_INT(buzzed.started, buzzes);
+    CHECK_INT(shown.month.edited, 17);
+    CHECK_INT(stored_level(READ, december(18)), 1);
+  }
+  CHECK_STR(shown.month.title, "Yesterday, 18 Dec");
+  hold_at(130, 200, 600);
+  CHECK_INT(s_writes, writes + 1);
+  CHECK_INT(stored_level(READ, december(18)), 2);
+  CHECK_INT(stored_level(READ, december(19)), 0);
+}
+
+static int remove_read(void) {
+  send_name(READ, "");
+  return shown.row;
+}
+
+static void month_closes_under_a_hold(void) {
+  int (*const closes[])(void) = {remove_read, restore_again};
+  for (int i = 0; i < 2; i++) {
+    go_to_month();
+    tap(ON_16TH);
+    touch_down(130, 130);
+    wait_ms(300);
+    closes[i]();
+    Seen seen = seen_now();
+    wait_ms(1000);
+    touch_up();
+    wait_ms(1000);
+    CHECK_INT(shown.view, LIST);
+    check_nothing_saved_since(seen);
+  }
+}
+
+static void hold_not_saved(void) {
+  go_to_month();
+  tap(ON_16TH);
+  s_failing_write = KEY_HABITS + READ;
+  hold_at(130, 200, 600);
+  check_not_saved("Not saved", 1);
+  CHECK_INT(shown.month.levels[15], 1);
+  CHECK_INT(stored_level(READ, december(16)), 0);
+  // The notice covers no day.
+  tap(ON_11TH);
+  CHECK_STR(shown.notice, "Not saved");
+  CHECK_INT(shown.month.edited, 10);
+  hold_at(130, 200, 600);
+  check_not_saved("Not saved", 2);
+  CHECK_INT(shown.month.levels[10], 1);
+
+  // The older days go first.
+  set_clock(december(19), 12, 0, 0);
+  tap(180, 139);
+  CHECK_STR(shown.month.title, "Today, 19 Dec");
+  hold_at(130, 200, 600);
+  check_not_saved("Not saved", 3);
+  CHECK_INT(shown.month.levels[18], 0);
+  s_failing_write = -1;
+  hold_at(130, 200, 600);
+  CHECK_INT(stored_level(READ, december(16)), 1);
+  CHECK_INT(stored_level(READ, december(19)), 1);
+}
+
+static void hold_in_quiet_time(void) {
+  quiet_time = true;
+  go_to_month();
+  tap(ON_16TH);
+  for (int i = 0; i < 3; i++) hold_at(130, 200, 600);
+  hold_at(130, 200, 600);
+  CHECK_INT(stored_level(READ, december(16)), 1);
+  CHECK_INT(buzzed.started, 0);
+}
+
+static void tap_on_a_day_too_old(void) {
+  go_to_month();
+  hold(UP, FAR_BACK_MS);
+  wait_ms(1000);
+  CHECK_STR(shown.month.title, "August 2025");
+  int writes = s_writes;
+  tap(ON_16TH);
+  check_not_saved("Too old to change", 1);
+  CHECK_INT(shown.month.edited, NO_DAY);
+  hold_at(130, 200, 1000);
+  CHECK_INT(s_writes, writes);
+}
+
+static void tap_before_the_window(void) {
+  go_to_month();
+  int writes = s_writes;
+  tap(ON_16TH);
+  check_not_saved("Wrong date? Not saved", 1);
+  CHECK_INT(shown.month.edited, NO_DAY);
+  CHECK_INT(s_writes, writes);
 }
 
 static void failed_write_is_told(void) {
@@ -3197,6 +3670,26 @@ static int row_y(int row) {
 
 static void tap_row(int row) {
   tap(CENTER, row_y(row));
+}
+
+static void hold_at(int x, int y, uint32_t ms) {
+  touch_down(x, y);
+  wait_ms(ms);
+  touch_up();
+}
+
+static Seen seen_now(void) {
+  return (Seen){.frames = shown.frames, .writes = s_writes, .buzzes = buzzed.started};
+}
+
+static void check_nothing_since(Seen seen) {
+  CHECK_INT(shown.frames, seen.frames);
+  check_nothing_saved_since(seen);
+}
+
+static void check_nothing_saved_since(Seen seen) {
+  CHECK_INT(s_writes, seen.writes);
+  CHECK_INT(buzzed.started, seen.buzzes);
 }
 
 // From the middle of the screen, in 10 steps.

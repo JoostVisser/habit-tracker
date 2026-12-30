@@ -13,6 +13,7 @@
 #define LETTERS_HALF_WIDTH 83 // a whole week's
 
 static Marker day_marker(const Month *month, int i, int offset, int size);
+static int week_center_y(int place);
 static int day_size(const Month *month, int i);
 static Marker moving_day(const Marker *from, const Month *month, int i, int32_t progress);
 static void grow_days(OpeningFrame *frame, const Month *month, int32_t growth);
@@ -31,6 +32,23 @@ Marker month_edit_frame(const Month *month, int offset) {
   Marker frame = day_marker(month, month->edited, offset, EDIT_FRAME_WIDTH);
   frame.top += (EDIT_FRAME_WIDTH - EDIT_FRAME_HEIGHT) / 2;
   return frame;
+}
+
+int month_day_at(const Month *month, int x, int y) {
+  int left = x, right = x + 1;
+  if (y < MONTH_DAYS_TOP || y >= MONTH_DAYS_BOTTOM || !clip_to_edge(y, &left, &right)) return NO_DAY;
+  int nearest = NO_DAY, shortest = 0;
+  for (int i = 0; i < month->count; i++) {
+    int place = month->lead + i;
+    // Both times two, as the columns are.
+    int across = 2 * x - strip_center_x2(place % WEEK_DAYS);
+    int down = 2 * (y - week_center_y(place));
+    int distance = across * across + down * down;
+    if (nearest != NO_DAY && distance >= shortest) continue;
+    nearest = i;
+    shortest = distance;
+  }
+  return nearest;
 }
 
 int month_offset(int32_t progress, bool earlier, bool arriving) {
@@ -97,11 +115,15 @@ static void grow_days(OpeningFrame *frame, const Month *month, int32_t growth) {
 
 static Marker day_marker(const Month *month, int i, int offset, int size) {
   int place = month->lead + i;
-  int center_y = FIRST_WEEK_Y + place / WEEK_DAYS * WEEK_PITCH + offset;
+  int center_y = week_center_y(place) + offset;
   return (Marker){.shown = true,
                   .left = (int16_t)((strip_center_x2(place % WEEK_DAYS) - size) / 2),
                   .top = (int16_t)(center_y - size / 2),
                   .size = (int16_t)size};
+}
+
+static int week_center_y(int place) {
+  return FIRST_WEEK_Y + place / WEEK_DAYS * WEEK_PITCH;
 }
 
 static int day_size(const Month *month, int i) {

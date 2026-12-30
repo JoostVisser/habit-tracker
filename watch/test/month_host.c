@@ -713,6 +713,54 @@ static void check_editing_with_window_ahead(void) {
   CHECK_INT(s_reads, 0);
 }
 
+static void check_edit_at(void) {
+  Habit habit = read_habit();
+  MonthView view = month_view(TODAY);
+  CHECK(month_edit_at(&view, &habit, TODAY, TODAY - 2));
+  check_edited(&habit, &view, TODAY - 2, "Wed 16 Dec");
+  CHECK(month_edit_at(&view, &habit, TODAY, TODAY - 7)); // before its first day
+  check_edited(&habit, &view, TODAY - 7, "Fri 11 Dec");
+  for (int day = 19; day <= 31; day++) {
+    view.edited = TODAY - 2;
+    CHECK(month_edit_at(&view, &habit, TODAY, day_number(2026, 12, day)));
+    CHECK_INT(view.edited, TODAY);
+  }
+
+  // No further back than Up goes: a year, or the first day when that is older.
+  view = (MonthView){.first = day_number(2025, 12, 1), .edited = NO_DAY};
+  CHECK(month_edit_at(&view, &habit, TODAY, day_number(2025, 12, 10)));
+  CHECK_INT(view.edited, day_number(2025, 12, 19));
+  CHECK(!month_move(&view, &habit, TODAY, -1));
+  habit = habit_done_from(day_number(2025, 10, 5), day_number(2026, 10, 1));
+  CHECK_INT(window_first_day(&habit), day_number(2025, 10, 2));
+  view = (MonthView){.first = day_number(2025, 10, 1), .edited = NO_DAY};
+  CHECK(month_edit_at(&view, &habit, TODAY, day_number(2025, 10, 3)));
+  CHECK_INT(view.edited, day_number(2025, 10, 5));
+  CHECK(!month_move(&view, &habit, TODAY, -1));
+  // Nor to a day before the window, which only shows.
+  habit = habit_done_daily(400);
+  view = (MonthView){.first = day_number(2025, 12, 1), .edited = NO_DAY};
+  CHECK(month_edit_at(&view, &habit, TODAY, day_number(2025, 12, 10)));
+  CHECK_INT(view.edited, window_first_day(&habit));
+
+  view = (MonthView){.first = day_number(2025, 8, 1), .edited = NO_DAY};
+  CHECK(!month_edit_at(&view, &habit, TODAY, day_number(2025, 8, 20)));
+  CHECK_INT(view.edited, NO_DAY);
+}
+
+// Clearing the first day, over a year ago, takes its month out of reach: the cursor stays in it.
+static void check_edit_at_after_clearing_first_day(void) {
+  int32_t first = day_number(2025, 9, 24);
+  Habit habit = {.max_level = 1, .anchor = day_number(2026, 9, 9), .start = day_number(2026, 9, 9)};
+  MonthView view = {.first = day_number(2025, 9, 1), .edited = first};
+  CHECK(month_edit_at(&view, &habit, TODAY, first));
+  CHECK_INT(view.edited, first);
+  CHECK(month_edit_at(&view, &habit, TODAY, first - 4));
+  CHECK_INT(view.edited, first);
+  CHECK(month_edit_at(&view, &habit, TODAY, first + 4));
+  CHECK_INT(view.edited, first + 4);
+}
+
 int main(void) {
   check_weeks(2026, 12, 31, WEEK_FROM_MONDAY, 1, 5);
   check_weeks(2026, 12, 31, WEEK_FROM_SATURDAY, 3, 5);
@@ -744,6 +792,8 @@ int main(void) {
   check_editing_days();
   check_editing_earlier_month();
   check_editing_old_months();
+  check_edit_at();
+  check_edit_at_after_clearing_first_day();
   check_edited_streaks();
   check_editing_after_anchor();
   check_editing_before_start();
