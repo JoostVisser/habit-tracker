@@ -7,10 +7,8 @@
 
 #include "metrics.h"
 #include "overview.h"
+#include "screen.h"
 
-#define SCREEN_SIZE 260
-#define CENTER 130
-#define EDGE_RADIUS 124 // the list stays inside this circle, except the triangles and a hopping dot
 #define SAFE_TOP 46
 #define STRIP_WIDTH 176
 #define ROW_GAP 4
@@ -32,7 +30,7 @@
 #define SPECK 4 // a day without a level
 
 // The list at rest: where its selection puts it, or where a finger scrolled it to. Rows that are
-// scrolled off sit wholly outside the circle, or above `rows_from`, so a tween slides them behind that
+// scrolled off sit wholly outside the edge, or above `rows_from`, so a tween slides them behind that
 // edge instead of dropping them.
 typedef struct {
   const Metrics *metrics;
@@ -138,7 +136,7 @@ bool layout_shows(const Layout *layout, int row);
 bool layout_shows_all(const Layout *layout);
 // The row nearest to the middle of the screen in a layout at rest, which has habits.
 int layout_middle_row(const Layout *layout);
-// The row at a pixel, or NO_ROW: beside the rows, in a gap, or outside the edge circle.
+// The row at a pixel, or NO_ROW: beside the rows, in a gap, or outside the edge.
 int layout_row_at(const Frame *frame, int x, int y);
 // The row that a finger there is on, in the frame of a layout at rest. When the selected row is the lowest
 // one, the empty space right under it counts as that row: UNDER_BAR px, but not below the lowest y where a
@@ -162,15 +160,6 @@ int32_t ease_in_out(int32_t elapsed, int32_t duration);
 // The same with only the slowing down: it starts three times as fast as it goes on average.
 int32_t ease_out(int32_t elapsed, int32_t duration);
 
-// Half the width of pixel row `y` inside a circle around the screen's centre, 0 when outside:
-// pixels CENTER - half to CENTER + half - 1 lie wholly inside it.
-int half_width(int y, int radius);
-// Cuts the pixels [*left, *right) of row `y` to the edge circle; false when none are left.
-// Every shape but the header's dots, the triangles and the month view's colour is drawn through it.
-bool clip_to_edge(int y, int *left, int *right);
-// The same for any circle around the screen's centre. The header's dots are cut to the screen's own
-// (CENTER): with 6 to 10 habits a hop goes past the edge circle.
-bool clip_to_circle(int y, int radius, int *left, int *right);
 // Centre x of a column in the week strip, times two; also of one outside it.
 int strip_center_x2(int column);
 // The value `progress` (of PROGRESS_ONE) of the way between two others.

@@ -13,10 +13,10 @@
 
 // A row on its way to the whole screen, over the list at rest.
 typedef struct {
-  // The habit's colour fills the pixel rows from top to bottom, inside a circle of `radius`.
+  // The habit's colour fills the pixel rows from top to bottom, `reach` px to the sides (see half_width).
   int16_t top;
   int16_t bottom;
-  int16_t radius;
+  int16_t reach;
   int16_t name_x;
   int16_t name_width; // from a row high in the circle, the row's until the whole name is inside the colour
   int16_t name_baseline;
@@ -33,7 +33,7 @@ void month_days(Marker days[MONTH_DAYS_MAX], const Month *month, int offset);
 // The top left corner of the frame around the edited day; not shown without one.
 Marker month_edit_frame(const Month *month, int offset);
 // The day nearest to a point among the days, while nothing slides: also between two days, and on a
-// place of the month before or after. NO_DAY above and below them and outside the circle.
+// place of the month before or after. NO_DAY above and below them and outside the edge.
 int month_day_at(const Month *month, int x, int y);
 // How far below their place the days of a month are while it slides away for another one, or
 // arrives. To an earlier month they move down.

@@ -1,5 +1,7 @@
 #include "metrics.h"
 
+#include "screen.h"
+
 const Metrics METRICS_SMALLER = {
     .name_size = 18,
     .name_above = 11,
@@ -7,7 +9,7 @@ const Metrics METRICS_SMALLER = {
     .small_size = 14,
     .line_above = 11,
     .letters_above = 11,
-    .widest_line = 260, // the screen's width: every line fits
+    .widest_line = SCREEN_WIDTH, // every line fits
     .row_height = 28,
     .selected_height = 66,
     .safe_bottom = 214,
