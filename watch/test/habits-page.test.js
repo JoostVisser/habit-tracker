@@ -931,13 +931,17 @@ test('page: How to use Habitz is a closed row below Add, open apart from the hab
   assert.deepEqual(env.openRows(), ['Heading2']);
 });
 
-test('How to use Habitz says what each button does', () => {
+test('How to use Habitz says what each button does, and then what touch does', () => {
   const lines = defaultOf('HelpText').split(/<\/?(?:h5|dl|dt|dd)>/).filter(Boolean);
   assert.deepEqual(lines, ['In the list', 'Up, Down', 'Choose a habit', 'Select', 'Mark today',
     'Hold Select', 'Open the habit\'s month',
     'In the month', 'Up, Down', 'Another month',
     'Select', 'Edit earlier days: Up and Down choose a day, Select marks it',
-    'Back', 'One step back. Every change is saved at once']);
+    'Back', 'One step back. Every change is saved at once',
+    'Touch in the list', 'Tap a habit', 'Choose it; tap again to mark today', 'Hold a habit', 'Open its month',
+    'Swipe up, down', 'Scroll the list', 'Swipe right', 'Leave the app',
+    'Touch in the month', 'Tap a day', 'Choose it', 'Then hold', 'Change the chosen day',
+    'Swipe up, down', 'Another month', 'Swipe right', 'Go back']);
 });
 
 test('page: the strip, the help and the lines that warn have their look', () => {

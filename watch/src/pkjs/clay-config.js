@@ -58,7 +58,7 @@ function buildConfig(seed, palette, nameMax) {
     type: 'section',
     items: [
       { type: 'heading', id: 'HelpHeading', defaultValue: 'How to use Habitz' },
-      // The buttons in short; all of it is under "Buttons" in docs/architecture.md.
+      // The buttons and then touch, in short; all of it is under "Buttons" and "Touch" in docs/architecture.md.
       {
         type: 'text',
         id: 'HelpText',
@@ -70,6 +70,16 @@ function buildConfig(seed, palette, nameMax) {
           ['Up, Down', 'Another month'],
           ['Select', 'Edit earlier days: Up and Down choose a day, Select marks it'],
           ['Back', 'One step back. Every change is saved at once']
+        ]) + buttonList('Touch in the list', [
+          ['Tap a habit', 'Choose it; tap again to mark today'],
+          ['Hold a habit', 'Open its month'],
+          ['Swipe up, down', 'Scroll the list'],
+          ['Swipe right', 'Leave the app']
+        ]) + buttonList('Touch in the month', [
+          ['Tap a day', 'Choose it'],
+          ['Then hold', 'Change the chosen day'],
+          ['Swipe up, down', 'Another month'],
+          ['Swipe right', 'Go back']
         ])
       }
     ]
@@ -198,7 +208,7 @@ function circles(kinds) {
   }).join('') + '</span>';
 }
 
-// What each button does on one of the app's screens.
+// What each button, or each gesture, does on one of the app's screens.
 function buttonList(title, buttons) {
   return '<h5>' + title + '</h5><dl>' + buttons.map(function (button) {
     return '<dt>' + button[0] + '</dt><dd>' + button[1] + '</dd>';
