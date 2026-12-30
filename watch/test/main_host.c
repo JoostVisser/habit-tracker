@@ -197,6 +197,7 @@ static void choose_this_week(void);
 static void no_header_and_back(void);
 static void month_from_a_high_row(void);
 static void message_numbers(void);
+static void done_day_stays_full(void);
 static void ignored_messages(void);
 static void message_not_saved(void);
 static void header_not_saved(void);
@@ -445,6 +446,7 @@ int main(void) {
   RUN(no_header_and_back);
   RUN(month_from_a_high_row);
   RUN(message_numbers);
+  RUN(done_day_stays_full);
   RUN(ignored_messages);
   RUN(message_not_saved);
   RUN(header_not_saved);
@@ -3074,6 +3076,26 @@ static void message_numbers(void) {
   CHECK(!shown.list.header_line.shown);
 }
 
+// Done with one step, then changed to two: still full, also when the message comes twice.
+static void done_day_stays_full(void) {
+  press_times(DOWN, WATER);
+  press(SELECT); // today was done
+  CHECK_INT(stored_level(WATER, december(18)), 0);
+  press(SELECT);
+  CHECK_INT(stored_level(WATER, december(18)), LEVEL_FULL);
+  CHECK_INT(shown.overview.habits[WATER].level, 1);
+  check_saved("180");
+  for (int i = 0; i < 2; i++) {
+    add_number(MESSAGE_KEY_Format, TUPLE_INT, 4, 1);
+    add_text(MESSAGE_KEY_Name + WATER, "Water");
+    add_number(MESSAGE_KEY_MaxLevel + WATER, TUPLE_INT, 4, 2);
+    send_message();
+    CHECK_INT(shown.overview.habits[WATER].max_level, 2);
+    CHECK_INT(shown.overview.habits[WATER].level, 2);
+    CHECK_INT(stored_level(WATER, december(18)), LEVEL_FULL);
+  }
+}
+
 static void ignored_messages(void) {
   int writes = s_writes;
   add_text(MESSAGE_KEY_Name + READ, "Books");
@@ -3459,7 +3481,7 @@ static void first_habit(void) {
   CHECK_INT(stored_level(READ, december(18)), 0);
   press(SELECT);
   check_saved("180");
-  CHECK_INT(stored_level(READ, december(18)), 1);
+  CHECK_INT(stored_level(READ, december(18)), LEVEL_FULL);
 }
 
 static void last_habit_removed(void) {

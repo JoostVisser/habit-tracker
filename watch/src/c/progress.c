@@ -7,7 +7,7 @@ static int full_habits(const Overview *overview);
 Buzz buzz_for_level(int level, int max_level, bool saved) {
   if (!saved) return BUZZ_NOT_SAVED;
   if (level == 0) return BUZZ_NONE;
-  return level == max_level ? BUZZ_FULL : BUZZ_HALF;
+  return level >= max_level ? BUZZ_FULL : BUZZ_HALF;
 }
 
 bool glance_texts(const Overview *overview, bool stored, GlanceTexts *texts) {

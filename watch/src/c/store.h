@@ -7,6 +7,9 @@
 //             u16 carry, u16 longest before, 92 B days, name (UTF-8, n bytes)
 //   days     368 two-bit levels; day d sits in place d % 368
 //
+// A full day is stored as 2, also when the max level is 1, so a change of the max level never has to
+// touch a day. A 1 is a half day; it shows as full while the max level is 1.
+//
 // A habit's window is the 365 days up to its anchor: the last day a level was set, or the day the
 // habit was added. A day that falls out of the window is folded into `carry` (the run of done days
 // that ends just before the window) and `longest_before` (the longest run that ended there), so
@@ -87,6 +90,8 @@ uint8_t color_index(const char *hue);
 void store_default_habit(Habit *habit, int slot, int32_t today);
 bool store_has(const Store *store, int slot);
 
+// The stored level of a full day, whatever the habit's max level.
+#define LEVEL_FULL 2
 // In place of a level, for a day that has none: a speck.
 #define DAY_AHEAD (-1)  // after today
 #define DAY_BEFORE (-2) // before the habit's first day, or it can't be read
@@ -105,7 +110,8 @@ int habit_level(const Habit *habit, int32_t day);
 // A day after the anchor moves the window there. False, changing nothing, when the day is before
 // the window.
 bool habit_set_level(Habit *habit, int32_t day, int level);
-// Steps a day's level: 0, 1 ... max level, 0. False when the day is before the window.
+// Steps a day: empty, half (only when the max level is 2), full (LEVEL_FULL), empty. False when the
+// day is before the window.
 bool habit_cycle_level(Habit *habit, int32_t day);
 
 bool is_week_start(int32_t day);

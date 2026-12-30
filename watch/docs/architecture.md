@@ -153,7 +153,8 @@ key a 7-byte header and its value. Ten names of 48 bytes plus the terminating ze
 
 - A message without `Format` = 1 is ignored.
 - A habit is its slot:
-  - A changed name, colour or steps keeps that slot's history.
+  - A changed name, colour or steps keeps that slot's history. The steps can change both ways without
+    changing a day: a done day is stored as a full one, whatever the steps (see [Storage](#storage)).
   - Name "" clears the slot and its history, also the days older than a year.
   - A name in an empty slot starts an empty history.
   - A slot whose record can't be read (see [Storage](#storage)) takes no settings. Only name ""
@@ -224,6 +225,8 @@ which reads as `none`; such an older build refuses `none`.
 - **A month is a line** with a mark for each of its days, in fives: `0`, `1` or `2` for the stored level,
   `.` for no day (before the habit's first one, or after its last), `?` for a day that can't be read. Every
   month from the habit's first day to its anchor is there. A month that is left out has no days.
+  `2` is a full day, also under `Steps: 1`. A `1` is a half day: under `Steps: 1` it shows as done, and
+  as half once the steps are 2. It is put back as written.
 - `Habit 1` is the watch's first slot. `Colour` is a hue name, or `grey` for one the watch doesn't know.
 - `Added` is the start day. `Streak before` gives the first day of the habit's window, then `carry` and
   `longest_before` (see [Storage](#storage)).
@@ -1051,7 +1054,9 @@ and 1000–9200 are never used again: earlier builds kept their records there, w
 read, count as data or delete. Key 60 is never used for anything else either: a demo build keeps its
 number there (see [Demo data](#demo-data)), and a normal build never reads, writes or deletes it. The
 days are 368 levels of 2 bits; day d is in place d % 368, and in
-block d / 368 of the archive.
+block d / 368 of the archive. A level is 0 (empty), 1 (half) or 2 (full). A full day is a 2 also when
+the max level is 1, so a change of the max level never touches a day; a half day from before such a
+change shows as done, and is half again when the max level is 2 again.
 
 **A build that changes the format of a habit or an archive block** writes the new records under new
 keys and leaves the old ones in place, so that an older build still finds its data. A later release

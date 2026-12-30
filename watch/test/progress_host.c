@@ -24,6 +24,7 @@ static void check_buzz(void) {
   CHECK_INT(buzz_for_level(1, 2, true), BUZZ_HALF);
   CHECK_INT(buzz_for_level(2, 2, true), BUZZ_FULL);
   CHECK_INT(buzz_for_level(1, 1, true), BUZZ_FULL);
+  CHECK_INT(buzz_for_level(2, 1, true), BUZZ_FULL); // a done day as it is stored
   // Cleared.
   CHECK_INT(buzz_for_level(0, 2, true), BUZZ_NONE);
   CHECK_INT(buzz_for_level(0, 1, true), BUZZ_NONE);
@@ -31,6 +32,7 @@ static void check_buzz(void) {
   CHECK_INT(buzz_for_level(1, 2, false), BUZZ_NOT_SAVED); // half
   CHECK_INT(buzz_for_level(2, 2, false), BUZZ_NOT_SAVED); // full
   CHECK_INT(buzz_for_level(1, 1, false), BUZZ_NOT_SAVED); // done-or-not
+  CHECK_INT(buzz_for_level(2, 1, false), BUZZ_NOT_SAVED);
   CHECK_INT(buzz_for_level(0, 2, false), BUZZ_NOT_SAVED); // cleared
   CHECK_INT(buzz_for_level(0, 1, false), BUZZ_NOT_SAVED);
 }
