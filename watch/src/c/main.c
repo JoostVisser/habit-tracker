@@ -9,6 +9,7 @@
 #include "hzlog.h"
 #include "layout.h"
 #include "metrics.h"
+#include "moment.h"
 #include "month_layout.h"
 #include "overview.h"
 #include "persist_store.h"
@@ -154,8 +155,6 @@ static int32_t motion_ms(void);
 static void draw_view(GContext *ctx, int32_t elapsed, int32_t duration);
 static void next_frame(void *data);
 static void scrolled_frame(Frame *frame);
-static Stopwatch start_now(void);
-static uint32_t time_since(Stopwatch *moment);
 static void rebuild(void);
 static const Metrics *chosen_metrics(void);
 static void show_at_rest(void);
@@ -314,7 +313,7 @@ static void configure_buttons(void *context) {
 }
 
 static void on_select_down(ClickRecognizerRef recognizer, void *context) {
-  Stopwatch pressed = start_now();
+  Stopwatch pressed = moment_now();
   bool rolled = s_motion == ROLLING; // then it only goes back, whatever is in view
   cancel_touch();
   stop_celebrating();
@@ -333,19 +332,19 @@ static void on_select_up(ClickRecognizerRef recognizer, void *context) {
 }
 
 static void on_select(ClickRecognizerRef recognizer, void *context) {
-  Stopwatch pressed = start_now();
+  Stopwatch pressed = moment_now();
   cancel_touch();
   carry_out(state_select(&s_state, &SAVER), 0, pressed);
 }
 
 static void on_select_held(ClickRecognizerRef recognizer, void *context) {
-  Stopwatch pressed = start_now();
+  Stopwatch pressed = moment_now();
   cancel_touch();
   carry_out(state_hold_select(&s_state), 0, pressed);
 }
 
 static void on_up_or_down(ClickRecognizerRef recognizer, void *context) {
-  Stopwatch pressed = start_now();
+  Stopwatch pressed = moment_now();
   bool rolled = s_motion == ROLLING;
   cancel_touch();
   stop_celebrating();
@@ -359,7 +358,7 @@ static void on_up_or_down(ClickRecognizerRef recognizer, void *context) {
 }
 
 static void on_back(ClickRecognizerRef recognizer, void *context) {
-  Stopwatch pressed = start_now();
+  Stopwatch pressed = moment_now();
   cancel_touch();
   stop_celebrating();
   carry_out(state_back(&s_state), 0, pressed);
@@ -402,7 +401,7 @@ static void on_touch_down(int x, int y) {
     return;
   }
   gesture_down(&s_touch, x, y);
-  s_since_touch = start_now();
+  s_since_touch = moment_now();
   find_touched(x, y);
   s_hold_timer = app_timer_register(HOLD_OPEN_MS, on_touch_held, NULL);
 }
@@ -445,9 +444,9 @@ static void find_touched_day(int x, int y) {
 // Runs for every touch, also one that moves: the stopwatch needs a reading in the first second.
 static void on_touch_held(void *data) {
   s_hold_timer = NULL;
-  time_since(&s_since_touch);
+  moment_since(&s_since_touch);
   if (!s_touch.still) return;
-  Stopwatch pressed = start_now();
+  Stopwatch pressed = moment_now();
   Press press = s_state.in_month ? state_hold_day(&s_state, s_edited_day, &SAVER)
                                  : state_hold(&s_state, s_touched_slot, s_touched_day);
   // After either, the finger's way off the screen is no swipe.
@@ -457,7 +456,7 @@ static void on_touch_held(void *data) {
 
 // In the month a swipe shows only once the finger is off.
 static void on_touch_move(int x, int y) {
-  Gesture gesture = gesture_move(&s_touch, x, y, time_since(&s_since_touch));
+  Gesture gesture = gesture_move(&s_touch, x, y, moment_since(&s_since_touch));
   if (gesture.kind == GESTURE_DRAG && !s_state.in_month) drag_list(gesture.distance);
 }
 
@@ -475,8 +474,8 @@ static void drag_list(int distance) {
 }
 
 static void on_touch_up(void) {
-  Stopwatch pressed = start_now();
-  Gesture gesture = gesture_up(&s_touch, time_since(&s_since_touch));
+  Stopwatch pressed = moment_now();
+  Gesture gesture = gesture_up(&s_touch, moment_since(&s_since_touch));
   stop_hold_timer();
   int selected = s_state.selected;
   Press press;
@@ -672,12 +671,12 @@ static void end_tween(bool cut) {
 }
 
 static void draw_screen(Layer *layer, GContext *ctx) {
-  uint32_t start = time_since(&s_since_press);
+  uint32_t start = moment_since(&s_since_press);
   bool moves = s_motion != STILL && s_motion != LEVEL_CHANGE;
   int32_t duration = motion_ms();
   int32_t elapsed = moves ? (int32_t)start : duration;
   draw_view(ctx, elapsed, duration);
-  uint32_t drawn = time_since(&s_since_press) - start;
+  uint32_t drawn = moment_since(&s_since_press) - start;
 
   if (s_motion == STILL || s_motion == DRAGGING) return;
   hz_frame(start, drawn);
@@ -734,20 +733,6 @@ static void scrolled_frame(Frame *frame) {
   Layout from = layout_scrolled(&s_drag_start, s_drag.from);
   Layout to = layout_scrolled(&s_drag_start, s_drag.to);
   layout_frame(frame, &from, &to, s_drag.progress, s_state.store.header, s_state.overview.today_column);
-}
-
-static Stopwatch start_now(void) {
-  time_t seconds;
-  uint16_t ms;
-  time_ms(&seconds, &ms);
-  return stopwatch_start((int32_t)seconds, ms);
-}
-
-static uint32_t time_since(Stopwatch *moment) {
-  time_t seconds;
-  uint16_t ms;
-  time_ms(&seconds, &ms);
-  return stopwatch_read(moment, (int32_t)seconds, ms);
 }
 
 static void next_frame(void *data) {
