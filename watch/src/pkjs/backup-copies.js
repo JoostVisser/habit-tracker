@@ -1,6 +1,6 @@
 // The backups that the phone keeps by itself, in its own storage: the newest one, and the last one from
-// before other habits or missing days. Pure CommonJS with no Pebble globals, like settings.js. The rules
-// are in docs/architecture.md, Saved backups.
+// before other habits or missing days. A complete one there isn't replaced by an incomplete one. Pure
+// CommonJS with no Pebble globals, like settings.js. The rules are in docs/architecture.md, Saved backups.
 var readBackup = require('./backup-text').readBackup;
 var missingLines = require('./backup-text').missingLines;
 
@@ -36,7 +36,10 @@ function createCopies(deps) {
       // reset. It stays due until the watch has saved them.
       if (isOther && made.unsaved) return;
       var isFirstIncomplete = newest && isComplete(newest.backup) && !isComplete(made);
-      if (isOther || isFirstIncomplete) write(PREVIOUS, newest.id, newest.text);
+      var previous = read(PREVIOUS);
+      // Such as after a fresh start and a restore of the incomplete one: the complete one still has more.
+      var keepsPrevious = newest && !isComplete(newest.backup) && previous && isComplete(previous.backup);
+      if ((isOther && !keepsPrevious) || isFirstIncomplete) write(PREVIOUS, newest.id, newest.text);
       write(NEWEST, backup.id, text);
       deps.storage.setItem(DAY_KEY, today());
     } catch (e) {

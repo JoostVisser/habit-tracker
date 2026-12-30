@@ -19,13 +19,45 @@ test('the first backup is the newest, and there is no previous one', () => {
   assert.deepEqual(phone.copies.list(), [{ title: '27 December 2026, 09:14', kind: 'Newest, complete', text }]);
 });
 
-test('before a backup of other habits the newest becomes the previous one, complete or not', () => {
-  for (const [last, next] of [[{}, {}], [{}, DAMAGED], [DAMAGED, {}], [DAMAGED, DAMAGED]]) {
+test('before a backup of other habits a complete newest becomes the previous one', () => {
+  for (const next of [{}, DAMAGED]) {
     const phone = withPrevious();
-    const old = phone.keep(27, last);
+    const old = phone.keep(27);
     const newest = phone.keep(28, { ...next, ...OTHER });
     assert.deepEqual(phone.texts(), [newest, old]);
   }
+});
+
+test('an incomplete newest doesn\'t replace a complete previous one, also not when other habits come', () => {
+  for (const next of [{}, DAMAGED]) {
+    const phone = withPrevious();
+    const complete = phone.keep(27);
+    phone.keep(28, DAMAGED);
+    const newest = phone.keep(29, { ...next, ...OTHER });
+    assert.deepEqual(phone.texts(), [newest, complete]);
+  }
+});
+
+test('an incomplete newest becomes the previous one when that is incomplete too, or isn\'t there', () => {
+  for (const next of [{}, DAMAGED]) {
+    const phone = start();
+    const first = phone.keep(26, DAMAGED);
+    const second = phone.keep(27, { ...next, ...OTHER });
+    assert.deepEqual(phone.texts(), [second, first]);
+    if (next !== DAMAGED) continue;
+    const third = phone.keep(28, { id: 11 });
+    assert.deepEqual(phone.texts(), [third, second]);
+  }
+});
+
+test('the last complete backup stays through a fresh start and a restore of an incomplete one', () => {
+  const phone = start();
+  const complete = phone.keep(26);
+  const damaged = phone.keep(27, DAMAGED);
+  phone.keep(28, { habits: [], id: 88 }); // the fresh start: a watch without habits
+  assert.deepEqual(phone.texts(), [damaged, complete]);
+  phone.keep(29, { ...DAMAGED, ...OTHER }); // restored, under a new id
+  assert.deepEqual(phone.copies.list()[1], { title: '26 December 2026, 09:14', kind: `Previous, complete${FROM}`, text: complete });
 });
 
 test('before the first incomplete backup the complete newest becomes the previous one', () => {
@@ -124,7 +156,7 @@ test('the list says which copy is which, and whether it is complete', () => {
     { title: '26 December 2026, 09:14', kind: `Previous, complete${FROM}`, text: complete }
   ]);
   phone.keep(28, OTHER);
-  assert.deepEqual(phone.copies.list().map(({ kind }) => kind), ['Newest, complete', `Previous, incomplete${FROM}`]);
+  assert.deepEqual(phone.copies.list().map(({ kind }) => kind), ['Newest, complete', `Previous, complete${FROM}`]);
 });
 
 test('a text that is there twice is listed once, as the newest', () => {
