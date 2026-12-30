@@ -5,11 +5,13 @@
 #include <stdlib.h>
 
 #include "archive.h"
+#include "sample_habits.h"
 #include "store.h"
 
 #define BLOCKS (LAST_BLOCK + 1)
 #define SIDES 2
 #define KEYS (64 + SLOTS * SIDES * BLOCKS) // the keys below 64, then the archive's
+#define FIRST_START 1797580800 // the id of the samples: fake_time in the tests
 #define NO_LIMIT -1
 #define EVERY_KEY -2
 
@@ -103,6 +105,18 @@ static bool may_write(uint32_t key) {
   if (s_writes_left > 0) s_writes_left--;
   s_written[s_writes++ % 16] = key;
   return true;
+}
+
+// The sample habits as an earlier run left them.
+static void put_samples(int32_t today) {
+  Store store;
+  sample_store(&store, today);
+  uint8_t bytes[HABIT_BYTES_MAX];
+  for (int i = 0; i < SAMPLE_HABITS; i++) {
+    put(40 + (uint32_t)i, bytes, encode_habit(&store.habits[i], bytes));
+  }
+  encode_meta(&(Meta){.header = HEADER_DOTS, .id = FIRST_START}, bytes);
+  put(3, bytes, META_BYTES);
 }
 
 static void put(uint32_t key, const void *bytes, int size) {

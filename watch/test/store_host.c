@@ -1,5 +1,6 @@
 #include "check.h"
 #include "store.h"
+#include "sample_habits.h"
 
 #define DAY 20805
 
@@ -130,7 +131,7 @@ static void check_start_codec(void) {
 
 static void check_seed_start(void) {
   Store store;
-  store_seed(&store, DAY);
+  sample_store(&store, DAY);
   for (int i = 0; i < 6; i++) {
     CHECK_INT(store.habits[i].start, DAY - 6);
     CHECK_INT(store.habits[i].anchor, DAY);

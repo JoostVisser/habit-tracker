@@ -2,8 +2,8 @@
 // what is stored, shown and felt. The rules are in docs/architecture.md: Month view, Motion and
 // Buttons. The tests know main.c only from the outside.
 //
-// Unless a test says otherwise it is a first start on Friday 18 December 2026 at 12:00, with the
-// sample habits. Their levels that day: Read 1 of 2, Meditate, Stretch and Journal 0 of 2, No
+// Unless a test says otherwise an earlier run left the sample habits (sample_habits.h), and it is
+// Friday 18 December 2026 at 12:00. Their levels that day: Read 1 of 2, Meditate, Stretch and Journal 0 of 2, No
 // social media 1 of 1 and Water 1 of 1.
 #define ON_NOTICE_Y 218 // in the band over the bottom of the list
 #define _POSIX_C_SOURCE 200809L // fork
@@ -29,11 +29,11 @@
 #define SCROLL_PX 76 // from the opening screen to the end, with Read selected
 #define FAR_BACK_MS 8000 // Up held this long in the month view gets to the end
 
-enum { READ, MEDITATE, STRETCH, JOURNAL, NO_SOCIAL_MEDIA, WATER, SAMPLE_HABITS }; // slots, and rows
+enum { READ, MEDITATE, STRETCH, JOURNAL, NO_SOCIAL_MEDIA, WATER }; // slots, and rows
 
 typedef struct {
   const char *name;
-  void (*stored)(void);   // puts what an earlier run left; NULL: a first start
+  void (*stored)(void);   // puts what an earlier run left; NULL: the sample habits
   void (*scenario)(void); // NULL: the app must not open
   void (*closed)(void);   // looks after it closed; NULL: nothing to see
 } Test;
@@ -219,6 +219,7 @@ static void restore_goes_quiet(void);
 static void restore_that_ends_leaves_no_timer(void);
 static void restore_goes_quiet_in_a_month(void);
 
+static void nothing_stored(void);
 static void first_start(void);
 static void unwritable_habit(void);
 static void first_start_not_saved(void);
@@ -268,7 +269,6 @@ static void send_list_days(int list_days);
 static void send_text_size(int choice);
 static void check_strip(int today_column, const char *sizes);
 static void store_habit(int slot, const Habit *habit);
-static void store_samples(void);
 static void press_times(ButtonId button, int times);
 static int row_y(int row);
 static void tap_row(int row);
@@ -461,7 +461,7 @@ int main(void) {
   RUN(restore_that_ends_leaves_no_timer);
   RUN(restore_goes_quiet_in_a_month);
 
-  RUN(first_start);
+  RUN_WITH(nothing_stored, first_start);
   RUN_WITH(unwritable_habit, first_start_not_saved);
   run((Test){"first_start_without_header", unwritable_header, first_start_without_header,
              menu_has_no_text});
@@ -500,7 +500,11 @@ static void run(Test test) {
     checks_failed = 0;
     empty_storage();
     set_clock(december(18), 12, 0, 0);
-    if (test.stored) test.stored();
+    if (test.stored) {
+      test.stored();
+    } else {
+      put_samples(december(18));
+    }
     app_scenario = test.scenario;
     app_main();
     CHECK(app_opened == (test.scenario != NULL));
@@ -2952,7 +2956,7 @@ static void list_days_not_saved(void) {
 }
 
 static void choose_this_week(void) {
-  store_samples();
+  put_samples(december(18));
   Meta meta = {.header = HEADER_NONE, .list_days = LIST_THIS_WEEK};
   uint8_t bytes[META_BYTES];
   encode_meta(&meta, bytes);
@@ -3390,6 +3394,8 @@ static void first_start(void) {
   CHECK_STR(shown.notice, "");
 }
 
+static void nothing_stored(void) {}
+
 static void unwritable_habit(void) {
   s_failing_write = KEY_HABITS + READ;
 }
@@ -3430,7 +3436,7 @@ static void first_start_completed_later(void) {
 }
 
 static void one_damaged_record(void) {
-  store_samples();
+  put_samples(december(18));
   put(KEY_HABITS + READ, "?", 1);
 }
 
@@ -3456,7 +3462,7 @@ static void two_unreadable_habits(void) {
 }
 
 static void unreadable_storage(void) {
-  store_samples();
+  put_samples(december(18));
   s_unopened = true;
 }
 
@@ -3470,14 +3476,17 @@ static void error_screen_only(void) {
 // The watch's text size.
 
 static void text_size_smallest(void) {
+  put_samples(december(18));
   text_size = PreferredContentSizeSmall;
 }
 
 static void text_size_smaller(void) {
+  put_samples(december(18));
   text_size = PreferredContentSizeMedium;
 }
 
 static void text_size_larger(void) {
+  put_samples(december(18));
   text_size = PreferredContentSizeExtraLarge;
 }
 
@@ -3561,7 +3570,7 @@ static void smaller_text_chosen(void) {
 }
 
 static void store_text_size(int choice) {
-  store_samples();
+  put_samples(december(18));
   uint8_t bytes[META_BYTES];
   encode_meta(&(Meta){.header = HEADER_DOTS, .text_size = (uint8_t)choice}, bytes);
   put(KEY_HEADER, bytes, sizeof(bytes));
@@ -3700,12 +3709,6 @@ static void store_habit(int slot, const Habit *habit) {
   put((uint32_t)(KEY_HABITS + slot), bytes, encode_habit(habit, bytes));
   encode_meta(&(Meta){.header = HEADER_DOTS}, header);
   put(KEY_HEADER, header, sizeof(header));
-}
-
-static void store_samples(void) {
-  Store store;
-  store_seed(&store, december(18));
-  for (int i = 0; i < SAMPLE_HABITS; i++) store_habit(i, &store.habits[i]);
 }
 
 // The middle of a row in the last frame.

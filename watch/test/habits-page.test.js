@@ -9,18 +9,17 @@ const { PAGE_CSS, HUES } = require('../src/pkjs/page-style');
 const { readBackup, writeBackup, missingLines } = require('../src/pkjs/backup-text');
 const { buildConfig } = require('../src/pkjs/clay-config');
 const { SEED, PALETTE, toMessage, escapeName } = require('../src/pkjs/settings');
-const { fakePage, fromSource, linesOf } = require('./fake-page');
+const { fakePage, fromSource, linesOf, SAMPLE_NAMES } = require('./fake-page');
 const { messageKeys } = require('../package.json').pebble;
 
 const createHabitSlots = fromSource(page.createHabitSlots);
 const describeBackup = fromSource(page.describeBackup);
 const createChanges = fromSource(frame.createChanges);
 const weekStrip = fromSource(frame.weekStrip);
-const SEED_NAMES = SEED.map((habit) => habit.name);
 const TEN = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
 
 test('only slots with a habit show, each headed by its name', () => {
-  const slots = open(SEED_NAMES);
+  const slots = open(SAMPLE_NAMES);
   assert.deepEqual(shown(slots), [0, 1, 2, 3, 4, 5]);
   assert.equal(slots.heading(0, 'Read'), 'Read');
   assert.equal(slots.heading(0, 'Read more'), 'Read more'); // follows the field
@@ -30,7 +29,7 @@ test('only slots with a habit show, each headed by its name', () => {
 });
 
 test('Add shows an empty slot below the last habit, up to ten', () => {
-  const slots = open(SEED_NAMES);
+  const slots = open(SAMPLE_NAMES);
   assert.equal(slots.addState(), 'add');
   for (const slot of [6, 7, 8, 9]) {
     assert.equal(slots.addState(), 'add');
@@ -47,10 +46,10 @@ test('Add takes a gap higher up only when nothing is free below the last habit',
 });
 
 test('Remove hides the habit and saves its slot empty, whatever its field holds', () => {
-  const slots = open(SEED_NAMES);
+  const slots = open(SAMPLE_NAMES);
   slots.remove(1);
   assert.deepEqual(shown(slots), [0, 2, 3, 4, 5]);
-  assert.equal(slots.namesToSave(SEED_NAMES)[1], '');
+  assert.equal(slots.namesToSave(SAMPLE_NAMES)[1], '');
 });
 
 test('Add never takes a slot removed on this page: that would inherit its history', () => {
@@ -59,7 +58,7 @@ test('Add never takes a slot removed on this page: that would inherit its histor
   assert.equal(slots.addState(), 'saveFirst');
   assert.equal(slots.add(), -1);
 
-  const seeded = open(SEED_NAMES);
+  const seeded = open(SAMPLE_NAMES);
   seeded.remove(5);
   assert.deepEqual([6, 7, 8, 9, 5].map(() => seeded.add()), [6, 7, 8, 9, -1]);
   assert.equal(seeded.addState(), 'saveFirst');
@@ -88,9 +87,9 @@ test('a new habit removed again leaves its slot free', () => {
 });
 
 test('a habit that shows needs a name, also one that had a name', () => {
-  const slots = open(SEED_NAMES);
-  assert.equal(slots.firstNameless(SEED_NAMES), -1); // the slots that don't show need none
-  const typed = [...SEED_NAMES];
+  const slots = open(SAMPLE_NAMES);
+  assert.equal(slots.firstNameless(SAMPLE_NAMES), -1); // the slots that don't show need none
+  const typed = [...SAMPLE_NAMES];
   slots.add();
   assert.equal(slots.firstNameless(typed), 6);
   typed[6] = '   ';
@@ -105,15 +104,15 @@ test('a habit that shows needs a name, also one that had a name', () => {
 });
 
 test('two habits removed and two added in one save all reach the message', () => {
-  const slots = open(SEED_NAMES);
+  const slots = open(SAMPLE_NAMES);
   slots.remove(0);
   slots.remove(3);
   slots.add();
   slots.add();
-  const names = slots.namesToSave([...SEED_NAMES.slice(0, 6), 'Swim', 'Draw', '', '']);
+  const names = slots.namesToSave([...SAMPLE_NAMES.slice(0, 6), 'Swim', 'Draw', '', '']);
 
   const values = Object.fromEntries(names.map((value, i) => [`Name[${i}]`, { value }]));
-  const msg = toMessage(values, messageKeys, SEED_NAMES.map((name) => name !== ''));
+  const msg = toMessage(values, messageKeys, SAMPLE_NAMES.map((name) => name !== ''));
   assert.deepEqual(names.slice(0, 8).map((_, i) => msg[messageKeys.Name + i]),
     ['', 'Meditate', 'Stretch', '', 'No social media', 'Water', 'Swim', 'Draw']);
 
@@ -121,7 +120,7 @@ test('two habits removed and two added in one save all reach the message', () =>
 });
 
 test('page: Remove asks once more; a tap elsewhere takes the question back', () => {
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   env.openRow('Heading0');
   env.tap('Remove0');
   assert.equal(env.items.Remove0.get(), 'Remove, with its history?');
@@ -169,14 +168,14 @@ test('page: a new habit, which has no days, gets no such line', () => {
 });
 
 test('page: a section\'s heading follows the name as it is typed', () => {
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   assert.equal(env.heading(0), 'Read');
   env.type(0, 'Read more');
   assert.equal(env.heading(0), 'Read more');
 });
 
 test('page: Save writes the names to save into the fields before Clay reads them', () => {
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   env.openRow('Heading0');
   env.tap('Remove0');
   env.tap('Remove0');
@@ -184,7 +183,7 @@ test('page: Save writes the names to save into the fields before Clay reads them
   env.type(6, ' Swim ');
   assert.equal(env.items['Name[0]'].get(), 'Read'); // nothing changes until Save
   assert.equal(env.save(), true);
-  assert.deepEqual(SEED_NAMES.map((_, i) => env.items[`Name[${i}]`].get()),
+  assert.deepEqual(SAMPLE_NAMES.map((_, i) => env.items[`Name[${i}]`].get()),
     ['', 'Meditate', 'Stretch', 'Journal', 'No social media', 'Water', 'Swim', '', '', '']);
 });
 
@@ -210,10 +209,10 @@ test('page: an escaped name shows and is saved as it was typed', () => {
 });
 
 test('page: it opens on Habits, with a closed row for each habit', () => {
-  const env = fakePage(SEED_NAMES, 'text');
+  const env = fakePage(SAMPLE_NAMES, 'text');
   assert.deepEqual(env.tabs().map((tab) => [tab.textContent, tab.getAttribute('aria-selected')]),
     [['Habits', 'true'], ['Settings', 'false']]);
-  assert.deepEqual(seenRows(env), [...SEED_NAMES.filter(Boolean), 'Habity controls']);
+  assert.deepEqual(seenRows(env), [...SAMPLE_NAMES.filter(Boolean), 'Habity controls']);
   assert.deepEqual(env.openRows(), []);
   assert.equal(env.isSeen(env.nameField(0)), false);
   assert.equal(env.shownText('AddHabit'), 'Add habit');
@@ -231,7 +230,7 @@ test('page: it opens on Habits, with a closed row for each habit', () => {
 });
 
 test('page: it has its own look, and marks the chosen button of each group', () => {
-  const env = fakePage(SEED_NAMES, 'text', undefined, { css: '.row {}' });
+  const env = fakePage(SAMPLE_NAMES, 'text', undefined, { css: '.row {}' });
   assert.deepEqual(env.document.head.children.map((element) => [element.tagName, element.textContent]),
     [['STYLE', '.row {}']]);
   const marked = () => env.items.WatchHeading.$element[0].parentNode.querySelectorAll('.segments')
@@ -243,7 +242,7 @@ test('page: it has its own look, and marks the chosen button of each group', () 
 });
 
 test('page: one habit is open at a time, and a second tap closes it', () => {
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   env.openRow('Heading0');
   assert.deepEqual(env.openRows(), ['Heading0']);
   assert.equal(env.isSeen(env.nameField(0)), true);
@@ -256,7 +255,7 @@ test('page: one habit is open at a time, and a second tap closes it', () => {
 });
 
 test('page: a row that opens or closes above the tapped one doesn\'t move that one away', () => {
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   env.openRow('Heading0');
   // Read's 300 px go when Meditate opens below it. The middle part shows 0 to 600.
   const scroller = env.all('.middle')[0];
@@ -272,7 +271,7 @@ test('page: a row that opens or closes above the tapped one doesn\'t move that o
 
 test('page: a row that opens at the bottom is scrolled into view, its title never out of it', () => {
   for (const [height, scrolledBy] of [[200, 50], [400, 250], [900, 450]]) {
-    const env = fakePage(SEED_NAMES);
+    const env = fakePage(SAMPLE_NAMES);
     const scroller = env.all('.middle')[0];
     scroller.getBoundingClientRect = () => ({ top: 0, bottom: 600 });
     const top = () => 450 - scroller.scrollTop;
@@ -284,7 +283,7 @@ test('page: a row that opens at the bottom is scrolled into view, its title neve
 });
 
 test('page: the three backup rows are open one at a time, apart from the habits', () => {
-  const env = fakePage(SEED_NAMES, 'text');
+  const env = fakePage(SAMPLE_NAMES, 'text');
   env.openRow('Heading2');
   openBackup(env);
   assert.deepEqual(env.openRows(), ['Heading2', 'BackupHeading']);
@@ -297,7 +296,7 @@ test('page: the three backup rows are open one at a time, apart from the habits'
 });
 
 test('page: another tab starts at its top; what was typed and the open row stay', () => {
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   const scroller = env.all('.middle')[0];
   env.openRow('Heading1');
   env.type(1, 'Meditate more');
@@ -315,7 +314,7 @@ test('page: another tab starts at its top; what was typed and the open row stay'
 
 test('page: a row has the colour of the chosen dot at once', () => {
   assert.deepEqual(Object.keys(HUES), PALETTE);
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   const hue = () => env.section(0).className.split(' ').filter((name) => name.startsWith('hue-'));
   assert.deepEqual(hue(), ['hue-purple']);
   env.openRow('Heading0');
@@ -324,7 +323,7 @@ test('page: a row has the colour of the chosen dot at once', () => {
 });
 
 test('page: Add opens a new row with "Done", the first unused colour, and its name focused', () => {
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   env.openRow('Heading0');
   env.tap('AddHabit');
   assert.equal(seenRows(env).at(-2), 'New habit');
@@ -338,7 +337,7 @@ test('page: Add opens a new row with "Done", the first unused colour, and its na
 });
 
 test('page: a free slot\'s old values don\'t come back with a new habit', () => {
-  const env = fakePage(SEED_NAMES, '', undefined, {}, { 'Color[6]': 'teal', 'MaxLevel[6]': '2' });
+  const env = fakePage(SAMPLE_NAMES, '', undefined, {}, { 'Color[6]': 'teal', 'MaxLevel[6]': '2' });
   env.tap('AddHabit');
   assert.deepEqual(env.valuesOf(6), ['', 'red', '1']);
   // Nor what was typed in a new habit that was removed again.
@@ -352,7 +351,7 @@ test('page: a free slot\'s old values don\'t come back with a new habit', () => 
 });
 
 test('page: a colour is unused when no habit that shows has it', () => {
-  const env = fakePage(SEED_NAMES, '', undefined, {}, { 'Color[5]': 'red' });
+  const env = fakePage(SAMPLE_NAMES, '', undefined, {}, { 'Color[5]': 'red' });
   env.openRow('Heading5');
   env.tap('Remove5');
   env.tap('Remove5');
@@ -377,7 +376,7 @@ test('page: after Remove the focus goes to the next habit, else to Add, else to 
     env.tap(`Remove${i}`);
     return env.document.activeElement;
   };
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   assert.equal(remove(env, 2), env.row('Heading3'));
   assert.equal(remove(env, 1), env.row('Heading3')); // Stretch is gone
   assert.deepEqual(env.openRows(), []);
@@ -387,7 +386,7 @@ test('page: after Remove the focus goes to the next habit, else to Add, else to 
 });
 
 test('page: a line says how a day is marked, for "Done" and for "Half or fully done"', () => {
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   env.openRow('Heading0');
   assert.equal(env.shownText('StepsNote0'),
     'Press Select once for half, twice for full. Half counts for the streak.');
@@ -396,14 +395,14 @@ test('page: a line says how a day is marked, for "Done" and for "Half or fully d
 });
 
 test('page: two habits may have the same name', () => {
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   env.type(1, 'Read');
   assert.equal(env.save(), true);
   assert.deepEqual([env.valuesOf(0), env.valuesOf(1)], [['Read', 'purple', '2'], ['Read', 'teal', '2']]);
 });
 
 test('page: a stored colour or number of steps it doesn\'t know shows as what the watch gets for it', () => {
-  const env = fakePage(SEED_NAMES, '', undefined, {}, { 'Color[0]': 'grey', 'Color[1]': '', 'MaxLevel[2]': '3' });
+  const env = fakePage(SAMPLE_NAMES, '', undefined, {}, { 'Color[0]': 'grey', 'Color[1]': '', 'MaxLevel[2]': '3' });
   assert.deepEqual([0, 1, 2].map(env.valuesOf),
     [['Read', 'purple', '2'], ['Meditate', 'teal', '2'], ['Stretch', 'orange', '1']]);
   assert.equal(env.status(), 'No changes');
@@ -411,7 +410,7 @@ test('page: a stored colour or number of steps it doesn\'t know shows as what th
 
 test('page: Save with a nameless habit sends nothing and goes to its name', () => {
   for (const [name, start] of [['', 0], ['  ', 0], ['', 1]]) {
-    const env = fakePage(SEED_NAMES, 'text');
+    const env = fakePage(SAMPLE_NAMES, 'text');
     env.type(3, name);
     env.type(1, name);
     env.showTab(start);
@@ -444,7 +443,7 @@ test('page: a new habit in the place of a nameless one that was removed starts w
 });
 
 test('page: a Save that is stopped doesn\'t reach Clay, one without changes does', () => {
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   let read = 0;
   env.form.addEventListener('submit', () => { read++; });
   env.type(0, '');
@@ -457,7 +456,7 @@ test('page: a Save that is stopped doesn\'t reach Clay, one without changes does
 });
 
 test('page: Enter closes the keyboard and doesn\'t save', () => {
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   env.openRow('Heading0');
   const field = env.nameField(0);
   field.focus();
@@ -474,13 +473,13 @@ test('page: Enter closes the keyboard and doesn\'t save', () => {
 });
 
 test('page: no button but Save submits', () => {
-  const env = fakePage(SEED_NAMES, 'text');
+  const env = fakePage(SAMPLE_NAMES, 'text');
   const submits = env.all('button').filter((button) => button.getAttribute('type') !== 'button');
   assert.deepEqual(submits.map((button) => [button.getAttribute('type'), button.textContent]), [['submit', 'Save']]);
 });
 
 test('page: the bar and a dot on the tab tell of unsaved changes, and stop when they are undone', () => {
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   const told = () => [env.status(), ...env.tabs().map((tab) => tab.textContent)];
   const NONE = ['No changes', 'Habits', 'Settings'];
   assert.deepEqual(told(), NONE);
@@ -508,7 +507,7 @@ test('page: the bar and a dot on the tab tell of unsaved changes, and stop when 
 });
 
 test('page: the bar\'s text is written only when it changes, as a screen reader says it each time', () => {
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   const bar = env.document.body.querySelector('.status');
   const before = bar.writes;
   env.type(0, 'Readi');
@@ -519,7 +518,7 @@ test('page: the bar\'s text is written only when it changes, as a screen reader 
 });
 
 test('page: a checked backup changes nothing in the bar, on both tabs', () => {
-  const env = fakePage(SEED_NAMES, 'text');
+  const env = fakePage(SAMPLE_NAMES, 'text');
   openRestore(env);
   env.paste(textOf({}));
   env.tap('Restore');
@@ -537,7 +536,7 @@ test('page: a checked backup changes nothing in the bar, on both tabs', () => {
 
 test('page: a text that is refused changes nothing in the bar', () => {
   for (const text of ['', 'Hello', textOf({ habits: [] }), textOf({}).replace('.2', '.3')]) {
-    const env = fakePage(SEED_NAMES, 'text');
+    const env = fakePage(SAMPLE_NAMES, 'text');
     openRestore(env);
     env.paste(text);
     env.tap('Restore');
@@ -549,7 +548,7 @@ test('page: a text that is refused changes nothing in the bar', () => {
 });
 
 test('page: Save with a checked backup still sends the settings, and restores nothing', () => {
-  const env = fakePage(SEED_NAMES, 'text');
+  const env = fakePage(SAMPLE_NAMES, 'text');
   const habits = () => SEED.map((_, i) => env.valuesOf(i));
   const settings = () => ['Header', 'TextSize', 'WeekStart', 'ListDays'].map((key) => env.items[key].get());
   const before = habits();
@@ -584,7 +583,7 @@ test('what counts as a change: a habit without a name and a removed one do, a sp
 });
 
 test('page: tabs, rows and choices have the roles and names that a screen reader needs', () => {
-  const env = fakePage(SEED_NAMES, 'text');
+  const env = fakePage(SAMPLE_NAMES, 'text');
   const byId = (id) => env.all('div').concat(env.all('p'), env.all('button')).find((element) => element.id === id);
   const [habits, settings] = env.tabs();
   assert.equal(habits.parentNode.getAttribute('role'), 'tablist');
@@ -625,7 +624,7 @@ test('page: tabs, rows and choices have the roles and names that a screen reader
 });
 
 test('page: the backup\'s text is shown to read, and Copy copies all of it', () => {
-  const env = fakePage(SEED_NAMES, 'Habity backup 1\n100% $\' \u{1F3C3}');
+  const env = fakePage(SAMPLE_NAMES, 'Habity backup 1\n100% $\' \u{1F3C3}');
   openBackup(env);
   assert.equal(env.area().value, 'Habity backup 1\n100% $\' \u{1F3C3}');
   assert.equal(env.area().readOnly, true);
@@ -638,7 +637,7 @@ test('page: the backup\'s text is shown to read, and Copy copies all of it', () 
 
 test('page: what a backup lacks stands above Copy, a line each, and it isn\'t called whole', () => {
   const lines = ['Habit 3 can\'t be read.', '2 days can\'t be read.'];
-  const env = fakePage(SEED_NAMES, 'text', undefined, { backupMissing: lines });
+  const env = fakePage(SAMPLE_NAMES, 'text', undefined, { backupMissing: lines });
   openBackup(env);
   const missing = env.items.BackupMissing;
   assert.equal(missing.hidden, false);
@@ -651,7 +650,7 @@ test('page: what a backup lacks stands above Copy, a line each, and it isn\'t ca
 });
 
 test('page: a whole backup has no such lines, and its introduction stays', () => {
-  const env = fakePage(SEED_NAMES, 'text');
+  const env = fakePage(SAMPLE_NAMES, 'text');
   assert.equal(env.items.BackupMissing.hidden, true);
   assert.equal(env.items.BackupAbout.get(), defaultOf('BackupAbout'));
 });
@@ -659,7 +658,7 @@ test('page: a whole backup has no such lines, and its introduction stays', () =>
 test('page: the closed backup row says when the backup is not available or incomplete', () => {
   const lines = ['Habit 3 can\'t be read.'];
   for (const [backup, backupMissing, word] of [['', [], 'Not available'], ['text', lines, 'Incomplete'], ['text', [], null]]) {
-    const env = fakePage(SEED_NAMES, backup, undefined, { backupMissing });
+    const env = fakePage(SAMPLE_NAMES, backup, undefined, { backupMissing });
     env.showTab(1);
     assert.equal(env.isOpen('BackupHeading'), false);
     const note = env.row('BackupHeading').querySelector('.note');
@@ -673,7 +672,7 @@ test('page: the closed backup row says when the backup is not available or incom
 
 test('page: when it can\'t copy, it says how to', () => {
   for (const copy of [() => false, () => { throw new Error('not allowed'); }]) {
-    const env = fakePage(SEED_NAMES, 'text', copy);
+    const env = fakePage(SAMPLE_NAMES, 'text', copy);
     openBackup(env);
     env.tap('CopyBackup');
     assert.equal(env.items.BackupNote.get(), 'Hold the text to copy it.');
@@ -681,7 +680,7 @@ test('page: when it can\'t copy, it says how to', () => {
 });
 
 test('page: without a backup it says so, and there is nothing to copy', () => {
-  const env = fakePage(SEED_NAMES, '');
+  const env = fakePage(SAMPLE_NAMES, '');
   for (const id of ['BackupAbout', 'BackupText', 'BackupMissing', 'CopyBackup']) assert.equal(env.items[id].hidden, true);
   assert.equal(env.items.BackupNote.hidden, false);
   assert.equal(env.items.BackupNote.get(),
@@ -690,7 +689,7 @@ test('page: without a backup it says so, and there is nothing to copy', () => {
 });
 
 test('page: a text that isn\'t a backup is refused, with its line when it has one', () => {
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   openRestore(env);
   assert.equal(env.items.RestoreNote.hidden, true);
   assert.equal(env.items.Restore.get(), 'Check backup');
@@ -710,19 +709,19 @@ test('page: a text that isn\'t a backup is refused, with its line when it has on
 });
 
 test('page: before a paste it says that a restore can\'t be undone, and to keep the current backup first', () => {
-  const env = fakePage(SEED_NAMES, textOf({}));
+  const env = fakePage(SAMPLE_NAMES, textOf({}));
   assert.equal(env.items.RestoreAbout.get(), aboutRestore());
   assert.match(aboutRestore(), /can't be undone, so first copy the current backup above, and keep it in a note/);
 });
 
 test('page: without a current backup it doesn\'t point at one', () => {
-  const about = fakePage(SEED_NAMES, '').items.RestoreAbout.get();
+  const about = fakePage(SAMPLE_NAMES, '').items.RestoreAbout.get();
   assert.equal(about, 'Paste the text of a backup here. It replaces every habit and day on the watch. ' +
     'This can\'t be undone.');
 });
 
 test('page: the second tap says that it can\'t be undone, below the button', () => {
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   openRestore(env);
   const undone = () => (env.items.RestoreAskNote.hidden ? '' : env.items.RestoreAskNote.get());
   env.paste(textOf({}));
@@ -740,7 +739,7 @@ test('page: the second tap says that it can\'t be undone, below the button', () 
 });
 
 test('page: a backup is told, and replaces everything after a second tap', () => {
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   openRestore(env);
   const text = textOf({ name: "100% $' é" });
   env.paste(text);
@@ -756,7 +755,7 @@ test('page: a backup is told, and replaces everything after a second tap', () =>
 });
 
 test('page: a tap elsewhere takes the question back, and another text has to be checked again', () => {
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   openRestore(env);
   env.paste(textOf({}));
   env.tap('Restore');
@@ -773,7 +772,7 @@ test('page: a tap elsewhere takes the question back, and another text has to be 
 });
 
 test('page: a backup can be put back when the watch didn\'t send its habits', () => {
-  const env = fakePage(SEED_NAMES, '');
+  const env = fakePage(SAMPLE_NAMES, '');
   openRestore(env);
   env.paste(textOf({}));
   env.tap('Restore');
@@ -781,7 +780,7 @@ test('page: a backup can be put back when the watch didn\'t send its habits', ()
 });
 
 test('page: while a backup is being restored there is only that message', () => {
-  const env = fakePage(SEED_NAMES, '', undefined, { restoring: true });
+  const env = fakePage(SAMPLE_NAMES, '', undefined, { restoring: true });
   assert.equal(env.items.TopNote.get(), 'A backup is being restored. Close this page and open it again in a moment.');
   const shown = env.form.children.filter((element) => !element.classList.contains('hide'));
   assert.deepEqual(shown, [env.items.TopNote.$element[0]]); // no tabs, no rows and no Save
@@ -793,7 +792,7 @@ test('page: a restore that failed opens its own row, with what to do next at the
     ['late', 'The last restore didn\'t reach the watch. Nothing was changed. Restore the backup again to retry.'],
     ['refused', 'The last restore failed. Nothing was changed. Restore the backup again to retry.']
   ]) {
-    const env = fakePage(SEED_NAMES, textOf({}), undefined, { restoreFailed });
+    const env = fakePage(SAMPLE_NAMES, textOf({}), undefined, { restoreFailed });
     assert.equal(chosenTab(env), 'Settings');
     assert.deepEqual(env.openRows(), ['RestoreHeading']);
     assert.equal(env.shownText('TopNote'), line);
@@ -809,7 +808,7 @@ test('page: a restore that failed opens its own row, with what to do next at the
 });
 
 test('page: without a failed restore it opens on Habits, and the restore row has no such line', () => {
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   assert.equal(chosenTab(env), 'Habits');
   assert.deepEqual(env.openRows(), []);
   openRestore(env);
@@ -817,12 +816,12 @@ test('page: without a failed restore it opens on Habits, and the restore row has
 });
 
 test('page: a restore that failed is scrolled to its row\'s title', () => {
-  const env = fakePage(SEED_NAMES, '', undefined, { restoreFailed: 'late' }, {}, { restoreRowAt: 400 });
+  const env = fakePage(SAMPLE_NAMES, '', undefined, { restoreFailed: 'late' }, {}, { restoreRowAt: 400 });
   assert.equal(env.all('.middle')[0].scrollTop, 400);
 });
 
 test('page: with unsaved changes on either tab, the backup row says that they aren\'t in it', () => {
-  const env = fakePage(SEED_NAMES, 'text');
+  const env = fakePage(SAMPLE_NAMES, 'text');
   const line = () => env.shownText('BackupUnsaved');
   openBackup(env);
   assert.equal(line(), '');
@@ -837,7 +836,7 @@ test('page: with unsaved changes on either tab, the backup row says that they ar
 });
 
 test('page: without a backup, that row says only so, also with unsaved changes', () => {
-  const env = fakePage(SEED_NAMES, '');
+  const env = fakePage(SAMPLE_NAMES, '');
   openBackup(env);
   env.choose('ListDays', '1');
   const shown = env.row('BackupHeading').parentNode.parentNode.parentNode.querySelector('.panel').children.filter(env.isSeen);
@@ -845,7 +844,7 @@ test('page: without a backup, that row says only so, also with unsaved changes',
 });
 
 test('page: a checked backup says that unsaved changes will be lost, and replaces all the same', () => {
-  const env = fakePage(SEED_NAMES, 'text');
+  const env = fakePage(SAMPLE_NAMES, 'text');
   const line = () => env.shownText('RestoreUnsaved');
   const LOST = 'Your unsaved changes will be lost.';
   const takesRoom = () => !env.items.RestoreUnsaved.hidden; // also when it is empty
@@ -874,7 +873,7 @@ test('page: a checked backup says that unsaved changes will be lost, and replace
 });
 
 test('page: a screen reader hears what the check found, from a region that is there before it', () => {
-  const env = fakePage(SEED_NAMES, 'text');
+  const env = fakePage(SAMPLE_NAMES, 'text');
   const REFUSED = 'This isn\'t a Habity backup. Paste a text from "Copy backup".';
   openRestore(env);
   env.choose('WeekStart', '6');
@@ -893,7 +892,7 @@ test('page: a screen reader hears what the check found, from a region that is th
 });
 
 test('page: the check\'s result is written only when it changes, as a screen reader says it each time', () => {
-  const env = fakePage(SEED_NAMES, 'text');
+  const env = fakePage(SAMPLE_NAMES, 'text');
   const writes = () => ['RestoreNote', 'RestoreUnsaved'].map((id) => env.items[id].$manipulatorTarget[0].writes);
   openRestore(env);
   env.paste('Hello');
@@ -916,8 +915,8 @@ test('page: the check\'s result is written only when it changes, as a screen rea
 });
 
 test('page: Habity controls is a closed row below Add, open apart from the habits', () => {
-  const env = fakePage(SEED_NAMES);
-  assert.deepEqual(seenRows(env), [...SEED_NAMES.filter(Boolean), 'Habity controls']);
+  const env = fakePage(SAMPLE_NAMES);
+  assert.deepEqual(seenRows(env), [...SAMPLE_NAMES.filter(Boolean), 'Habity controls']);
   const help = env.items.HelpHeading.$element[0].parentNode;
   const below = help.parentNode.children;
   assert.equal(below.indexOf(help), below.length - 1);
@@ -942,7 +941,7 @@ test('Habity controls says how to open a month and change an earlier day, with b
 });
 
 test('page: the strip, the help and the lines that warn have their look', () => {
-  const { items } = fakePage(SEED_NAMES);
+  const { items } = fakePage(SAMPLE_NAMES);
   for (const id of ['TopNote', 'BackupUnsaved', 'RestoreUnsaved']) {
     assert.equal(items[id].$element[0].classList.contains('warn'), true);
   }
@@ -972,7 +971,7 @@ for (const [listDays, starts, letters, today] of [['0', ['0', '5', '6'], 'WTFSSM
 }
 
 test('page: the example strip follows the week settings at once', () => {
-  const env = fakePage(SEED_NAMES, '', undefined, {}, { WeekStart: '6', ListDays: '1' });
+  const env = fakePage(SAMPLE_NAMES, '', undefined, {}, { WeekStart: '6', ListDays: '1' });
   const strip = env.items.WeekStrip.$manipulatorTarget[0];
   const drawn = () => [strip.textContent, strip.children.findIndex((day) => day.classList.contains('today')),
     strip.children.filter((day) => day.classList.contains('later')).length, strip.getAttribute('aria-label')];
@@ -990,7 +989,7 @@ test('page: the example strip follows the week settings at once', () => {
 });
 
 test('page: the text size starts on Auto, with a note right below it', () => {
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   const card = env.items.TextSize.$element[0].parentNode;
   const place = (key) => card.children.indexOf(env.items[key].$element[0]);
   env.showTab(1);
@@ -1011,7 +1010,7 @@ test('page: the note is about the chosen text size, with the header chosen too',
   }
 
   function check(watch, Header, notes) {
-    const env = fakePage(SEED_NAMES, '', undefined, { watch });
+    const env = fakePage(SAMPLE_NAMES, '', undefined, { watch });
     env.showTab(1);
     notes.forEach((note, size) => {
       const TextSize = String(size);
@@ -1022,7 +1021,7 @@ test('page: the note is about the chosen text size, with the header chosen too',
       env.choose('TextSize', TextSize === '0' ? '1' : '0');
       env.choose('TextSize', TextSize);
       assert.equal(env.shownText('TextSizeNote'), note); // and on the size
-      const saved = fakePage(SEED_NAMES, '', undefined, { watch }, { Header, TextSize });
+      const saved = fakePage(SAMPLE_NAMES, '', undefined, { watch }, { Header, TextSize });
       saved.showTab(1);
       assert.equal(saved.shownText('TextSizeNote'), note);
     });
@@ -1030,7 +1029,7 @@ test('page: the note is about the chosen text size, with the header chosen too',
 });
 
 test('page: another text size alone is an unsaved change of the settings', () => {
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   assert.equal(env.status(), 'No changes');
   env.choose('TextSize', '1');
   assert.equal(env.status(), 'Unsaved changes');
@@ -1039,7 +1038,7 @@ test('page: another text size alone is an unsaved change of the settings', () =>
 });
 
 test('page: a line under the strip says that it is an example, once for a screen reader', () => {
-  const env = fakePage(SEED_NAMES);
+  const env = fakePage(SAMPLE_NAMES);
   const card = env.items.WeekStrip.$element[0].parentNode;
   const line = env.items.WeekStripNote.$element[0];
   const shown = () => [card.children.indexOf(line) - card.children.indexOf(env.items.WeekStrip.$element[0]),
@@ -1071,7 +1070,7 @@ test('page: a pasted backup says what it lacks in the words above Copy', () => {
     [{}, []]
   ]) {
     const text = textOf(fields);
-    const env = fakePage(SEED_NAMES, text, undefined, { backupMissing: missingLines(readBackup(text).backup) });
+    const env = fakePage(SAMPLE_NAMES, text, undefined, { backupMissing: missingLines(readBackup(text).backup) });
     openRestore(env);
     env.paste(text);
     env.tap('Restore');
@@ -1088,7 +1087,7 @@ test('page: a pasted backup says what it lacks in the words above Copy', () => {
 
 test('page: a pasted backup is told by what it lacks itself, not by what the watch\'s lacks', () => {
   const told = (watch, pasted) => {
-    const env = fakePage(SEED_NAMES, watch, undefined, { backupMissing: missingLines(readBackup(watch).backup) });
+    const env = fakePage(SAMPLE_NAMES, watch, undefined, { backupMissing: missingLines(readBackup(watch).backup) });
     openRestore(env);
     env.paste(pasted);
     env.tap('Restore');
@@ -1331,7 +1330,7 @@ function copyOf(day, kind, name = 'Read') {
 
 function openSaved(copies, copy, backup = 'text', userData = {}) {
   const encoded = copies.map((one) => ({ ...one, text: encodeURIComponent(one.text) }));
-  const env = fakePage(SEED_NAMES, backup, copy, { copies: encoded, ...userData });
+  const env = fakePage(SAMPLE_NAMES, backup, copy, { copies: encoded, ...userData });
   env.showTab(1);
   env.openRow('SavedHeading');
   return env;

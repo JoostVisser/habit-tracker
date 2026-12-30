@@ -1,5 +1,6 @@
 #include "check.h"
 #include "overview.h"
+#include "sample_habits.h"
 
 #define TODAY 20805
 
@@ -153,7 +154,7 @@ static void check_strips(void) {
 static void check_levels_in_both(void) {
   static Store store;
   static Overview last, week;
-  store_seed(&store, TODAY);
+  sample_store(&store, TODAY);
   for (int32_t today = TODAY - 4; today < TODAY + 3; today++) {
     store.list_days = LIST_LAST_DAYS;
     overview_build(&last, &store, today);
@@ -187,7 +188,7 @@ static void check_new_habit_in_week(void) {
 int main(void) {
   static Store store;
   static Overview overview;
-  store_seed(&store, TODAY);
+  sample_store(&store, TODAY);
   overview_build(&overview, &store, TODAY);
   CHECK_STR(overview.today, "2026-12-18");
   CHECK_INT(overview.days, 7);

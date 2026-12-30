@@ -678,7 +678,7 @@ static void end_import(int32_t run, int32_t at, uint16_t slots, int records) {
 // The sample habits are still what is stored.
 static void check_old_habits(int text_size) {
   Store samples;
-  store_seed(&samples, TODAY);
+  sample_store(&samples, TODAY);
   samples.header = HEADER_DOTS;
   samples.text_size = (uint8_t)text_size;
   CHECK_INT(persist_load(&s_store, TODAY), LOADED);
@@ -724,6 +724,7 @@ static void check_block(int index, int kind, int block) {
 // The sample habits, stored.
 static void start(void) {
   empty_storage();
+  put_samples(TODAY);
   CHECK_INT(persist_load(&s_store, TODAY), LOADED);
   CHECK(persist_all_saved());
 }

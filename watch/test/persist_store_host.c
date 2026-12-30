@@ -162,7 +162,7 @@ static bool same_keys(const void *before, int first, int last) {
 // The six sample habits, with a carry on the second: a first launch would write other bytes.
 static Store stored_habits(void) {
   Store store;
-  store_seed(&store, TODAY);
+  sample_store(&store, TODAY);
   store.habits[1].carry = 7;
   store.habits[1].longest_before = 300;
   return store;
@@ -194,7 +194,7 @@ static void check_habits(const Store *store, uint16_t slots) {
 static void check_format(void) {
   empty_storage();
   static Store store;
-  store_seed(&store, TODAY);
+  sample_store(&store, TODAY);
   store_default_habit(&store.habits[0], 0, TODAY);
   store.habits[0].days[91] = 0xe4;
   CHECK(persist_save(&store, 1));
@@ -682,6 +682,7 @@ static void put_version_2_records(void) {
 
 static void check_failed_writes(void) {
   empty_storage();
+  put_samples(TODAY);
   static Store store, read;
   persist_load(&store, TODAY);
   s_failing_write = 40;
@@ -717,6 +718,7 @@ static void check_failed_writes(void) {
 // A save answers for the habits it was asked for, and one that can't be saved holds back nothing else.
 static void check_one_unsaved_habit(void) {
   empty_storage();
+  put_samples(TODAY);
   static Store store, read;
   persist_load(&store, TODAY);
   s_failing_write = 40;
@@ -742,6 +744,7 @@ static void check_one_unsaved_habit(void) {
 
 static void check_unsaved_header(void) {
   empty_storage();
+  put_samples(TODAY);
   static Store store;
   persist_load(&store, TODAY);
   s_failing_write = 3;
@@ -2034,6 +2037,7 @@ static void check_first_launch_id(void) {
 static void check_demo(int days, int archives) {
   static Store store, samples;
   empty_storage();
+  put_samples(TODAY - 1000);
   persist_load(&store, TODAY - 1000);
   for (int i = 6; i < SLOTS; i++) CHECK(rename_slot(&store, i, "Mine", TODAY - 1000));
   for (int i = 0; i < SLOTS; i++) {
@@ -2049,7 +2053,7 @@ static void check_demo(int days, int archives) {
   CHECK_INT(store.mask, 0x3f);
   CHECK_INT(store.unreadable, 0);
   CHECK_INT(store.header, HEADER_DOTS);
-  store_seed(&samples, TODAY);
+  sample_store(&samples, TODAY);
   for (int i = 0; i < 6; i++) {
     CHECK_STR(store.habits[i].name, samples.habits[i].name);
     CHECK_INT(store.habits[i].color, samples.habits[i].color);

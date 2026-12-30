@@ -1,11 +1,12 @@
 #include "check.h"
 #include "settings.h"
+#include "sample_habits.h"
 
 #define TODAY 20805
 
 static Store seeded(void) {
   Store store;
-  store_seed(&store, TODAY);
+  sample_store(&store, TODAY);
   return store;
 }
 
