@@ -373,7 +373,7 @@ static void check_every_opening(int week_start, Header header, const uint32_t *e
       }
     }
   }
-  if (expected && !IS_RECT) CHECK_INT(hash, *expected);
+  if (expected) CHECK_INT(hash, *expected);
 }
 
 // A wide name keeps its row's room until the colour holds all of it, and then it is whole to the end.
@@ -657,7 +657,8 @@ static void check_day_at_its_place(int week_start) {
 }
 
 int main(void) {
-  static const uint32_t OPENINGS[] = {2808867821, 2071756341, 318911278};
+  static const uint32_t OPENINGS[] = {BY_SHAPE(2808867821, 4010084631), BY_SHAPE(2071756341, 567046530),
+                                      BY_SHAPE(318911278, 1566789926)};
   CHECK(METRICS_SMALLER.widest_line >= SCREEN_WIDTH); // no line gets the small font
   check_week_over_new_year();
   check_places();

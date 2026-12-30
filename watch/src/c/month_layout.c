@@ -110,7 +110,7 @@ static Marker moving_day(const Marker *from, const Month *month, int i, int32_t 
 }
 
 // The days that aren't in the row, from a speck's size to their own. The colour is under all of
-// them by then, except for a sixth week when the list's first row opens: that one comes a moment
+// them by then, except for a sixth week when a row high on the screen opens: that one comes a moment
 // later.
 static void grow_days(OpeningFrame *frame, const Month *month, int32_t growth) {
   for (int i = 0; i < month->count; i++) {

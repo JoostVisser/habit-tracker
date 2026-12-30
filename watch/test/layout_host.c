@@ -19,16 +19,18 @@ typedef struct {
   int letters_baseline;
   int rows_at_end; // that show with the last of a long list selected
   int small_rows;  // that fit below the dots when none of them is selected
+  int name;        // its baseline in a closed row, from the top
+  int selected_name;
 } Size;
 
 #if defined(PBL_ROUND)
-static const Size SMALLER = {&METRICS_SMALLER, 11, 3, 9, 45, 5, 3, 59, 57, 4, 6};
-static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 48, 4, 2, 63, 61, 4, 5};
-static const Size LARGER = {&METRICS_LARGER, 18, 4, 11, 48, 3, 2, 74, 72, 3, 4};
+static const Size SMALLER = {&METRICS_SMALLER, 11, 3, 9, 45, 5, 3, 59, 57, 4, 6, 21, 21};
+static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 48, 4, 2, 63, 61, 4, 5, 24, 24};
+static const Size LARGER = {&METRICS_LARGER, 18, 4, 11, 48, 3, 2, 74, 72, 3, 4, 29, 29};
 #else
-static const Size SMALLER = {&METRICS_SMALLER, 11, 3, 9, 45, 6, 3, 55, 53, 6, 7};
-static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 48, 5, 2, 60, 58, 5, 6};
-static const Size LARGER = {&METRICS_LARGER, 18, 4, 11, 48, 4, 2, 69, 67, 4, 5};
+static const Size SMALLER = {&METRICS_SMALLER, 11, 3, 9, 45, 6, 3, 55, 53, 6, 7, 17, 18};
+static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 48, 5, 2, 60, 58, 5, 6, 20, 22};
+static const Size LARGER = {&METRICS_LARGER, 18, 4, 11, 48, 4, 2, 69, 67, 4, 5, 25, 26};
 #endif
 #define LETTER_HALF_WIDTH 7 // of the widest day letter
 #define LIST_EDGE_TOP BY_SHAPE(8, 6) // a whole row starts here at the earliest
@@ -52,6 +54,7 @@ static void check_line_place(const Frame *f, int row);
 static void check_title_in_edge(const Frame *f);
 static void check_date(const Frame *f);
 static void check_last_two_regular(void);
+static void check_gaps(const Frame *f, const Layout *from, const Layout *to);
 static void check_still_rows(const Frame *f);
 static void check_rows_above_last_two(const Frame *f);
 static void check_larger_rows(void);
@@ -150,6 +153,13 @@ static void check_frame(const Frame *f, Header header) {
       CHECK(pixels_in_edge(row->name_x, row->name_right, row->name_baseline + below));
     }
     if (!row->filled) CHECK(row->name_right <= row->markers[4].left - 8);
+    // The name goes from its place in a closed row to the one in a selected row.
+    int name = row->name_baseline - row->top;
+    CHECK(name >= s_size->name && name <= s_size->selected_name);
+    for (int k = 0; IS_RECT && k < ROW_DAYS; k++) {
+      const Marker *m = &row->markers[k];
+      if (m->shown) CHECK(pixels_in_edge(m->left, m->left + m->size, m->top));
+    }
     if (row->bar) CHECK(row->bar_y + BAR_HEIGHT < row->bottom);
     if (row->streak) CHECK(row->markers[ROW_TODAY].top >= row->name_baseline + 5);
     for (int k = 0; k < ROW_DAYS; k++) {
@@ -176,6 +186,7 @@ static void check_frame(const Frame *f, Header header) {
 static void check_selected_at_rest(const Frame *f, int selected, Header header) {
   const RowFrame *row = &f->rows[selected];
   CHECK(row->filled && row->bar);
+  CHECK_INT(row->name_baseline - row->top, s_size->selected_name);
   CHECK_INT(row->bar_y - row->top, s_size->bar_y);
   CHECK_INT(row->letters_baseline - row->top, s_size->letters_baseline);
   // Clear space between today's marker, its letter, its bar and the row's end.
@@ -210,6 +221,7 @@ static void check_collapsed_at_rest(const Frame *f) {
   for (int i = 0; i < f->count; i++) {
     const RowFrame *row = &f->rows[i];
     if (!row->shown || row->filled) continue;
+    CHECK_INT(row->name_baseline - row->top, s_size->name);
     CHECK(row->name_baseline - s_size->name_above - (row->top + 2) >= 2);
     int below_name = IS_RECT && s_size == &SMALLER ? 1 : 2;
     CHECK(row->bottom - 2 - (row->name_baseline + s_size->text_below) >= below_name);
@@ -236,6 +248,7 @@ static void check_moves(int count, Header header) {
       for (int32_t progress = 0; progress <= PROGRESS_ONE; progress++) {
         layout_frame(&frame, &from, &to, progress, header, s_today_column);
         check_frame(&frame, header);
+        check_gaps(&frame, &from, &to);
         if (progress > 0) continue;
         layout_frame(&rest, &from, &from, PROGRESS_ONE, header, s_today_column);
         CHECK(memcmp(&frame, &rest, sizeof(rest)) == 0);
@@ -246,6 +259,15 @@ static void check_moves(int count, Header header) {
       layout_frame(&rest, &to, &to, 0, header, s_today_column);
       CHECK(memcmp(&frame, &rest, sizeof(rest)) == 0);
     }
+  }
+}
+
+// Only a row that comes or goes is further from the next one.
+static void check_gaps(const Frame *f, const Layout *from, const Layout *to) {
+  for (int i = 1; i < f->count; i++) {
+    bool stays = layout_shows(from, i) && layout_shows(to, i);
+    bool above_stays = layout_shows(from, i - 1) && layout_shows(to, i - 1);
+    if (stays && above_stays) CHECK_INT(f->rows[i].top - f->rows[i - 1].bottom, ROW_GAP);
   }
 }
 
@@ -262,6 +284,31 @@ static int lowest_bar(Header header) {
   if (IS_RECT) return s_size == &SMALLER ? 215 : s_size == &REGULAR ? 216 : 211;
   if (s_size == &SMALLER) return 214;
   return s_size == &REGULAR && header == HEADER_DOTS ? 226 : 212;
+}
+
+// A list that fits below the dots stays in place, whichever of its habits is selected. (On the round screen
+// one of four at the regular size does scroll for its last habit.)
+static void check_fitting_lists_stay(void) {
+  for (int count = 1; count <= s_size->whole_rows; count++) {
+    int top = rest_frame(count, 0, HEADER_DOTS).rows[0].top;
+    for (int selected = 0; selected < count; selected++) {
+      Frame f = rest_frame(count, selected, HEADER_DOTS);
+      CHECK_INT(f.rows[0].top, top);
+      check_whole_rows(&f, 0, count);
+      CHECK_INT(f.hidden_above, NO_ROW);
+      CHECK_INT(f.hidden_below, NO_ROW);
+    }
+  }
+}
+
+// Halfway to the next habit, 2 px lower in a selected row than in a closed one, a name is 1 px lower.
+static void check_name_moves(void) {
+  s_size = &REGULAR;
+  Layout from = at_rest(3, 0, HEADER_DOTS), to = at_rest(3, 1, HEADER_DOTS);
+  Frame f;
+  layout_frame(&f, &from, &to, PROGRESS_ONE / 2, HEADER_DOTS, s_today_column);
+  CHECK_INT(f.rows[0].name_baseline - f.rows[0].top, 21);
+  CHECK_INT(f.rows[1].name_baseline - f.rows[1].top, 21);
 }
 
 // Two habits, and a selected row's days with the line under today in every column of the strip.
@@ -1246,7 +1293,7 @@ static void check_last_7_days(void) {
       }
     }
   }
-  if (!IS_RECT) CHECK_INT(hash, 366146531);
+  CHECK_INT(hash, BY_SHAPE(366146531, 41852901));
 }
 
 static int row_at(int count, int selected, Header header, int x, int y) {
@@ -1667,7 +1714,7 @@ static void check_scrolled(void) {
   s_scrolled = false;
 }
 
-// Six habits with the first one selected: Journal, at 194 to 226, is tapped at 210.
+// Six habits with the first one selected: No social media, at 188 to 216, and Stretch are tapped.
 static void check_tap_example_rect(void) {
   s_size = &REGULAR;
   Layout start = at_rest(6, 0, HEADER_DOTS);
@@ -1690,6 +1737,7 @@ static void check_tap_example_rect(void) {
   }
 }
 
+// Six habits with the first one selected: Journal, at 194 to 226, is tapped at 210.
 static void check_tap_example(void) {
   s_size = &REGULAR;
   Layout start = at_rest(6, 0, HEADER_DOTS);
@@ -1727,7 +1775,7 @@ static void check_tap_example(void) {
 // With one and with two habits, the last one selected: the lowest y that still counts as it.
 static void check_space_under_short_lists(void) {
   static const Size *const SIZES[] = {&SMALLER, &REGULAR, &LARGER};
-  #if defined(PBL_ROUND)
+#if defined(PBL_ROUND)
   static const int ENDS[][HEADER_VALUES][2] = {
       {[HEADER_DOTS] = {204, 220}, [HEADER_NONE] = {191, 207}},
       {[HEADER_DOTS] = {207, 225}, [HEADER_NONE] = {194, 212}},
@@ -1894,7 +1942,8 @@ static void check_lowest_bar(void) {
   s_today_column = ROW_TODAY;
 }
 
-// It covers the end of a selected row that stands that low, and starts at the end of any other.
+// It covers a whole row, or the end of a last one that is selected: from the end of its letters below the
+// dots, and from above them without a header.
 static void check_notice_top_rect(void) {
   static const Size *const SIZES[] = {&SMALLER, &REGULAR, &LARGER};
   // With the first of ten habits selected: it covers the last whole row. With the last one: only its end.
@@ -1925,6 +1974,7 @@ static void check_notice_top_rect(void) {
   CHECK_INT(NOTICE_BOTTOM, SCREEN_HEIGHT);
 }
 
+// It covers the end of a selected row that stands that low, and starts at the end of any other.
 static void check_notice_top(void) {
   s_size = &REGULAR;
   Frame f = rest_frame(6, 0, HEADER_DOTS); // Journal: 194 to 226
@@ -1951,6 +2001,7 @@ static void check_size(const Size *size) {
   check_selected_above_notice();
   for (int header = 0; header < HEADER_VALUES; header++) check_headers((Header)header);
   check_opening_rows();
+  if (IS_RECT) check_fitting_lists_stay();
   check_centered_without_header();
   check_triangles();
   check_whole_row_steps();
@@ -1986,6 +2037,7 @@ int main(void) {
   check_edge();
   check_collapsed_dots();
   if (IS_RECT) check_strip_rect();
+  if (IS_RECT) check_name_moves();
   check_ten();
   check_wave();
   check_starts();
