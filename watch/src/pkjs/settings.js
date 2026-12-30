@@ -1,5 +1,6 @@
-// Settings: turns the Clay page's values into the AppMessage the watch applies, and sends it
-// with retries. Pure CommonJS with no Pebble globals, so Node tests it (test/settings.test.js).
+// Settings: turns what the watch shows into the Clay page's values, and those into the AppMessage the
+// watch applies, and sends it with retries. Pure CommonJS with no Pebble globals, so Node tests it
+// (test/settings.test.js).
 // The message format and the watch's rules are in docs/architecture.md, Settings.
 
 // The hue names of ADR 0008, in its order.
@@ -15,8 +16,6 @@ var FORMAT = 1;
 var WEEK_STARTS = ['0', '5', '6']; // Monday, Saturday and Sunday, as the watch numbers them
 var TEXT_SIZES = ['0', '1', '2', '3']; // Auto, Smaller, Regular and Larger, as in store.h
 var PENDING_KEY = 'habity-pending';
-var USED_KEY = 'habity-used-slots';
-var CLAY_KEY = 'clay-settings'; // where Clay keeps the last saved values
 // In place of a name that Save must leave out: "" would delete a habit that the page didn't show.
 var LEAVE_OUT = '\u0002';
 var TRIES = 3;
@@ -90,72 +89,17 @@ function withSave(shown, msg, keys) {
   };
 }
 
-// The names as sent, {"Name[0]": "Read", ...}, for clay.setSettings: Clay stores them as typed,
-// and the page should show what the watch got.
-function sentNames(msg, keys) {
-  var names = {};
-  for (var i = 0; i < SLOTS; i++) {
-    if (keys.Name + i in msg) names['Name[' + i + ']'] = msg[keys.Name + i];
-  }
-  return names;
-}
-
-// Clay pastes its stored values into the page's script with String.replace, so a "$" or "<" in a
-// name can break the page or come back changed. These are the stored names that hold one, or the
-// mark of an escaped name: {"Name[1]": "a$b", ...}.
-function oddNames(storage) {
-  var stored = storedValues(storage);
-  var names = {};
-  for (var i = 0; i < SLOTS; i++) {
-    var key = 'Name[' + i + ']';
-    if (/[$<\u0001]/.test(stored[key])) names[key] = stored[key];
-  }
-  return names;
-}
-
-// A name that can go through that; the page undoes it (habits-page.js, unescapeName).
-function escapeName(name) {
-  return /[$<\u0001]/.test(name) ? '\u0001' + name.replace(/[$<%]/g, encodeURIComponent) : name;
-}
-
-// Per slot, whether the watch may hold a habit there: it was named in the last save the watch
-// acknowledged, or in one sent since. Without a record (no save yet) every slot is free.
-// A shorter record is that of a build with fewer slots: the ones it lacks were never used.
-function usedSlots(storage) {
-  try {
-    var used = JSON.parse(storage.getItem(USED_KEY));
-    if (Array.isArray(used)) return SLOT_COLORS.map(function (color, i) { return used[i] === true; });
-  } catch (e) {
-    // Unreadable: as if never stored.
-  }
-  return SLOT_COLORS.map(function () { return false; });
-}
-
-// Stores what usedSlots says now, for when Clay's storage no longer tells. A slot with a stored name
-// is used too: a build with fewer slots, run in between, shortens the record, not the names.
-function keepUsedSlots(storage) {
-  var stored = storedValues(storage);
-  var used = usedSlots(storage).map(function (wasUsed, i) {
-    return wasUsed || Boolean(stored['Name[' + i + ']']);
-  });
-  storage.setItem(USED_KEY, JSON.stringify(used));
-}
-
-// After a restore: the watch has a habit in these slots, and in no other.
-function setUsedSlots(storage, slots) {
-  storage.setItem(USED_KEY, JSON.stringify(SLOT_COLORS.map(function (color, i) { return slots.indexOf(i) >= 0; })));
-}
-
-// A backup's habits and choices (backup-text.js), or what the watch shows, as the page's values, all of them. A grey habit gets its slot's own colour: the page has no grey.
-function pageValues(backup) {
+// What the watch shows (withSave) as the page's values, all of them. A grey habit gets its slot's own colour:
+// the page has no grey.
+function pageValues(shown) {
   var values = {
-    Header: backup.header === 'none' ? '1' : '0',
-    WeekStart: String(backup.weekStart),
-    ListDays: String(backup.listDays),
-    TextSize: String(backup.textSize)
+    Header: shown.header === 'none' ? '1' : '0',
+    WeekStart: String(shown.weekStart),
+    ListDays: String(shown.listDays),
+    TextSize: String(shown.textSize)
   };
   SLOT_COLORS.forEach(function (color, i) {
-    var habit = backup.habits.filter(function (read) { return read.slot === i; })[0];
+    var habit = shown.habits.filter(function (read) { return read.slot === i; })[0];
     values['Name[' + i + ']'] = habit ? habit.name : '';
     values['Color[' + i + ']'] = cleanColor(habit && habit.color, color);
     values['MaxLevel[' + i + ']'] = habit ? String(habit.maxLevel) : '1';
@@ -163,17 +107,9 @@ function pageValues(backup) {
   return values;
 }
 
-function storedValues(storage) {
-  try {
-    return JSON.parse(storage.getItem(CLAY_KEY)) || {};
-  } catch (e) {
-    return {}; // Clay doesn't read it either
-  }
-}
-
 // send(msg, onAck, onNack): Pebble.sendAppMessage. schedule(fn, ms): setTimeout.
-// storage: localStorage. keys: the build's message_keys. A save is kept from its start until the watch acknowledges it, and
-// resent on the next ready.
+// storage: localStorage. A save is kept from its start until the watch acknowledges it, and resent on the
+// next ready.
 function createSender(deps) {
   var latest = null; // only the newest save is retried and may clear the pending message
 
@@ -182,7 +118,6 @@ function createSender(deps) {
     latest = msg;
     // Stored before the first send: the phone app may stop during the retries.
     deps.storage.setItem(PENDING_KEY, JSON.stringify(msg));
-    storeUsedSlots(msg, false);
     trySend(msg, 1);
   }
 
@@ -216,7 +151,6 @@ function createSender(deps) {
       function () {
         if (msg !== latest) return;
         deps.storage.removeItem(PENDING_KEY);
-        storeUsedSlots(msg, true);
       },
       function () {
         // A newer save takes over: no more retries of this one.
@@ -227,17 +161,6 @@ function createSender(deps) {
         }
       }
     );
-  }
-
-  // A slot named in msg is used from its first send, since an ack can get lost; a slot emptied
-  // in msg is free only once the watch acknowledged it.
-  function storeUsedSlots(msg, acknowledged) {
-    var used = usedSlots(deps.storage).map(function (wasUsed, i) {
-      var name = msg[deps.keys.Name + i];
-      if (name === undefined) return wasUsed;
-      return name !== '' || (wasUsed && !acknowledged);
-    });
-    deps.storage.setItem(USED_KEY, JSON.stringify(used));
   }
 
   return { save: save, pending: pending, resendPending: resendPending, rest: rest, dropPending: dropPending };
@@ -288,12 +211,6 @@ module.exports = {
   readAnswer: readAnswer,
   toMessage: toMessage,
   withSave: withSave,
-  sentNames: sentNames,
-  oddNames: oddNames,
-  escapeName: escapeName,
-  usedSlots: usedSlots,
-  keepUsedSlots: keepUsedSlots,
-  setUsedSlots: setUsedSlots,
   pageValues: pageValues,
   createSender: createSender
 };

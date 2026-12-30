@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createLink } = require('../src/pkjs/backup-link');
 const { createRestore } = require('../src/pkjs/restore');
-const { createSender, usedSlots, PALETTE } = require('../src/pkjs/settings');
+const { createSender, PALETTE } = require('../src/pkjs/settings');
 const { readBackup } = require('../src/pkjs/backup-text');
 const { toRecords } = require('../src/pkjs/backup-records');
 const { messageKeys } = require('../package.json').pebble;
@@ -44,7 +44,7 @@ Missing: habit 3
 End of backup, 2 habits, 21 lines`;
 
 test('a restore sends begin, the parts from 0 and the end, with the backup\'s habits and choices', () => {
-  const phone = start({ 'habity-used-slots': JSON.stringify(Array(10).fill(true)) });
+  const phone = start();
   phone.restore.start(BACKUP);
   assert.deepEqual(phone.steps(), [[BEGIN, 0], [PART, 0], [PART, 1], [END, 2]]);
   assert.equal(new Set(phone.asked.map(({ BackupRun }) => BackupRun)).size, 1);
@@ -55,7 +55,6 @@ test('a restore sends begin, the parts from 0 and the end, with the backup\'s ha
   assert.equal(phone.watch.listDays, 1);
   assert.equal(phone.watch.textSize, 3);
 
-  assert.deepEqual(phone.used(), [1, 8]);
   assert.equal(phone.storage.getItem('habity-import'), null);
   assert.equal(phone.restore.takeFailure(), '');
 });
@@ -136,7 +135,7 @@ test('the last answer is lost and the app closes: the watch\'s id tells that it 
   const again = phone.reopen(60 * MINUTE);
   again.ready();
   assert.deepEqual(again.steps(), [[READ, 0]]);
-  assert.deepEqual(again.used(), [1, 8]);
+  assert.equal(again.storage.getItem('habity-import'), null);
   assert.equal(again.restore.isWaiting(), false);
 });
 
@@ -165,7 +164,6 @@ test('the watch refuses it or can\'t save it: it is dropped, and the page tells 
       assert.equal(phone.asked.at(-1).BackupRun, phone.asked[0].BackupRun);
       assert.equal(phone.restore.isWaiting(), false);
       assert.equal(phone.restore.takeFailure(), 'refused');
-      assert.equal(phone.stored('habity-used-slots'), null);
       phone.wait(60000);
       assert.equal(phone.steps().at(-1)[0], GIVE_UP); // and nothing after it
     }
@@ -217,7 +215,6 @@ test('a Save that waits is never sent once the backup arrived', () => {
   phone.reopen(MINUTE).ready();
   assert.equal(phone.saves.length, 1);
   assert.equal(phone.storage.getItem('habity-pending'), null);
-  assert.deepEqual(phone.used(), [1, 8]);
 });
 
 test('a Save that was being sent isn\'t tried again while a restore goes on', () => {
@@ -276,7 +273,7 @@ test('the phone app stops at any of its writes: the next start ends the same', (
     assert.deepEqual(again.all(), expected, `after ${writes} writes`);
     assert.deepEqual(again.saves, []);
   }
-  assert.ok(stops >= 5, `${stops}`);
+  assert.ok(stops >= 4, `${stops}`);
 });
 
 test('the phone app stops at any of its writes while it drops a restore: the page still tells it', () => {
@@ -397,7 +394,7 @@ function start(stored = {}, before = null) {
   }
 
   link = createLink({ send, schedule, now, keys: messageKeys });
-  const sender = createSender({ send, schedule, storage, keys: messageKeys });
+  const sender = createSender({ send, schedule, storage });
   const makeBackupDue = () => storage.removeItem('habity-backup-day');
   const settled = () => { ended.push(restore.isWaiting()); };
   const restore = createRestore({ storage, link, sender, now, makeBackupDue, settled });
@@ -410,7 +407,6 @@ function start(stored = {}, before = null) {
     asked,
     saves,
     steps: () => asked.map(({ BackupStep, BackupAt }) => [BackupStep, BackupAt]),
-    used: () => usedSlots(storage).flatMap((used, slot) => (used ? [slot] : [])),
     stored: (key) => JSON.parse(storage.getItem(key)),
     all: () => Object.fromEntries([...store].sort()),
     wait: run,

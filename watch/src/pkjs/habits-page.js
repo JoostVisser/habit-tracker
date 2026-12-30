@@ -56,7 +56,9 @@ function habitsPage() {
     var userData = clayConfig.meta.userData;
     if (userData.restoring) return showOnly(clayConfig.getItemById('TopNote'), RESTORING);
     addStyle(userData.css);
-    var watch = userData.habits === '' ? { values: {}, used: [], unreadable: [] } : JSON.parse(decodeURIComponent(userData.habits));
+    var watch = userData.habits === ''
+      ? { values: {}, used: [], unreadable: [] }
+      : JSON.parse(decodeURIComponent(userData.habits));
     Object.keys(watch.values).forEach(function (key) {
       clayConfig.getItemByMessageKey(key).set(watch.values[key]);
     });

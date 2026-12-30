@@ -3,14 +3,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const {
-  PALETTE, SLOT_COLORS, PENDING_KEY, LEAVE_OUT, readAnswer, toMessage, withSave, sentNames, usedSlots, keepUsedSlots, oddNames, escapeName,
-  createSender
+  PALETTE, SLOT_COLORS, PENDING_KEY, LEAVE_OUT, readAnswer, toMessage, withSave, createSender
 } = require('../src/pkjs/settings');
 const { buildConfig } = require('../src/pkjs/clay-config');
 
 const KEYS = require('../package.json').pebble.messageKeys;
-const OLD_NAME = 10000; // the numbers of earlier builds, now retired
-const OLD_FORMAT = 10024;
 
 test('Header is sent as 0 or 1, and left out when the page has no value', () => {
   const header = (value) => toMessage({ Header: { value } }, KEYS)[10149];
@@ -204,18 +201,6 @@ test('sender: three failures keep the message pending; resendPending sends and c
   assert.equal(env.storage.getItem(PENDING_KEY), null);
 });
 
-test('sender: a save the eight-slot page left pending is sent as it was', () => {
-  const old = { 10148: 1 };
-  for (let i = 0; i < 8; i++) Object.assign(old, { [10100 + i]: i ? '' : 'Read', [10116 + i]: 'red', [10132 + i]: 1 });
-  const env = fakeEnv([true]);
-  env.storage.setItem(PENDING_KEY, JSON.stringify(old));
-  env.storage.setItem('habity-used-slots', JSON.stringify(Array(8).fill(true)));
-  env.sender.resendPending();
-  assert.deepEqual(env.sent, [old]);
-  assert.equal(env.storage.getItem(PENDING_KEY), null);
-  assert.deepEqual(usedSlots(env.storage), [true, ...Array(9).fill(false)]);
-});
-
 test('the page\'s answer is read decoded or not, and is null when it was closed without one', () => {
   const answer = { Import: '100% %41\n' };
   assert.deepEqual(readAnswer(JSON.stringify(answer)), answer);
@@ -290,22 +275,6 @@ test('sender: a late ack of an older save keeps the newer one pending', () => {
   assert.equal(env.storage.getItem(PENDING_KEY), null);
 });
 
-test('sender: a save left waiting by a build with the old key numbers is sent once, then dropped', () => {
-  const env = fakeEnv([true]);
-  const old = { [OLD_NAME]: 'Swim', [OLD_FORMAT]: 1 };
-  env.storage.setItem(PENDING_KEY, JSON.stringify(old));
-  const used = usedSlots(env.storage);
-
-  env.sender.resendPending(); // the watch acknowledges it, then ignores it: no Format it knows
-  assert.deepEqual(env.sent, [old]);
-  assert.ok(!(KEYS.Format in env.sent[0]));
-  assert.equal(env.storage.getItem(PENDING_KEY), null);
-  assert.deepEqual(usedSlots(env.storage), used);
-
-  env.newSender().resendPending();
-  assert.equal(env.sent.length, 1);
-});
-
 test('sender: an empty message or nothing pending sends nothing', () => {
   const env = fakeEnv([]);
   env.sender.save(undefined);
@@ -313,92 +282,6 @@ test('sender: an empty message or nothing pending sends nothing', () => {
   env.sender.resendPending();
   env.run();
   assert.equal(env.sent.length, 0);
-});
-
-test('sentNames gives the names as the watch gets them, for the page to show', () => {
-  const msg = toMessage({ 'Name[0]': { value: ' Read ' }, 'Name[2]': { value: '水'.repeat(20) }, 'Name[9]': { value: 'Draw ' } },
-    KEYS);
-  assert.deepEqual(sentNames(msg, KEYS),
-    { 'Name[0]': 'Read', 'Name[2]': '水'.repeat(16), 'Name[9]': 'Draw' });
-});
-
-test('usedSlots: every slot is free before any save, also when the stored value is damaged', () => {
-  const env = fakeEnv([]);
-  const free = Array(10).fill(false);
-  assert.deepEqual(usedSlots(env.storage), free);
-  env.storage.setItem('habity-used-slots', '{oops');
-  assert.deepEqual(usedSlots(env.storage), free);
-});
-
-test('usedSlots: a list of eight, from an older page, leaves slots 9 and 10 free', () => {
-  const env = fakeEnv([]);
-  env.storage.setItem('habity-used-slots', JSON.stringify(Array(8).fill(true)));
-  assert.deepEqual(usedSlots(env.storage), [...Array(8).fill(true), false, false]);
-});
-
-test('keepUsedSlots: a habit the page has stored counts as used, whatever the record says', () => {
-  const env = fakeEnv([]);
-  env.storage.setItem('habity-used-slots', JSON.stringify(Array(8).fill(true))); // an older build's
-  env.storage.setItem('clay-settings', '{"Name[8]":"Draw","Name[9]":""}');
-  keepUsedSlots(env.storage);
-  assert.deepEqual(usedSlots(env.storage).slice(8), [true, false]); // so removing Draw is sent
-});
-
-test('usedSlots: slots 9 and 10 are tracked like the others', () => {
-  const env = fakeEnv([true, true]);
-  env.sender.save({ 10108: 'Floss', 10109: 'Draw', 10148: 1 });
-  assert.deepEqual(usedSlots(env.storage).slice(8), [true, true]);
-  env.sender.save({ 10108: '', 10148: 1 });
-  assert.deepEqual(usedSlots(env.storage).slice(8), [false, true]);
-});
-
-test('usedSlots: a habit the page has stored counts as used until an ack, also without a record', () => {
-  const env = fakeEnv([false, false, false, true]);
-  env.storage.setItem('clay-settings', '{"Name[6]":"Swim"}');
-  keepUsedSlots(env.storage);
-  env.sender.save({ 10106: '', 10148: 1 });
-  env.run();
-  assert.equal(usedSlots(env.storage)[6], true); // Swim may still be on the watch
-  assert.deepEqual(usedSlots(env.storage).slice(7), [false, false, false]); // never named
-  env.sender.resendPending();
-  assert.equal(usedSlots(env.storage)[6], false);
-});
-
-test('usedSlots: an emptied slot stays used until the watch acknowledges it', () => {
-  const env = fakeEnv([false, false, false, true]);
-  env.storage.setItem('habity-used-slots', JSON.stringify([true, true]));
-  env.sender.save({ 10100: '', 10148: 1 });
-  env.run();
-  assert.equal(usedSlots(env.storage)[0], true);
-
-  env.sender.resendPending();
-  assert.equal(usedSlots(env.storage)[0], false);
-  assert.equal(usedSlots(env.storage)[1], true); // not in the message: unchanged
-});
-
-test('usedSlots: a named slot is used from the first send, since its ack can get lost', () => {
-  const env = fakeEnv([false, false, false]);
-  env.sender.save({ 10106: 'Swim', 10148: 1 });
-  env.run();
-  env.sender.save({ 10106: '', 10148: 1 });
-  assert.equal(usedSlots(env.storage)[6], true);
-});
-
-test('oddNames: the stored names that would break Clay\'s page', () => {
-  const env = fakeEnv([]);
-  assert.deepEqual(oddNames(env.storage), {});
-  env.storage.setItem('clay-settings', '{oops');
-  assert.deepEqual(oddNames(env.storage), {});
-  env.storage.setItem('clay-settings', JSON.stringify(
-    { 'Name[0]': 'Read', 'Name[1]': "a$'b", 'Name[2]': '100%', 'Name[8]': '\u0001x', 'Name[9]': '<3', 'Color[0]': '$', Header: '1' }));
-  assert.deepEqual(oddNames(env.storage), { 'Name[1]': "a$'b", 'Name[8]': '\u0001x', 'Name[9]': '<3' });
-});
-
-test('escapeName leaves no $ or <, and other names alone', () => {
-  for (const name of ['Read', '100%', 'Crème & "x"', '']) assert.equal(escapeName(name), name);
-  assert.equal(escapeName('$100% <'), '\u0001%24100%25 %3C');
-  assert.equal(escapeName('\u000150%'), '\u0001\u000150%25'); // the page would undo it otherwise
-  assert.equal(escapeName('$\ud83d'), '\u0001%24\ud83d'); // half an emoji doesn't throw
 });
 
 // A label without its circles or the rest of its HTML.
@@ -436,8 +319,7 @@ function fakeEnv(results) {
       (ok ? onAck : onNack)({});
     },
     schedule: (fn, ms) => timers.push({ at: now + ms, fn }),
-    storage: env.storage,
-    keys: KEYS
+    storage: env.storage
   });
   env.sender = env.newSender();
   return env;

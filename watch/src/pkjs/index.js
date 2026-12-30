@@ -25,8 +25,7 @@ var clay = new Clay(buildConfig(settings.SLOT_COLORS, settings.PALETTE, settings
 var sender = settings.createSender({
   send: send,
   schedule: schedule,
-  storage: localStorage,
-  keys: keys
+  storage: localStorage
 });
 
 var link = createLink({

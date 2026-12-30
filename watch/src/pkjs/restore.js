@@ -2,7 +2,6 @@
 // first message until its last step on the phone, and goes on at the next `ready`. Pure CommonJS with no
 // Pebble globals, like settings.js. The rules are in docs/architecture.md, Putting a backup back.
 var readBackup = require('./backup-text').readBackup;
-var settings = require('./settings');
 var NO_ANSWER = require('./backup-link').NO_ANSWER;
 
 var IMPORT_KEY = 'habity-import'; // {id, time, text}
@@ -50,17 +49,16 @@ function createRestore(deps) {
     busy = true;
     deps.link.importAll(id, backup, function (error) {
       busy = false;
-      if (!error) arrived(backup);
+      if (!error) arrived();
       else if (error !== NO_ANSWER) failed(id, REFUSED);
     });
   }
 
   // Each step can be done again: when the app stops halfway, the next start does them all. So what tells
   // it to goes last.
-  function arrived(backup) {
+  function arrived() {
     deps.storage.removeItem(FAILED_KEY);
     deps.sender.dropPending();
-    settings.setUsedSlots(deps.storage, backup.habits.map(function (habit) { return habit.slot; }));
     deps.makeBackupDue();
     deps.storage.removeItem(IMPORT_KEY);
     deps.settled();
