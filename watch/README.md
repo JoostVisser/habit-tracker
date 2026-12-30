@@ -1,6 +1,6 @@
 # Watch app
 
-The habit tracker's app for the Pebble Round 2, Habitz: C on the watch
+The habit tracker's app for the Pebble Round 2 and the Pebble Time 2, Habitz: C on the watch
 ([0012](docs/decisions/0012-c-for-the-watch.md)) and JavaScript on the phone for the settings page.
 How the app works and what it looks like: [docs/architecture.md](docs/architecture.md).
 
@@ -17,8 +17,9 @@ pebble sdk install 4.44
 From the repository root:
 
 ```sh
-just watch build                 # build
-just watch emulator              # build, then install on the gabbro emulator
+just watch build                 # build, for both watches in one app file
+just watch emulator              # build, then install on the Round 2's emulator
+just watch emulator emery        # the same on the Time 2's
 just watch phone 192.168.1.20    # build, then install on the watch paired with this phone
 just watch test                  # Node tests and C host tests; needs no SDK
 just watch emu-s1 build/s1       # press sequence S1 on the emulator, log in build/s1/logs
@@ -27,7 +28,8 @@ just watch phone-demo 192.168.1.20 1100   # the same on the watch: deletes every
 ```
 
 The demo commands take a number of days, 60 to 1500 and 120 by default (docs/architecture.md,
-Demo data).
+Demo data). `emu-s1` and `emulator-demo` also take `emery` as their last argument, for the Time 2's
+emulator: `just watch emulator-demo 120 emery`.
 
 `emu-s1` measures frame times. For a developer build by hand, from `watch/`:
 
@@ -39,12 +41,14 @@ pebble build                     # the normal app again
 
 From `watch/`, with `tools/emu-own` in front (`tools/emu-own just emulator`), a command runs on
 an emulator of this checkout's own, without a window; `tools/emu-own --stop` ends it and removes
-its data. Agents always use it. Without it, commands use the one shared gabbro emulator, under the
+its data. Agents always use it. Without it, commands use the shared emulators, one per platform, under the
 `tools/emu-lock` lock.
 
-## Target platform
+## Target platforms
 
-**gabbro**, the Pebble Round 2. The design is for its round screen only.
+- **gabbro**, the Pebble Round 2: a round screen of 260 × 260 px.
+- **emery**, the Pebble Time 2: a rectangular one of 200 × 228 px. The Pebble Time 2 version was only tried on
+  the emulator.
 
 ## Project layout
 
@@ -68,8 +72,8 @@ test/*_host.c                  C tests of src/c, on this computer
 test/fake-page.js              The settings page without a browser, for its tests
 test/fakes/                    The Pebble SDK calls those need, faked
 test/fixtures/                 Test data, with a copy of the backend's streak cases
-tools/emu-own                  Runs a command on this checkout's own emulator, without a window
-tools/emu-touch                Plays a tap, a long press or a swipe on that emulator
+tools/emu-own                  Runs a command on this checkout's own emulators, without a window
+tools/emu-touch                Plays a tap, a long press or a swipe on one of those
 tools/emu-lock                 Runs a command under the shared emulator lock
 tools/emu-s1                   Plays press sequence S1 on the emulator and summarises it
 tools/host-tests               Builds and runs the C tests, those of the layout for both screen shapes

@@ -1,6 +1,6 @@
 # Watch architecture
 
-The Pebble Round 2 app, in C. Why C: [0012](decisions/0012-c-for-the-watch.md).
+The app for the Pebble Round 2 and the Pebble Time 2, in C. Why C: [0012](decisions/0012-c-for-the-watch.md).
 
 ## Network path
 
@@ -31,8 +31,10 @@ The page has two tabs, **Habits** and **Settings**, and one bar with **Save** be
 backup" as closed rows (see [Backup](#backup)). **Header** chooses what stands above the list on the watch: "Dots" (the default)
 or "None" (see [Header and scrolling](#header-and-scrolling)). **Text size** chooses "Auto" (the default),
 "Smaller", "Regular" or "Larger" (see [Fonts](#fonts)). The line below it is about the chosen one: how many
-habits fit on the screen, which also depends on the header chosen on the page, or that Auto follows the
-watch. The page doesn't know the watch's own setting, so it doesn't say what Auto gives. **Week starts on**
+habits fit on the screen, which also depends on the header chosen on the page and on the connected watch, or
+that Auto follows the watch. The phone tells which watch that is as the page opens; when it doesn't, the page
+gives the Round 2's numbers, the smaller ones. The page doesn't know the watch's own setting, so it doesn't
+say what Auto gives. **Week starts on**
 chooses Monday (the default), Saturday or Sunday for the weeks of the [month view](#month-view) and of the
 list's "This week".
 **Days in the list** chooses what the selected habit shows: "Last 7 days" (the default) or "This week"
@@ -509,14 +511,14 @@ otherwise G2's Selects finish the day and start celebrations, which changes the 
 That gives 26 `tw` lines, 8 of them `cut=1` (4 in G4, 4 in G5). Six Selects bring today's
 level back to where it started, for max level 1 or 2.
 
-- Emulator: `just watch emu-s1 <outdir>` plays it with `pebble emu-button` and summarises
+- Emulator: `just watch emu-s1 <outdir> [emery]` plays it with `pebble emu-button` and summarises
   `<outdir>/logs/emulator-s1.log`.
 - Real watch (`pebble emu-button` is emulator-only): install a timing build, press by hand with
   `pebble logs --phone <ip>` running into a file, then `node tools/hz-summary.mjs <file>`.
 
 ## Demo data
 
-`just watch emulator-demo [days]` and `just watch phone-demo <ip> [days]` install the app with six
+`just watch emulator-demo [days] [emery]` and `just watch phone-demo <ip> [days]` install the app with six
 demo habits and 60 to 1500 days of history, 120 by default. **They delete every habit and day on
 the watch**, archives included, without asking. Over 365 days fills the archive too.
 
@@ -584,7 +586,8 @@ What the spike ([report](spike-alloy-or-c.md)) showed for each question asked be
 
 As settled on the real watch. Only "This week", the specks in the list, a selected day before the habit's
 first one, a month with only specks and the larger text size (28 px names) have been on the emulator only.
-The regular one (24 px) has run on the real watch. Sizes are in screen pixels on the 260×260 round screen.
+The regular one (24 px) has run on the real watch. Sizes are in screen pixels on the Round 2's 260×260 round screen; what differs on the Time 2's rectangle, which
+has only been on the emulator, is under [The Time 2](#the-time-2).
 Three with slashes, such as 28/32/38 px, are for the smaller, regular and larger text size.
 
 ### Fonts
@@ -666,7 +669,7 @@ read", "Not restored, try again", "Reopen app to restore", "Close and reopen the
   colour.
 - The dots are cut at the screen's own edge, not at the rows' circle: during the celebration (see
   Motion) 6 to 10 dots go past that circle.
-- With three habits or fewer the large title "Habitz" stands above the dots, and nothing scrolls.
+- On the Round 2, with three habits or fewer the large title "Habitz" stands above the dots, and nothing scrolls.
   With four or more there are only the dots. At the regular and larger text size the title shows with one
   or two habits: with three there is no room for it.
 - The opening screen shows 5/4/3 habits whole. At larger, three rows fill the list below the dots
@@ -896,8 +899,8 @@ changes. The app reads the raw touch events
 - So the bar of a low row can end up to 29 px above the finger. When the selected habit is the lowest one on
   the screen, the empty space right under its bar therefore counts as that habit, for a tap and a long press:
   29 px at most, and down to where the lowest row on the opening screen of a long list ends (240/226/212 px, or 243/238/234
-  without a header), and inside the circle. On the Time 2's rectangle a row's bar always
-  reaches the finger, so there a touch under the last bar does nothing.
+  without a header), and inside the circle. On the Time 2 a row's bar always reaches the finger, so there a
+  touch under the last bar does nothing.
 - A button, 04:00, an applied settings message, a finished restore and a notification (the app loses the
   focus) end the touch, and a roll after it: the rest of it does nothing. After a button a dragged list is at the
   nearest place to rest, and the button acts from there; after the others it is back at its selected habit.
@@ -914,6 +917,38 @@ changes. The app reads the raw touch events
 - The firmware can leave out the lift, when a notification comes, or report it at (0, 0): a lift counts at
   the last position before it.
 - The storage error screen has no touch.
+
+### The Time 2
+
+The Time 2 has a rectangular screen of 200 × 228 px. The app looks and works there as on the Round 2, with the
+same fonts, motion, buttons and touch; only places and sizes differ. `metrics` and the constants of `screen`,
+`layout` and `month_layout` hold both shapes' numbers, and each watch's build takes its own.
+
+| | Smaller | Regular | Larger |
+|---|---|---|---|
+| Collapsed / selected row | 23 / 60 px | 28 / 66 px | 33 / 76 px |
+| Habits whole at the opening, below the dots / without a header | 6 / 7 | 5 / 6 | 4 / 5 |
+| Most habits with the large title | 5 | 4 | 3 |
+
+- One habit more is whole than on the Round 2, at every text size and with either header. For that the rows are
+  lower, and 2 px apart.
+- Every row is as wide as the others, from x 4 to 196, with square corners. So no name or streak gives way for being in the
+  first row, and the week strip (182 px wide) fits at any height. Rows slide off at the screen's own top and bottom.
+- The dots are 8 px apart, however many there are, and all fit; nine and ten are 10 px here too. Below them no
+  row shows above 30 px.
+- The large title's letters start 10 px from the top or lower. To make room for it, a list of five habits at
+  smaller or four at regular ends lower than other lists with dots, at 222 and 218 px. A list with the title never scrolls.
+- The triangles are 10 × 5 px, in the middle of the top and bottom edge, 1 px clear of any whole row. In the
+  celebration a dot in the middle can hop behind the upper one for a moment.
+- A notice starts at 208 px below the dots and at 202 px without a header, or higher when it would otherwise cover
+  only part of a collapsed row: that one goes whole. It goes down to the bottom edge. It may cover part of the last
+  habit, also when that is selected, but never today's marker.
+- In the month view the weeks are 20 px apart and the name has 184 px. Six weeks fit, with the frame around an
+  edited day.
+- A tap counts over a row's whole width; between two rows it does nothing. In the month view it counts from
+  y 72 to 197.
+- The fixed screen when the storage can't be read is in Gothic 18 Bold at every text size: at 24 px its longest
+  line is 203 px wide.
 
 ### App menu
 
@@ -949,7 +984,7 @@ shown and felt. Drawing isn't part of that.
 | `gesture` | What a finger does: a tap, a drag or a swipe | yes |
 | `draw` | Draws a frame: shapes straight into the frame buffer, then the text | no |
 | `layout` | Positions: the layout at rest for a selection, any frame between two, and the row at a point | yes |
-| `screen` | The screen's size, centre and edge, and what lies inside it: round, or the Time 2's rectangle, which no build uses yet | yes |
+| `screen` | The screen's size, centre and edge, and what lies inside it: round on the Round 2, a rectangle on the Time 2 | yes |
 | `metrics` | The sizes that differ between the three text sizes: fonts, rows and what moves with them | yes |
 | `month` | One habit's month: how far back it goes and what shows of it | yes |
 | `month_layout` | Positions in the month view, and any frame of its opening | yes |
