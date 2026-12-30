@@ -16,7 +16,7 @@
 #define ROW_GAP 4
 #define HEADER_LINE_HEIGHT 2
 #define NAME_TO_STREAK 6
-#define BAR_WIDTH 18
+#define BAR_WIDTH 14 // as wide as today's marker
 #define BAR_HEIGHT 3
 #define TRIANGLE_WIDTH 12
 #define TRIANGLE_HEIGHT 7
@@ -108,7 +108,7 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
 // Where a drag of the list is: between two places to rest, `progress` of the way. The places are the first
 // row's tops at which some habit is where the list starts on the opening screen, up to the one where the
 // last habit is whole in view, and the one where the drag began. That can be another one: the last habit's
-// own layout, when it is selected, is a bit further.
+// own layout, when it is selected, can be a bit further.
 typedef struct {
   int top; // the first row's
   int from;
@@ -145,7 +145,8 @@ int layout_row_at(const Frame *frame, int x, int y);
 // row can end. So a second tap on a low row still finds it after layout_tapped() has moved its bar up.
 int layout_touched_row(const Layout *layout, const Frame *frame, int x, int y);
 // Where a notice over the bottom of the list starts: no row is half under it, except a selected one that
-// is scrolled there.
+// stands that low: scrolled there, or at the regular size below the dots the last one, or a low one after
+// a tap.
 int layout_notice_top(const Frame *frame);
 // Shrinks the rows' markers of days without a level to specks, around the same centre.
 void layout_specks(Frame *frame, const Overview *overview);

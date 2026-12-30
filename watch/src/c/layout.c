@@ -49,6 +49,7 @@ typedef struct {
 
 static int top_below_dots(int count, const Metrics *metrics);
 static int top_without_header(int count, const Metrics *metrics);
+static int lowest_bar(const Layout *layout);
 static int rows_height(int count, const Metrics *metrics);
 static void place_rows(Layout *layout, int first_top, Header header);
 static int row_top(const Layout *layout, int row);
@@ -100,7 +101,7 @@ Layout layout_at_rest(int count, int selected, Header header, const Metrics *met
   // the selected row keeps its place from one to the next, and for the last row just far enough.
   int pitch = metrics->row_height + ROW_GAP;
   int above_bottom = selected * pitch + metrics->selected_height; // from the first row's top
-  int top = min(opening_top, metrics->safe_bottom - above_bottom);
+  int top = min(opening_top, lowest_bar(&layout) - above_bottom);
   if (selected < count - 1) {
     top = min(top, ROWS_BOTTOM - (above_bottom + pitch));
     int rows = (opening_top - top + pitch - 1) / pitch;
@@ -127,6 +128,11 @@ static int top_without_header(int count, const Metrics *metrics) {
   int height = rows_height(min(count, 1 + others), metrics);
   int centered = (SCREEN_SIZE - height) / 2;
   return count <= others ? min(centered, metrics->safe_bottom - height) : centered;
+}
+
+// Where a selected row ends at the latest, unless a finger scrolls it.
+static int lowest_bar(const Layout *layout) {
+  return layout->rows_from > 0 ? layout->metrics->dots_safe_bottom : layout->metrics->safe_bottom;
 }
 
 static int rows_height(int count, const Metrics *metrics) {
@@ -454,16 +460,17 @@ Layout layout_scrolled(const Layout *layout, int first_top) {
 Layout layout_tapped(const Layout *layout, int row) {
   const Metrics *metrics = layout->metrics;
   int pitch = metrics->row_height + ROW_GAP;
+  int lowest = lowest_bar(layout);
   // The row that was selected makes the room: from below it the tapped one grows down, from above it up.
   int top = layout->first_top + row * pitch;
   if (layout->selected <= layout->hidden_above) {
     // Out of view it makes none: down too, or by a whole row up, so that the rows above stay whole.
     top = row_top(layout, row);
-    if (top + metrics->selected_height > metrics->safe_bottom) top -= pitch;
+    if (top + metrics->selected_height > lowest) top -= pitch;
   }
-  top = max(layout->opening_top, min(top, metrics->safe_bottom - metrics->selected_height));
+  top = max(layout->opening_top, min(top, lowest - metrics->selected_height));
   // Nor does the last row end higher than when it is selected itself.
-  int least = min(layout->opening_top, metrics->safe_bottom - rows_height(layout->count, metrics));
+  int least = min(layout->opening_top, lowest - rows_height(layout->count, metrics));
   Layout tapped = *layout;
   tapped.selected = row;
   return layout_scrolled(&tapped, max(least, top - row * pitch));

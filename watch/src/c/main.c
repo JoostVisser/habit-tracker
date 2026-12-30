@@ -473,7 +473,7 @@ static void on_touch_up(void) {
   }
 }
 
-// On a notice the selected habit is hidden, when it is scrolled there: no level changes unseen.
+// On a notice the selected habit is hidden, when it stands that low: no level changes unseen.
 static Press tap_list(void) {
   if (s_touched_notice && s_touched_slot == state_slot(&s_state)) {
     return (Press){.result = PRESS_NOTHING};

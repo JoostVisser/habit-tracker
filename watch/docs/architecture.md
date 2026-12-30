@@ -637,7 +637,8 @@ read", "Not restored, try again", "Reopen app to restore", "Close and reopen the
 ### Week strip
 
 - Seven days, each a marker with its letter below: the last 7 days, with today on the right, or this week.
-  The [settings page](#the-page) chooses. A bar of 18 × 3 px under today's letter marks today.
+  The [settings page](#the-page) chooses. A bar of 14 × 3 px under today's letter, as wide
+  as its marker, marks today.
 - **This week** is the week that today is in, from the day that weeks start on, so today moves one place to
   the right each day. The days after today are 4 px specks. On the week's last day the two are the same, and
   on its first one the days before today are only in the other rows' dots and in the month view.
@@ -688,9 +689,14 @@ read", "Not restored, try again", "Reopen app to restore", "Close and reopen the
 - Without habits, the title and the date show above "Add habits in Settings", whatever the choice.
 - Unless a finger scrolls it away or taps it (see Touch), the selected row stays between 46 and 214/212/212 px from
   the top, where the screen is wide enough for its week strip; without a header the first rows stand
-  higher. When the next selection would leave that band, or the row after it wouldn't show whole, the list
+  higher. At regular with dots the last of four habits or more stands lower, from 154 to 226 px, so that
+  three rows fit above it. They stay where they are when the selection goes there from the habit before.
+  When the next selection would leave that band, or the row after it wouldn't show whole, the list
   scrolls. It scrolls by whole rows, so the selected row keeps its place on the screen until the last
   habit, which stands lower.
+- Known: at regular with dots a selected habit that ends at 226 px, the last one or a low one after a tap (such
+  as the fourth on the opening screen), is partly under a notice while that shows: it covers the lower part
+  of the day letters and the line under today's, but not today's marker.
 - Below the dots no row shows above 46 px: rows that scroll off slide behind that line, clear of the dots.
   Without a header they slide behind the round edge, as they do at the bottom. A small triangle at the top or
   bottom edge, its point 3 px from it, in the colour of the nearest hidden habit, points to them.
@@ -804,8 +810,9 @@ its frames only read it.
   - It rests only where every row is whole or hidden: with some habit's row where the first one stands on the
     opening screen. The first such place is the opening screen, the last one the first where the last
     habit is whole in view. A list that shows whole doesn't move.
-  - The last habit, when selected, can stand up to 29 px further than that end. A drag there only
-    goes back. A tap on another habit can leave the list between two places; a drag goes on from there.
+  - The last habit, when selected, can stand up to 29 px further than that end; at regular and larger with
+    dots it stands right there. A drag there only goes back. A tap on another habit can
+    leave the list between two places; a drag goes on from there.
   - Between two places the frame is the tween's between two layouts. So a row that comes into view slides
     from behind the edge, a bit faster than the finger, and the triangles switch halfway.
   - With the selected row out of view one more row fits: 6/5/4 below the dots, 7/6/5 without a header.
@@ -874,9 +881,9 @@ changes. The app reads the raw touch events
 - A tap on another habit leaves the list where it is, so that a second tap in the same place steps the level.
   The row grows up from below the habit that was selected, and down from above it, as that one makes the
   room. When that one is out of view, the row grows down, or by a whole row up when it is low, and a row at
-  the edge goes. The bar never stands lower than the last habit's own (214/212/212 px at its bottom) or higher
-  than the first one's, and the last row never ends higher than when it is selected; the list moves
-  as far as that needs.
+  the edge goes. The bar never stands lower than the last habit's own (214/212/212 px at its bottom, 226
+  at regular with dots) or higher than the first one's, and the last row never ends higher than when it is
+  selected; the list moves as far as that needs.
 - So the bar of a low row can end up to 29 px above the finger. When the selected habit is the lowest one on
   the screen, the empty space right under its bar therefore counts as that habit, for a tap and a long press:
   29 px at most, and down to where the lowest row on the opening screen of a long list ends (240/226/212 px, or 243/238/234

@@ -958,14 +958,14 @@ static void second_tap_in_the_same_place(void) {
   tap(CENTER, 210); // Journal, the lowest one
   wait_ms(1000);
   CHECK_INT(shown.row, JOURNAL);
-  CHECK_INT(shown.list.rows[JOURNAL].top, 140);
-  CHECK_INT(shown.list.rows[JOURNAL].bottom, 212);
+  CHECK_INT(shown.list.rows[JOURNAL].top, 154);
+  CHECK_INT(shown.list.rows[JOURNAL].bottom, 226);
   CHECK_INT(s_writes, writes);
   tap(CENTER, 210);
   wait_ms(1000);
   CHECK_INT(shown.row, JOURNAL);
   CHECK_INT(s_writes, writes + 1);
-  CHECK_INT(shown.list.rows[JOURNAL].top, 140);
+  CHECK_INT(shown.list.rows[JOURNAL].top, 154);
 
   // A button goes to the next habit's own place, as after another button.
   press(UP);
@@ -979,46 +979,49 @@ static void second_tap_in_the_same_place(void) {
   check_list_rests_on(NO_SOCIAL_MEDIA);
 }
 
-// Journal's row is at 194 to 226, and its bar ends at 212: the rest of the row still belongs to it.
+// Without a header the fifth row is at 206 to 238, and its bar ends at 212: the rest of the row still
+// belongs to it.
 static void touches_under_the_lowest_bar(void) {
+  send_header(HEADER_NONE);
+  wait_ms(1000);
   int writes = s_writes;
-  tap(CENTER, 225);
+  tap(CENTER, 237);
   wait_ms(1000);
-  CHECK_INT(shown.row, JOURNAL);
-  CHECK_INT(shown.list.rows[JOURNAL].bottom, 212);
+  CHECK_INT(shown.row, NO_SOCIAL_MEDIA);
+  CHECK_INT(shown.list.rows[NO_SOCIAL_MEDIA].bottom, 212);
   CHECK_INT(s_writes, writes);
-  tap(CENTER, 225);
+  tap(CENTER, 237);
   wait_ms(1000);
-  CHECK_INT(shown.row, JOURNAL);
+  CHECK_INT(shown.row, NO_SOCIAL_MEDIA);
   CHECK_INT(s_writes, writes + 1);
-  tap(CENTER, 226);
-  tap(40, 225); // outside the circle
+  tap(CENTER, 238);
+  tap(40, 237); // outside the circle
   wait_ms(1000);
   CHECK_INT(s_writes, writes + 1);
 
-  touch_down(CENTER, 225);
+  touch_down(CENTER, 237);
   wait_ms(1000);
   touch_up();
   CHECK_INT(shown.view, MONTH);
-  CHECK_INT(shown.row, JOURNAL);
+  CHECK_INT(shown.row, NO_SOCIAL_MEDIA);
   press(BACK);
   wait_ms(1000);
 
   // A notice there still wins.
   press_times(UP, SLOTS);
   wait_ms(1000);
-  tap(CENTER, 225);
+  tap(CENTER, 237);
   wait_ms(1000);
-  CHECK_INT(shown.list.rows[JOURNAL].bottom, 212);
-  s_failing_write = KEY_HABITS + JOURNAL;
+  CHECK_INT(shown.list.rows[NO_SOCIAL_MEDIA].bottom, 212);
+  s_failing_write = KEY_HABITS + NO_SOCIAL_MEDIA;
   press(SELECT);
   CHECK_STR(shown.notice, "Not saved");
   s_failing_write = 0;
-  int level = shown.overview.habits[JOURNAL].level;
-  tap(CENTER, 225);
+  int level = shown.overview.habits[NO_SOCIAL_MEDIA].level;
+  tap(CENTER, 237);
   wait_ms(500);
-  CHECK_INT(shown.row, JOURNAL);
-  CHECK_INT(shown.overview.habits[JOURNAL].level, level);
+  CHECK_INT(shown.row, NO_SOCIAL_MEDIA);
+  CHECK_INT(shown.overview.habits[NO_SOCIAL_MEDIA].level, level);
 }
 
 static void tap_in_a_scrolled_list(void) {
@@ -1160,8 +1163,6 @@ static void button_during_a_drag(void) {
 // The notice covers the last habit; its level never changes there, also when it is the selected one.
 static void taps_on_a_notice_in_a_scrolled_list(void) {
   press_times(DOWN, WATER);
-  wait_ms(1000);
-  swipe(0, 30, 200);
   wait_ms(1000);
   CHECK_INT(shown.list.rows[WATER].bottom, 226);
   int writes = s_writes;
