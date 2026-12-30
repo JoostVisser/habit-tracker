@@ -1452,7 +1452,7 @@ static void check_remove_fails(void) {
   CHECK(press(&store, 0, TODAY + 730));
   check_writes(20057, 40, 0);
   CHECK(press(&store, 0, TODAY + 731));
-  check_levels(&store, TODAY + 365, TODAY + 731, 1);
+  check_levels(&store, TODAY + 365, TODAY + 731, LEVEL_FULL);
 
   // Also when it comes long after the old one's last day, which then doesn't leave its window.
   CHECK(rename_slot(&store, 0, "", TODAY + 1500));
@@ -1796,7 +1796,8 @@ static void check_second_side_in_use(void) {
   s_writes = 0;
   CHECK(press(&store, 0, TODAY + 1));
   check_writes(20555, 50, 0);
-  check_levels(&store, LONG_AGO, TODAY + 1, 1);
+  check_levels(&store, LONG_AGO, TODAY, 1);
+  CHECK_INT(level_on(&store, TODAY + 1), LEVEL_FULL);
   uint8_t days[DAYS_BYTES];
   CHECK_INT(persist_read_archive(0, 53, days), ARCHIVE_FOUND);
   CHECK_INT(persist_read_archive(0, 52, days), ARCHIVE_NONE);
@@ -1866,7 +1867,8 @@ static void check_meta_lost_on_second_side(void) {
     CHECK(same_keys(before, 4, KEYS - 1));
     CHECK(press(&store, 0, TODAY + 1));
     if (!damaged) CHECK_INT(persist_load(&store), LOADED);
-    check_levels(&store, LONG_AGO, TODAY + 1, 1);
+    check_levels(&store, LONG_AGO, TODAY, 1);
+    CHECK_INT(level_on(&store, TODAY + 1), LEVEL_FULL);
   }
 
   // Both have habits: which ones count isn't known. Nothing is deleted, and nothing is written.

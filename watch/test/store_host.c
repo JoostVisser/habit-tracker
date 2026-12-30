@@ -162,14 +162,19 @@ static void check_cycle(void) {
   habit.max_level = 1;
   habit_set_level(&habit, DAY, 2); // from when the max was 2: reads 1
   CHECK_INT(capped_level(habit_level(&habit, DAY), 1), 1);
+  // With one step: done, stored as a full day, and empty in turn.
+  const int one_step[] = {0, LEVEL_FULL, 0, LEVEL_FULL};
+  for (int i = 0; i < 4; i++) {
+    CHECK(habit_cycle_level(&habit, DAY));
+    CHECK_INT(habit_level(&habit, DAY), one_step[i]);
+  }
+  habit_set_level(&habit, DAY, 1); // a half day from when the max was 2: shows as done
   habit_cycle_level(&habit, DAY);
   CHECK_INT(habit_level(&habit, DAY), 0);
-  habit_cycle_level(&habit, DAY);
-  CHECK_INT(habit_level(&habit, DAY), 1);
 
   // The first Select of a new day starts from 0.
   habit_cycle_level(&habit, DAY + 1);
-  CHECK_INT(habit_level(&habit, DAY + 1), 1);
+  CHECK_INT(habit_level(&habit, DAY + 1), LEVEL_FULL);
   CHECK_INT(habit.anchor, DAY + 1);
 }
 

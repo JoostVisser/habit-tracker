@@ -285,6 +285,8 @@ static void check_archived_level_capped(void) {
   CHECK_INT(built(&habit, &view, TODAY).levels[0], 2);
   habit.max_level = 1;
   CHECK_INT(built(&habit, &view, TODAY).levels[0], 1);
+  habit.max_level = 2; // full again, also in the archive
+  CHECK_INT(built(&habit, &view, TODAY).levels[0], 2);
 }
 
 // The best streak lies wholly before the window: the habit's own record knows it.

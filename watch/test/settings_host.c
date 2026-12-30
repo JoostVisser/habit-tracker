@@ -1,4 +1,5 @@
 #include "check.h"
+#include "overview.h"
 #include "settings.h"
 #include "sample_habits.h"
 
@@ -32,8 +33,56 @@ static void check_first_habit(void) {
   CHECK_INT(habit_since(&store.habits[0]), TODAY);
 }
 
+static SettingsResult apply_steps(Store *store, int max_level) {
+  SettingsMessage m = message();
+  m.slots[0] = (SlotSettings){.name = "Read", .has_max_level = true, .max_level = max_level};
+  return settings_apply(store, &m, TODAY);
+}
+
+// A day done with one step is full with two. The same message again, as after a Save that was cut
+// off, leaves a day that was set to half in between.
+static void check_done_day_stays_full(void) {
+  Store store = seeded();
+  apply_steps(&store, 1);
+  Habit *habit = &store.habits[0];
+  habit_set_level(habit, TODAY, 0);
+  habit_cycle_level(habit, TODAY);
+  const Habit before = *habit;
+  CHECK_INT(apply_steps(&store, 2).changed, 1);
+  CHECK(memcmp(habit->days, before.days, DAYS_BYTES) == 0);
+  CHECK_INT(habit_level(habit, TODAY), 2);
+
+  habit_set_level(habit, TODAY - 1, 1);
+  CHECK_INT(apply_steps(&store, 2).touched, 0);
+  CHECK_INT(habit_level(habit, TODAY - 1), 1);
+  CHECK_INT(habit_level(habit, TODAY), 2);
+}
+
+static int shown_level(const Store *store, int32_t day) {
+  static Overview overview;
+  overview_build(&overview, store, day);
+  return overview.habits[0].level;
+}
+
+// Half days show as done with one step, and are half again with two.
+static void check_half_days_come_back(void) {
+  Store store = seeded();
+  Habit *habit = &store.habits[0];
+  habit_set_level(habit, TODAY - 1, 1);
+  habit_set_level(habit, TODAY, 2);
+  const Habit before = *habit;
+  for (int max_level = 1; max_level <= 2; max_level++) {
+    CHECK_INT(apply_steps(&store, max_level).changed, 1);
+    CHECK(memcmp(habit->days, before.days, DAYS_BYTES) == 0);
+    CHECK_INT(shown_level(&store, TODAY - 1), 1);
+    CHECK_INT(shown_level(&store, TODAY), max_level);
+  }
+}
+
 int main(void) {
   check_first_habit();
+  check_done_day_stays_full();
+  check_half_days_come_back();
   const Store seed = seeded();
 
   // A new name keeps the slot's levels; other slots don't change.

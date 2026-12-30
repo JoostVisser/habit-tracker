@@ -3459,7 +3459,7 @@ static void first_habit(void) {
   CHECK_INT(stored_level(READ, december(18)), 0);
   press(SELECT);
   check_saved("180");
-  CHECK_INT(stored_level(READ, december(18)), 1);
+  CHECK_INT(stored_level(READ, december(18)), LEVEL_FULL);
 }
 
 static void last_habit_removed(void) {
