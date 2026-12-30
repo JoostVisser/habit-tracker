@@ -88,7 +88,7 @@ void draw_init(void) {
     s_inner[y] = (uint8_t)half_width(y, EDGE_REACH - OUTLINE);
   }
   fill_disc_insets();
-  s_title_line = space_text("Habitz", s_title);
+  s_title_line = space_text("Habity", s_title);
 }
 
 void draw_set_metrics(const Metrics *metrics) {

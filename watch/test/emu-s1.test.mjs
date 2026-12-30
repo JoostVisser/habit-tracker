@@ -44,7 +44,7 @@ test("the emulator is the Round 2's, or that of the platform asked for", (t) => 
 // Runs emu-s1, with everything the wscript reads set in the caller's environment, and a
 // `pebble` whose given command fails; returns the commands it got, each with the settings it saw.
 function runWithFailing(t, command, extra = []) {
-  const dir = mkdtempSync(join(tmpdir(), "habitz-emu-s1-"));
+  const dir = mkdtempSync(join(tmpdir(), "habity-emu-s1-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const callLog = join(dir, "calls");
   const argLog = join(dir, "args");

@@ -228,7 +228,7 @@ test('sender: a save the eight-slot page left pending is sent as it was', () => 
   for (let i = 0; i < 8; i++) Object.assign(old, { [10100 + i]: i ? '' : 'Read', [10116 + i]: 'red', [10132 + i]: 1 });
   const env = fakeEnv([true]);
   env.storage.setItem(PENDING_KEY, JSON.stringify(old));
-  env.storage.setItem('habitz-used-slots', JSON.stringify(Array(8).fill(true)));
+  env.storage.setItem('habity-used-slots', JSON.stringify(Array(8).fill(true)));
   env.sender.resendPending();
   assert.deepEqual(env.sent, [old]);
   assert.equal(env.storage.getItem(PENDING_KEY), null);
@@ -319,19 +319,19 @@ test('usedSlots: the seed habits before any save, also when the stored value is 
   const env = fakeEnv([]);
   const seed = [true, true, true, true, true, true, false, false, false, false];
   assert.deepEqual(usedSlots(env.storage), seed);
-  env.storage.setItem('habitz-used-slots', '{oops');
+  env.storage.setItem('habity-used-slots', '{oops');
   assert.deepEqual(usedSlots(env.storage), seed);
 });
 
 test('usedSlots: a list of eight, from an older page, leaves slots 9 and 10 free', () => {
   const env = fakeEnv([]);
-  env.storage.setItem('habitz-used-slots', JSON.stringify(Array(8).fill(true)));
+  env.storage.setItem('habity-used-slots', JSON.stringify(Array(8).fill(true)));
   assert.deepEqual(usedSlots(env.storage), [...Array(8).fill(true), false, false]);
 });
 
 test('keepUsedSlots: a habit the page has stored counts as used, whatever the record says', () => {
   const env = fakeEnv([]);
-  env.storage.setItem('habitz-used-slots', JSON.stringify(Array(8).fill(true))); // an older build's
+  env.storage.setItem('habity-used-slots', JSON.stringify(Array(8).fill(true))); // an older build's
   env.storage.setItem('clay-settings', '{"Name[8]":"Draw","Name[9]":""}');
   keepUsedSlots(env.storage);
   assert.deepEqual(usedSlots(env.storage).slice(8), [true, false]); // so removing Draw is sent

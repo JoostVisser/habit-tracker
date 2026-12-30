@@ -5,9 +5,9 @@ var readBackup = require('./backup-text').readBackup;
 var missingLines = require('./backup-text').missingLines;
 
 // Each {id: of the habits on the watch (backup-records.js, readHead), text}.
-var NEWEST = 'habitz-backup-newest';
-var PREVIOUS = 'habitz-backup-previous';
-var DAY_KEY = 'habitz-backup-day'; // the day of the last one, '2026-12-28'
+var NEWEST = 'habity-backup-newest';
+var PREVIOUS = 'habity-backup-previous';
+var DAY_KEY = 'habity-backup-day'; // the day of the last one, '2026-12-28'
 var DAY_START = 4; // o'clock, as on the watch
 var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
   'October', 'November', 'December'];

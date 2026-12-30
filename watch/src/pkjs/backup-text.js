@@ -16,7 +16,7 @@ var LISTS = ['last 7 days', 'this week'];
 var TEXT_SIZES = ['auto', 'smaller', 'regular', 'larger'];
 
 function writeBackup(backup) {
-  var parts = [['Habitz backup 1', 'Made: ' + backup.made, 'Header: ' + backup.header,
+  var parts = [['Habity backup 1', 'Made: ' + backup.made, 'Header: ' + backup.header,
     'Week starts on: ' + WEEK_STARTS[backup.weekStart], 'List: ' + LISTS[backup.listDays],
     'Text size: ' + TEXT_SIZES[backup.textSize]]];
   if (backup.unsaved) {
@@ -135,8 +135,8 @@ function readBackup(text) {
     if (trimmed !== '' && trimmed.charAt(0) !== '#') lines.push({ text: trimmed, number: i + 1 });
   });
 
-  var version = lines.length > 0 && lines[0].text.match(/^Habitz backup ([1-9]\d*)$/);
-  if (!version) return { error: 'This isn\'t a Habitz backup. Paste a text from "Copy backup".' };
+  var version = lines.length > 0 && lines[0].text.match(/^Habity backup ([1-9]\d*)$/);
+  if (!version) return { error: 'This isn\'t a Habity backup. Paste a text from "Copy backup".' };
   if (version[1] !== '1') return { error: 'This backup was made by a newer version of the app. Update the app first.' };
   var incomplete = { error: 'This text isn\'t complete. Copy all of it.' };
   var last = lines[lines.length - 1];

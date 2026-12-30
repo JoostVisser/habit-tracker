@@ -1,6 +1,6 @@
 # Watch app
 
-The habit tracker's app for the Pebble Round 2 and the Pebble Time 2, Habitz: C on the watch
+The habit tracker's app for the Pebble Round 2 and the Pebble Time 2, Habity: C on the watch
 ([0012](docs/decisions/0012-c-for-the-watch.md)) and JavaScript on the phone for the settings page.
 How the app works and what it looks like: [docs/architecture.md](docs/architecture.md).
 

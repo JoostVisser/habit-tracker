@@ -25,8 +25,30 @@ test('without a record of the used slots, a habit the page has stored can still 
   assert.deepEqual(phone.open().usedSlots.slice(6), [true, false, false, false]); // until the ack
 });
 
+test('after the rename the phone still knows every habit, though nothing it kept under the old name', () => {
+  const list = ['Read more', 'Meditate', '', 'Journal', 'No social media', 'Water', 'Swim', 'Floss', 'Draw'];
+  const phone = loadPhone(beforeRename(list));
+  phone.ready();
+  assert.deepEqual(phone.sent, []); // the Save that waited
+  phone.wait(1000);
+  phone.answerExport(shared.recordsAnswer, 5);
+  assert.equal(phone.steps().length, 2); // a backup, and no restore
+  assert.match(phone.copy('newest').text, /^Habity backup 1\n/);
+  assert.equal(phone.copy('previous'), null);
+
+  const { usedSlots, createHabitSlots, copies } = phone.open();
+  const slots = createHabitSlots([...list, ''], usedSlots);
+  assert.equal(copies.length, 1);
+  assert.equal(slots.add(), 9); // on no habit's days
+  phone.close(names(list));
+  phone.close(names(list.slice(0, 8))); // without Draw
+  const sentNames = phone.sent.map((msg) => list.map((_, i) => msg[10100 + i]));
+  assert.deepEqual(sentNames, [list, [...list.slice(0, 8), '']]);
+  assert.ok(phone.sent.every((msg) => !(10109 in msg))); // never named
+});
+
 test('with every slot of the eight-slot page in use, Add takes the ninth and the tenth', () => {
-  const phone = loadPhone({ 'habitz-used-slots': JSON.stringify(Array(8).fill(true)) });
+  const phone = loadPhone({ 'habity-used-slots': JSON.stringify(Array(8).fill(true)) });
   const { usedSlots, createHabitSlots } = phone.open();
   const slots = createHabitSlots(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', '', ''], usedSlots);
   assert.deepEqual([slots.addState(), slots.add(), slots.add(), slots.add()], ['add', 8, 9, -1]);
@@ -324,13 +346,13 @@ test('a page opened during a restore only says so, and a Save from it sends noth
 });
 
 test('at the start a restore that was cut off goes on, and a Save that waits stays', () => {
-  const phone = loadPhone({ ...waitingImport(), 'habitz-pending': '{"10100":"Renamed"}' });
+  const phone = loadPhone({ ...waitingImport(), 'habity-pending': '{"10100":"Renamed"}' });
   phone.ready();
   assert.deepEqual([phone.steps(), phone.sent], [[1], []]);
   phone.answer(headOf([]));
   phone.answerAll();
   assert.deepEqual([phone.steps(), phone.sent], [[1, 2, 3, 4], []]);
-  const plain = loadPhone({ 'habitz-pending': '{"10100":"Renamed"}' });
+  const plain = loadPhone({ 'habity-pending': '{"10100":"Renamed"}' });
   plain.ready();
   assert.deepEqual([plain.steps(), plain.sent], [[], [{ 10100: 'Renamed' }]]);
 });
@@ -553,7 +575,7 @@ test('both copies come through the real Clay as they are, whatever a habit\'s na
   };
   const texts = ["$'</script>", '100% $&'].map(text);
   const stored = Object.fromEntries(['newest', 'previous'].map((name, i) =>
-    [`habitz-backup-${name}`, JSON.stringify({ id: i, text: texts[i] })]));
+    [`habity-backup-${name}`, JSON.stringify({ id: i, text: texts[i] })]));
   const phone = loadPhone(stored, realClay);
   phone.show();
   phone.wait(6000);
@@ -562,18 +584,36 @@ test('both copies come through the real Clay as they are, whatever a habit\'s na
   assert.equal(page.scriptEnds, loadPhone({}, realClay).openPage().scriptEnds);
 });
 
+// The storage of a phone from before the app was renamed, with these habits, both backups, and a Save and
+// a restore that wait.
+function beforeRename(list) {
+  const phone = loadPhone();
+  phone.openPage(shared.recordsAnswer);
+  const text = phone.text().replace('Habity', 'Habitz');
+  const copy = JSON.stringify({ id: 5, text });
+  return {
+    'clay-settings': JSON.stringify(Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`Name[${i}]`, list[i] || '']))),
+    'habitz-used-slots': JSON.stringify(Array(10).fill(true)),
+    'habitz-pending': '{"10100":"Renamed"}',
+    'habitz-backup-newest': copy,
+    'habitz-backup-previous': copy,
+    'habitz-backup-day': '2026-12-28',
+    'habitz-import': JSON.stringify({ id: 9, time: Date.now() - 1000, text })
+  };
+}
+
 // The storage of a phone that made its last automatic backup on that day.
 function copiedOn(day) {
   const phone = loadPhone();
   phone.openPage(shared.recordsAnswer);
-  return { ...phone.storage(), 'habitz-backup-day': day };
+  return { ...phone.storage(), 'habity-backup-day': day };
 }
 
 // A restore that a run before this one stored and didn't finish, that long ago.
 function waitingImport(age = 1000) {
   const phone = loadPhone();
   phone.openPage(shared.recordsAnswer);
-  return { 'habitz-import': JSON.stringify({ id: 9, time: Date.now() - age, text: phone.text() }) };
+  return { 'habity-import': JSON.stringify({ id: 9, time: Date.now() - age, text: phone.text() }) };
 }
 
 function pageOf(list) {
@@ -742,7 +782,7 @@ function loadPhone(stored = {}, loadClay = null) {
     show,
     answer,
     answerExport,
-    copy: (name) => JSON.parse(store.get(`habitz-backup-${name}`) || 'null'),
+    copy: (name) => JSON.parse(store.get(`habity-backup-${name}`) || 'null'),
     storage: () => Object.fromEntries(store),
     fill: () => { isFull = true; },
     opened: () => opened.length,

@@ -38,9 +38,9 @@ function habitsPage() {
     late: 'The last restore didn\'t reach the watch. Nothing was changed. Restore the backup again to retry.',
     refused: 'The last restore failed. Nothing was changed. Restore the backup again to retry.'
   };
-  var NO_COPIES = 'There are no saved backups yet. One is made once a day, when you open Habitz on your ' +
+  var NO_COPIES = 'There are no saved backups yet. One is made once a day, when you open Habity on your ' +
     'watch with the phone connected.';
-  var NOT_SAVED = 'Today\'s backup isn\'t saved. Habitz tries again the next time you open it on your watch.';
+  var NOT_SAVED = 'Today\'s backup isn\'t saved. Habity tries again the next time you open it on your watch.';
   var COPY_BY_HAND = ' To keep one now, use "Copy backup" under "Make a backup".';
   var ABOUT_RESTORE_ONLY = 'Paste the text of a backup here. It replaces every habit and day on the ' +
     'watch. This can\'t be undone.'; // without a current backup to copy first

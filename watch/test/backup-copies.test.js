@@ -5,9 +5,9 @@ const assert = require('node:assert/strict');
 const { createCopies } = require('../src/pkjs/backup-copies');
 const { writeBackup } = require('../src/pkjs/backup-text');
 
-const NEWEST = 'habitz-backup-newest';
-const PREVIOUS = 'habitz-backup-previous';
-const DAY = 'habitz-backup-day';
+const NEWEST = 'habity-backup-newest';
+const PREVIOUS = 'habity-backup-previous';
+const DAY = 'habity-backup-day';
 const DAMAGED = { marks: '20?1' };
 const OTHER = { id: 99 }; // habits, after a reset, a fresh start or a restore
 const FROM = ': from before a reset, a restore or missing days';

@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { writeBackup, readBackup, missingLines } = require('../src/pkjs/backup-text');
 
-const EXAMPLE = `Habitz backup 1
+const EXAMPLE = `Habity backup 1
 Made: 2026-12-28 09:14
 Header: dots
 Week starts on: Monday
@@ -154,7 +154,7 @@ test('a mistake is refused with its line', () => {
   refused(7, 'the text size twice', LINES.toSpliced(6, 0, 'Text size: larger'));
   refused(1, 'no header', LINES.toSpliced(2, 1));
   refused(7, 'a colour without a habit', LINES.with(6, 'Colour: red'));
-  refused(7, 'a line that means nothing', LINES.with(6, 'Habitz backup 1'));
+  refused(7, 'a line that means nothing', LINES.with(6, 'Habity backup 1'));
   for (const time of ['99:99', '24:00', '09:60']) refused(2, time, LINES.with(1, `Made: 2026-12-28 ${time}`));
   for (const value of ['saved', 'Not saved', '']) refused(7, value, LINES.with(6, `Last changes: ${value}`));
   refused(8, 'the last changes twice', LINES.toSpliced(6, 1, 'Last changes: not saved', 'Last changes: not saved'));
@@ -170,8 +170,10 @@ test('a text that is cut off, newer or something else says so', () => {
   assert.deepEqual(readBackup(EXAMPLE.replace(', 1 habit', '')), incomplete);
   assert.deepEqual(readBackup(EXAMPLE.replace('backup 1', 'backup 2')),
     { error: 'This backup was made by a newer version of the app. Update the app first.' });
-  for (const text of ['', ' \n', 'Hello', '{"habits":[]}', 'Habitz backup', LINES.slice(1).join('\n')]) {
-    assert.deepEqual(readBackup(text), { error: 'This isn\'t a Habitz backup. Paste a text from "Copy backup".' });
+  const others = ['Habitz backup 1', 'Habitz backup 2', 'habity backup 1', 'Habitica backup 1', 'Habity backup', 'Hello']
+    .map((line) => LINES.with(0, line).join('\n'));
+  for (const text of ['', ' \n', 'Hello', '{"habits":[]}', LINES.slice(1).join('\n'), ...others]) {
+    assert.deepEqual(readBackup(text), { error: 'This isn\'t a Habity backup. Paste a text from "Copy backup".' });
   }
 });
 

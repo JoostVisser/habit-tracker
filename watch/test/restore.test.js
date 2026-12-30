@@ -17,7 +17,7 @@ const END = 4;
 const GIVE_UP = 5;
 const MINUTE = 60000;
 const NOW = Date.parse('2026-12-28T09:14:00Z');
-const BACKUP = `Habitz backup 1
+const BACKUP = `Habity backup 1
 Made: 2026-12-20 09:14
 Header: none
 Week starts on: Sunday
@@ -44,7 +44,7 @@ Missing: habit 3
 End of backup, 2 habits, 21 lines`;
 
 test('a restore sends begin, the parts from 0 and the end, and the page then has the backup\'s habits', () => {
-  const phone = start({ 'habitz-used-slots': JSON.stringify(Array(10).fill(true)), 'clay-settings': '{"Name[0]":"Old"}' });
+  const phone = start({ 'habity-used-slots': JSON.stringify(Array(10).fill(true)), 'clay-settings': '{"Name[0]":"Old"}' });
   phone.restore.start(BACKUP);
   assert.deepEqual(phone.steps(), [[BEGIN, 0], [PART, 0], [PART, 1], [END, 2]]);
   assert.equal(new Set(phone.asked.map(({ BackupRun }) => BackupRun)).size, 1);
@@ -66,7 +66,7 @@ test('a restore sends begin, the parts from 0 and the end, and the page then has
   assert.equal(page.WeekStart, '6');
   assert.equal(page.ListDays, '1');
   assert.equal(page.TextSize, '3');
-  assert.equal(phone.storage.getItem('habitz-import'), null);
+  assert.equal(phone.storage.getItem('habity-import'), null);
   assert.equal(phone.restore.takeFailure(), '');
 });
 
@@ -89,7 +89,7 @@ test('a text from before these choices gives Monday, the last 7 days and Auto, o
 
 test('the backup is stored before its first message', () => {
   const phone = start();
-  phone.watch.onMessage = () => assert.equal(phone.stored('habitz-import').text, BACKUP);
+  phone.watch.onMessage = () => assert.equal(phone.stored('habity-import').text, BACKUP);
   phone.restore.start(BACKUP);
   assert.equal(phone.asked.length, 4);
 });
@@ -183,7 +183,7 @@ test('the watch refuses it or can\'t save it: it is dropped, and the page tells 
       assert.equal(phone.restore.isWaiting(), false);
       assert.equal(phone.restore.takeFailure(), 'refused');
       assert.equal(phone.stored('clay-settings'), null);
-      assert.equal(phone.stored('habitz-used-slots'), null);
+      assert.equal(phone.stored('habity-used-slots'), null);
       phone.wait(60000);
       assert.equal(phone.steps().at(-1)[0], GIVE_UP); // and nothing after it
     }
@@ -234,7 +234,7 @@ test('a Save that waits is never sent once the backup arrived', () => {
   phone.wait(60000);
   phone.reopen(MINUTE).ready();
   assert.equal(phone.saves.length, 1);
-  assert.equal(phone.storage.getItem('habitz-pending'), null);
+  assert.equal(phone.storage.getItem('habity-pending'), null);
   assert.deepEqual(phone.used(), [1, 8]);
 });
 
@@ -252,7 +252,7 @@ test('a Save that was being sent isn\'t tried again while a restore goes on', ()
 
 test('a Save that waits is sent once the restore failed, and not before', () => {
   const save = { [messageKeys.Name]: 'Renamed' };
-  const failed = start({ 'habitz-pending': JSON.stringify(save) });
+  const failed = start({ 'habity-pending': JSON.stringify(save) });
   failed.watch.fail = { step: END, result: 4 };
   failed.watch.onMessage = ({ BackupStep }) => {
     if (BackupStep !== GIVE_UP) assert.equal(failed.saves.length, 0);
@@ -260,7 +260,7 @@ test('a Save that waits is sent once the restore failed, and not before', () => 
   failed.restore.start(BACKUP);
   assert.deepEqual(failed.saves, [save]);
 
-  const phone = start({ 'habitz-pending': JSON.stringify(save) });
+  const phone = start({ 'habity-pending': JSON.stringify(save) });
   phone.watch.loseAnswers = () => true;
   phone.restore.start(BACKUP);
   const late = phone.reopen(3 * MINUTE);
@@ -274,11 +274,11 @@ test('a Save that waits is sent once the restore failed, and not before', () => 
 
 test('the phone app stops at any of its writes: the next start ends the same', () => {
   const save = JSON.stringify({ [messageKeys.Name]: 'Renamed' });
-  const stored = { 'habitz-pending': save, 'habitz-backup-day': '2026-12-28' };
+  const stored = { 'habity-pending': save, 'habity-backup-day': '2026-12-28' };
   const whole = start(stored);
   whole.restore.start(BACKUP);
   const expected = whole.all();
-  assert.ok(!('habitz-backup-day' in expected));
+  assert.ok(!('habity-backup-day' in expected));
   let stops = 0;
   for (let writes = 1; ; writes++, stops++) {
     const phone = start(stored);
@@ -323,28 +323,28 @@ test('the phone app stops at any of its writes while it drops a restore: the pag
 
 test('a stored backup that can\'t be read is dropped', () => {
   for (const stored of ['{', '{}', 'null', '{"id":1,"time":1,"text":"no backup"}']) {
-    const phone = start({ 'habitz-import': stored });
+    const phone = start({ 'habity-import': stored });
     assert.equal(phone.restore.isWaiting(), false);
-    assert.equal(phone.storage.getItem('habitz-import'), null);
+    assert.equal(phone.storage.getItem('habity-import'), null);
   }
 });
 
 test('a restore that arrived makes a backup due before it is done; one that failed doesn\'t', () => {
-  const day = { 'habitz-backup-day': '2026-12-28' };
+  const day = { 'habity-backup-day': '2026-12-28' };
   const arrived = start(day);
   arrived.restore.start(BACKUP);
-  assert.deepEqual([arrived.ended, arrived.storage.getItem('habitz-backup-day')], [[false], null]);
+  assert.deepEqual([arrived.ended, arrived.storage.getItem('habity-backup-day')], [[false], null]);
 
   const failed = start(day);
   failed.watch.fail = { step: BEGIN, result: 4 };
   failed.restore.start(BACKUP);
-  assert.deepEqual([failed.ended, failed.storage.getItem('habitz-backup-day')], [[false], '2026-12-28']);
+  assert.deepEqual([failed.ended, failed.storage.getItem('habity-backup-day')], [[false], '2026-12-28']);
 
   const waiting = start(day);
   waiting.watch.loseAnswers = () => true;
   waiting.restore.start(BACKUP);
   waiting.wait(60000);
-  assert.deepEqual([waiting.ended, waiting.storage.getItem('habitz-backup-day')], [[], '2026-12-28']);
+  assert.deepEqual([waiting.ended, waiting.storage.getItem('habity-backup-day')], [[], '2026-12-28']);
 });
 
 test('the page\'s answer with a backup, decoded or not, and no other', () => {
@@ -429,7 +429,7 @@ function start(stored = {}, before = null) {
     const old = JSON.parse(storage.getItem('clay-settings')) || {};
     storage.setItem('clay-settings', JSON.stringify({ ...old, ...values }));
   };
-  const makeBackupDue = () => storage.removeItem('habitz-backup-day');
+  const makeBackupDue = () => storage.removeItem('habity-backup-day');
   const settled = () => { ended.push(restore.isWaiting()); };
   const restore = createRestore({ storage, link, sender, setSettings, now, makeBackupDue, settled });
   return {
