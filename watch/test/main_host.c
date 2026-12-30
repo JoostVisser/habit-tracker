@@ -75,6 +75,7 @@ static void taps_beside_the_rows(void);
 static void tap_while_the_list_moves(void);
 static void finger_held_opens_the_month(void);
 static void finger_held_too_short_or_moved(void);
+static void second_finger_down_starts_the_hold_again(void);
 static void finger_held_in_quiet_time(void);
 static void drag_follows_the_finger(void);
 static void drag_let_go_between_places(void);
@@ -91,7 +92,9 @@ static void up_and_down_in_a_scrolled_list(void);
 static void select_out_of_view_goes_back(void);
 static void interrupted_drag(void);
 static void button_during_a_drag(void);
+static void down_during_a_long_drag(void);
 static void taps_on_a_notice_in_a_scrolled_list(void);
+static void tap_where_a_notice_was(void);
 static void roll_goes_on_from_the_finger(void);
 static void roll_stops_at_the_end(void);
 static void slow_lift_does_not_roll(void);
@@ -319,6 +322,7 @@ int main(void) {
   RUN(tap_while_the_list_moves);
   RUN(finger_held_opens_the_month);
   RUN(finger_held_too_short_or_moved);
+  RUN(second_finger_down_starts_the_hold_again);
   RUN(finger_held_in_quiet_time);
   RUN(drag_follows_the_finger);
   RUN(drag_let_go_between_places);
@@ -335,7 +339,9 @@ int main(void) {
   RUN(select_out_of_view_goes_back);
   RUN(interrupted_drag);
   RUN(button_during_a_drag);
+  RUN(down_during_a_long_drag);
   RUN(taps_on_a_notice_in_a_scrolled_list);
+  RUN(tap_where_a_notice_was);
   RUN(roll_goes_on_from_the_finger);
   RUN(roll_stops_at_the_end);
   RUN(slow_lift_does_not_roll);
@@ -797,6 +803,19 @@ static void finger_held_too_short_or_moved(void) {
   CHECK_INT(buzzed.started, 0);
 }
 
+// The lift between them never came.
+static void second_finger_down_starts_the_hold_again(void) {
+  touch_down(CENTER_X, row_y(MEDITATE));
+  wait_ms(300);
+  touch_down(CENTER_X, row_y(MEDITATE));
+  wait_ms(400);
+  CHECK_INT(shown.view, LIST);
+  wait_ms(600);
+  CHECK_INT(shown.view, MONTH);
+  CHECK_INT(shown.row, MEDITATE);
+  touch_up();
+}
+
 static void finger_held_in_quiet_time(void) {
   quiet_time = true;
   touch_down(130, 170);
@@ -1196,6 +1215,17 @@ static void button_during_a_drag(void) {
   CHECK_INT(s_writes, writes + 1);
 }
 
+// Read is out of view: it goes on from the middle row of where the list comes to rest.
+static void down_during_a_long_drag(void) {
+  touch_down(CENTER_X, 200);
+  touch_move(CENTER_X, 100);
+  press(DOWN);
+  touch_up();
+  wait_ms(1000);
+  CHECK_INT(shown.view, LIST);
+  CHECK_INT(shown.row, NO_SOCIAL_MEDIA);
+}
+
 // The notice covers the last habit; its level never changes there, also when it is the selected one.
 static void taps_on_a_notice_in_a_scrolled_list(void) {
   press_times(DOWN, WATER);
@@ -1228,6 +1258,23 @@ static void taps_on_a_notice_in_a_scrolled_list(void) {
   wait_ms(500);
   CHECK_INT(shown.row, WATER);
   CHECK_INT(s_writes, writes);
+}
+
+// The selected habit stands under the notice.
+static void tap_where_a_notice_was(void) {
+  press_times(DOWN, WATER);
+  wait_ms(1000);
+  send_import(2, 0, NULL, 0);
+  wait_ms(QUIET_MS + 100);
+  CHECK_STR(shown.notice, INTERRUPTED);
+  int writes = s_writes;
+  tap(CENTER_X, ON_NOTICE_Y);
+  wait_ms(500);
+  CHECK_INT(s_writes, writes);
+  wait_ms(3000);
+  CHECK_STR(shown.notice, "");
+  tap(CENTER_X, ON_NOTICE_Y);
+  CHECK_INT(s_writes, writes + 1);
 }
 
 // Ten habits from the opening screen: the list rests with its first row at 46, -30, -66, -102, -138, and
