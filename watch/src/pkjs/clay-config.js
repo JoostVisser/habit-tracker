@@ -57,30 +57,14 @@ function buildConfig(seed, palette, nameMax) {
   config.push({
     type: 'section',
     items: [
-      { type: 'heading', id: 'HelpHeading', defaultValue: 'How to use Habitz' },
-      // The buttons and then touch, in short; all of it is under "Buttons" and "Touch" in docs/architecture.md.
+      { type: 'heading', id: 'HelpHeading', defaultValue: 'Habitz controls' },
+      // Only what can't be guessed; all of it is under "Buttons" and "Touch" in docs/architecture.md.
       {
         type: 'text',
         id: 'HelpText',
-        defaultValue: helpList('In the list', [
-          ['Up, Down', 'Choose a habit'],
-          ['Select', 'Mark today'],
-          ['Hold Select', 'Open the habit\'s month']
-        ]) + helpList('In the month', [
-          ['Up, Down', 'Another month'],
-          ['Select', 'Edit earlier days: Up and Down choose a day, Select marks it'],
-          ['Back', 'One step back. Every change is saved at once']
-        ]) + helpList('Touch in the list', [
-          ['Tap a habit', 'Choose it, or mark today if already chosen'],
-          ['Hold a habit', 'Open its month'],
-          ['Swipe up, down', 'Scroll the list'],
-          ['Swipe right', 'Leave the app']
-        ]) + helpList('Touch in the month', [
-          ['Tap a day', 'Choose it'],
-          ['Then hold', 'Mark the chosen day'],
-          ['Swipe up, down', 'Another month'],
-          ['Swipe right', 'Go back']
-        ])
+        defaultValue: howTo('Open a habit\'s month', 'Choose a habit, then:', 'Hold Select', 'Hold the habit') +
+          howTo('Change an earlier day', 'Open the habit\'s month, then:',
+            'Select → pick a day → Select', 'Tap a day → hold anywhere')
       }
     ]
   });
@@ -208,11 +192,10 @@ function circles(kinds) {
   }).join('') + '</span>';
 }
 
-// A titled list for one of the app's screens.
-function helpList(title, lines) {
-  return '<h5>' + title + '</h5><dl>' + lines.map(function (line) {
-    return '<dt>' + line[0] + '</dt><dd>' + line[1] + '</dd>';
-  }).join('') + '</dl>';
+// One thing to do: what comes first, then how with the buttons and by touch.
+function howTo(title, first, buttons, touch) {
+  return '<h5>' + title + '</h5><div class="first">' + first + '</div>' +
+    '<dl><dt>Buttons</dt><dd>' + buttons + '</dd><dt>Touch</dt><dd>' + touch + '</dd></dl>';
 }
 
 function capitalise(word) {
