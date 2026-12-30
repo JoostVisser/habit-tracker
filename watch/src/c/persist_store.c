@@ -184,6 +184,10 @@ bool persist_save_meta(const Store *store) {
   return !s_meta_unsaved;
 }
 
+bool persist_loaded(void) {
+  return !s_load_failed;
+}
+
 bool persist_all_saved(void) {
   return !s_load_failed && !s_unsaved && !s_meta_unsaved;
 }

@@ -11,8 +11,9 @@ var PAGE_CSS = require('./page-style').PAGE_CSS;
 var readBackup = require('./backup-text').readBackup;
 var missingLines = require('./backup-text').missingLines;
 var createLink = require('./backup-link').createLink;
+var NO_ANSWER = require('./backup-link').NO_ANSWER;
 var createCopies = require('./backup-copies').createCopies;
-var restoring = require('./restore');
+var createRestore = require('./restore').createRestore;
 
 var PAGE_WAIT_MS = 6000; // the phone app gives up on a page that isn't there within 10 s
 var BACKUP_DELAY_MS = 1000; // the watch app has started by then, or loaded the restored habits
@@ -24,8 +25,7 @@ var clay = new Clay(buildConfig(settings.SLOT_COLORS, settings.PALETTE, settings
 var sender = settings.createSender({
   send: send,
   schedule: schedule,
-  storage: localStorage,
-  keys: keys
+  storage: localStorage
 });
 
 var link = createLink({
@@ -37,11 +37,10 @@ var link = createLink({
 
 var copies = createCopies({ storage: localStorage, now: now });
 
-var restore = restoring.createRestore({
+var restore = createRestore({
   storage: localStorage,
   link: link,
   sender: sender,
-  setSettings: function (values) { clay.setSettings(values); },
   now: now,
   makeBackupDue: copies.makeDue,
   settled: backUpSoon
@@ -88,23 +87,19 @@ Pebble.addEventListener('appmessage', function (e) {
 // Settings only the last one opens a page.
 var opening = 0; // which wait counts
 var hasForm = true; // whether the page that is open has one
+var report = null; // what the watch shows (backup-records.js, readShown), once it told this opening
+var lastSave = null; // the last Save, when the report can be from before it
 
 Pebble.addEventListener('showConfiguration', function () {
   var own = ++opening;
+  report = null;
+  lastSave = sender.pending();
   if (restore.isWaiting()) {
     if (!restore.isBusy()) restore.resume();
     openPage('', [], false);
     return;
   }
-  // Its `done` isn't called after stop(), or after a second exportAll().
-  link.exportAll(function (error, text, backup) {
-    if (error) console.log('No backup: ' + error);
-    // Only then: this morning's still has a habit that was removed by mistake this afternoon.
-    else if (copies.isDue()) copies.keep(text, backup);
-    opening++; // ends the wait below
-    openPage(text || '', backup ? missingLines(backup) : [], copies.isDue() && !isWithoutHabits(backup));
-    if (error) backUpSoon();
-  });
+  askWatch();
   schedule(function () {
     if (own !== opening) return;
     if (!restore.isBusy()) link.stop();
@@ -112,6 +107,19 @@ Pebble.addEventListener('showConfiguration', function () {
     backUpSoon(); // the page can have taken the place of one that was being made
   }, PAGE_WAIT_MS);
 });
+
+// Its functions aren't called after stop(), or after a second exportAll().
+function askWatch() {
+  link.exportAll(function (error, text, backup) {
+    if (error) console.log('No backup: ' + error);
+    // Only then: this morning's still has a habit that was removed by mistake this afternoon.
+    else if (copies.isDue()) copies.keep(text, backup);
+    if (error === NO_ANSWER && !report) return askWatch(); // it can still be starting: until the wait is over
+    opening++; // ends the wait
+    openPage(text || '', backup ? missingLines(backup) : [], copies.isDue() && !isWithoutHabits(backup));
+    if (error) backUpSoon();
+  }, function (head) { report = head.shown; });
+}
 
 // There is nothing to save then. Not so when it has habits that can't be read, or that it couldn't save.
 function isWithoutHabits(backup) {
@@ -122,27 +130,40 @@ function isWithoutHabits(backup) {
 // phone should have kept one today and hasn't. While a backup goes back to the watch the page only says so:
 // what it shows would be the habits from before.
 function openPage(backup, missing, notSavedToday) {
-  hasForm = !restore.isWaiting();
-  // Set here, not as a Clay option: that is copied once, and usedSlots changes with each save.
+  var isRestoring = restore.isWaiting();
+  hasForm = !isRestoring && report !== null;
+  // Set here, not as a Clay option: that is copied once.
   clay.meta.userData = {
     css: PAGE_CSS,
     createFrame: frame.createFrame,
     createChanges: frame.createChanges,
     weekStrip: frame.weekStrip,
     createHabitSlots: page.createHabitSlots,
-    usedSlots: settings.usedSlots(localStorage),
+    habits: hasForm ? shownHabits() : '',
+    leaveOut: settings.LEAVE_OUT,
     backup: encodeURIComponent(backup), // Clay's String.replace and a "</script>" would break it
     backupMissing: missing,
-    copies: hasForm ? copies.list().map(encoded) : [],
-    notSavedToday: hasForm && notSavedToday,
+    copies: isRestoring ? [] : copies.list().map(encoded),
+    notSavedToday: !isRestoring && notSavedToday,
     readBackup: readBackup,
     missingLines: missingLines,
     describeBackup: page.describeBackup,
-    restoring: !hasForm,
+    restoring: isRestoring,
     restoreFailed: hasForm ? restore.takeFailure() : '',
     watch: connectedWatch()
   };
-  Pebble.openURL(pageUrl());
+  Pebble.openURL(clay.generateUrl());
+}
+
+// The page's values, which places are taken and which habits can't be read. Encoded for the same reason as
+// the backup.
+function shownHabits() {
+  var shown = settings.withSave(report, lastSave, keys);
+  return encodeURIComponent(JSON.stringify({
+    values: settings.pageValues(shown),
+    used: shown.used,
+    unreadable: shown.unreadable
+  }));
 }
 
 // Its platform: 'gabbro' for the Round 2, 'emery' for the Time 2, or '' when the phone doesn't tell.
@@ -156,33 +177,15 @@ function encoded(copy) {
   return { title: copy.title, kind: copy.kind, text: encodeURIComponent(copy.text) };
 }
 
-// Clay reads its stored values while it makes the page: the names are escaped only for that moment.
-function pageUrl() {
-  var names = settings.oddNames(localStorage);
-  var odd = Object.keys(names);
-  if (odd.length === 0) return clay.generateUrl();
-  var escaped = {};
-  odd.forEach(function (key) { escaped[key] = settings.escapeName(names[key]); });
-  try {
-    clay.setSettings(escaped);
-    return clay.generateUrl();
-  } finally {
-    clay.setSettings(names);
-  }
-}
-
 Pebble.addEventListener('webviewclosed', function (e) {
-  // Before Clay sees it, which would store the whole text with its values.
-  var text = restoring.restoredText(e && e.response);
-  if (text !== null) return restore.start(text);
+  var answer = settings.readAnswer(e && e.response);
+  if (!answer) return;
+  if (typeof answer.Import === 'string') {
+    report = null; // of the habits that are replaced now
+    hasForm = false; // nor may a page that is open save its old ones
+    return restore.start(answer.Import);
+  }
   if (!hasForm || restore.isWaiting()) return;
-  // Before getSettings and setSettings write Clay's storage: a habit removed on this page is still
-  // named there.
-  settings.keepUsedSlots(localStorage);
-  var used = settings.usedSlots(localStorage);
-  var getSettings = clay.getSettings.bind(clay);
-  var msg = settings.messageFromResponse(e && e.response, getSettings, keys, used);
-  if (!msg) return;
-  clay.setSettings(settings.sentNames(msg, keys));
-  sender.save(msg);
+  lastSave = settings.toMessage(answer, keys);
+  sender.save(lastSave);
 });

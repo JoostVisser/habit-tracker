@@ -46,9 +46,14 @@ Below Add habit, **Habity controls** is a closed row with how to open a habit's 
 earlier day, each with the [buttons](#buttons) and by [touch](#touch). It leaves out what people can guess, such
 as marking and scrolling: change it when one of the two changes. It opens apart from the habits.
 
-A page that was never saved has no habits: Add habit and Habity controls are all that shows on that tab. Its first
-habit goes to slot 1, and a Save without one changes no habit. After a save the page shows the names as sent
-to the watch.
+**The page shows what the watch shows:** each time it opens, the phone asks the watch for its habits and settings
+([Messages](#messages), the head) and fills the page with them. The phone keeps no copy of its own. So a phone that
+lost its data, or never saved, shows the watch's habits, and a watch that started over shows none, until a
+[saved backup](#saved-backups) is put back. Then that tab
+has only Add habit, Habity controls and, with a saved backup, a line that points to it.
+
+A Save that the watch may not have yet counts too: `withSave` in `settings.js` lays the one that
+[waits](#the-phones-retry), or was made since the page opened, over the watch's answer.
 
 Underneath are ten fixed slots, in the watch's order; the page hides the empty ones
 (`src/pkjs/habits-page.js`, which runs inside the page):
@@ -60,24 +65,11 @@ Underneath are ten fixed slots, in the watch's order; the page hides the empty o
   undone." A new habit, which has no days yet, gets no line. The habit and its history go only on
   Save; closing the page keeps them.
 - **A new habit never inherits a removed one's history.** The watch keeps a slot's history
-  when its name changes, so Add only takes slots that were empty when the page opened and are
-  empty on the watch too. The phone tracks the second in its localStorage
-  (`habity-used-slots`): a slot counts as used from the first send that names it, and as empty
-  once the watch acknowledges a save without it. When only
-  removed slots are left, the page says to save first. Four cases the phone can't see:
-  - The watch's storage is gone and it starts over without habits, as it also does at the first start after a
-    build with an older record format, which it doesn't read. Save gives it the page's habits again, without
-    their days.
-  - The phone's localStorage is lost (the Pebble app reinstalled): the page starts without
-    habits, with the dots, Auto, Monday and the last 7 days, and every slot counts as empty. Save sets those four
-    and leaves the watch's habits alone, but the page doesn't show them, and a habit added there takes over the
-    one in its slot, with its days: the first one habit 1. The same goes for a page that was never saved while
-    the watch has habits, such as the demo's.
-  - An earlier build's page, with eight slots, was saved in between: the ninth and tenth habit stay
-    on the watch, but this page no longer shows them, and a habit added there inherits their history.
-  - The watch couldn't delete a removed habit ("Not saved") and the app stopped before a later save
-    did. The habit is back at the next start, though the phone has its slot as empty, and a habit
-    added there takes over its days.
+  when its name changes, so Add only takes slots that have nothing on the watch: no habit, none that can't be
+  read, and none of which the removal failed or stopped halfway. When only such slots and removed ones are left,
+  the page says to save first.
+- **A habit that can't be read** has a row too: its place, such as "Habit 3", with "Can't be read" beside it.
+  Opened, it says what to try and has only Remove habit. Save leaves the slot alone unless it was removed.
 - **Every habit needs a name.** With a nameless one Save sends nothing: the page opens that habit and asks
   for its name. Only Remove removes a habit.
 
@@ -91,9 +83,11 @@ Save doesn't put a backup back; only the restore row's own button does. What the
 region of the row, so a screen reader says it. That text and the bar's are written only when they change, as
 each write can be said again.
 
-The page is still Clay's. Clay keeps the stored values, fills the fields and gives Save's answer;
-`page-frame.js` moves the items Clay made into tabs and rows, and `page-style.js` replaces Clay's look. A
-page of our own would mean writing the storage and the answer again, for the same look. These functions run
+The page is still Clay's. Clay makes the fields and gives Save's answer, and stores nothing: the page gets the
+watch's values with its other data, encoded, as `$'` or `</script>` in a name would break it (Clay fills in the
+page's script with `String.replace`). `page-frame.js` moves the items Clay made into tabs and rows, and
+`page-style.js` replaces Clay's look. A
+page of our own would mean writing the fields and the answer again, for the same look. These functions run
 inside the page, copied by their source text, so they are ES5 and use nothing from outside themselves.
 
 Rows, tabs, choices and buttons show no press effect and no tap highlight: a phone holds those a moment
@@ -101,25 +95,33 @@ longer than the tap, so a row that opens would get its colour in two steps. Save
 doesn't change. The tab bar and the Save bar have the page's own colour, with a thin line towards what
 scrolls between them.
 
-Save sends the slots in one AppMessage, without the empty ones the phone counts as unused: an
-empty name deletes the watch's habit, and the page didn't show one there. A name is cut on the phone to 24 characters and 48
-UTF-8 bytes, at a character boundary, so the page and the watch show the same name.
-
-Clay pastes its stored values into the page's script with `String.replace`, where `$'` or
-`</script>` in a name would break the page. So while Clay makes the page, such a name is stored
-escaped (`escapeName` in `settings.js`), and `habits-page.js` undoes that when the page opens.
+Save sends the slots in one AppMessage. An empty name deletes what the watch has in a slot, so it goes only for a
+habit that was removed on the page, and for a slot that the watch has in use without showing a habit: that
+finishes a removal that failed. Free slots, and habits that can't be read, are left out: the page puts a mark
+(`LEAVE_OUT`) in place of their name, so this also holds when the phone's script started again meanwhile. A name
+is cut on the phone to 24 characters and 48 UTF-8 bytes, at a character boundary, so the page and the watch show
+the same name.
 
 "Make a backup" holds the text of the [backup](#backup) and a button that copies it, and "Restore a backup"
 a field to [put one back](#putting-a-backup-back). "Saved backups" between them lists the
 [copies that the phone keeps](#saved-backups). The page can't get anything from the watch once it is open, so the
-phone makes the backup first, and the page opens when that is done, or after 6 s without one.
+phone makes the backup first, and the page opens when that is done, or after 6 s with what is there by then:
+
+- The watch's first answer has the habits and the settings, so with that only "Make a backup" is "Not available".
+- Without any answer the page says "Your watch didn't answer. Close Habity on your watch and open it again, then
+  reopen this page.", and has only "Saved backups" and "Restore a backup": no habits, no settings and no Save.
+  Without a connected watch the Pebble app opens no settings page at all (read in its public source, d71ceaed4,
+  and seen on a phone), so this page is for a connected watch whose Habity can't or won't answer.
+
+When the page shows no habits (one that can't be read counts as one) and the phone has a saved backup, the Habits
+tab starts with "Had habits before? Restore a backup under Settings." It doesn't follow changes made on the page.
 
 When the backup lacks something, a line above **Copy backup** says what, and the introduction no longer
 promises all habits with all their days: the habits that can't be read, by their places; the number of
 days that can't be read, over all habits; and that the last changes couldn't be saved. `missingLines` in
 `backup-text.js` makes these lines, from a backup as it is written or as `readBackup` gives it. Copying
 works the same. The row says "Incomplete" beside its title, also while it is closed, and "Not available" when
-the watch sent no habits.
+the backup wasn't there in time.
 
 ### Message keys
 
@@ -168,18 +170,18 @@ key a 7-byte header and its value. Ten names of 48 bytes plus the terminating ze
 
 ### The phone's retry
 
-What the phone keeps for the app is under `habity-…` in its localStorage. Only `clay-settings`, the page's
-names, colours and settings, is Clay's own key.
+What the phone keeps for the app is under `habity-…` in its localStorage: a Save or a restore that waits, and the
+saved backups.
 
 The phone keeps the message in its localStorage (`habity-pending`) from the save until the
 watch acknowledges it, and tries to send it up to 3 times, 1 s apart. A message still there
 is resent on the next `ready` (the next time the app starts with the phone connected), also
-when the app stopped during the tries. A newer save replaces it, and so does a
+when the app stopped during the tries. The page shows a Save that waits as saved. A newer save replaces it, and so does a
 [restored backup](#putting-a-backup-back). A run that couldn't read the
 [storage](#storage) at its start acknowledges nothing, so a save made then arrives at the next start that
 can. Known: after a restore whose habits can't be loaded ("Close and reopen the app") messages are still
-acknowledged, so a save made before reopening is lost, with "Not saved" on the watch. A backup made then has
-no habits and says that the last changes aren't saved.
+acknowledged, so a save made before reopening is lost, with "Not saved" on the watch. The watch refuses to send
+its habits then, so a page opened meanwhile has none, and no Save.
 
 ## Backup
 
@@ -269,15 +271,17 @@ three. The largest answer is 634 B, of the watch's
 636-byte outbox: a 1-byte count, seven 7-byte headers, six int32 values and the 560 B. An answer that
 doesn't fit goes without its `BackupResult`, and the phone gives up.
 
-- **Cursor 0 is the head,** 16 B: version (1), header, today (2 B), the slots with a habit (2 B, a bit
+- **Cursor 0 is the head,** 20 B: version (2), header, today (2 B), the slots with a habit (2 B, a bit
   each), the slots that can't be read (2 B, also a habit that the start didn't see and that is there), the
   id of what is stored (4 B, see [Storage](#storage)), 1 when something isn't saved, the week start, the
-  list's days and the text size. It first tries again what isn't saved.
+  list's days and the text size: all as stored. Then those four again, as they are on the watch's screen, and a
+  record of kind 5 for each habit there: colour, max level and name. That is for the settings page. With ten names
+  of 48 B it is 550 B, in an answer of 624 B. It first tries again what isn't saved.
 - **Other cursors give records,** as many as fit: kind, slot, length, then its bytes. Kind 1 is a habit's
   record as stored, 2 a block's number and its days, 3 a habit that can't be read, 4 the number of a block
   that can't be read or isn't known to be there. A block without a done day isn't sent. A cursor is
   1 + 256 × slot, plus 1 + b for block b.
-- **What is stored counts,** not what is on the screen: a change that isn't saved isn't in the backup. The
+- **For a backup what is stored counts,** not what is on the screen: a change that isn't saved isn't in the backup. The
   text says so when the head or the last answer does, as a save can also fail on the way.
 - **Each habit is consistent in itself,** but the days of different habits can be from different moments:
   a Select on the way is in the backup only when that habit's record is still to come.
@@ -288,13 +292,14 @@ doesn't fit goes without its `BackupResult`, and the phone gives up.
   records aren't those of the head's slots.
 - A question without an answer is sent again after 3 s, or 1 s after one that wasn't delivered, three times
   in all. The page opens after 6 s, and that ends an export for the page: a watch that doesn't answer at
-  all gets two. An automatic backup has no such limit.
+  all gets two. While no question can be delivered the page's export starts over until then, as the app can still
+  be starting on the watch. An automatic backup has no such limit.
   An answer to another question than the last one is ignored.
 - **The number of questions grows with the years,** and the 6 s don't: 6 for six habits with 1,100 days,
   and for ten habits about 5 after one year, 13 after five and 23 after ten. The time per question over
   Bluetooth still has to be measured on a phone; in the emulator, without Bluetooth, it is about 2 ms.
 
-When the storage can't be read, AppMessage stays closed and the page opens without a backup.
+When the storage can't be read, AppMessage stays closed, so the watch doesn't answer the page.
 
 ### Saved backups
 
@@ -332,7 +337,7 @@ the app can close between them and each can fail:
 
 **On the page,** "Saved backups" lists them as "Newest" and "Previous", each with its date, whether it is
 complete, **Copy** and **Restore**; a text that is there twice only once. They are there also when the watch
-doesn't answer. Restore only fills in "Restore a backup" and checks it: the two taps there stay, and nothing goes
+doesn't answer, as after "Storage can't be read". Restore only fills in "Restore a backup" and checks it: the two taps there stay, and nothing goes
 to the watch before them.
 
 When a backup is still due as the page opens, after its own was tried, the row says "Not saved today", also
@@ -414,15 +419,16 @@ it waits, it asks for the watch's head first:
 
 Whenever the phone drops a restore, also after the watch refused or couldn't save it, it sends give up, three
 times at most, so that the restore ends with a notice on the watch. A page opened meanwhile doesn't stop that:
-its export comes after it. The next page says it too, once, also when that message didn't arrive: it opens on
-"Restore a backup", with a line at its top that says to restore the backup again: the text of the restore
-itself is gone from the phone.
+its export comes after it. The next page that has the watch's habits says it
+too, once, also when that message didn't arrive: it opens on "Restore a backup", with a line at its top that
+says to restore the backup again: the text of the restore itself is gone from the phone.
 
 The watch shows nothing in three cases:
 
 - Begin never arrives: the restore still waits on the phone, for the next `ready` or page.
 - None of the three tries of give up arrives, or the app closes before one does. If the app is still open it
-  can then say "Reopen app to restore", with nothing left to restore. The page tells it.
+  can then say "Reopen app to restore", with nothing left to restore. The next page that has
+  the watch's habits tells it.
 - The stored text can't be read any more, which takes damaged storage on the phone: it is dropped, and the
   page doesn't tell it either.
 
@@ -432,11 +438,9 @@ isn't cut off. Without a lost message it takes seconds. If every message gets th
 five years up to 159 s. So only a large restore over a very bad connection, cut off after those 2 minutes, is
 dropped even when the app opens again at once.
 
-Once it has arrived the phone drops a save that still waits, notes that exactly the backup's slots are in
-use, gives the page the backup's names, colours, steps, header, week start, list's days and text size, makes a
-[backup](#saved-backups) due, and removes the text. Each step can be done again, so a stop halfway ends the
-same. A grey habit gets its slot's own colour on the page, which has
-no grey, and a next Save sends that. A save waits as long as the text is there, and is sent after all when
+Once it has arrived the phone drops a save that still waits, makes a [backup](#saved-backups) due, and removes the
+text. Each step can be done again, so a stop halfway ends the same. A grey habit gets its slot's own colour on the
+page, which has no grey, and a next Save sends that. A save waits as long as the text is there, and is sent after all when
 the restore failed. A page opened meanwhile says only that a backup is being restored.
 
 ## Measuring frames
@@ -561,11 +565,7 @@ the text size stay as they are.
 - The app itself stores the days, a year at a time, so the archive is what real use would leave.
   Known: when a block left behind by an older build can't be read, every start fails with `saved=0` and that notice.
 
-The phone's settings page doesn't know about the demo. Saving a page that was never saved before changes no
-habit, but a habit added there takes over Read with its days. One saved with other habits gives the demo habits
-in the same slots its names, colours and steps, and they keep their demo days; its habits in slots 7 to 10 are
-added without days. A demo habit in a slot that the page has as empty stays, and the page doesn't show it. Save
-also sets the header, the week start, the list's days and the text size the page has.
+The settings page shows the demo habits like any other.
 
 ## Spike: answers
 
@@ -1129,7 +1129,7 @@ yet". It is worked out each time, so clearing an earlier day needs nothing undon
 
 **What can't be read is never overwritten.** A habit's record with another version, an impossible size or a
 failed read is left out, and at the start a notice says "1 habit can't be read". The record stays until the
-habit is removed on the settings page. A meta that can't be read gives the dots, Monday, the last 7 days and Auto;
+habit is removed on the settings page, which has a row for it. A meta that can't be read gives the dots, Monday, the last 7 days and Auto;
 only choosing another header, week start, list or text size, or an import, writes it again. An unknown value of
 one of these four gives that same default, and the others stay. An unknown colour is
 drawn grey, a max level outside 1–2 is clamped, and a start day after the anchor reads as the anchor.
@@ -1176,7 +1176,8 @@ start and a settings message tell it while anything isn't saved, also when the s
 The header, the week start, the list's days and the text size don't wait for a habit.
 Known: a removal or one of these four that isn't saved has no habit to press, so only the 3 s notice after a
 settings message tells it, though every save tries it again. When Stretch is removed on the phone and
-its delete keeps failing, later presses feel normal and Stretch is back at the next start.
+its delete keeps failing, later presses feel normal and Stretch is back at the next start. The settings page
+then shows it again too, and until then never gives its place to a new habit.
 
 #### An import
 

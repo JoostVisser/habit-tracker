@@ -4,8 +4,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createLink } = require('../src/pkjs/backup-link');
-const { createRestore, restoredText } = require('../src/pkjs/restore');
-const { createSender, usedSlots, SLOT_COLORS, PALETTE } = require('../src/pkjs/settings');
+const { createRestore } = require('../src/pkjs/restore');
+const { createSender, PALETTE } = require('../src/pkjs/settings');
 const { readBackup } = require('../src/pkjs/backup-text');
 const { toRecords } = require('../src/pkjs/backup-records');
 const { messageKeys } = require('../package.json').pebble;
@@ -43,8 +43,8 @@ Added: 2024-12-18
 Missing: habit 3
 End of backup, 2 habits, 21 lines`;
 
-test('a restore sends begin, the parts from 0 and the end, and the page then has the backup\'s habits', () => {
-  const phone = start({ 'habity-used-slots': JSON.stringify(Array(10).fill(true)), 'clay-settings': '{"Name[0]":"Old"}' });
+test('a restore sends begin, the parts from 0 and the end, with the backup\'s habits and choices', () => {
+  const phone = start();
   phone.restore.start(BACKUP);
   assert.deepEqual(phone.steps(), [[BEGIN, 0], [PART, 0], [PART, 1], [END, 2]]);
   assert.equal(new Set(phone.asked.map(({ BackupRun }) => BackupRun)).size, 1);
@@ -55,36 +55,21 @@ test('a restore sends begin, the parts from 0 and the end, and the page then has
   assert.equal(phone.watch.listDays, 1);
   assert.equal(phone.watch.textSize, 3);
 
-  assert.deepEqual(phone.used(), [1, 8]);
-  const page = phone.stored('clay-settings');
-  assert.deepEqual([page['Name[1]'], page['Color[1]'], page['MaxLevel[1]']], ["Read $' more", 'green', '2']);
-  assert.deepEqual([page['Name[8]'], page['Color[8]'], page['MaxLevel[8]']], ['Swim', SLOT_COLORS[8], '1']);
-  assert.deepEqual([page['Name[0]'], page['Color[0]'], page['MaxLevel[0]']], ['', SLOT_COLORS[0], '1']);
-  assert.equal(page['Name[2]'], ''); // the missing one
-  assert.equal(Object.keys(page).length, 34);
-  assert.equal(page.Header, '1');
-  assert.equal(page.WeekStart, '6');
-  assert.equal(page.ListDays, '1');
-  assert.equal(page.TextSize, '3');
   assert.equal(phone.storage.getItem('habity-import'), null);
   assert.equal(phone.restore.takeFailure(), '');
 });
 
-test('a text with the date as header, from an earlier build, gives none on the watch and on the page', () => {
+test('a text with the date as header, from an earlier build, gives none on the watch', () => {
   const phone = start();
   phone.restore.start(BACKUP.replace('Header: none', 'Header: date'));
   assert.equal(phone.watch.header, 1);
-  assert.equal(phone.stored('clay-settings').Header, '1');
 });
 
-test('a text from before these choices gives Monday, the last 7 days and Auto, on the watch and on the page', () => {
-  const phone = start({ 'clay-settings': '{"WeekStart":"6","ListDays":"1","TextSize":"3"}' });
+test('a text from before these choices gives Monday, the last 7 days and Auto on the watch', () => {
+  const phone = start();
   Object.assign(phone.watch, { weekStart: 6, listDays: 1, textSize: 3 });
   phone.restore.start(BACKUP.replace('Week starts on: Sunday\nList: this week\nText size: larger\n', '').replace('21 lines', '18 lines'));
   assert.deepEqual([phone.watch.weekStart, phone.watch.listDays, phone.watch.textSize], [0, 0, 0]);
-  assert.equal(phone.stored('clay-settings').WeekStart, '0');
-  assert.equal(phone.stored('clay-settings').ListDays, '0');
-  assert.equal(phone.stored('clay-settings').TextSize, '0');
 });
 
 test('the backup is stored before its first message', () => {
@@ -137,7 +122,6 @@ test('the app closes at part 1: a start within 2 minutes begins again, a later o
     assert.equal(late.restore.isWaiting(), false);
     assert.equal(late.restore.takeFailure(), 'late');
     assert.equal(late.restore.takeFailure(), '');
-    assert.equal(late.stored('clay-settings'), null);
   }
 });
 
@@ -151,8 +135,7 @@ test('the last answer is lost and the app closes: the watch\'s id tells that it 
   const again = phone.reopen(60 * MINUTE);
   again.ready();
   assert.deepEqual(again.steps(), [[READ, 0]]);
-  assert.deepEqual(again.used(), [1, 8]);
-  assert.equal(again.stored('clay-settings')['Name[8]'], 'Swim');
+  assert.equal(again.storage.getItem('habity-import'), null);
   assert.equal(again.restore.isWaiting(), false);
 });
 
@@ -169,7 +152,6 @@ test('a watch that doesn\'t answer: the backup waits, and nothing is told or cha
   later.wait(20000);
   assert.equal(later.restore.isWaiting(), true);
   assert.equal(later.restore.takeFailure(), '');
-  assert.equal(later.stored('clay-settings'), null);
 });
 
 test('the watch refuses it or can\'t save it: it is dropped, and the page tells it', () => {
@@ -182,8 +164,6 @@ test('the watch refuses it or can\'t save it: it is dropped, and the page tells 
       assert.equal(phone.asked.at(-1).BackupRun, phone.asked[0].BackupRun);
       assert.equal(phone.restore.isWaiting(), false);
       assert.equal(phone.restore.takeFailure(), 'refused');
-      assert.equal(phone.stored('clay-settings'), null);
-      assert.equal(phone.stored('habity-used-slots'), null);
       phone.wait(60000);
       assert.equal(phone.steps().at(-1)[0], GIVE_UP); // and nothing after it
     }
@@ -235,7 +215,6 @@ test('a Save that waits is never sent once the backup arrived', () => {
   phone.reopen(MINUTE).ready();
   assert.equal(phone.saves.length, 1);
   assert.equal(phone.storage.getItem('habity-pending'), null);
-  assert.deepEqual(phone.used(), [1, 8]);
 });
 
 test('a Save that was being sent isn\'t tried again while a restore goes on', () => {
@@ -294,7 +273,7 @@ test('the phone app stops at any of its writes: the next start ends the same', (
     assert.deepEqual(again.all(), expected, `after ${writes} writes`);
     assert.deepEqual(again.saves, []);
   }
-  assert.ok(stops >= 6, `${stops}`);
+  assert.ok(stops >= 4, `${stops}`);
 });
 
 test('the phone app stops at any of its writes while it drops a restore: the page still tells it', () => {
@@ -345,15 +324,6 @@ test('a restore that arrived makes a backup due before it is done; one that fail
   waiting.restore.start(BACKUP);
   waiting.wait(60000);
   assert.deepEqual([waiting.ended, waiting.storage.getItem('habity-backup-day')], [[], '2026-12-28']);
-});
-
-test('the page\'s answer with a backup, decoded or not, and no other', () => {
-  const response = JSON.stringify({ Import: '100% %41\n' });
-  assert.equal(restoredText(response), '100% %41\n');
-  assert.equal(restoredText(encodeURIComponent(response)), '100% %41\n');
-  for (const other of ['', undefined, null, '{"Name[0]":{"value":"Import"}}', '%', 'CANCELLED', 'null']) {
-    assert.equal(restoredText(other), null);
-  }
 });
 
 // A phone with this storage and a watch with other habits. watch: loseAnswers(message, count) says whether
@@ -424,14 +394,10 @@ function start(stored = {}, before = null) {
   }
 
   link = createLink({ send, schedule, now, keys: messageKeys });
-  const sender = createSender({ send, schedule, storage, keys: messageKeys });
-  const setSettings = (values) => {
-    const old = JSON.parse(storage.getItem('clay-settings')) || {};
-    storage.setItem('clay-settings', JSON.stringify({ ...old, ...values }));
-  };
+  const sender = createSender({ send, schedule, storage });
   const makeBackupDue = () => storage.removeItem('habity-backup-day');
   const settled = () => { ended.push(restore.isWaiting()); };
-  const restore = createRestore({ storage, link, sender, setSettings, now, makeBackupDue, settled });
+  const restore = createRestore({ storage, link, sender, now, makeBackupDue, settled });
   return {
     restore,
     ended,
@@ -441,7 +407,6 @@ function start(stored = {}, before = null) {
     asked,
     saves,
     steps: () => asked.map(({ BackupStep, BackupAt }) => [BackupStep, BackupAt]),
-    used: () => usedSlots(storage).flatMap((used, slot) => (used ? [slot] : [])),
     stored: (key) => JSON.parse(storage.getItem(key)),
     all: () => Object.fromEntries([...store].sort()),
     wait: run,
@@ -457,7 +422,8 @@ function answerOf(watch, message) {
   const answer = (result, next = -1, bytes) => ({ BackupStep: step, BackupRun: run, BackupAt: at,
     BackupNext: next, BackupState: 1, BackupResult: result, ...(bytes && { BackupData: bytes }) });
   if (step === READ) {
-    return answer(1, 1, [1, watch.header, 0, 0, 0, 0, 0, 0, ...[0, 8, 16, 24].map((n) => (watch.id >> n) & 255), 0, watch.weekStart, watch.listDays, watch.textSize]);
+    return answer(1, 1, [2, watch.header, 0, 0, 0, 0, 0, 0, ...[0, 8, 16, 24].map((n) => (watch.id >> n) & 255), 0, watch.weekStart, watch.listDays, watch.textSize,
+      watch.header, watch.weekStart, watch.listDays, watch.textSize]);
   }
   if (step !== PART && run === watch.id) return answer(2);
   if (step === GIVE_UP) {

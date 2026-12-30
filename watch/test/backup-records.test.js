@@ -2,7 +2,7 @@
 // backup-link.test.js; both read the bytes made in C (fixtures/backup-records.json).
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { toRecords, toHabits, readRecords } = require('../src/pkjs/backup-records');
+const { readHead, toRecords, toHabits, readRecords } = require('../src/pkjs/backup-records');
 const { readBackup, writeBackup } = require('../src/pkjs/backup-text');
 const { PALETTE } = require('../src/pkjs/settings');
 const shared = require('./fixtures/backup-records.json');
@@ -107,6 +107,72 @@ function roundTrip(records) {
 
 function flat(records) {
   return records.flatMap(({ kind, slot, bytes }) => [kind, slot, bytes.length, ...bytes]);
+}
+
+test('the head tells what the watch shows, and which slots are in use', () => {
+  const { shown } = readHead([...Buffer.from(shared.headAnswer, 'hex')], PALETTE);
+  assert.deepEqual(shown, {
+    habits: shared.habits.map(({ slot, name, color, maxLevel }) => ({ slot, name, color, maxLevel })),
+    header: shared.header,
+    weekStart: shared.weekStart,
+    listDays: shared.listDays,
+    textSize: shared.textSize,
+    used: slots(0, 3),
+    unreadable: []
+  });
+});
+
+test('the settings shown are those on the screen, also when others are stored', () => {
+  const head = readHead(headBytes({ stored: [1, 5, 1, 3], shown: [0, 6, 0, 2] }), PALETTE);
+  assert.deepEqual([head.header, head.weekStart, head.listDays, head.textSize], ['none', 5, 1, 3]);
+  const { header, weekStart, listDays, textSize } = head.shown;
+  assert.deepEqual([header, weekStart, listDays, textSize], ['dots', 6, 0, 2]);
+});
+
+test('a slot is free only when nothing is stored, unreadable or shown there', () => {
+  const used = (head) => readHead(headBytes(head), PALETTE).shown.used;
+  assert.deepEqual(used({}), slots());
+  assert.deepEqual(used({ habits: 1 << 2 }), slots(2)); // a removal that failed
+  assert.deepEqual(used({ missing: 1 << 9 }), slots(9));
+  assert.deepEqual(used({ records: shownRecord(7, 'Swim') }), slots(7)); // not saved yet
+  assert.deepEqual(used({ habits: 0x3ff }), slots(0, 1, 2, 3, 4, 5, 6, 7, 8, 9));
+});
+
+test('a slot that can\'t be read is told, unless the watch shows a habit there', () => {
+  const unreadable = (head) => readHead(headBytes(head), PALETTE).shown.unreadable;
+  assert.deepEqual(unreadable({ missing: (1 << 2) | (1 << 8) }), [2, 8]);
+  assert.deepEqual(unreadable({ missing: 1 << 2, records: shownRecord(2, 'Stretch') }), []);
+});
+
+test('a head that can\'t be right is refused, never read as half a list', () => {
+  const good = headBytes({ records: [...shownRecord(0, 'Read'), ...shownRecord(1, 'Meditate')] });
+  assert.equal(readHead(good, PALETTE).shown.habits.length, 2);
+  const wrong = {
+    'too short': good.slice(0, 19),
+    'another version': [1, ...good.slice(1)],
+    'cut off in a name': good.slice(0, -1),
+    'cut off after a kind': [...good, 5],
+    'another kind': [...good, 1, 2, 0],
+    'a slot that isn\'t there': [...good, ...shownRecord(10, 'Swim')]
+  };
+  for (const [name, bytes] of Object.entries(wrong)) assert.throws(() => readHead(bytes, PALETTE), name);
+});
+
+// The head's bytes. habits, missing: a bit per slot. stored, shown: the header, week start, list's days
+// and text size.
+function headBytes({ habits = 0, missing = 0, stored = [0, 0, 0, 0], shown = [0, 0, 0, 0], records = [] }) {
+  const [header, ...others] = stored;
+  return [2, header, 69, 81, habits & 255, habits >> 8, missing & 255, missing >> 8, 0, 0, 0, 0, 0, ...others,
+    ...shown, ...records];
+}
+
+function shownRecord(slot, name) {
+  return [5, slot, 2 + name.length, 6, 2, ...Buffer.from(name)];
+}
+
+// Which of the ten are these.
+function slots(...these) {
+  return Array.from({ length: 10 }, (_, slot) => these.includes(slot));
 }
 
 // The records of one habit with these days done, each once.

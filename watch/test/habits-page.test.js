@@ -8,7 +8,7 @@ const frame = require('../src/pkjs/page-frame');
 const { PAGE_CSS, HUES } = require('../src/pkjs/page-style');
 const { readBackup, writeBackup, missingLines } = require('../src/pkjs/backup-text');
 const { buildConfig } = require('../src/pkjs/clay-config');
-const { SLOT_COLORS, PALETTE, toMessage, escapeName } = require('../src/pkjs/settings');
+const { SLOT_COLORS, PALETTE, LEAVE_OUT, toMessage } = require('../src/pkjs/settings');
 const { fakePage, fromSource, linesOf, SAMPLE_NAMES } = require('./fake-page');
 const { messageKeys } = require('../package.json').pebble;
 
@@ -65,16 +65,10 @@ test('Add never takes a slot removed on this page: that would inherit its histor
 });
 
 test('Add never takes a slot whose removal has not reached the watch', () => {
-  const names = ['', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
-  const used = TEN.map(() => true);
-  assert.equal(createHabitSlots(names, used).addState(), 'saveFirst');
-  assert.equal(open(names).add(), 0); // acknowledged: free again
-});
-
-test('a saved habit has a history even when its slot is not marked as used', () => {
-  const slots = createHabitSlots(TEN, TEN.map(() => false));
-  slots.remove(6);
-  assert.equal(slots.addState(), 'saveFirst');
+  const names = ['', ...TEN.slice(1)];
+  assert.equal(open(names, [0]).addState(), 'saveFirst');
+  assert.equal(open(names, [0]).add(), -1);
+  assert.equal(open(names).add(), 0); // the watch has nothing there: free again
 });
 
 test('a new habit removed again leaves its slot free', () => {
@@ -100,7 +94,7 @@ test('a habit that shows needs a name, also one that had a name', () => {
   typed[6] = ' Swim ';
   assert.equal(slots.firstNameless(typed), -1);
   assert.deepEqual(slots.namesToSave(typed),
-    ['Read', '', 'Stretch', 'Journal', 'No social media', 'Water', 'Swim', '', '', '']);
+    ['Read', '', 'Stretch', 'Journal', 'No social media', 'Water', 'Swim', LEAVE_OUT, LEAVE_OUT, LEAVE_OUT]);
 });
 
 test('two habits removed and two added in one save all reach the message', () => {
@@ -112,11 +106,10 @@ test('two habits removed and two added in one save all reach the message', () =>
   const names = slots.namesToSave([...SAMPLE_NAMES.slice(0, 6), 'Swim', 'Draw', '', '']);
 
   const values = Object.fromEntries(names.map((value, i) => [`Name[${i}]`, { value }]));
-  const msg = toMessage(values, messageKeys, SAMPLE_NAMES.map((name) => name !== ''));
+  const msg = toMessage(values, messageKeys);
   assert.deepEqual(names.slice(0, 8).map((_, i) => msg[messageKeys.Name + i]),
     ['', 'Meditate', 'Stretch', '', 'No social media', 'Water', 'Swim', 'Draw']);
 
-  assert.deepEqual(shown(open(names)), [1, 2, 4, 5, 6, 7]); // reopened
 });
 
 test('page: Remove asks once more; a tap elsewhere takes the question back', () => {
@@ -184,7 +177,7 @@ test('page: Save writes the names to save into the fields before Clay reads them
   assert.equal(env.items['Name[0]'].get(), 'Read'); // nothing changes until Save
   assert.equal(env.save(), true);
   assert.deepEqual(SAMPLE_NAMES.map((_, i) => env.items[`Name[${i}]`].get()),
-    ['', 'Meditate', 'Stretch', 'Journal', 'No social media', 'Water', 'Swim', '', '', '']);
+    ['', 'Meditate', 'Stretch', 'Journal', 'No social media', 'Water', 'Swim', LEAVE_OUT, LEAVE_OUT, LEAVE_OUT]);
 });
 
 test('page: a ninth and a tenth habit can be added, then Add gives way to a line', () => {
@@ -197,9 +190,9 @@ test('page: a ninth and a tenth habit can be added, then Add gives way to a line
   assert.equal(env.items.AddNote.get(), 'Ten habits is the most.');
 });
 
-test('page: an escaped name shows and is saved as it was typed', () => {
-  const names = ["a$'b", 'a$$b', '$$META$$', '</script>x', '<b>x', '100%', '\u0001x', '\u000150%', ''];
-  const env = fakePage(names.map(escapeName));
+test('page: any name shows and is saved as the watch has it', () => {
+  const names = ["a$'b", 'a$$b', '$$META$$', '</script>x', '<b>x', '100%'];
+  const env = fakePage(names);
   assert.deepEqual(names.map((_, i) => env.items[`Name[${i}]`].get()), names);
   assert.equal(env.heading(0), "a$'b");
   assert.equal(env.heading(3), '</script>x');
@@ -359,8 +352,8 @@ test('page: a colour is unused when no habit that shows has it', () => {
   assert.equal(env.valuesOf(6)[1], 'red');
 });
 
-test('page: never saved, it has no habits, only Add and Habity controls, and an untouched Save adds none', () => {
-  const env = fakePage(null);
+test('page: on a watch without habits it has none, only Add and Habity controls, and an untouched Save adds none', () => {
+  const env = fakePage([]);
   assert.ok(TEN.every((_, i) => env.isHidden(i)));
   assert.ok(env.isSeen(env.items.AddHabit.$element[0]));
   assert.ok(env.isSeen(env.items.HelpHeading.$element[0]));
@@ -369,7 +362,7 @@ test('page: never saved, it has no habits, only Add and Habity controls, and an 
 });
 
 test('page: the first habit goes to the watch\'s first slot, red and with one step', () => {
-  const env = fakePage(null);
+  const env = fakePage([]);
   env.tap('AddHabit');
   env.type(0, 'Run');
   assert.equal(env.save(), true);
@@ -418,13 +411,6 @@ test('page: two habits may have the same name', () => {
   env.type(1, 'Read');
   assert.equal(env.save(), true);
   assert.deepEqual([env.valuesOf(0), env.valuesOf(1)], [['Read', 'purple', '2'], ['Read', 'teal', '2']]);
-});
-
-test('page: a stored colour or number of steps it doesn\'t know shows as what the watch gets for it', () => {
-  const env = fakePage(SAMPLE_NAMES, '', undefined, {}, { 'Color[0]': 'grey', 'Color[1]': '', 'MaxLevel[2]': '3' });
-  assert.deepEqual([0, 1, 2].map(env.valuesOf),
-    [['Read', 'purple', '2'], ['Meditate', 'teal', '2'], ['Stretch', 'orange', '1']]);
-  assert.equal(env.status(), 'No changes');
 });
 
 test('page: Save with a nameless habit sends nothing and goes to its name', () => {
@@ -568,7 +554,7 @@ test('page: a text that is refused changes nothing in the bar', () => {
 
 test('page: Save with a checked backup still sends the settings, and restores nothing', () => {
   const env = fakePage(SAMPLE_NAMES, 'text');
-  const habits = () => SLOT_COLORS.map((_, i) => env.valuesOf(i));
+  const habits = () => SAMPLE_NAMES.filter(Boolean).map((_, i) => env.valuesOf(i));
   const settings = () => ['Header', 'TextSize', 'WeekStart', 'ListDays'].map((key) => env.items[key].get());
   const before = habits();
   openRestore(env);
@@ -703,7 +689,7 @@ test('page: without a backup it says so, and there is nothing to copy', () => {
   for (const id of ['BackupAbout', 'BackupText', 'BackupMissing', 'CopyBackup']) assert.equal(env.items[id].hidden, true);
   assert.equal(env.items.BackupNote.hidden, false);
   assert.equal(env.items.BackupNote.get(),
-    'The watch didn\'t send its habits. Close this page and open it again.');
+    'The watch didn\'t send the backup in time. Close this page and open it again.');
   assert.equal(env.area(), null);
 });
 
@@ -796,6 +782,57 @@ test('page: a backup can be put back when the watch didn\'t send its habits', ()
   env.paste(textOf({}));
   env.tap('Restore');
   assert.equal(env.items.Restore.get(), 'Replace everything on the watch');
+});
+
+test('page: no answer from the watch: only what to do, the saved backups and Restore', () => {
+  const copies = [{ title: '28 December 2026', kind: 'Newest', text: encodeURIComponent(textOf({})) }];
+  const env = fakePage(SAMPLE_NAMES, '', undefined, { habits: '', copies });
+  const SEEN = ['TopNote', 'BackupsHeading', 'SavedHeading', 'RestoreHeading'];
+  assert.deepEqual(Object.keys(env.items).filter((id) => env.isSeen(env.items[id].$element[0])), SEEN);
+  assert.equal(env.shownText('TopNote'),
+    'Your watch didn\'t answer. Close Habity on your watch and open it again, then reopen this page.');
+  assert.equal(env.isSeen(env.all('.tabs')[0]), false);
+  assert.equal(env.isSeen(env.all('.save-bar')[0]), false);
+  env.openRow('SavedHeading');
+  assert.equal(env.savedCopies().length, 1);
+  env.openRow('RestoreHeading');
+  env.paste(textOf({}));
+  env.tap('Restore');
+  env.tap('Restore');
+  env.tap('Restore');
+  assert.match(env.location.href, /^back#/);
+});
+
+test('page: a habit that can\'t be read has a row that says so, with only its Remove button', () => {
+  const env = fakePage(SAMPLE_NAMES, 'text', undefined, {}, {}, { unreadable: [6] });
+  assert.equal(env.heading(6), 'Habit 7, Can\'t be read');
+  env.openRow('Heading6');
+  const inRow = ['Name[6]', 'NameNote6', 'Color[6]', 'MaxLevel[6]', 'StepsNote6', 'Remove6', 'RemoveNote6'];
+  assert.deepEqual(inRow.filter((id) => env.isSeen(env.items[id].$element[0])), ['NameNote6', 'Remove6']);
+  assert.equal(env.shownText('NameNote6'), 'The watch can\'t read this habit. Close Habity on your watch, open it ' +
+    'again, then reopen this page. If that doesn\'t help, restore a backup or remove the habit.');
+  assert.equal(env.status(), 'No changes');
+  env.tap('AddHabit');
+  assert.equal(env.isHidden(7), false); // never its place
+  env.type(7, 'Swim');
+  assert.equal(env.heading(6), 'Habit 7, Can\'t be read');
+  assert.equal(env.save(), true);
+  const msg = sentBy(env);
+  assert.ok(!(messageKeys.Name + 6 in msg) && !(messageKeys.Color + 6 in msg));
+  assert.equal(msg[messageKeys.Name + 7], 'Swim');
+});
+
+test('page: a habit that can\'t be read is removed like any other, after a question', () => {
+  const env = fakePage(SAMPLE_NAMES, 'text', undefined, {}, {}, { unreadable: [6] });
+  env.openRow('Heading6');
+  env.tap('Remove6');
+  assert.equal(env.shownText('RemoveNote6'),
+    'Remove "Habit 7"? All its days go, also those of earlier years. After Save this can\'t be undone.');
+  env.tap('Remove6');
+  assert.equal(env.isHidden(6), true);
+  assert.equal(env.status(), 'Unsaved changes');
+  assert.equal(env.save(), true);
+  assert.equal(sentBy(env)[messageKeys.Name + 6], '');
 });
 
 test('page: while a backup is being restored there is only that message', () => {
@@ -1318,9 +1355,9 @@ function styleOf(selector) {
   return Object.assign({}, ...cssRules().filter((rule) => rule.selector === selector).map((rule) => rule.style));
 }
 
-// The page opened on names the watch has too.
-function open(names) {
-  return createHabitSlots(names, names.map((name) => name !== ''));
+// The page opened on these habits. used: the slots that are taken without one.
+function open(names, used = []) {
+  return createHabitSlots(names, names.map((name, i) => name !== '' || used.includes(i)), [], LEAVE_OUT);
 }
 
 // A backup of one habit, unless `habits` says otherwise, whose last day is 18 December 2026.
@@ -1380,10 +1417,7 @@ function seenRows(env) {
     .map((button) => button.textContent);
 }
 
-// The message that Save makes of the page, on a phone that never saved before.
+// The message that Save makes of the page.
 function sentBy(env) {
-  const keys = [...TEN.flatMap((_, i) => [`Name[${i}]`, `Color[${i}]`, `MaxLevel[${i}]`]),
-    'Header', 'WeekStart', 'ListDays', 'TextSize'];
-  const values = Object.fromEntries(keys.map((key) => [key, { value: env.items[key].get() }]));
-  return toMessage(values, messageKeys, TEN.map(() => false));
+  return toMessage(env.answer(), messageKeys);
 }

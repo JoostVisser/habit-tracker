@@ -1,73 +1,151 @@
-// The phone-side wiring (src/pkjs/index.js), run on stand-ins for Pebble and Clay: the order it
-// reads and writes localStorage in. Clay's getSettings and setSettings both write
-// clay-settings, as the real ones do.
+// The phone-side wiring (src/pkjs/index.js), run on stand-ins for Pebble and Clay: what the page gets of the
+// watch's report, what a Save of it sends, and in which order it asks, opens and stores.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
 const { execFileSync } = require('node:child_process');
 const { readBackup, writeBackup } = require('../src/pkjs/backup-text');
 const { messageKeys } = require('../package.json').pebble;
+const settings = require('../src/pkjs/settings');
+const { fakePage, SAMPLE_NAMES } = require('./fake-page');
 const shared = require('./fixtures/backup-records.json');
 
-test('a fresh install: its first save, not yet acknowledged, leaves slots 2 to 10 free', () => {
+const { PALETTE, SLOT_COLORS } = settings;
+// The habits in slots 1 to 6 of a watch, as headOf takes them; their colours aren't the slots' own.
+const SIX = SAMPLE_NAMES.slice(0, 6).map((name, slot) => ({ slot, name, color: slot + 2, maxLevel: slot < 4 ? 2 : 1 }));
+
+test('a phone that never saved shows the watch\'s habits and settings, and Add takes a free slot', () => {
+  const page = pageOf(loadPhone().open(headOf(SIX, { settings: [1, 6, 0, 0] })));
+  assert.deepEqual(shownNames(page), SIX.map(({ name }) => name));
+  assert.deepEqual([page.valuesOf(1), page.valuesOf(4)], [['Meditate', 'green', '2'], ['No social media', 'purple', '1']]);
+  assert.deepEqual(['Header', 'WeekStart', 'ListDays', 'TextSize'].map((key) => page.items[key].get()), ['1', '6', '0', '0']);
+  assert.equal(page.status(), 'No changes');
+  page.tap('AddHabit');
+  assert.equal(page.isHidden(6), false);
+});
+
+test('an untouched Save sends the watch\'s habits as they are, and nothing of the free slots', () => {
   const phone = loadPhone();
-  phone.open();
-  phone.close({ 'Name[0]': { value: 'Read' } });
-  assert.deepEqual(phone.open().usedSlots, [true, ...Array(9).fill(false)]);
+  phone.close(saved(pageOf(phone.open(headOf(SIX)))));
+  const [msg] = phone.sent;
+  SIX.forEach(({ slot, name, color, maxLevel }) => assert.deepEqual(
+    [msg[10100 + slot], msg[10116 + slot], msg[10132 + slot]], [name, PALETTE[color], maxLevel]));
+  assert.equal(Object.keys(msg).length, 6 * 3 + 5);
 });
 
-test('without a record of the used slots, a habit the page has stored can still be removed', () => {
-  const phone = loadPhone({ 'clay-settings': '{"Name[6]":"Swim"}' });
-  phone.open();
-  phone.close(names(['Read']));
-  assert.equal(phone.sent[0][10106], '');
-  assert.ok(!(10107 in phone.sent[0])); // never named
-  assert.deepEqual(phone.open().usedSlots.slice(6), [true, false, false, false]); // until the ack
-});
-
-test('with every slot of the eight-slot page in use, Add takes the ninth and the tenth', () => {
-  const phone = loadPhone({ 'habity-used-slots': JSON.stringify(Array(8).fill(true)) });
-  const { usedSlots, createHabitSlots } = phone.open();
-  const slots = createHabitSlots(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', '', ''], usedSlots);
-  assert.deepEqual([slots.addState(), slots.add(), slots.add(), slots.add()], ['add', 8, 9, -1]);
-});
-
-test('a phone that lost its storage sends only the habits that its page has', () => {
+test('an untouched Save leaves a habit that can\'t be read alone', () => {
   const phone = loadPhone();
-  phone.open();
-  phone.close(names(['Read']));
-  assert.deepEqual(Object.keys(phone.sent[0]).map(Number), [10100, 10116, 10132, 10148]);
+  const page = pageOf(phone.open(headOf(SIX.filter(({ slot }) => slot !== 2), { unreadable: [2] })));
+  assert.equal(page.heading(2), 'Habit 3, Can\'t be read');
+  phone.close(saved(page));
+  assert.deepEqual([10102 in phone.sent[0], phone.sent[0][10103]], [false, 'Journal']);
 });
 
-test('a removed habit is sent as an empty slot', () => {
+test('a slot that is only half removed on the watch is never free, and Save empties it again', () => {
   const phone = loadPhone();
-  phone.open();
-  phone.close(names(['Read', '', '', '', '', '', '', '', '', 'Draw']));
-  phone.close(names(['Read']));
-  assert.equal(phone.sent[1][10109], '');
-  assert.ok(!(10108 in phone.sent[1])); // never used
+  const page = pageOf(phone.open(headOf(SIX.filter(({ slot }) => slot !== 2), { stored: [2] })));
+  assert.equal(page.isHidden(2), true);
+  page.tap('AddHabit');
+  assert.deepEqual([page.isHidden(2), page.isHidden(6)], [true, false]);
+  page.type(6, 'Swim');
+  phone.close(saved(page));
+  assert.deepEqual([phone.sent[0][10102], phone.sent[0][10106]], ['', 'Swim']);
 });
 
-test('a name with $ or </script> comes back whole after a save, through the real Clay', () => {
-  const plain = pageOf(['Read', 'x']);
-  for (const name of ["a$'b", 'a$$b', '$$META$$', '</script>x', 'a$&b', 'a$`b', '100%', '\u0001x', '\u000150%']) {
-    const phone = loadPhone({}, realClay);
-    phone.open();
-    phone.close(names(['Read', name]));
-    assert.equal(phone.sent[0][10101], name);
-    check(phone, name);
-    // The same when an older build stored it.
-    check(loadPhone({ 'clay-settings': JSON.stringify({ 'Name[0]': 'Read', 'Name[1]': name }) }, realClay), name);
+test('a watch that started over shows no habits, whatever the phone still has of before', () => {
+  const phone = loadPhone({ 'clay-settings': '{"Name[0]":"Read","Header":"1"}', ...copiedOn('2026-12-20') });
+  const page = pageOf(phone.open());
+  assert.deepEqual([shownNames(page), page.items.Header.get()], [[], '0']);
+  phone.close(saved(page));
+  assert.deepEqual(Object.keys(phone.sent[0]).map(Number), [10148, 10149, 10158, 10159, 10160]);
+  page.tap('AddHabit');
+  assert.equal(page.isHidden(0), false);
+});
+
+test('a page without habits points to a saved backup, and no other page does', () => {
+  const isTold = (userData) => {
+    const page = pageOf(userData);
+    return page.isSeen(page.items.HadNote.$element[0]);
+  };
+  const withCopy = () => loadPhone(copiedOn('2026-12-20'));
+  assert.equal(isTold(withCopy().open()), true);
+  assert.equal(isTold(loadPhone().open()), false); // no saved backup
+  assert.equal(isTold(withCopy().open(headOf(SIX))), false);
+  assert.equal(isTold(withCopy().open(headOf([], { unreadable: [2] }))), false);
+  const silent = withCopy();
+  silent.show();
+  silent.wait(6000);
+  assert.equal(isTold(silent.userData()), false);
+  const restoring = loadPhone(waitingImport());
+  restoring.show();
+  assert.equal(isTold(restoring.userData()), false);
+});
+
+test('a watch that refuses to send its habits, as after a restore it can\'t load, gets the no-answer page', () => {
+  const phone = loadPhone();
+  phone.show();
+  phone.refuse();
+  assert.equal(phone.opened(), 1);
+  assert.equal(phone.userData().habits, '');
+  const page = pageOf(phone.userData());
+  assert.match(page.shownText('TopNote'), /^Your watch didn't answer\./);
+  assert.equal(page.isSeen(page.items.Save.$element[0]), false);
+});
+
+test('a Save that still waits is on the page, also when the watch gets it before the page opens', () => {
+  const phone = loadPhone();
+  let page = pageOf(phone.open(headOf(SIX)));
+  page.type(0, 'Books');
+  remove(page, 5);
+  page.tap('AddHabit');
+  page.type(6, 'Swim');
+  page.choose('WeekStart', '5');
+  phone.close(saved(page));
+
+  const reopen = [() => phone.open(headOf(SIX)), () => {
+    phone.show();
+    phone.answer(headOf(SIX), 1);
+    phone.ack();
+    phone.wait(6000);
+    return phone.userData();
+  }];
+  for (const open of reopen) {
+    page = pageOf(open());
+    assert.deepEqual(shownNames(page), ['Books', 'Meditate', 'Stretch', 'Journal', 'No social media', 'Swim']);
+    assert.equal(page.items.WeekStart.get(), '5');
+    assert.equal(page.status(), 'No changes');
+    page.tap('AddHabit');
+    assert.deepEqual([page.isHidden(5), page.isHidden(7)], [true, false]);
+    page.type(7, 'Draw');
+    assert.equal(settings.toMessage(saved(page), messageKeys)[10105], '');
   }
+  assert.deepEqual(shownNames(pageOf(phone.open(headOf(SIX)))), SIX.map(({ name }) => name)); // the watch knows better by now
+});
 
-  function check(phone, name) {
-    const page = phone.openPage();
-    assert.equal(page.settings['Name[0]'], 'Read');
-    const got = page.settings['Name[1]'];
-    assert.equal(got[0] === '\u0001' ? decodeURIComponent(got.slice(1)) : got, name);
-    assert.equal(page.scriptEnds, plain.scriptEnds);
-    assert.equal(phone.stored()['Name[1]'], name); // kept as it is, for any build to read
-  }
+test('a Save from one page is on the next one, also when that one was opened first and still waits', () => {
+  const phone = loadPhone();
+  const page = pageOf(phone.open(headOf(SIX)));
+  phone.show();
+  phone.answer(headOf(SIX), 1);
+  page.type(0, 'Books');
+  phone.close(saved(page));
+  phone.ack();
+  phone.wait(6000);
+  assert.equal(shownNames(pageOf(phone.userData()))[0], 'Books');
+});
+
+test('names come from the watch through the real Clay as they are, and a grey habit gets its slot\'s colour', () => {
+  const names = ["$'", '$$META$$', '</script>', '100%', 'Café 🏃', 'é'.repeat(24)];
+  const phone = loadPhone({}, realClay);
+  phone.open(headOf(names.map((name, slot) => ({ slot, name, color: 255, maxLevel: 1 }))));
+  const { meta, scriptEnds } = phone.page();
+  const page = pageOf(meta.userData);
+  assert.deepEqual(shownNames(page), names);
+  assert.deepEqual(names.map((_, i) => page.valuesOf(i)[1]), SLOT_COLORS.slice(0, 6));
+  phone.close(saved(page));
+  assert.deepEqual(names.map((_, i) => phone.sent[0][10100 + i]), names);
+  assert.ok(!(10106 in phone.sent[0])); // the mark of a free slot came through too
+  assert.equal(scriptEnds, loadPhone({}, realClay).openPage().scriptEnds);
 });
 
 test('the page gets the platform of the watch that is connected when it opens, or none', () => {
@@ -82,20 +160,6 @@ test('the page gets the platform of the watch that is connected when it opens, o
   assert.equal(watchOf(() => null), '');
   assert.equal(watchOf(() => ({})), '');
   assert.equal(watchOf(undefined), '');
-});
-
-test('names stay stored as typed when making the page fails', () => {
-  const names = { 'Name[0]': 'Read', 'Name[1]': "a$'b" };
-  const phone = loadPhone({ 'clay-settings': JSON.stringify(names) });
-  phone.failPage();
-  assert.throws(() => phone.open(), /no page/);
-  assert.deepEqual(phone.stored(), names);
-});
-
-test('opening the page of a fresh install stores nothing', () => {
-  const phone = loadPhone({}, realClay);
-  phone.openPage();
-  assert.deepEqual(phone.stored(), null);
 });
 
 test('the page opens once, when the watch has sent its habits', () => {
@@ -133,7 +197,7 @@ test('the page gets a line for each thing that its backup lacks, and none for a 
   assert.deepEqual(page.missingLines(pasted), page.backupMissing);
 });
 
-test('without a watch the page opens after 6 s, without a backup, and a late answer changes nothing', () => {
+test('without a watch the page opens after 6 s, without habits, and a late answer changes nothing', () => {
   const phone = loadPhone();
   phone.show();
   phone.wait(5999);
@@ -141,32 +205,51 @@ test('without a watch the page opens after 6 s, without a backup, and a late ans
   phone.wait(1);
   assert.equal(phone.opened(), 1);
   assert.equal(phone.asked.length, 2); // at 0 s and 3 s
-  assert.equal(phone.userData().backup, '');
+  assert.deepEqual([phone.userData().habits, phone.userData().backup], ['', '']);
   assert.deepEqual(phone.userData().backupMissing, []);
   phone.answer(shared.headAnswer);
   phone.wait(20000);
   assert.equal(phone.opened(), 1);
 });
 
-test('when no message can be delivered the page opens without a backup', () => {
+test('a watch that sends its habits but not the whole backup: the page opens with them after 6 s', () => {
   const phone = loadPhone();
   phone.show();
-  for (let i = 0; i < 3; i++) {
-    assert.equal(phone.opened(), 0);
-    phone.nack();
-    phone.wait(1000);
-  }
+  phone.answer(headOf(SIX), 1);
+  phone.wait(5999);
+  assert.equal(phone.opened(), 0);
+  phone.wait(1);
   assert.equal(phone.opened(), 1);
-  assert.equal(phone.userData().backup, '');
-  assert.equal(phone.asked.length, 3);
+  const page = pageOf(phone.userData());
+  assert.equal(shownNames(page).length, 6);
+  assert.equal(page.row('BackupHeading').textContent, 'Make a backup, Not available');
+  phone.answer(shared.recordsAnswer);
   phone.wait(20000);
   assert.equal(phone.opened(), 1);
+});
+
+test('while no message can be delivered the phone keeps asking for 6 s: the watch\'s app can still be starting', () => {
+  for (const isAnswered of [true, false]) {
+    const phone = loadPhone();
+    phone.show();
+    for (let i = 0; i < 3; i++) {
+      phone.nack();
+      phone.wait(1000);
+    }
+    assert.deepEqual([phone.opened(), phone.asked.length], [0, 4]);
+    if (isAnswered) phone.answer(headOf([]));
+    else phone.wait(2999);
+    assert.equal(phone.opened(), isAnswered ? 1 : 0);
+    phone.wait(20000);
+    assert.equal(phone.opened(), 1);
+    assert.equal(phone.userData().habits === '', !isAnswered);
+  }
 });
 
 test('a page that opens without its backup leaves the day\'s to the phone, which makes it 1 s later', () => {
   const slow = (phone) => phone.wait(6000);
   const undelivered = (phone) => {
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 6; i++) {
       phone.nack();
       phone.wait(1000);
     }
@@ -224,24 +307,9 @@ test('a backup comes through the real Clay as it is, whatever a habit\'s name', 
   assert.equal(page.scriptEnds, loadPhone({}, realClay).openPage().scriptEnds);
 });
 
-test('a Save after a backup sends and stores what it did before', () => {
-  const plain = loadPhone({}, realClay);
-  plain.show();
-  plain.wait(6000);
-  plain.close(names(['Read']));
-  const phone = loadPhone({}, realClay); // the two share their globals: one after the other
-  phone.openPage(shared.recordsAnswer);
-  phone.close(names(['Read']));
-  assert.deepEqual(phone.sent, plain.sent);
-  assert.deepEqual(phone.stored(), plain.stored());
-  assert.ok(Object.keys(phone.stored()).every((key) => /^(Name|Color|MaxLevel)\[\d+\]$|^(Header|TextSize|WeekStart|ListDays)$/.test(key)));
-});
-
 test('the page\'s address stays under 1,000,000 characters, with ten habits, a backup of ten years and two copies', () => {
   const phone = loadPhone({}, realClay);
-  phone.open();
-  phone.close(names(Array(10).fill("$'</script>".repeat(2))));
-  phone.openPage();
+  phone.open(headOf(Array.from({ length: 10 }, (_, slot) => ({ slot, name: "$'</script>".repeat(2), color: 0, maxLevel: 2 }))));
   const last = 20805; // 18 December 2026
   const habits = Array.from({ length: 10 }, (_, slot) => ({ slot, name: "$'</script>".repeat(2), color: 'purple',
     maxLevel: 2, start: last - 3652, first: last - 3652, marks: '2'.repeat(3653), window: last - 364, carry: 0, best: 0 }));
@@ -275,21 +343,16 @@ test('a Save that isn\'t delivered is sent again', () => {
   assert.deepEqual(phone.sent[1], phone.sent[0]);
 });
 
-test('a restore goes to the watch, and through the real Clay leaves no text in its settings', () => {
+test('a restore goes to the watch, and leaves no text in Clay\'s settings', () => {
   for (const encode of [(text) => text, encodeURIComponent]) { // the phone, the emulator
     const phone = loadPhone({}, realClay);
     phone.openPage(shared.recordsAnswer);
     phone.asked.length = 0;
     phone.closeWith(encode(JSON.stringify({ Import: phone.text() })));
-    assert.deepEqual(phone.stored(), null);
     phone.answerAll();
     assert.deepEqual(phone.steps(), [2, 3, 4]);
     assert.deepEqual(phone.sent, []);
-    assert.deepEqual(Object.keys(phone.stored()).length, 34);
-    const page = phone.openPage(shared.recordsAnswer);
-    assert.equal(page.settings['Name[3]'], shared.habits[1].name);
-    assert.equal(page.settings['Name[1]'], '');
-    assert.deepEqual(phone.userData().usedSlots, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => i === 0 || i === 3));
+    assert.ok(!('clay-settings' in phone.storage()));
   }
 });
 
@@ -303,12 +366,11 @@ test('a page opened during a restore only says so, and a Save from it sends noth
   assert.equal(phone.asked.length, asked); // nor a question
   assert.equal(phone.userData().restoring, true);
   assert.deepEqual([phone.userData().backup, phone.userData().backupMissing], ['', []]);
-  const stored = phone.stored();
   phone.close(names(['Read']));
   phone.answerAll();
   phone.show(); // it is done: an ordinary page
   assert.equal(phone.asked.at(-1)[messageKeys.BackupStep], 1);
-  assert.deepEqual([phone.sent, stored], [[], null]);
+  assert.deepEqual(phone.sent, []);
 
   // Also when it was done before that Save.
   const later = loadPhone();
@@ -318,7 +380,29 @@ test('a page opened during a restore only says so, and a Save from it sends noth
   later.answerAll();
   later.close(names(['Old']));
   assert.deepEqual(later.sent, []);
-  assert.equal(later.stored()['Name[0]'], 'Read');
+});
+
+test('a page that was already open saves nothing after a restore from another page', () => {
+  const phone = loadPhone();
+  phone.openPage(shared.recordsAnswer); // page 1
+  phone.openPage(shared.recordsAnswer); // page 2
+  phone.closeWith(JSON.stringify({ Import: phone.text() })); // from page 1
+  phone.answerAll();
+  phone.close(names(['Read', 'Walk', 'Swim']));
+  assert.deepEqual(phone.sent, []);
+});
+
+test('after a restore the page shows what the watch has then, never what it told before', () => {
+  const phone = loadPhone();
+  phone.openPage(shared.recordsAnswer);
+  phone.show();
+  phone.answer(headOf(SIX), 1); // and that page still waits
+  phone.closeWith(JSON.stringify({ Import: phone.text() }));
+  phone.answerAll();
+  phone.wait(6000);
+  assert.deepEqual([phone.opened(), phone.userData().habits], [2, '']);
+  const page = pageOf(phone.open(headOf([{ ...SIX[1], name: 'Run' }, { ...SIX[1], slot: 8, name: 'Swim' }])));
+  assert.deepEqual([shownNames(page), page.isHidden(1), page.isHidden(8)], [['Run', 'Swim'], false, false]);
 });
 
 test('at the start a restore that was cut off goes on, and a Save that waits stays', () => {
@@ -347,6 +431,9 @@ test('a restore that failed is told on the next page, once', () => {
   phone.answer(headOf([]));
   assert.deepEqual(phone.steps(), [1, 5]); // the watch tells it too
   phone.answer('');
+  phone.show();
+  phone.wait(6000);
+  assert.equal(phone.userData().restoreFailed, ''); // no answer: that page doesn't show it
   assert.deepEqual([phone.open().restoreFailed, phone.open().restoreFailed], ['late', '']);
 });
 
@@ -363,7 +450,7 @@ test('a second page that still waits for its backup doesn\'t stop a restore', ()
   phone.wait(2); // past the second one's 6 s
   assert.equal(phone.userData().restoring, true);
   phone.answerAll();
-  assert.equal(phone.stored()['Name[0]'], 'Read');
+  assert.equal(phone.steps().at(-1), 4);
 });
 
 test('1 s after the app starts, a backup is made and kept, once a day', () => {
@@ -459,7 +546,7 @@ test('the page is told when today\'s backup isn\'t saved: no room for it, or no 
   const failed = loadPhone(copiedOn('2026-12-20'));
   failed.show();
   failed.answer(''); // no head in it
-  assert.deepEqual([failed.opened(), failed.userData().notSavedToday], [1, true]);
+  assert.deepEqual([failed.opened(), failed.userData().habits, failed.userData().notSavedToday], [1, '', true]);
 
   const unreadable = loadPhone(); // the watch has a habit, and none that can be read
   unreadable.show();
@@ -574,9 +661,25 @@ function waitingImport(age = 1000) {
   return { 'habity-import': JSON.stringify({ id: 9, time: Date.now() - age, text: phone.text() }) };
 }
 
-function pageOf(list) {
-  const stored = Object.fromEntries(list.map((name, i) => [`Name[${i}]`, name]));
-  return loadPhone({ 'clay-settings': JSON.stringify(stored) }, realClay).openPage();
+// The settings page on what the phone gives it.
+function pageOf(userData) {
+  return fakePage([], '', undefined, userData);
+}
+
+function shownNames(page) {
+  return SLOT_COLORS.flatMap((_, i) => (page.isHidden(i) ? [] : [page.heading(i)]));
+}
+
+// The page's answer after a tap on Save.
+function saved(page) {
+  assert.equal(page.save(), true);
+  return page.answer();
+}
+
+function remove(page, i) {
+  page.openRow(`Heading${i}`);
+  page.tap(`Remove${i}`);
+  page.tap(`Remove${i}`);
 }
 
 // The package's own bundle, as the watch app gets it; npm leaves it zipped.
@@ -594,11 +697,16 @@ function names(list) {
   return Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`Name[${i}]`, { value: list[i] || '' }]));
 }
 
-// The head of a watch with habits in these slots, in hex.
-function headOf(slots) {
-  const head = Buffer.from(shared.headAnswer, 'hex');
-  head.writeUInt16LE(slots.reduce((mask, slot) => mask | (1 << slot), 0), 4);
-  return head.toString('hex');
+// The head of a watch that shows these habits, {slot, name, color: its number, maxLevel} each, in hex. stored:
+// other slots of which something is still there, unreadable: those with a habit that can't be read, settings: the header,
+// week start, list's days and text size, as numbers.
+function headOf(habits, { stored = [], unreadable = [], settings: values = [0, 0, 0, 0] } = {}) {
+  const maskOf = (slots) => slots.reduce((mask, slot) => mask | (1 << slot), 0);
+  const head = Buffer.from(shared.headAnswer, 'hex').subarray(0, 20);
+  head.writeUInt16LE(maskOf([...habits.map(({ slot }) => slot), ...stored]), 4);
+  head.writeUInt16LE(maskOf(unreadable), 6);
+  return Buffer.concat([head.subarray(0, 16), Buffer.from(values), ...habits.map(({ slot, name, color, maxLevel }) =>
+    Buffer.concat([Buffer.from([5, slot, 2 + Buffer.byteLength(name), color, maxLevel]), Buffer.from(name)]))]).toString('hex');
 }
 
 // The records of one habit with this name, in hex: the fixture's first habit, renamed.
@@ -608,10 +716,11 @@ function habitRecord(name) {
   return Buffer.concat([Buffer.from([1, 0, bytes.length]), bytes]).toString('hex');
 }
 
-// open() shows the settings page, on a watch without habits, and returns what it gets; close(values)
-// saves it. The watch never acknowledges a Save; nack() says that the last message didn't arrive.
-// After failPage(), making the page throws. openPage(records), with the real Clay, runs the page's
-// first script and returns the settings and the backup it holds; page() does that for the last one opened.
+// open(head) shows the settings page and returns what it gets: on a watch without habits, or on one that sends
+// this head and no records, so that it opens after 6 s. close(values) saves it. The watch acknowledges a Save
+// only on ack(); nack() says that the last message didn't arrive.
+// openPage(records), with the real Clay, runs the page's first script and returns what it holds; page()
+// does that for the last one opened.
 // ready() starts the app, closeWith(response) closes the page with this answer, answerAll() is the watch
 // that takes every message of a restore, steps() what the asked messages are, text() the page's backup.
 // answerExport(records, id) is a watch that sends its habits, copy(name) a saved backup, storage() all of it.
@@ -627,6 +736,7 @@ function loadPhone(stored = {}, loadClay = null) {
   let timers = [];
   let time = 0;
   let nackLast;
+  let ackSave;
   let isFull = false;
   let clay;
 
@@ -638,15 +748,6 @@ function loadPhone(stored = {}, loadClay = null) {
     generateUrl() {
       return 'url';
     }
-    getSettings(response) {
-      const values = JSON.parse(response);
-      this.setSettings(Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v.value])));
-      return values;
-    }
-    setSettings(values) {
-      const before = JSON.parse(store.get('clay-settings') || '{}');
-      store.set('clay-settings', JSON.stringify({ ...before, ...values }));
-    }
   }
 
   const globals = {
@@ -656,6 +757,7 @@ function loadPhone(stored = {}, loadClay = null) {
       sendAppMessage: (msg, onAck, onNack) => {
         (messageKeys.BackupStep in msg ? asked : sent).push(msg);
         nackLast = onNack;
+        if (!(messageKeys.BackupStep in msg)) ackSave = onAck;
       }
     },
     localStorage: {
@@ -700,13 +802,20 @@ function loadPhone(stored = {}, loadClay = null) {
     listeners.appmessage({ payload });
   }
 
-  // The watch's answers to an export: a head with the slots of these records and this store id, and them.
+  // BackupResult 3: the watch refuses the last question.
+  function refuse() {
+    listeners.appmessage({ payload: { ...asked.at(-1), [messageKeys.BackupResult]: 3 } });
+  }
+
+  // The watch's answers to an export: a head with the habits of these records and this store id, and them.
   function answerExport(records, id = null) {
-    const slots = [];
+    const habits = [];
     for (let at = 0; at < records.length; at += 2 * (3 + parseInt(records.slice(at + 4, at + 6), 16))) {
-      if (records.slice(at, at + 2) === '01') slots.push(parseInt(records.slice(at + 2, at + 4), 16));
+      const [kind, slot, size, , color, maxLevel] = Buffer.from(records.slice(at, at + 12), 'hex');
+      const name = Buffer.from(records.slice(at + 2 * (3 + 103), at + 2 * (3 + size)), 'hex').toString();
+      if (kind === 1) habits.push({ slot, name, color, maxLevel });
     }
-    const head = Buffer.from(headOf(slots), 'hex');
+    const head = Buffer.from(headOf(habits), 'hex');
     if (id !== null) head.writeInt32LE(id, 8);
     answer(head.toString('hex'), 1);
     answer(records);
@@ -724,7 +833,6 @@ function loadPhone(stored = {}, loadClay = null) {
     new Function('window', html.match(/<script>([^]*?)<\/script>/)[1])(window);
     return {
       meta: window.clayMeta,
-      settings: window.claySettings,
       backup: window.clayMeta.userData.backup,
       copies: window.clayMeta.userData.copies,
       backupMissing: window.clayMeta.userData.backupMissing,
@@ -739,6 +847,7 @@ function loadPhone(stored = {}, loadClay = null) {
     asked,
     show,
     answer,
+    refuse,
     answerExport,
     copy: (name) => JSON.parse(store.get(`habity-backup-${name}`) || 'null'),
     storage: () => Object.fromEntries(store),
@@ -749,6 +858,7 @@ function loadPhone(stored = {}, loadClay = null) {
     userData: () => clay.meta.userData,
     backup: () => readBackup(decodeURIComponent(clay.meta.userData.backup)).backup,
     nack: () => nackLast(),
+    ack: () => ackSave(),
     wait(ms) {
       const end = time + ms;
       for (;;) {
@@ -760,8 +870,10 @@ function loadPhone(stored = {}, loadClay = null) {
       }
       time = end;
     },
-    open() {
-      showAnswered();
+    open(head) {
+      show();
+      answer(head || headOf([]), head ? 1 : -1);
+      if (head) this.wait(6000);
       return clay.meta.userData;
     },
     openPage(records) {
@@ -769,9 +881,6 @@ function loadPhone(stored = {}, loadClay = null) {
       return loadClay ? page() : null;
     },
     page,
-    failPage() {
-      clay.generateUrl = () => { throw new Error('no page'); };
-    },
     ready: () => listeners.ready(),
     steps: () => asked.map((message) => message[messageKeys.BackupStep]),
     text: () => decodeURIComponent(clay.meta.userData.backup),
@@ -782,7 +891,6 @@ function loadPhone(stored = {}, loadClay = null) {
       }
     },
     closeWith: (response) => listeners.webviewclosed({ response }),
-    stored: () => JSON.parse(store.get('clay-settings') || 'null'),
     close: (values) => listeners.webviewclosed({ response: JSON.stringify(values) })
   };
 }
