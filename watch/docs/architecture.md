@@ -49,7 +49,8 @@ as marking and scrolling: change it when one of the two changes. It opens apart 
 **The page shows what the watch shows:** each time it opens, the phone asks the watch for its habits and settings
 ([Messages](#messages), the head) and fills the page with them. The phone keeps no copy of its own. So a phone that
 lost its data, or never saved, shows the watch's habits, and a watch that started over shows none, until a
-[saved backup](#saved-backups) is put back. Then that tab has only Add habit, Habity controls and, with a saved backup, a line that points to it.
+[saved backup](#saved-backups) is put back. Then that tab
+has only Add habit, Habity controls and, with a saved backup, a line that points to it.
 
 A Save that the watch may not have yet counts too: `withSave` in `settings.js` lays the one that
 [waits](#the-phones-retry), or was made since the page opened, over the watch's answer.
