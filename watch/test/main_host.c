@@ -5,13 +5,14 @@
 // Unless a test says otherwise an earlier run left the sample habits (sample_habits.h), and it is
 // Friday 18 December 2026 at 12:00. Their levels that day: Read 1 of 2, Meditate, Stretch and Journal 0 of 2, No
 // social media 1 of 1 and Water 1 of 1.
-#define ON_NOTICE_Y 218 // in the band over the bottom of the list
+#define ON_NOTICE_Y BY_SHAPE(218, 212) // in the band over the bottom of the list
 #define _POSIX_C_SOURCE 200809L // fork
 #include <sys/wait.h>
 #include <unistd.h>
 
 #include "app.h"
 #include "check.h"
+#include "shape.h"
 #include "storage.h"
 
 #define BACK BUTTON_ID_BACK
@@ -26,7 +27,8 @@
 #define INTERRUPTED "Reopen app to restore"
 #define SECOND_SIDE 10 // from a habit's key to the one that an import gives it
 #define THREE_BUZZES "100 100 100 100 100"
-#define SCROLL_PX 76 // from the opening screen to the end, with Read selected
+#define SCROLL_PX BY_SHAPE(76, 68) // from the opening screen to the end, with Read selected
+#define TEN_END BY_SHAPE(-174, -128) // where the first of ten habits stands at the end of the list
 #define FAR_BACK_MS 8000 // Up held this long in the month view gets to the end
 
 enum { READ, MEDITATE, STRETCH, JOURNAL, NO_SOCIAL_MEDIA, WATER }; // slots, and rows
@@ -39,9 +41,9 @@ typedef struct {
 } Test;
 
 // Days in the month view of December 2026.
-#define ON_16TH 104, 139
-#define ON_11TH 155, 118
-#define ON_1ST 83, 97
+#define ON_16TH BY_SHAPE(104, 74), BY_SHAPE(139, 123)
+#define ON_11TH BY_SHAPE(155, 126), BY_SHAPE(118, 103)
+#define ON_1ST BY_SHAPE(83, 48), BY_SHAPE(97, 83)
 
 // To check later that nothing came of a touch.
 typedef struct {
@@ -337,7 +339,8 @@ int main(void) {
   RUN(drag_during_a_move);
   RUN(drag_beside_a_month);
   RUN(second_tap_in_the_same_place);
-  RUN(touches_under_the_lowest_bar);
+  // On the Time 2 no row reaches below its bar, and all six fit without a header: layout_host.c has that.
+  if (!IS_RECT) RUN(touches_under_the_lowest_bar);
   RUN(tap_in_a_scrolled_list);
   RUN(up_and_down_in_a_scrolled_list);
   RUN(select_out_of_view_goes_back);
@@ -495,7 +498,7 @@ int main(void) {
   RUN_WITH(text_size_smaller, restored_text_size);
   RUN_CLOSED(select_and_close, menu_has_the_count);
   RUN_CLOSED(select_unsaved_and_close, menu_has_no_text);
-  return checks_done("main");
+  return checks_done("main, " SHAPE_NAME);
 }
 
 // Each in a process of its own, where the app's variables start fresh.
@@ -699,11 +702,12 @@ static void buttons_without_habits(void) {
   CHECK(!app_open);
 }
 
-// Touch in the list. At the start Read is at 46 to 118, Meditate at 122 to 154, Stretch at 158 to 190.
+// Touch in the list. At the start Read is at 46 to 118, Meditate at 122 to 154, Stretch at 158 to
+// 190; on the Time 2 at 30 to 96, 98 to 126 and 128 to 156.
 
 static void tap_selects_and_checks_in(void) {
   int writes = s_writes;
-  tap(130, 138);
+  tap_row(MEDITATE);
   wait_ms(1000);
   CHECK_INT(shown.row, MEDITATE);
   CHECK_INT(s_writes, writes);
@@ -732,7 +736,12 @@ static void quick_taps_each_count(void) {
 }
 
 static void taps_beside_the_rows(void) {
-  static const int PLACES[][2] = {{130, 120}, {130, 30}, {20, 60}, {130, 235}};
+  static const int PLACES[][2] = {
+      {BY_SHAPE(130, 100), BY_SHAPE(120, 97)},
+      {BY_SHAPE(130, 100), BY_SHAPE(30, 20)},
+      {BY_SHAPE(20, 3), 60},
+      {BY_SHAPE(130, 100), BY_SHAPE(235, 221)},
+  };
   int writes = s_writes, frames = shown.frames;
   for (int i = 0; i < 4; i++) {
     tap(PLACES[i][0], PLACES[i][1]);
@@ -747,16 +756,16 @@ static void taps_beside_the_rows(void) {
 }
 
 static void tap_while_the_list_moves(void) {
-  int writes = s_writes;
-  tap(130, 138);
+  int writes = s_writes, y = row_y(MEDITATE);
+  tap(130, y);
   wait_ms(100);
-  tap(130, 138);
+  tap(130, y);
   wait_ms(1000);
   CHECK_INT(shown.row, MEDITATE);
   CHECK_INT(s_writes, writes);
   // Nor does a finger that came down then open a month.
   press(DOWN);
-  touch_down(130, 138);
+  touch_down(130, y);
   wait_ms(1000);
   touch_up();
   CHECK_INT(shown.view, LIST);
@@ -764,7 +773,7 @@ static void tap_while_the_list_moves(void) {
 
 static void finger_held_opens_the_month(void) {
   int writes = s_writes;
-  touch_down(130, 170);
+  touch_down(130, row_y(STRETCH));
   wait_ms(499);
   CHECK_INT(shown.view, LIST);
   CHECK_INT(shown.row, READ);
@@ -827,14 +836,14 @@ static void second_finger_down_starts_the_hold_again(void) {
 
 static void finger_held_in_quiet_time(void) {
   quiet_time = true;
-  touch_down(130, 170);
+  touch_down(130, row_y(STRETCH));
   wait_ms(1000);
   touch_up();
   CHECK_INT(shown.view, MONTH);
   CHECK_INT(buzzed.started, 0);
 }
 
-// The six habits, from the opening screen: 76 px on, the last five are whole in view, and that is the end.
+// The six habits, from the opening screen: SCROLL_PX on, the last five are whole in view, and that is the end.
 static void drag_follows_the_finger(void) {
   int frames = shown.frames;
   touch_down(130, 200);
@@ -843,9 +852,12 @@ static void drag_follows_the_finger(void) {
   for (int px = 1; px <= SCROLL_PX; px++) {
     touch_move(130, 190 - px);
     CHECK_INT(shown.row, READ);
-    CHECK_INT(shown.list.rows[MEDITATE].top, 122 - px);
-    CHECK_INT(shown.list.rows[JOURNAL].top, 194 - px);
-    if (px < 70) CHECK_INT(shown.list.rows[READ].bottom - shown.list.rows[READ].top, 72);
+    CHECK_INT(shown.list.rows[MEDITATE].top, BY_SHAPE(122, 98) - px);
+    CHECK_INT(shown.list.rows[JOURNAL].top, BY_SHAPE(194, 158) - px);
+    if (px < 70) {
+      const RowFrame *read = &shown.list.rows[READ];
+      CHECK_INT(read->bottom - read->top, shown.metrics->selected_height);
+    }
   }
   check_scrolled(READ);
   CHECK_INT(shown.list.hidden_above, READ);
@@ -862,7 +874,7 @@ static void drag_follows_the_finger(void) {
 }
 
 static void drag_let_go_between_places(void) {
-  static const int ENDS[] = {153, 152}; // 37 and 38 of the 76 px
+  static const int ENDS[] = {190 - (SCROLL_PX / 2 - 1), 190 - SCROLL_PX / 2}; // before halfway, and halfway
   for (int i = 0; i < 2; i++) {
     touch_down(130, 200);
     wait_ms(400);
@@ -907,7 +919,7 @@ static void quick_drag_goes_one_row_on(void) {
   check_list_rests_on(READ);
 }
 
-// Water is selected 14 px past the end; a drag goes back to the end only.
+// Selected, Water stands right at the end: a drag up changes nothing, and one down and back returns there.
 static void drag_to_both_ends(void) {
   scroll_to_end();
   check_scrolled(READ);
@@ -926,12 +938,12 @@ static void drag_to_both_ends(void) {
   swipe(0, 400, 500);
   wait_ms(1000);
   CHECK_INT(shown.row, WATER);
-  CHECK_INT(shown.list.rows[READ].top, 46);
+  CHECK_INT(shown.list.rows[READ].top, BY_SHAPE(46, 30));
   CHECK(!shown.list.rows[WATER].shown);
   swipe(0, -400, 500);
   wait_ms(1000);
-  CHECK_INT(shown.list.rows[WATER].top, 154);
-  CHECK_INT(shown.list.rows[WATER].bottom, 226);
+  CHECK_INT(shown.list.rows[WATER].top, BY_SHAPE(154, 150));
+  CHECK_INT(shown.list.rows[WATER].bottom, BY_SHAPE(226, 216));
 }
 
 static void drag_with_all_in_view(void) {
@@ -980,7 +992,7 @@ static void drag_during_a_move(void) {
   touch_down(130, 200);
   touch_move(130, 100);
   CHECK_INT(shown.row, MEDITATE);
-  CHECK_INT(shown.list.rows[STRETCH].top, 158 - 90);
+  CHECK_INT(shown.list.rows[STRETCH].top, BY_SHAPE(158 - 90, 128 - 30)); // the Time 2's list ends there
   touch_up();
   // And while the last one settles.
   swipe(0, 30, 100);
@@ -997,7 +1009,7 @@ static void drag_beside_a_month(void) {
   wait_ms(1000);
   swipe(0, -100, 500);
   wait_ms(1000);
-  CHECK_INT(shown.list.rows[STRETCH].top, 46);
+  CHECK_INT(shown.list.rows[STRETCH].top, BY_SHAPE(46, 60));
   go_to_month();
   CHECK_INT(shown.row, STRETCH);
   press(BACK);
@@ -1018,29 +1030,30 @@ static void drag_beside_a_month(void) {
 
 // The habit under the finger grows where it is, so a second tap there checks it in.
 static void second_tap_in_the_same_place(void) {
+  const int lowest = BY_SHAPE(JOURNAL, NO_SOCIAL_MEDIA);
   int writes = s_writes;
-  tap(CENTER_X, 210); // Journal, the lowest one
+  tap(CENTER_X, 210);
   wait_ms(1000);
-  CHECK_INT(shown.row, JOURNAL);
-  CHECK_INT(shown.list.rows[JOURNAL].top, 154);
-  CHECK_INT(shown.list.rows[JOURNAL].bottom, 226);
+  CHECK_INT(shown.row, lowest);
+  CHECK_INT(shown.list.rows[lowest].top, BY_SHAPE(154, 150));
+  CHECK_INT(shown.list.rows[lowest].bottom, BY_SHAPE(226, 216));
   CHECK_INT(s_writes, writes);
   tap(CENTER_X, 210);
   wait_ms(1000);
-  CHECK_INT(shown.row, JOURNAL);
+  CHECK_INT(shown.row, lowest);
   CHECK_INT(s_writes, writes + 1);
-  CHECK_INT(shown.list.rows[JOURNAL].top, 154);
+  CHECK_INT(shown.list.rows[lowest].top, BY_SHAPE(154, 150));
 
   // A button goes to the next habit's own place, as after another button.
   press(UP);
   wait_ms(1000);
-  check_list_rests_on(STRETCH);
+  check_list_rests_on(lowest - 1);
   tap(CENTER_X, 210);
   wait_ms(1000);
-  CHECK_INT(shown.row, JOURNAL);
+  CHECK_INT(shown.row, lowest);
   press(DOWN);
   wait_ms(1000);
-  check_list_rests_on(NO_SOCIAL_MEDIA);
+  check_list_rests_on(lowest + 1);
 }
 
 // Without a header the fifth row is at 206 to 238, and its bar ends at 212: the rest of the row still
@@ -1091,24 +1104,24 @@ static void touches_under_the_lowest_bar(void) {
 static void tap_in_a_scrolled_list(void) {
   scroll_to_end();
   int writes = s_writes;
-  CHECK_INT(row_y(STRETCH), 98);
+  CHECK_INT(row_y(STRETCH), BY_SHAPE(98, 74));
   for (int level = 0; level <= 2; level++) {
-    tap(CENTER_X, 98); // where Read was
+    tap(CENTER_X, BY_SHAPE(98, 74)); // where Read was
     wait_ms(1000);
     CHECK_INT(shown.row, STRETCH);
-    CHECK_INT(shown.list.rows[MEDITATE].top, 46);
-    CHECK_INT(shown.list.rows[STRETCH].top, 82);
+    CHECK_INT(shown.list.rows[MEDITATE].top, BY_SHAPE(46, 30));
+    CHECK_INT(shown.list.rows[STRETCH].top, BY_SHAPE(82, 60));
     CHECK_INT(stored_level(STRETCH, december(18)), level);
     CHECK_INT(s_writes, writes + level);
   }
-  // The selected one stays where it is, for Select too.
+  // The selected one stays where it is, for Select too. On the Time 2 the list is already at its end.
   swipe(0, -30, 200);
   wait_ms(1000);
-  CHECK_INT(shown.list.rows[STRETCH].top, 46);
+  CHECK_INT(shown.list.rows[STRETCH].top, BY_SHAPE(46, 60));
   press(SELECT);
   wait_ms(1000);
   CHECK_INT(stored_level(STRETCH, december(18)), 0);
-  CHECK_INT(shown.list.rows[STRETCH].top, 46);
+  CHECK_INT(shown.list.rows[STRETCH].top, BY_SHAPE(46, 60));
 }
 
 static void up_and_down_in_a_scrolled_list(void) {
@@ -1190,7 +1203,7 @@ static void interrupted_drag(void) {
   for (int i = 0; i < 4; i++) {
     touch_down(130, 200);
     touch_move(130, 130);
-    CHECK(shown.list.rows[MEDITATE].top != 122);
+    CHECK(shown.list.rows[MEDITATE].top != BY_SHAPE(122, 98));
     interrupts[i]();
     int count = shown.overview.count;
     check_list_rests_on(READ);
@@ -1239,7 +1252,7 @@ static void down_during_a_long_drag(void) {
 static void taps_on_a_notice_in_a_scrolled_list(void) {
   press_times(DOWN, WATER);
   wait_ms(1000);
-  CHECK_INT(shown.list.rows[WATER].bottom, 226);
+  CHECK_INT(shown.list.rows[WATER].bottom, BY_SHAPE(226, 216));
   int writes = s_writes;
   tap(CENTER_X, ON_NOTICE_Y); // without a notice
   CHECK_INT(s_writes, writes + 1);
@@ -1287,17 +1300,21 @@ static void tap_where_a_notice_was(void) {
 }
 
 // Ten habits from the opening screen: the list rests with its first row at 46, -30, -66, -102, -138, and
-// at the end at -174.
+// at the end at -174; on the Time 2 at 30, -38, -68, -98 and -128.
 static void roll_goes_on_from_the_finger(void) {
   static const struct {
     int speed, top, ms;
-  } ROLLS[] = {{300, -66, 620}, {1000, -174, 510}, {3000, -174, 170}};
+  } ROLLS[] = {
+      {300, BY_SHAPE(-66, -98), BY_SHAPE(620, 780)},
+      {1000, TEN_END, BY_SHAPE(510, 324)},
+      {3000, TEN_END, BY_SHAPE(170, 108)},
+  };
   ten_habits();
   int writes = s_writes;
   for (int i = 0; i < 3; i++) {
     flick(-ROLLS[i].speed);
     int top = first_top(), step = SCREEN_HEIGHT, elapsed = 0;
-    CHECK_INT(top, -4); // no jump at the lift: 60 px, 10 of them to get off its start
+    CHECK_INT(top, BY_SHAPE(-4, -20)); // no jump at the lift: 60 px, 10 of them to get off its start
     while (elapsed < 2000) {
       int frames = shown.frames, before = top;
       int waited = 0;
@@ -1334,10 +1351,10 @@ static void roll_stops_at_the_end(void) {
   ten_habits();
   flick(-3000);
   wait_ms(1000);
-  CHECK_INT(first_top(), -174);
+  CHECK_INT(first_top(), TEN_END);
   flick(-1000);
   wait_ms(1000);
-  CHECK_INT(first_top(), -174);
+  CHECK_INT(first_top(), TEN_END);
   flick(3000);
   wait_ms(1000);
   check_list_rests_on(READ);
@@ -1355,7 +1372,7 @@ static void slow_lift_does_not_roll(void) {
   wait_ms(400);
   touch_up();
   wait_ms(160);
-  CHECK_INT(first_top(), -30);
+  CHECK_INT(first_top(), BY_SHAPE(-30, -38));
   int frames = shown.frames;
   wait_ms(1000);
   CHECK_INT(shown.frames, frames);
@@ -1368,14 +1385,14 @@ static void finger_stops_a_roll(void) {
     flick(-1000);
     wait_ms(120);
     int top = first_top();
-    CHECK(top < -30 && top > -174);
+    CHECK(top < BY_SHAPE(-30, -38) && top > TEN_END);
     touch_down(CENTER_X, 138);
     wait_ms(held ? 1000 : 60);
     CHECK_INT(first_top(), top);
     touch_up();
     wait_ms(200);
     int rest = first_top();
-    CHECK((rest - 46 + 40) % 36 == 0 && abs(rest - top) <= 18);
+    CHECK((rest + BY_SHAPE(30, 38)) % BY_SHAPE(36, 30) == 0 && abs(rest - top) <= BY_SHAPE(18, 15));
     CHECK_INT(shown.view, LIST);
     CHECK_INT(shown.row, READ);
     wait_ms(1000);
@@ -1406,7 +1423,7 @@ static void finger_stops_a_roll(void) {
   flick(-1000);
   CHECK_INT(first_top(), top - 50);
   wait_ms(1000);
-  CHECK_INT(first_top(), -174);
+  CHECK_INT(first_top(), TEN_END);
   // To the side it is a swipe, and leaves the app.
   flick(1000);
   wait_ms(60);
@@ -1482,7 +1499,7 @@ static void up_and_down_in_a_roll(void) {
   CHECK(shown.list.rows[READ].shown);
   press(DOWN);
   wait_ms(1000);
-  check_list_rests_on(JOURNAL);
+  check_list_rests_on(BY_SHAPE(JOURNAL, NO_SOCIAL_MEDIA));
 }
 
 static void interrupted_roll(void) {
@@ -1657,9 +1674,9 @@ static void button_ends_a_touch(void) {
 static void month_buttons_end_a_touch(void) {
   button_down(SELECT);
   wait_ms(100);
-  touch_down(130, 235);
+  touch_down(130, BY_SHAPE(235, 221));
   wait_ms(450);
-  touch_move(190, 235);
+  touch_move(190, BY_SHAPE(235, 221));
   touch_up();
   button_up(SELECT);
   wait_ms(1000);
@@ -1927,7 +1944,10 @@ static void tap_places_the_cursor(void) {
   CHECK_INT(shown.month.edited, 10);
   CHECK_INT(shown.month.levels[10], 0);
   CHECK_INT(shown.month.levels[9], DAY_BEFORE);
-  static const int LATER[][2] = {{155, 160}, {130, 181}}; // the 25th and the 31st: today
+  static const int LATER[][2] = { // the 25th and the 31st: today
+      {BY_SHAPE(155, 126), BY_SHAPE(160, 143)},
+      {BY_SHAPE(130, 100), BY_SHAPE(181, 163)},
+  };
   for (int i = 0; i < 2; i++) {
     tap(ON_16TH);
     tap(LATER[i][0], LATER[i][1]);
@@ -1941,8 +1961,18 @@ static void tap_places_the_cursor(void) {
 }
 
 static void taps_beside_the_days(void) {
-  static const int BESIDE[][2] = {{130, 30}, {130, 61}, {130, 84}, {130, 217}, {10, 97}};
-  static const int EDGES[][2] = {{130, 85}, {130, 216}, {11, 97}};
+  static const int BESIDE[][2] = {
+      {BY_SHAPE(130, 100), BY_SHAPE(30, 20)},
+      {BY_SHAPE(130, 100), BY_SHAPE(61, 48)},
+      {BY_SHAPE(130, 100), BY_SHAPE(84, 71)},
+      {BY_SHAPE(130, 100), BY_SHAPE(217, 198)},
+      {BY_SHAPE(10, 3), BY_SHAPE(97, 83)},
+  };
+  static const int EDGES[][2] = {
+      {BY_SHAPE(130, 100), BY_SHAPE(85, 72)},
+      {BY_SHAPE(130, 100), BY_SHAPE(216, 197)},
+      {BY_SHAPE(11, 4), BY_SHAPE(97, 83)},
+  };
   go_to_month();
   for (int editing = 0; editing < 2; editing++) {
     Seen seen = seen_now();
@@ -2031,7 +2061,11 @@ static void hold_changes_the_day(void) {
 }
 
 static void hold_beside_the_cursor(void) {
-  static const int PLACES[][2] = {{ON_11TH}, {130, 61}, {130, 230}};
+  static const int PLACES[][2] = {
+      {ON_11TH},
+      {BY_SHAPE(130, 100), BY_SHAPE(61, 48)},
+      {BY_SHAPE(130, 100), BY_SHAPE(230, 222)},
+  };
   go_to_month();
   tap(ON_16TH);
   for (int i = 0; i < 3; i++) {
@@ -2041,7 +2075,7 @@ static void hold_beside_the_cursor(void) {
     CHECK_INT(shown.month.edited, 15);
   }
   Seen seen = seen_now();
-  hold_at(130, 5, 1000); // in the black edge
+  hold_at(BY_SHAPE(130, 2), BY_SHAPE(5, 100), 1000); // in the black edge: the Time 2 has none at the top
   check_nothing_since(seen);
 
   press(BACK);
@@ -2113,7 +2147,7 @@ static void rest_of_a_hold_does_nothing(void) {
 
 static void hold_from_the_list_changes_no_day(void) {
   Seen seen = seen_now();
-  touch_down(130, 170);
+  touch_down(130, row_y(STRETCH));
   wait_ms(2000);
   touch_up();
   wait_ms(1000);
@@ -2295,7 +2329,7 @@ static void hold_not_saved(void) {
 
   // The older days go first.
   set_clock(december(19), 12, 0, 0);
-  tap(180, 139);
+  tap(BY_SHAPE(180, 152), BY_SHAPE(139, 123));
   CHECK_STR(shown.month.title, "Today, 19 Dec");
   hold_at(130, 200, 600);
   check_not_saved("Not saved", 3);
@@ -2972,7 +3006,7 @@ static void this_week_after_a_restart(void) {
 // Another header shows at once, with the rows at their new places. One this app doesn't know changes nothing.
 static void no_header_and_back(void) {
   const int below_the_dots = shown.list.rows[0].top;
-  CHECK_INT(below_the_dots, 46);
+  CHECK_INT(below_the_dots, BY_SHAPE(46, 30));
   send_header(1);
   CHECK(!shown.list.title && !shown.list.header_dots[0].shown && !shown.list.header_line.shown);
   const int top = shown.list.rows[0].top;
@@ -2994,7 +3028,7 @@ static void no_header_and_back(void) {
 static void month_from_a_high_row(void) {
   send_header(1);
   const int top = shown.list.rows[READ].top;
-  CHECK(top < 46);
+  CHECK(top < BY_SHAPE(46, 30));
   go_to_month();
   press(BACK);
   wait_ms(1000);
@@ -3571,15 +3605,15 @@ static void check_sizes(const Metrics *metrics, int name, int small, int closed,
 }
 
 static void sizes_are_smaller(void) {
-  check_sizes(&METRICS_SMALLER, 18, 14, 28, 66);
+  check_sizes(&METRICS_SMALLER, 18, 14, BY_SHAPE(28, 23), BY_SHAPE(66, 60));
 }
 
 static void sizes_are_regular(void) {
-  check_sizes(&METRICS_REGULAR, 24, 18, 32, 72);
+  check_sizes(&METRICS_REGULAR, 24, 18, BY_SHAPE(32, 28), BY_SHAPE(72, 66));
 }
 
 static void sizes_are_larger(void) {
-  check_sizes(&METRICS_LARGER, 28, 18, 38, 82);
+  check_sizes(&METRICS_LARGER, 28, 18, BY_SHAPE(38, 33), BY_SHAPE(82, 76));
   hold(SELECT, 600);
   wait_ms(400);
   CHECK_INT(shown.view, MONTH);
@@ -3805,7 +3839,9 @@ static int first_top(void) {
   CHECK_INT(shown.row, READ);
   for (int i = SLOTS - 1; i > 0; i--) {
     const RowFrame *row = &shown.list.rows[i];
-    if (row->shown && row->bottom <= 170) return row->top - i * 36 - 40;
+    if (!row->shown || row->bottom > 170) continue;
+    const Metrics *metrics = shown.metrics;
+    return row->top - i * (metrics->row_height + ROW_GAP) - (metrics->selected_height - metrics->row_height);
   }
   return SCREEN_HEIGHT;
 }
@@ -3832,8 +3868,8 @@ static void check_scrolled(int row) {
   CHECK_INT(shown.view, LIST);
   CHECK_INT(shown.row, row);
   CHECK(!shown.list.rows[READ].shown);
-  CHECK_INT(shown.list.rows[MEDITATE].top, 46);
-  CHECK_INT(shown.list.rows[WATER].bottom, row == READ ? 222 : 226);
+  CHECK_INT(shown.list.rows[MEDITATE].top, BY_SHAPE(46, 30));
+  CHECK_INT(shown.list.rows[WATER].bottom, row == READ ? BY_SHAPE(222, 178) : BY_SHAPE(226, 216));
 }
 
 static void check_list_rests_on(int row) {

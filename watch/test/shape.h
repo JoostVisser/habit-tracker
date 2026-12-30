@@ -1,4 +1,5 @@
-// The screen that a geometry test is built for: tools/host-tests builds those once for each.
+// The screen that a test of the layout or of the whole app is built for: tools/host-tests builds those once
+// for each.
 #pragma once
 #include "screen.h"
 
