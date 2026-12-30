@@ -935,7 +935,7 @@ test('Habitz controls says how to open a month and change an earlier day, with b
   assert.equal(defaultOf('HelpHeading'), 'Habitz controls');
   const lines = defaultOf('HelpText').split(/<\/?(?:h5|div|dl|dt|dd)[^>]*>/).filter(Boolean);
   assert.deepEqual(lines, [
-    'Open a habit\'s month', 'Choose a habit, then:', 'Buttons', 'Hold Select', 'Touch', 'Hold the habit',
+    'Open a habit\'s month', 'In the list:', 'Buttons', 'Choose a habit → hold Select', 'Touch', 'Hold a habit',
     'Change an earlier day', 'Open the habit\'s month, then:',
     'Buttons', 'Select → pick a day → Select', 'Touch', 'Tap a day → hold anywhere'
   ]);

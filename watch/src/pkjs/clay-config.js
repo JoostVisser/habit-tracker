@@ -62,7 +62,7 @@ function buildConfig(seed, palette, nameMax) {
       {
         type: 'text',
         id: 'HelpText',
-        defaultValue: howTo('Open a habit\'s month', 'Choose a habit, then:', 'Hold Select', 'Hold the habit') +
+        defaultValue: howTo('Open a habit\'s month', 'In the list:', 'Choose a habit → hold Select', 'Hold a habit') +
           howTo('Change an earlier day', 'Open the habit\'s month, then:',
             'Select → pick a day → Select', 'Tap a day → hold anywhere')
       }
