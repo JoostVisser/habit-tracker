@@ -30,7 +30,7 @@ build-demo days="120":
     mv build/watch.pbw build/demo.pbw
     pebble build
 
-# Replace the emulator's habits with demo habits: just watch emulator-demo [days] [emery]
+# Replace the emulator's habits with demo habits: just watch emulator-demo [days [emery]]
 emulator-demo days="120" platform="gabbro": (build-demo days)
     tools/emu-lock pebble install --emulator {{platform}} build/demo.pbw
 

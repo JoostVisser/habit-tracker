@@ -518,7 +518,7 @@ level back to where it started, for max level 1 or 2.
 
 ## Demo data
 
-`just watch emulator-demo [days] [emery]` and `just watch phone-demo <ip> [days]` install the app with six
+`just watch emulator-demo [days [emery]]` and `just watch phone-demo <ip> [days]` install the app with six
 demo habits and 60 to 1500 days of history, 120 by default. **They delete every habit and day on
 the watch**, archives included, without asking. Over 365 days fills the archive too.
 
@@ -586,9 +586,10 @@ What the spike ([report](spike-alloy-or-c.md)) showed for each question asked be
 
 As settled on the real watch. Only "This week", the specks in the list, a selected day before the habit's
 first one, a month with only specks and the larger text size (28 px names) have been on the emulator only.
-The regular one (24 px) has run on the real watch. Sizes are in screen pixels on the Round 2's 260×260 round screen; what differs on the Time 2's rectangle, which
-has only been on the emulator, is under [The Time 2](#the-time-2).
-Three with slashes, such as 28/32/38 px, are for the smaller, regular and larger text size.
+The regular one (24 px) has run on the real watch. Sizes are in screen pixels on the
+Round 2's 260×260 round screen; three with slashes, such as 28/32/38 px, are for the smaller, regular and larger
+text size. What differs on the Time 2's rectangle, which has only been on the emulator, is under
+[The Time 2](#the-time-2).
 
 ### Fonts
 
@@ -921,7 +922,8 @@ changes. The app reads the raw touch events
 ### The Time 2
 
 The Time 2 has a rectangular screen of 200 × 228 px. The app looks and works there as on the Round 2, with the
-same fonts, motion, buttons and touch; only places and sizes differ. `metrics` and the constants of `screen`,
+same fonts, motion, buttons and touch; only places and sizes differ. A line goes to Gothic 18 Bold only above 192 px, so
+more of them stay in 24 px, such as "Close and reopen the app". `metrics` and the constants of `screen`,
 `layout` and `month_layout` hold both shapes' numbers, and each watch's build takes its own.
 
 | | Smaller | Regular | Larger |
@@ -931,7 +933,7 @@ same fonts, motion, buttons and touch; only places and sizes differ. `metrics` a
 | Most habits with the large title | 5 | 4 | 3 |
 
 - One habit more is whole than on the Round 2, at every text size and with either header. For that the rows are
-  lower, and 2 px apart.
+  less high, and 2 px apart.
 - Every row is as wide as the others, from x 4 to 196, with square corners. So no name or streak gives way for being in the
   first row, and the week strip (182 px wide) fits at any height. Rows slide off at the screen's own top and bottom.
 - The dots are 8 px apart, however many there are, and all fit; nine and ten are 10 px here too. Below them no
@@ -940,9 +942,10 @@ same fonts, motion, buttons and touch; only places and sizes differ. `metrics` a
   smaller or four at regular ends lower than other lists with dots, at 222 and 218 px. A list with the title never scrolls.
 - The triangles are 10 × 5 px, in the middle of the top and bottom edge, 1 px clear of any whole row. In the
   celebration a dot in the middle can hop behind the upper one for a moment.
-- A notice starts at 208 px below the dots and at 202 px without a header, or higher when it would otherwise cover
-  only part of a collapsed row: that one goes whole. It goes down to the bottom edge. It may cover part of the last
-  habit, also when that is selected, but never today's marker.
+- A notice starts at 208 px below the dots and at 202 px without a header: a few px lower when the selected row ends
+  just below that, and higher when it would otherwise cover only part of a collapsed row, as that one goes whole. It
+  goes down to the bottom edge. It may cover part of the last habit, also when that is selected, but never the
+  selected row's marker of today.
 - In the month view the weeks are 20 px apart and the name has 184 px. Six weeks fit, with the frame around an
   edited day.
 - A tap counts over a row's whole width; between two rows it does nothing. In the month view it counts from
