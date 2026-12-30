@@ -174,7 +174,7 @@ void touch_on_did_focus(bool in_focus) {
   if (in_focus) s_covered = false;
 }
 
-void touch_select_is_down(bool down) {
+void touch_set_select_down(bool down) {
   s_select_is_down = down;
 }
 

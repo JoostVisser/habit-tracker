@@ -20,6 +20,6 @@ void touch_event(const TouchEvent *event, bool notice);
 // What is left of the touch does nothing. A dragged or rolling list goes to the nearest place to rest.
 void touch_cancel(void);
 // While it is, a touch does nothing.
-void touch_select_is_down(bool down);
+void touch_set_select_down(bool down);
 void touch_on_will_focus(bool in_focus);
 void touch_on_did_focus(bool in_focus);

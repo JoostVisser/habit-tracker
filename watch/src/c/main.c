@@ -219,7 +219,7 @@ static int32_t local_habit_day(void) {
 // The buttons act on the press itself. Only Select in the list waits for its release: until then it
 // can still become a hold.
 static void configure_buttons(void *context) {
-  touch_select_is_down(false); // the firmware forgets it, and its release never comes
+  touch_set_select_down(false); // the firmware forgets it, and its release never comes
   uint16_t month_repeat_ms = state_editing(&s_state) ? HOLD_DAY_MS : HOLD_MONTH_MS;
   uint16_t repeat_ms = s_state.in_month ? month_repeat_ms : HOLD_ROW_MS;
   window_single_repeating_click_subscribe(BUTTON_ID_UP, repeat_ms, on_up_or_down);
@@ -244,15 +244,15 @@ static void on_select_down(ClickRecognizerRef recognizer, void *context) {
   int step = s_state.selected <= motion_list()->hidden_above ? -1 : 1;
   bool in_view = !rolled && layout_shows(motion_list(), s_state.selected);
   carry_out(state_select_down(&s_state, in_view), step, pressed);
-  touch_select_is_down(true);
+  touch_set_select_down(true);
 }
 
 static void on_select_down_in_month(ClickRecognizerRef recognizer, void *context) {
-  touch_select_is_down(true);
+  touch_set_select_down(true);
 }
 
 static void on_select_up(ClickRecognizerRef recognizer, void *context) {
-  touch_select_is_down(false);
+  touch_set_select_down(false);
 }
 
 static void on_select(ClickRecognizerRef recognizer, void *context) {
