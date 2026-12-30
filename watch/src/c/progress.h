@@ -7,8 +7,8 @@
 
 #define GLANCE_TEXT_SIZE 9 // "10 of 10" and its terminator
 
-// BUZZ_OPENED: a month that opens under the finger.
-typedef enum { BUZZ_NONE, BUZZ_HALF, BUZZ_FULL, BUZZ_NOT_SAVED, BUZZ_OPENED } Buzz;
+// BUZZ_HELD: what a held finger did without a level to tell: a month that opened, or a day cleared.
+typedef enum { BUZZ_NONE, BUZZ_HALF, BUZZ_FULL, BUZZ_NOT_SAVED, BUZZ_HELD } Buzz;
 
 typedef struct {
   char now[GLANCE_TEXT_SIZE];   // "3 of 6": the full habits

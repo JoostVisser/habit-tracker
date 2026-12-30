@@ -47,6 +47,10 @@ static void check_tap(void);
 static void check_tap_not_allowed(void);
 static void check_finger_held(void);
 static void check_swipe_month(void);
+static void check_tap_day(void);
+static void check_tap_day_refused(void);
+static void check_hold_day(void);
+static void check_hold_day_not_saved(void);
 
 static void start(void);
 static int32_t december(int day);
@@ -59,6 +63,7 @@ static Press press_select(void);
 static Press release_select(void);
 static Press hold_select(void);
 static Press tap(int slot);
+static Press hold_day(int32_t day);
 static bool settle(const Store *store, int slot);
 static bool save(const Store *store, uint16_t slots);
 static int level_of(int slot, int32_t day);
@@ -92,6 +97,10 @@ int main(void) {
   check_tap_not_allowed();
   check_finger_held();
   check_swipe_month();
+  check_tap_day();
+  check_tap_day_refused();
+  check_hold_day();
+  check_hold_day_not_saved();
   return checks_done("state");
 }
 
@@ -469,7 +478,7 @@ static void check_finger_held(void) {
   Press press = state_hold(&s_state, WATER, december(18));
   CHECK_INT(press.result, PRESS_OPENED);
   CHECK(press.has_buzz);
-  CHECK_INT(press.buzz, BUZZ_OPENED);
+  CHECK_INT(press.buzz, BUZZ_HELD);
   CHECK(s_state.in_month);
   CHECK_INT(state_slot(&s_state), WATER);
   CHECK_INT(s_state.view.first, december(1));
@@ -491,6 +500,95 @@ static void check_swipe_month(void) {
   CHECK_INT(state_up_or_down(&s_state, UP).result, PRESS_MONTH);
   CHECK_INT(s_state.view.first, day_number(2026, 10, 1));
   CHECK_INT(s_saved, 0);
+}
+
+static void check_tap_day(void) {
+  start();
+  CHECK_INT(state_tap_day(&s_state, december(16)).result, PRESS_NOTHING);
+  CHECK(!state_editing(&s_state));
+  open_month(READ);
+  CHECK_INT(state_tap_day(&s_state, NO_DAY).result, PRESS_NOTHING);
+  CHECK(!state_editing(&s_state));
+  Press press = state_tap_day(&s_state, december(16));
+  CHECK_INT(press.result, PRESS_EDITING);
+  CHECK(!press.has_buzz);
+  CHECK_INT(s_state.view.edited, december(16));
+  CHECK_INT(state_tap_day(&s_state, december(16)).result, PRESS_NOTHING);
+  CHECK_INT(state_tap_day(&s_state, NO_DAY).result, PRESS_NOTHING);
+  CHECK_INT(s_state.view.edited, december(16));
+  press = state_tap_day(&s_state, december(11));
+  CHECK_INT(press.result, PRESS_DAY);
+  CHECK(!press.has_buzz);
+  CHECK_INT(s_state.view.edited, december(11));
+  CHECK_INT(state_tap_day(&s_state, december(25)).result, PRESS_DAY);
+  CHECK_INT(s_state.view.edited, december(18));
+  CHECK_INT(state_tap_day(&s_state, december(31)).result, PRESS_NOTHING);
+  CHECK_INT(s_settled, 0);
+  CHECK_INT(s_saved, 0);
+}
+
+static void check_tap_day_refused(void) {
+  start();
+  int32_t first = day_number(2025, 8, 5);
+  replace_read(first, december(18));
+  open_month(READ);
+  while (state_up_or_down(&s_state, UP).result == PRESS_MONTH) continue;
+  check_refused(state_tap_day(&s_state, first), "Too old to change");
+  CHECK(!state_editing(&s_state));
+
+  start();
+  int32_t added = day_number(2028, 1, 22);
+  replace_read(added, added);
+  open_month(READ);
+  check_refused(state_tap_day(&s_state, december(16)), "Wrong date? Not saved");
+  CHECK(!state_editing(&s_state));
+  CHECK_INT(s_saved, 0);
+}
+
+// Only the day under the cursor, and only while there is one.
+static void check_hold_day(void) {
+  start();
+  CHECK_INT(hold_day(december(18)).result, PRESS_NOTHING);
+  CHECK_INT(hold_day(NO_DAY).result, PRESS_NOTHING);
+  open_month(READ);
+  CHECK_INT(hold_day(december(18)).result, PRESS_NOTHING);
+  CHECK_INT(hold_day(NO_DAY).result, PRESS_NOTHING);
+  state_tap_day(&s_state, december(16));
+  CHECK_INT(hold_day(december(17)).result, PRESS_NOTHING);
+  CHECK_INT(hold_day(NO_DAY).result, PRESS_NOTHING);
+  CHECK_INT(s_saved, 0);
+
+  static const Buzz BUZZES[] = {BUZZ_HALF, BUZZ_FULL, BUZZ_HELD}; // the last one clears
+  for (int i = 0; i < 3; i++) {
+    Press press = hold_day(december(16));
+    CHECK_INT(press.result, PRESS_LEVEL);
+    CHECK(press.has_buzz);
+    CHECK_INT(press.buzz, BUZZES[i]);
+    CHECK(!press.notice);
+    CHECK_INT(level_of(READ, december(16)), (i + 1) % 3);
+    CHECK_INT(s_saved, i + 1);
+    CHECK_INT(s_saved_slots, 1 << READ);
+    CHECK_INT(s_state.view.edited, december(16));
+  }
+}
+
+static void check_hold_day_not_saved(void) {
+  start();
+  open_month(READ);
+  state_tap_day(&s_state, december(17));
+  s_failing_slots = 1 << READ;
+  Press press = hold_day(december(17)); // 2 to 0
+  CHECK_INT(press.result, PRESS_LEVEL);
+  CHECK_STR(press.notice ? press.notice : "", NOTICE_NOT_SAVED);
+  CHECK_INT(press.buzz, BUZZ_NOT_SAVED);
+  CHECK_INT(level_of(READ, december(17)), 0);
+
+  new_day(december(19));
+  state_tap_day(&s_state, december(19));
+  s_settles = false;
+  check_refused(hold_day(december(19)), NOTICE_NOT_SAVED);
+  CHECK_INT(level_of(READ, december(19)), 0);
+  CHECK_INT(s_saved, 1);
 }
 
 // The day and the habits that every test starts with.
@@ -552,6 +650,10 @@ static Press hold_select(void) {
 
 static Press tap(int slot) {
   return state_tap(&s_state, slot, s_state.today, &(Saver){.settle = settle, .save = save});
+}
+
+static Press hold_day(int32_t day) {
+  return state_hold_day(&s_state, day, &(Saver){.settle = settle, .save = save});
 }
 
 static bool settle(const Store *store, int slot) {

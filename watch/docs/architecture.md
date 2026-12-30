@@ -727,10 +727,10 @@ opens it.
 - Up goes a month earlier and Down a month later, to today's. Up stops at the month of the day a year
   before today, also when the habit is newer: days before its first one can be filled in. When the first
   day is older, Up stops at that day's month. A black triangle at that edge shows that there is one.
-- Select starts editing: a frame of 24 × 22 px surrounds one day, the month's name makes place for
-  that day ("Today, 18 Dec", "Yesterday, 17 Dec", "Wed 16 Dec", in another year
-  "Fri 19 Dec 2025") and the line below says "Edit days".
-  It starts on today, in an earlier month on that month's last day.
+- Select (or a tap, see Touch) starts editing: a frame of 24 × 22 px surrounds one day, the month's name
+  makes place for that day ("Today, 18 Dec", "Yesterday, 17 Dec", "Wed 16 Dec", in another year
+  "Fri 19 Dec 2025") and the line below says "Edit days". Select starts on today, in an earlier month on
+  that month's last day; a tap starts on the tapped day.
 - Days before the habit's first one can be filled in. The earliest one becomes the first day, so the
   empty days after it are missed ones; clearing it makes them specks again. Left empty, a day is a speck
   again once another one is selected.
@@ -855,8 +855,8 @@ changes. The app reads the raw touch events
 
 | Gesture | In the list | In the month view |
 |---|---|---|
-| Tap: up within 300 ms | Selects another habit; steps today's level of the selected one, as Select does | Nothing |
-| Held for 500 ms | Opens the month of the habit under the finger, with a 40 ms buzz | Nothing |
+| Tap: up within 300 ms | Selects another habit; steps today's level of the selected one, as Select does | Puts the cursor on the day, which starts editing |
+| Held for 500 ms | Opens the month of the habit under the finger, with a 40 ms buzz | Steps the level of the day under the cursor; nothing without a cursor |
 | Drag or swipe up, down | Scrolls the list (see Motion); the selection stays | From 30 px: up is a later month, down an earlier one |
 | Swipe right, from 30 px | Leaves the app, as Back does | As Back does |
 | Swipe left | Nothing | Nothing |
@@ -865,8 +865,16 @@ changes. The app reads the raw touch events
   axis that is at least twice the other, and then it stays. A swipe counts where the finger ends, at any
   speed: there too, at least twice as far along its axis as beside it. So a drag down that starts to the
   side isn't a swipe right.
-- **Only a tap on the selected habit changes a day,** and only when that habit was under the finger when
-  it came down, on the same day. While the rows move, a tap or a long press does nothing.
+- **Only two touches change a day.** In the list, a tap on the selected habit, when that habit was under
+  the finger as it came down, on the same day. In the month view, a long press, when the cursor was on the
+  same day as the finger came down. While the rows or the months move, a tap or a long press does nothing.
+- A tap in the month view never changes a level. It counts from y 85 to 216, where the days are, and inside
+  the circle, and gives the nearest day of this month: also between two days, and on a place of the month
+  before or after. A day still to come gives today, and one further back than Up goes gives the oldest day it
+  reaches. A month wholly before the window is refused, as with Select.
+- A long press in the month view may be anywhere inside the circle, so that the finger doesn't hide the
+  day. It steps once, however long it lasts, and with the buzz of the new level; a clear has the 40 ms
+  buzz, where Select has none. What the finger does after it does nothing: no swipe.
 - A drag never changes the selection or a day. Let go, the list goes to the nearest place to rest. A drag of
   30 px or more within 300 ms goes at least one place on, also when it isn't halfway.
 - A flick makes the list roll on (see Motion). Its speed is that of the last three positions, at most 100 ms
@@ -893,8 +901,12 @@ changes. The app reads the raw touch events
   nearest place to rest, and the button acts from there; after the others it is back at its selected habit.
   Without a finger on it a scrolled list stays where it is under a notification. A touch during the
   celebration only ends that.
-- A touch that starts while Select is held in the list, or while a notification covers the app or
-  still slides away, does nothing until it lifts. Select then acts as without it.
+- Editing by touch ends with a swipe right, or with one up or down to another month; the buttons go on
+  from the day that was tapped. A tap doesn't end it, and there is no time limit.
+- A touch that starts while Select is held, or while a notification covers the app or
+  still slides away, does nothing until it lifts. Select then acts as without it. One exception: opening
+  or closing the month, and starting or ending the editing, make the firmware forget a button that is down.
+  A touch after the Select that did it counts, also when Select is still held.
 - A notice doesn't stop a touch: a tap on it selects the habit hidden under it, and a long press opens that
   habit's month. It never checks one in: when the selected row or the space under it is under the notice, a tap there does nothing.
 - The firmware can leave out the lift, when a notification comes, or report it at (0, 0): a lift counts at

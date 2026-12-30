@@ -570,6 +570,48 @@ static void check_larger_month(void) {
   CHECK_INT(METRICS_LARGER.widest_line, METRICS_REGULAR.widest_line);
 }
 
+// December 2026 and November, from Monday.
+static void check_day_at(void) {
+  Month month = month_on(TODAY, TODAY - 6);
+  CHECK_INT(month_day_at(&month, 104, 139), 15);
+  // Between two days the nearest wins.
+  CHECK_INT(month_day_at(&month, 117, 139), 15);
+  CHECK_INT(month_day_at(&month, 118, 139), 16);
+  CHECK_INT(month_day_at(&month, 67, 118), 6); // as far from the 8th
+  CHECK_INT(month_day_at(&month, 104, 128), 8);
+  CHECK_INT(month_day_at(&month, 104, 129), 15);
+  // On another month's place, the nearest of this one.
+  CHECK_INT(month_day_at(&month, 54, 97), 6);
+  CHECK_INT(month_day_at(&month, 205, 181), 26);
+  // The edges of the days, and of the circle.
+  CHECK_INT(month_day_at(&month, 130, 84), NO_DAY);
+  CHECK_INT(month_day_at(&month, 130, 85), 2);
+  CHECK_INT(month_day_at(&month, 130, 216), 30);
+  CHECK_INT(month_day_at(&month, 130, 217), NO_DAY);
+  CHECK_INT(month_day_at(&month, 10, 97), NO_DAY);
+  CHECK_INT(month_day_at(&month, 11, 97), 6);
+  CHECK_INT(month_day_at(&month, -1, -1), NO_DAY);
+
+  Habit habit = {.max_level = 1, .anchor = TODAY, .start = TODAY};
+  MonthView view = {.first = day_number(2026, 11, 1), .edited = NO_DAY};
+  month_build(&month, &habit, &view, TODAY, WEEK_FROM_MONDAY, 0, NULL);
+  CHECK_INT(month_day_at(&month, 54, 97), 1);
+  CHECK_INT(month_day_at(&month, 205, 202), 28);
+}
+
+// In the middle of every day's mark is that day.
+static void check_day_at_its_place(int week_start) {
+  Marker days[MONTH_DAYS_MAX];
+  for (int32_t today = TODAY; today < TODAY + 800; today = next_month_start(today)) {
+    Month month = month_from(today, today, week_start);
+    month_days(days, &month, 0);
+    for (int i = 0; i < month.count; i++) {
+      int half = days[i].size / 2;
+      CHECK_INT(month_day_at(&month, days[i].left + half, days[i].top + half), i);
+    }
+  }
+}
+
 int main(void) {
   static const uint32_t OPENINGS[] = {2808867821, 2071756341, 318911278};
   CHECK(METRICS_SMALLER.widest_line >= SCREEN_SIZE); // no line gets the small font
@@ -578,6 +620,8 @@ int main(void) {
   check_place_of_today();
   check_days_after_today();
   check_edit_frame();
+  check_day_at();
+  for (int w = 0; w < 3; w++) check_day_at_its_place(WEEK_STARTS[w]);
   check_edited_before_start();
   for (int w = 0; w < 3; w++) check_inside_circle(WEEK_STARTS[w]);
   check_opening_ends();
