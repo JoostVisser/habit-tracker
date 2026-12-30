@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 const script = join(import.meta.dirname, "..", "tools", "emu-s1");
+const ALL_SETTINGS = { HABITY_DEMO_DAYS: "120", HABITY_TIMING: "1", TWEEN_MS: "12000" };
 
 test("the emulator is up before the logger and the install start", (t) => {
   // The install fails, to end the script there.
@@ -41,18 +42,28 @@ test("the emulator is the Round 2's, or that of the platform asked for", (t) => 
   }
 });
 
-// Runs emu-s1, with everything the wscript reads set in the caller's environment, and a
-// `pebble` whose given command fails; returns the commands it got, each with the settings it saw.
-function runWithFailing(t, command, extra = []) {
+test("the build has 120 days of demo habits and the frame timer, whatever the caller has set", (t) => {
+  for (const callerEnv of [{}, { HABITY_DEMO_DAYS: "7" }]) {
+    const { builds } = runWithFailing(t, "screenshot", [], callerEnv); // which ends it early
+    assert.deepEqual(builds, ["days=120 timing=1", "days= timing="]);
+  }
+});
+
+// Runs emu-s1, with everything the wscript reads set in the caller's environment unless `settings` says
+// otherwise, and a `pebble` whose given command fails; returns the commands it got, each with the settings it
+// saw, and what the builds were given.
+function runWithFailing(t, command, extra = [], settings = ALL_SETTINGS) {
   const dir = mkdtempSync(join(tmpdir(), "habity-emu-s1-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const callLog = join(dir, "calls");
   const argLog = join(dir, "args");
+  const buildLog = join(dir, "builds");
   writeFileSync(
     join(dir, "pebble"),
     `#!/usr/bin/env bash
 echo "$1\${HABITY_TIMING:+ timing}\${HABITY_DEMO_DAYS:+ demo}\${TWEEN_MS:+ slow}" >>"${callLog}"
 echo "$*" >>"${argLog}"
+if [ "$1" = build ]; then echo "days=$HABITY_DEMO_DAYS timing=$HABITY_TIMING" >>"${buildLog}"; fi
 if [ "$1" = ${command} ]; then
   echo "$1 failed" >&2
   exit 1
@@ -68,12 +79,11 @@ if [ "$1" = logs ]; then exec sleep 60; fi
       ...process.env,
       PATH: `${dir}:${process.env.PATH}`,
       HABITY_OWN_EMU: "1",
-      HABITY_DEMO_DAYS: "120",
-      HABITY_TIMING: "1",
-      TWEEN_MS: "12000",
+      ...settings,
     },
   });
   const calls = readFileSync(callLog, "utf8").trim().split("\n");
   const args = readFileSync(argLog, "utf8").trim().split("\n");
-  return { calls, args, status: run.status, stderr: run.stderr };
+  const builds = readFileSync(buildLog, "utf8").trim().split("\n");
+  return { calls, args, builds, status: run.status, stderr: run.stderr };
 }

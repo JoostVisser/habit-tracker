@@ -2,12 +2,12 @@
 # Plays press sequence S1 on an emulator, the Round 2's (gabbro) or the Time 2's (emery), and
 # summarises the log:
 #   tools/emu-s1 <outdir> [emery]   writes <outdir>/logs/emulator-s1.log (outdir relative to watch/)
-# S1 starts on the opening screen and needs at least six habits, one besides the sixth not full today
-# (or the Selects start the celebration). Groups 1.5 s apart:
+# The build has demo habits (HABITY_DEMO_DAYS), which replace the emulator's: S1 starts on the opening screen
+# and needs six habits, one besides the sixth not full today (or the Selects start the celebration). Groups 1.5 s apart:
 # Down ×5, Select ×6 and Up ×5 at 600 ms (each tween runs out), then Down ×5 and Up ×5 at
 # 150 ms (each press cuts the running tween short). 26 tweens, 8 of them cut.
-# The build has the frame timer in (HABITY_TIMING); afterwards build/ holds the normal app again
-# whatever build settings the caller has set, but the emulator keeps the timing build.
+# It also has the frame timer in (HABITY_TIMING); afterwards build/ holds the normal app again
+# whatever build settings the caller has set, but the emulator keeps the timing build and its habits.
 # The sequence and the log lines: docs/architecture.md, "Measuring frames".
 set -euo pipefail
 self=$(realpath "$0")
@@ -22,7 +22,7 @@ normal_build=(env -u HABITY_DEMO_DAYS -u HABITY_TIMING -u TWEEN_MS pebble build)
 if [ -z "${HABITY_EMU_LOCKED:-}" ]; then
   mkdir -p "$out/logs"
   trap '"${normal_build[@]}"' EXIT # also when the session fails or is interrupted
-  HABITY_TIMING=1 pebble build
+  HABITY_DEMO_DAYS=120 HABITY_TIMING=1 pebble build
   HABITY_EMU_LOCKED=1 tools/emu-lock "$self" "$@"
   trap - EXIT
   "${normal_build[@]}"
