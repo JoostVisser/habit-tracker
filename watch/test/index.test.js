@@ -72,6 +72,20 @@ test('a name with $ or </script> comes back whole after a save, through the real
   }
 });
 
+test('the page gets the platform of the watch that is connected when it opens, or none', () => {
+  const phone = loadPhone();
+  const watchOf = (getActiveWatchInfo) => {
+    if (getActiveWatchInfo) Pebble.getActiveWatchInfo = getActiveWatchInfo;
+    else delete Pebble.getActiveWatchInfo;
+    return phone.open().watch;
+  };
+  assert.equal(watchOf(() => ({ platform: 'emery' })), 'emery');
+  assert.equal(watchOf(() => ({ platform: 'gabbro' })), 'gabbro'); // another watch since
+  assert.equal(watchOf(() => null), '');
+  assert.equal(watchOf(() => ({})), '');
+  assert.equal(watchOf(undefined), '');
+});
+
 test('names stay stored as typed when making the page fails', () => {
   const names = { 'Name[0]': 'Read', 'Name[1]': "a$'b" };
   const phone = loadPhone({ 'clay-settings': JSON.stringify(names) });

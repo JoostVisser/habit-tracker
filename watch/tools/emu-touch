@@ -3,14 +3,15 @@
 //   tools/emu-own tools/emu-touch tap 130 138
 //   tools/emu-own tools/emu-touch hold 130 170 800          for 800 ms
 //   tools/emu-own tools/emu-touch swipe 130 150 130 90 400  from, to, in 400 ms
-// Coordinates are 0 to 259. A swipe is five equal moves; holding first and then moving isn't possible.
+//   tools/emu-own tools/emu-touch --emulator emery tap 100 114
+// On the Round 2's emulator (gabbro), or the one given. Coordinates are pixels: 0 to 259 there, on the
+// Time 2 (emery) 0 to 199 and 0 to 227. A swipe is five equal moves; holding first and then moving isn't possible.
 // It uses the firmware's own message for remote input (endpoint 0xF00D, command 3), which pypkjs,
 // the emulator's phone, passes on.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-const PLATFORM = "gabbro";
 const SDK = "4.44";
 const ENDPOINT = 0xf00d;
 const TOUCH = 3;
@@ -18,17 +19,22 @@ const TAP_MS = 100;
 const ANSWER_MS = 5000;
 const ANSWERS = ["ok", "busy with another touch", "invalid, or touch is off"];
 
-const [x1, y1, x2, y2, ms] = readArguments(process.argv.slice(2));
+const [platform, gesture] = readPlatform(process.argv.slice(2));
+const [x1, y1, x2, y2, ms] = readArguments(gesture);
 if (process.env.HABITZ_OWN_EMU !== "1") fail("run it through tools/emu-own");
 const status = await send(touchMessage());
 if (status !== 0) fail(ANSWERS[status] ?? `status ${status}`);
 await sleep(ms + 100);
 
+function readPlatform(args) {
+  return args[0] === "--emulator" ? [args[1], args.slice(2)] : ["gabbro", args];
+}
+
 function readArguments([gesture, ...values]) {
   const counts = { tap: 2, hold: 3, swipe: 5 };
   const numbers = values.map(Number);
   if (numbers.length !== counts[gesture] || !numbers.every((n) => Number.isInteger(n) && n >= 0)) {
-    fail("usage: emu-touch tap <x> <y> | hold <x> <y> <ms> | swipe <x1> <y1> <x2> <y2> <ms>");
+    fail("usage: emu-touch [--emulator emery] tap <x> <y> | hold <x> <y> <ms> | swipe <x1> <y1> <x2> <y2> <ms>");
   }
   if (gesture === "swipe") return numbers;
   const [x, y, holdMs = TAP_MS] = numbers;
@@ -69,9 +75,9 @@ function send(message) {
 function phonePort() {
   try {
     const emulators = JSON.parse(readFileSync(join(process.env.TMPDIR, "pb-emulator.json")));
-    return emulators[PLATFORM][SDK].pypkjs.port;
+    return emulators[platform][SDK].pypkjs.port;
   } catch {
-    fail("no emulator is running; start one with tools/emu-own just emulator");
+    fail(`no ${platform} emulator is running; start one with tools/emu-own just emulator ${platform}`);
   }
 }
 

@@ -5,8 +5,11 @@
 #include "draw.h"
 
 #define DESCENT 6 // room below a block's last line for its g and y
+// On the Time 2 always the small one: at 24 px "1. Close and reopen the app" is wider than its screen.
+#define FONT_SIZE(metrics) PBL_IF_RECT_ELSE(18, (metrics)->line_size)
 
-// The line breaks are set by hand: each line has to fit the round screen at its height.
+// The line breaks are set by hand: each line has to fit the round screen at its height, and the Time 2's
+// width in FONT_SIZE.
 static const char TITLE[] = "Storage can't be read";
 static const char STEPS[] =
     "1. Close and reopen the app\n"
@@ -25,7 +28,7 @@ static TextLayer *create_block(const char *text, GRect frame, GTextAlignment ali
 static GSize text_size(const char *text);
 
 void storage_error_run(const Metrics *metrics) {
-  s_font = gothic_bold(metrics->line_size);
+  s_font = gothic_bold(FONT_SIZE(metrics));
   Window *window = window_create();
   window_set_background_color(window, GColorBlack);
   Layer *root = window_get_root_layer(window);

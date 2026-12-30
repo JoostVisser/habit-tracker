@@ -107,7 +107,8 @@ int main(void) {
 }
 
 // The watch's Text Size menu: on the Round 2 "Smaller" is medium, "Default" large and "Larger" extra
-// large. A change counts from the next start.
+// large. On the Time 2 it hasn't been seen; pebble.h gives it the same three. A change counts from the
+// next start.
 static const Metrics *watch_metrics(void) {
   PreferredContentSize size = preferred_content_size();
   if (size <= PreferredContentSizeMedium) return &METRICS_SMALLER;

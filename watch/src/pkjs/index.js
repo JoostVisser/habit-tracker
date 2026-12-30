@@ -139,9 +139,17 @@ function openPage(backup, missing, notSavedToday) {
     missingLines: missingLines,
     describeBackup: page.describeBackup,
     restoring: !hasForm,
-    restoreFailed: hasForm ? restore.takeFailure() : ''
+    restoreFailed: hasForm ? restore.takeFailure() : '',
+    watch: connectedWatch()
   };
   Pebble.openURL(pageUrl());
+}
+
+// Its platform: 'gabbro' for the Round 2, 'emery' for the Time 2, or '' when the phone doesn't tell.
+// Asked for each page: Clay does it only once, at the start.
+function connectedWatch() {
+  var info = Pebble.getActiveWatchInfo ? Pebble.getActiveWatchInfo() : null;
+  return (info && info.platform) || '';
 }
 
 function encoded(copy) {

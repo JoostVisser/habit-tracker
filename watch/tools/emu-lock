@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Runs a command under the gabbro emulator lock: the Pebble tool keeps one
-# emulator per platform and SDK, so whoever uses that shared one takes turns (agents use their own,
-# tools/emu-own). Waits up to 30 minutes for the lock.
+# Runs a command under the emulator lock: the Pebble tool keeps one emulator per platform and SDK,
+# so whoever uses those shared ones takes turns (agents use their own, tools/emu-own). One lock for the
+# Round 2's (gabbro) and the Time 2's (emery): the tool keeps both in the same registry file, below.
+# Waits up to 30 minutes for the lock.
 # Wrap a whole session in one call (install → presses → screenshots), at most 10 minutes:
 #   tools/emu-lock bash -c 'pebble install --emulator gabbro && …'
 # Inside tools/emu-own the emulator is nobody else's: the command runs as it is, without the lock.
@@ -10,4 +11,5 @@
 # TMPDIR it would not find the running emulator and start a second one on the same flash image.
 export TMPDIR=/tmp
 # -o: the lock fd is closed in the command, so a child it leaves behind cannot keep the lock.
+# The file's name is from before the Time 2: a new one wouldn't hold off checkouts from then.
 exec flock -o -w 1800 /tmp/habitz-gabbro.lock "$@"

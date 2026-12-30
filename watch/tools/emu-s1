@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Plays press sequence S1 on the gabbro emulator and summarises the log:
-#   tools/emu-s1 <outdir>     writes <outdir>/logs/emulator-s1.log (outdir relative to watch/)
+# Plays press sequence S1 on an emulator, the Round 2's (gabbro) or the Time 2's (emery), and
+# summarises the log:
+#   tools/emu-s1 <outdir> [emery]   writes <outdir>/logs/emulator-s1.log (outdir relative to watch/)
 # S1 starts on the opening screen and needs at least six habits, one besides the sixth not full today
 # (or the Selects start the celebration). Groups 1.5 s apart:
 # Down ×5, Select ×6 and Up ×5 at 600 ms (each tween runs out), then Down ×5 and Up ×5 at
@@ -11,7 +12,7 @@
 set -euo pipefail
 self=$(realpath "$0")
 cd "$(dirname "$self")/.."
-out=${1:?usage: tools/emu-s1 <outdir>}
+out=${1:?usage: tools/emu-s1 <outdir> [gabbro|emery]}
 log="$out/logs/emulator-s1.log"
 
 # The normal app: without anything the wscript reads from the environment.
@@ -28,7 +29,7 @@ if [ -z "${HABITZ_EMU_LOCKED:-}" ]; then
   exec node tools/hz-summary.mjs "$log"
 fi
 
-EMU=(--emulator gabbro)
+EMU=(--emulator "${2:-gabbro}")
 
 # Boot the emulator, or find it running, before anything else: `pebble logs` boots one too, but
 # the tool registers it only once the firmware is up, and an install before that starts a second

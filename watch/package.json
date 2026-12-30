@@ -16,7 +16,8 @@
     "sdkVersion": "3",
     "enableMultiJS": true,
     "targetPlatforms": [
-      "gabbro"
+      "gabbro",
+      "emery"
     ],
     "watchapp": {
       "watchface": false

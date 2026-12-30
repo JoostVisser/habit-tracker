@@ -473,5 +473,6 @@ static void fill_span(GBitmap *fb, int y, int left, int right, uint8_t argb) {
   GBitmapDataRowInfo row = gbitmap_get_data_row_info(fb, (uint16_t)y);
   if (left < row.min_x) left = row.min_x;
   if (right > row.max_x + 1) right = row.max_x + 1;
+  if (right > SCREEN_WIDTH) right = SCREEN_WIDTH; // a rectangle's row can go on past the screen
   if (left < right) memset(row.data + left, argb, (size_t)(right - left));
 }
