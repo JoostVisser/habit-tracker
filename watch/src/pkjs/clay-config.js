@@ -62,7 +62,7 @@ function buildConfig(seed, palette, nameMax) {
       {
         type: 'text',
         id: 'HelpText',
-        defaultValue: howTo('Open a habit\'s month', 'In the list:', 'Choose a habit → hold Select', 'Hold a habit') +
+        defaultValue: howTo('Open a habit\'s month', '', 'Choose a habit → hold Select', 'Hold a habit') +
           howTo('Change an earlier day', 'Open the habit\'s month, then:',
             'Select → pick a day → Select', 'Tap a day → hold anywhere')
       }
@@ -192,9 +192,9 @@ function circles(kinds) {
   }).join('') + '</span>';
 }
 
-// One thing to do: what comes first, then how with the buttons and by touch.
+// One thing to do: what comes first, if anything, then how with the buttons and by touch.
 function howTo(title, first, buttons, touch) {
-  return '<h5>' + title + '</h5><div class="first">' + first + '</div>' +
+  return '<h5>' + title + '</h5>' + (first && '<div class="first">' + first + '</div>') +
     '<dl><dt>Buttons</dt><dd>' + buttons + '</dd><dt>Touch</dt><dd>' + touch + '</dd></dl>';
 }
 
