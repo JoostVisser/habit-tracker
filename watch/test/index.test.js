@@ -41,10 +41,18 @@ test('after the rename the phone still knows every habit, though nothing it kept
   assert.equal(copies.length, 1);
   assert.equal(slots.add(), 9); // on no habit's days
   phone.close(names(list));
-  phone.close(names(list.slice(0, 8))); // without Draw
-  const sentNames = phone.sent.map((msg) => list.map((_, i) => msg[10100 + i]));
-  assert.deepEqual(sentNames, [list, [...list.slice(0, 8), '']]);
-  assert.ok(phone.sent.every((msg) => !(10109 in msg))); // never named
+  assert.deepEqual(sentNames(phone), list);
+
+  const other = loadPhone(beforeRename(list));
+  other.open();
+  other.close(names(list.slice(0, 8))); // its first Save removes Draw
+  assert.deepEqual(sentNames(other), [...list.slice(0, 8), '']);
+
+  function sentNames({ sent }) {
+    assert.equal(sent.length, 1);
+    assert.ok(!(10109 in sent[0])); // never named
+    return list.map((_, i) => sent[0][10100 + i]);
+  }
 });
 
 test('with every slot of the eight-slot page in use, Add takes the ninth and the tenth', () => {
