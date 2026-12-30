@@ -658,8 +658,8 @@ static void check_day_at_its_place(int week_start) {
 }
 
 int main(void) {
-  static const uint32_t OPENINGS[] = {BY_SHAPE(2808867821, 4010084631), BY_SHAPE(2071756341, 567046530),
-                                      BY_SHAPE(318911278, 1566789926)};
+  static const uint32_t OPENINGS[] = {BY_SHAPE(2808867821, 2164671751), BY_SHAPE(2071756341, 2801432628),
+                                      BY_SHAPE(318911278, 2902930458)};
   CHECK(METRICS_SMALLER.widest_line >= SCREEN_WIDTH); // no line gets the small font
   check_week_over_new_year();
   check_places();

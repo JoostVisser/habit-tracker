@@ -28,9 +28,9 @@ static const Size SMALLER = {&METRICS_SMALLER, 11, 3, 9, 45, 5, 3, 59, 57, 4, 6,
 static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 48, 4, 2, 63, 61, 4, 5, 24, 24};
 static const Size LARGER = {&METRICS_LARGER, 18, 4, 11, 48, 3, 2, 74, 72, 3, 4, 29, 29};
 #else
-static const Size SMALLER = {&METRICS_SMALLER, 11, 3, 9, 45, 6, 3, 55, 53, 6, 7, 17, 18};
-static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 48, 5, 2, 60, 58, 5, 6, 20, 22};
-static const Size LARGER = {&METRICS_LARGER, 18, 4, 11, 48, 4, 2, 69, 67, 4, 5, 25, 26};
+static const Size SMALLER = {&METRICS_SMALLER, 11, 3, 9, 45, 6, 4, 55, 53, 6, 7, 17, 18};
+static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 48, 5, 3, 60, 58, 5, 6, 20, 22};
+static const Size LARGER = {&METRICS_LARGER, 18, 4, 11, 48, 4, 3, 69, 67, 4, 5, 25, 26};
 #endif
 #define LETTER_HALF_WIDTH 7 // of the widest day letter
 #define LIST_EDGE_TOP BY_SHAPE(8, 6) // a whole row starts here at the earliest
@@ -506,7 +506,7 @@ static void check_opening_rows(void) {
   };
 #else
   static const int SMALLER_TOPS[HEADER_VALUES][SLOTS] = {
-      [HEADER_DOTS] = {96, 83, 71, 58, 46, 30, 30, 30, 30, 30},
+      [HEADER_DOTS] = {96, 83, 71, 62, 46, 30, 30, 30, 30, 30},
       [HEADER_NONE] = {84, 71, 59, 46, 34, 21, 9, 9, 9, 9},
   };
   static const int REGULAR_TOPS[HEADER_VALUES][SLOTS] = {
@@ -514,7 +514,7 @@ static void check_opening_rows(void) {
       [HEADER_NONE] = {81, 66, 51, 36, 21, 6, 6, 6, 6, 6},
   };
   static const int LARGER_TOPS[HEADER_VALUES][SLOTS] = {
-      [HEADER_DOTS] = {88, 70, 53, 30, 30, 30, 30, 30, 30, 30},
+      [HEADER_DOTS] = {88, 70, 62, 30, 30, 30, 30, 30, 30, 30},
       [HEADER_NONE] = {76, 58, 41, 23, 6, 6, 6, 6, 6, 6},
   };
 #endif
@@ -773,12 +773,13 @@ static void check_whole_row_steps(void) {
   }
 }
 
-// Up to three habits, or two above the smaller size: the large title above the dots. Nothing moves but
-// the rows' heights and the line, and the list never scrolls.
+// Up to three habits, or two above the smaller size, and one more on the rectangle: the large title above the
+// dots. Nothing moves but the rows' heights and the line, and the list never scrolls. The last entry of each
+// list is only the rectangle's.
 static void check_title(void) {
-  static const int SMALLER_FIRST_ROW[] = {BY_SHAPE(110, 96), BY_SHAPE(94, 83), BY_SHAPE(78, 71)};
-  static const int REGULAR_FIRST_ROW[] = {BY_SHAPE(107, 93), BY_SHAPE(89, 78)};
-  static const int LARGER_FIRST_ROW[] = {BY_SHAPE(102, 88), BY_SHAPE(81, 70)};
+  static const int SMALLER_FIRST_ROW[] = {BY_SHAPE(110, 96), BY_SHAPE(94, 83), BY_SHAPE(78, 71), 62};
+  static const int REGULAR_FIRST_ROW[] = {BY_SHAPE(107, 93), BY_SHAPE(89, 78), 63};
+  static const int LARGER_FIRST_ROW[] = {BY_SHAPE(102, 88), BY_SHAPE(81, 70), 62};
   const int *first_row = s_size == &SMALLER   ? SMALLER_FIRST_ROW
                          : s_size == &REGULAR ? REGULAR_FIRST_ROW
                                               : LARGER_FIRST_ROW;
@@ -799,6 +800,10 @@ static void check_title(void) {
           int closed = (count - 1) * (s_size->metrics->row_height + ROW_GAP);
           CHECK_INT(f.rows[count - 1].bottom, top + closed + s_size->metrics->selected_height);
           check_title_in_edge(&f);
+          if (IS_RECT) CHECK(f.title_baseline - 20 >= 10);
+          CHECK(f.rows[count - 1].bottom <= lowest_bar(HEADER_DOTS));
+          // Every row ends above a notice, which else would hide the last one whole.
+          if (IS_RECT) CHECK_INT(layout_notice_top(&f), NOTICE_TOP);
         }
       }
     }
@@ -1294,7 +1299,7 @@ static void check_last_7_days(void) {
       }
     }
   }
-  CHECK_INT(hash, BY_SHAPE(366146531, 41852901));
+  CHECK_INT(hash, BY_SHAPE(366146531, 3939370941));
 }
 
 static int row_at(int count, int selected, Header header, int x, int y) {

@@ -36,6 +36,9 @@
 #define DOTS_GAP 8
 #define HEADER_LINE_GAP 3 // from the dots to the line below them
 #define TITLE_TO_DOTS 11 // from its baseline
+// The title's baseline at the earliest: its capitals are 20 px high. Only the rectangle's fullest lists with
+// a title come near it. At 31 a notice would cover the third row at the larger size.
+#define TITLE_BASELINE_LEAST 30
 
 #define NAME_INSET 11 // from the edge, on both sides
 #define STREAK_CLEAR 5 // from the streak's baseline to today's marker: its letters reach 4 px below
@@ -135,12 +138,16 @@ Layout layout_at_rest(int count, int selected, Header header, const Metrics *met
 }
 
 // Where the first row starts on the opening screen. A short list, with its dots, splits what it leaves
-// above and below, but starts high enough that one that fits the screen never scrolls.
+// above and below, but starts low enough for its title, and high enough that one that fits the screen never
+// scrolls.
 static int top_below_dots(int count, const Metrics *metrics) {
   int height = HEADER_HEIGHT + ROW_GAP + rows_height(count, metrics);
   int centered = LIST_TOP + max(0, LIST_BOTTOM - LIST_TOP - height) / 2;
   // Both: on the Round 2 safe_bottom is never the larger one, but on the Time 2 it always is.
   int lowest = min(metrics->safe_bottom, metrics->dots_safe_bottom);
+  if (count <= metrics->title_count_max) {
+    centered = max(centered, TITLE_BASELINE_LEAST + TITLE_TO_DOTS - header_dots(count).y);
+  }
   int header_top = max(LIST_TOP, min(centered, lowest - height));
   return header_top + HEADER_HEIGHT + ROW_GAP;
 }
