@@ -1003,9 +1003,16 @@ test('page: the text size starts on Auto, with a note right below it', () => {
 test('page: the note is about the chosen text size, with the header chosen too', () => {
   const AUTO = 'Follows your watch\'s own Text Size.';
   const upTo = (count) => `Up to ${count} habits on the screen.`;
-  const env = fakePage(SEED_NAMES);
-  env.showTab(1);
-  for (const [Header, notes] of [['0', [AUTO, upTo(5), upTo(4), upTo(3)]], ['1', [AUTO, upTo(6), upTo(5), upTo(4)]]]) {
+  const round2 = { 0: [AUTO, upTo(5), upTo(4), upTo(3)], 1: [AUTO, upTo(6), upTo(5), upTo(4)] };
+  const time2 = { 0: [AUTO, upTo(6), upTo(5), upTo(4)], 1: [AUTO, upTo(7), upTo(6), upTo(5)] };
+  // Without a known watch the smaller numbers: never more than fits.
+  for (const [watch, fits] of [['gabbro', round2], ['emery', time2], ['', round2], ['basalt', round2]]) {
+    for (const Header of ['0', '1']) check(watch, Header, fits[Header]);
+  }
+
+  function check(watch, Header, notes) {
+    const env = fakePage(SEED_NAMES, '', undefined, { watch });
+    env.showTab(1);
     notes.forEach((note, size) => {
       const TextSize = String(size);
       env.choose('Header', Header === '0' ? '1' : '0');
@@ -1015,7 +1022,7 @@ test('page: the note is about the chosen text size, with the header chosen too',
       env.choose('TextSize', TextSize === '0' ? '1' : '0');
       env.choose('TextSize', TextSize);
       assert.equal(env.shownText('TextSizeNote'), note); // and on the size
-      const saved = fakePage(SEED_NAMES, '', undefined, {}, { Header, TextSize });
+      const saved = fakePage(SEED_NAMES, '', undefined, { watch }, { Header, TextSize });
       saved.showTab(1);
       assert.equal(saved.shownText('TextSizeNote'), note);
     });

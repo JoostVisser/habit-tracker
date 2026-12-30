@@ -106,6 +106,7 @@ static bool pixels_in_edge(int left, int right, int y) {
 static void check_edge(void) {
   for (int y = -5; y < SCREEN_HEIGHT + 5; y++) {
     int half = half_width(y, EDGE_REACH);
+    if (IS_RECT) CHECK_INT(half, 96); // above and below the screen too: a row keeps its width as it slides off
     if (half == 0) continue;
     CHECK(pixels_in_edge(CENTER_X - half, CENTER_X + half, y));
     CHECK(!pixels_in_edge(CENTER_X - half - 1, CENTER_X + half + 1, y));

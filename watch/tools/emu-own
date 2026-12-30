@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Runs a command on a gabbro emulator of this checkout's own, without a window:
+# Runs a command on emulators of this checkout's own, the Round 2's and the Time 2's, without a window:
 #   tools/emu-own <command…>     from watch/, e.g. tools/emu-own just emulator
-#   tools/emu-own --stop         stops that emulator and removes its data
+#   tools/emu-own --stop         stops them and removes their data
 # The emulator stays up between calls, so a session can be several calls. Every pebble command
 # of the session goes through here: without it a command talks to the shared emulator.
 # The Pebble tool keeps its data (flash image) under $XDG_DATA_HOME and its emulator registry

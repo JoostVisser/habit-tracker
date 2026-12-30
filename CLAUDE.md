@@ -1,12 +1,12 @@
 # Habit Tracker
 
-A personal habit tracker: a FastAPI backend with two clients, a Pebble Round 2 watch app
-and a dedicated ESP32 touch panel.
+A personal habit tracker: a FastAPI backend with two clients, a watch app for the Pebble Round 2
+and Time 2, and a dedicated ESP32 touch panel.
 
 ## Modules
 
 - `backend/`: the API and database (Python, FastAPI, SQLAlchemy, SQLite)
-- `watch/`: the Pebble Round 2 app (C, with a JavaScript settings page)
+- `watch/`: the Pebble Round 2 and Time 2 app (C, with a JavaScript settings page)
 - `display/`: the ESP32-4848S040 touch panel firmware (Rust, ESP-IDF, Slint)
 - `infra/`: deployment and network config: `pi/` (LAN gateway), `server/` (backend host)
 - `docs/`: the whole system: `architecture.md`, and system-wide decisions in `decisions/`

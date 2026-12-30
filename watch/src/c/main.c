@@ -107,7 +107,8 @@ int main(void) {
 }
 
 // The watch's Text Size menu: on the Round 2 "Smaller" is medium, "Default" large and "Larger" extra
-// large. A change counts from the next start.
+// large. On the Time 2 it hasn't been seen; pebble.h gives it the same three. A change counts from the
+// next start.
 static const Metrics *watch_metrics(void) {
   PreferredContentSize size = preferred_content_size();
   if (size <= PreferredContentSizeMedium) return &METRICS_SMALLER;
@@ -413,7 +414,7 @@ static void wait_for_next(void) {
 // At the next start, or when the settings are opened, the phone goes on or gives it up.
 static void on_quiet(void *data) {
   s_quiet_timer = NULL;
-  show_notice("Reopen app to restore"); // 163 px wide at 24 px: drawn in 18 px
+  show_notice("Reopen app to restore"); // 163 px wide at 24 px: in 18 px on the Round 2
 }
 
 // The habits that are stored now, as at a start: the list, on its first habit.

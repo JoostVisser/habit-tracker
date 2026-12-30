@@ -21,9 +21,9 @@ function habitsPage() {
     2: 'Press Select once for half, twice for full. Half counts for the streak.'
   };
   // The most habits that are whole on the watch's screen at once (metrics.c), below the dots or without a header.
-  // By text size: Smaller, Regular, Larger.
-  var FIT_DOTS = { 1: 5, 2: 4, 3: 3 };
-  var FIT_NONE = { 1: 6, 2: 5, 3: 4 };
+  // By text size: Smaller, Regular, Larger. The Round 2's also count for a watch that isn't known: the smaller ones.
+  var FIT_ROUND_2 = { dots: { 1: 5, 2: 4, 3: 3 }, none: { 1: 6, 2: 5, 3: 4 } };
+  var FIT_TIME_2 = { dots: { 1: 6, 2: 5, 3: 4 }, none: { 1: 7, 2: 6, 3: 5 } };
   var NOTES = {
     add: '',
     full: 'Ten habits is the most.',
@@ -178,7 +178,8 @@ function habitsPage() {
 
   function tellTextSize() {
     var size = clayConfig.getItemByMessageKey('TextSize').get();
-    var fit = clayConfig.getItemByMessageKey('Header').get() === '0' ? FIT_DOTS : FIT_NONE;
+    var fits = clayConfig.meta.userData.watch === 'emery' ? FIT_TIME_2 : FIT_ROUND_2;
+    var fit = clayConfig.getItemByMessageKey('Header').get() === '0' ? fits.dots : fits.none;
     clayConfig.getItemById('TextSizeNote').set(size === '0' ? 'Follows your watch\'s own Text Size.' :
       'Up to ' + fit[size] + ' habits on the screen.');
   }
