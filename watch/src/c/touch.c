@@ -88,7 +88,7 @@ static void find_touched(int x, int y, bool notice) {
   s_touched_notice = notice && y >= layout_notice_top(&frame);
 }
 
-// The cursor's day counts from anywhere inside the circle.
+// The cursor's day counts from anywhere inside the edge.
 static void find_touched_day(int x, int y) {
   int left = x, right = x + 1;
   if (!clip_to_edge(y, &left, &right)) return;

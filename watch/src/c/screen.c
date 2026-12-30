@@ -11,12 +11,14 @@ bool clip_to_screen(int y, int *left, int *right) {
 }
 
 static bool clip(int y, int reach, int *left, int *right) {
+  if (y < 0 || y >= SCREEN_HEIGHT) return false;
   int half = half_width(y, reach);
   if (*left < CENTER_X - half) *left = CENTER_X - half;
   if (*right > CENTER_X + half) *right = CENTER_X + half;
   return *left < *right;
 }
 
+#if defined(PBL_ROUND)
 int half_width(int y, int reach) {
   // The far side of the pixel row, so its corners are inside too.
   int far = y < CENTER_Y ? CENTER_Y - y : y + 1 - CENTER_Y;
@@ -28,3 +30,9 @@ int half_width(int y, int reach) {
   }
   return root;
 }
+#else
+int half_width(int y, int reach) {
+  (void)y;
+  return reach;
+}
+#endif

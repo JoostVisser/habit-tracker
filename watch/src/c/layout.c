@@ -4,24 +4,43 @@
 
 #include "gesture.h"
 
+#if defined(PBL_ROUND)
 #define LIST_TOP 10
 #define LIST_BOTTOM 240
 // Where a whole row starts at the earliest and ends at the latest.
 #define ROWS_TOP (LIST_TOP - 2)
 #define ROWS_BOTTOM (LIST_BOTTOM + 3)
 #define HEADER_HEIGHT 32
-
-#define HEADER_LINE_GAP 3 // from the dots to the line below them
 // From the header's top, centred above the first row.
 #define DOTS_Y 14
 #define SMALL_DOTS_Y 17
-#define TITLE_TO_DOTS 11 // from its baseline
-
+#define EIGHT_DOTS_GAP 4 // closer together, and for more habits also smaller: more would not fit the circle
+#define SMALL_DOTS_GAP 4
 // Centred together with an empty list's date and hint.
 #define EMPTY_TITLE_BASELINE 138
+#define NAME_KEEPS 64 // of a cut name beside a streak, in the first row without a header
+#else
+#define LIST_TOP 0
+#define LIST_BOTTOM 222
+#define ROWS_TOP 6 // a triangle ends 1 px above it, and starts 1 px below the last row
+#define ROWS_BOTTOM LIST_BOTTOM
+#define HEADER_HEIGHT 28
+#define DOTS_Y 9
+#define SMALL_DOTS_Y 11
+#define EIGHT_DOTS_GAP DOTS_GAP // ten fit as far apart as seven
+#define SMALL_DOTS_GAP DOTS_GAP
+#define EMPTY_TITLE_BASELINE 122
+#define NAME_KEEPS 0 // every row is as wide as the others
+#endif
+
+#define DOTS_GAP 8
+#define HEADER_LINE_GAP 3 // from the dots to the line below them
+#define TITLE_TO_DOTS 11 // from its baseline
+// The title's baseline at the earliest: its capitals are 20 px high. Only the rectangle's fullest lists with
+// a title come near it. At 31 a notice would cover the third row at the larger size.
+#define TITLE_BASELINE_LEAST 30
 
 #define NAME_INSET 11 // from the edge, on both sides
-#define NAME_KEEPS 64 // of a cut name beside a streak, in the first row without a header
 #define STREAK_CLEAR 5 // from the streak's baseline to today's marker: its letters reach 4 px below
 
 // The celebration, in ms of its own 1140.
@@ -37,7 +56,13 @@
 #define ROLL_MS 240 // at the finger's speed, this is how far a roll goes; as in the firmware
 #define ROLL_LEAST_MS 100
 
-#define UNDER_BAR 29 // the furthest that layout_tapped() leaves a bar above a finger on its row
+// The furthest that layout_tapped() leaves a bar above a finger on its row. On the rectangle no row ends
+// lower than a bar can, so there the bar always reaches the finger, and a tap under it does nothing.
+#if defined(PBL_ROUND)
+#define UNDER_BAR 29
+#else
+#define UNDER_BAR 0
+#endif
 
 #define LETTERS_HALF_WIDTH 7 // of the widest day letter
 
@@ -101,25 +126,28 @@ Layout layout_at_rest(int count, int selected, Header header, const Metrics *met
   // the selected row keeps its place from one to the next, and for the last row just far enough.
   int pitch = metrics->row_height + ROW_GAP;
   int above_bottom = selected * pitch + metrics->selected_height; // from the first row's top
+  layout.opening_top = (int16_t)opening_top;
   int top = min(opening_top, lowest_bar(&layout) - above_bottom);
   if (selected < count - 1) {
     top = min(top, ROWS_BOTTOM - (above_bottom + pitch));
     int rows = (opening_top - top + pitch - 1) / pitch;
     top = opening_top - rows * pitch;
   }
-  layout.opening_top = (int16_t)opening_top;
   place_rows(&layout, top, header);
   return layout;
 }
 
 // Where the first row starts on the opening screen. A short list, with its dots, splits what it leaves
-// above and below, but starts high enough that one that fits the screen never scrolls.
+// above and below, but starts high enough that one that fits the screen never scrolls. A title's room comes
+// first: that list may end lower, see lowest_bar().
 static int top_below_dots(int count, const Metrics *metrics) {
   int height = HEADER_HEIGHT + ROW_GAP + rows_height(count, metrics);
   int centered = LIST_TOP + max(0, LIST_BOTTOM - LIST_TOP - height) / 2;
-  // Both: on the Round 2 safe_bottom is never the larger one, but on a rectangular screen it is.
+  // Both: on the Round 2 safe_bottom is never the larger one, but on the Time 2 it always is.
   int lowest = min(metrics->safe_bottom, metrics->dots_safe_bottom);
-  int header_top = max(LIST_TOP, min(centered, lowest - height));
+  int highest = LIST_TOP;
+  if (count <= metrics->title_count_max) highest = TITLE_BASELINE_LEAST + TITLE_TO_DOTS - header_dots(count).y;
+  int header_top = max(highest, min(centered, lowest - height));
   return header_top + HEADER_HEIGHT + ROW_GAP;
 }
 
@@ -132,9 +160,13 @@ static int top_without_header(int count, const Metrics *metrics) {
   return count <= others ? min(centered, metrics->safe_bottom - height) : centered;
 }
 
-// Where a selected row ends at the latest, unless a finger scrolls it.
+// Where a selected row ends at the latest, unless a finger scrolls it. A list whose title leaves it less room
+// ends lower, so that it doesn't scroll either: there a notice may cover more of the last row.
 static int lowest_bar(const Layout *layout) {
-  return layout->rows_from > 0 ? layout->metrics->dots_safe_bottom : layout->metrics->safe_bottom;
+  const Metrics *metrics = layout->metrics;
+  if (layout->rows_from == 0) return metrics->safe_bottom;
+  if (layout->count > metrics->title_count_max) return metrics->dots_safe_bottom;
+  return max(metrics->dots_safe_bottom, layout->opening_top + rows_height(layout->count, metrics));
 }
 
 static int rows_height(int count, const Metrics *metrics) {
@@ -265,14 +297,15 @@ static void row_frame(RowFrame *row, const Metrics *metrics, int top, int height
   if (!row->shown) return;
   row->filled = filled;
 
-  // The name follows the circle at its own height, and so do the dots, which move down as the
+  // The name follows the edge at its own height, and so do the dots, which move down as the
   // row grows. The letter and the bar keep their distance below the marker.
   int line = top + metrics->row_height / 2;
   int marker_y = lerp(line, top + metrics->markers_y, expansion);
   int half_name = lerp(half_at(line, 10), name_half_width(line), expansion);
   int dots_right = CENTER_X + half_at(marker_y, 6) - 7;
   row->name_x = (int16_t)(CENTER_X - half_name + NAME_INSET);
-  row->name_baseline = (int16_t)(top + metrics->name_baseline);
+  row->name_baseline =
+      (int16_t)(top + lerp(metrics->name_baseline, metrics->selected_name_baseline, expansion));
   row->letters_baseline = (int16_t)(marker_y + metrics->letters_baseline);
   row->bar_y = (int16_t)(marker_y + metrics->bar_top);
   row->bar = filled && row->bar_y + BAR_HEIGHT < row->bottom;
@@ -288,7 +321,7 @@ static void row_frame(RowFrame *row, const Metrics *metrics, int top, int height
                                      : row->markers[ROW_TODAY - DOTS + 1].left - 8);
 }
 
-// What the circle leaves on each side of the centre for a selected row's first line.
+// What the edge leaves on each side of the centre for a selected row's first line.
 static int name_half_width(int line) {
   return half_at(line, 9);
 }
@@ -317,12 +350,12 @@ static int dot_size(int k) {
   return k == ROW_TODAY ? DOT_TODAY : DOT_PAST;
 }
 
-// All one size: closer together, then also smaller, only when more would not fit the circle. Small
-// ones are lower, where the circle is wide enough for ten.
+// All one size: closer together or smaller only when more would not fit the screen. Small ones are lower:
+// nearer to the first row, and where the round screen is wide enough for ten.
 static HeaderDots header_dots(int count) {
-  if (count <= 7) return (HeaderDots){.size = 12, .gap = 8, .y = DOTS_Y};
-  if (count == 8) return (HeaderDots){.size = 12, .gap = 4, .y = DOTS_Y};
-  return (HeaderDots){.size = 10, .gap = 4, .y = SMALL_DOTS_Y};
+  if (count <= 7) return (HeaderDots){.size = 12, .gap = DOTS_GAP, .y = DOTS_Y};
+  if (count == 8) return (HeaderDots){.size = 12, .gap = EIGHT_DOTS_GAP, .y = DOTS_Y};
+  return (HeaderDots){.size = 10, .gap = SMALL_DOTS_GAP, .y = SMALL_DOTS_Y};
 }
 
 static void place_header_dots(Frame *frame, int top) {
@@ -529,7 +562,7 @@ static int lowest_end(const Layout *layout) {
 }
 
 int layout_notice_top(const Frame *frame) {
-  int top = NOTICE_TOP;
+  int top = frame->rows_from > 0 ? NOTICE_TOP : NOTICE_TOP_NO_HEADER;
   for (int i = 0; i < frame->count; i++) {
     const RowFrame *row = &frame->rows[i];
     if (!row->shown || row->top >= top || row->bottom <= top) continue;
