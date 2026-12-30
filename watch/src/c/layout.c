@@ -126,29 +126,28 @@ Layout layout_at_rest(int count, int selected, Header header, const Metrics *met
   // the selected row keeps its place from one to the next, and for the last row just far enough.
   int pitch = metrics->row_height + ROW_GAP;
   int above_bottom = selected * pitch + metrics->selected_height; // from the first row's top
+  layout.opening_top = (int16_t)opening_top;
   int top = min(opening_top, lowest_bar(&layout) - above_bottom);
   if (selected < count - 1) {
     top = min(top, ROWS_BOTTOM - (above_bottom + pitch));
     int rows = (opening_top - top + pitch - 1) / pitch;
     top = opening_top - rows * pitch;
   }
-  layout.opening_top = (int16_t)opening_top;
   place_rows(&layout, top, header);
   return layout;
 }
 
 // Where the first row starts on the opening screen. A short list, with its dots, splits what it leaves
-// above and below, but starts low enough for its title, and high enough that one that fits the screen never
-// scrolls.
+// above and below, but starts high enough that one that fits the screen never scrolls. A title's room comes
+// first: that list may end lower, see lowest_bar().
 static int top_below_dots(int count, const Metrics *metrics) {
   int height = HEADER_HEIGHT + ROW_GAP + rows_height(count, metrics);
   int centered = LIST_TOP + max(0, LIST_BOTTOM - LIST_TOP - height) / 2;
   // Both: on the Round 2 safe_bottom is never the larger one, but on the Time 2 it always is.
   int lowest = min(metrics->safe_bottom, metrics->dots_safe_bottom);
-  if (count <= metrics->title_count_max) {
-    centered = max(centered, TITLE_BASELINE_LEAST + TITLE_TO_DOTS - header_dots(count).y);
-  }
-  int header_top = max(LIST_TOP, min(centered, lowest - height));
+  int highest = LIST_TOP;
+  if (count <= metrics->title_count_max) highest = TITLE_BASELINE_LEAST + TITLE_TO_DOTS - header_dots(count).y;
+  int header_top = max(highest, min(centered, lowest - height));
   return header_top + HEADER_HEIGHT + ROW_GAP;
 }
 
@@ -161,9 +160,13 @@ static int top_without_header(int count, const Metrics *metrics) {
   return count <= others ? min(centered, metrics->safe_bottom - height) : centered;
 }
 
-// Where a selected row ends at the latest, unless a finger scrolls it.
+// Where a selected row ends at the latest, unless a finger scrolls it. A list whose title leaves it less room
+// ends lower, so that it doesn't scroll either: there a notice may cover more of the last row.
 static int lowest_bar(const Layout *layout) {
-  return layout->rows_from > 0 ? layout->metrics->dots_safe_bottom : layout->metrics->safe_bottom;
+  const Metrics *metrics = layout->metrics;
+  if (layout->rows_from == 0) return metrics->safe_bottom;
+  if (layout->count > metrics->title_count_max) return metrics->dots_safe_bottom;
+  return max(metrics->dots_safe_bottom, layout->opening_top + rows_height(layout->count, metrics));
 }
 
 static int rows_height(int count, const Metrics *metrics) {

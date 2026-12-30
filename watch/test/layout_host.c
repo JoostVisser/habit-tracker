@@ -28,8 +28,8 @@ static const Size SMALLER = {&METRICS_SMALLER, 11, 3, 9, 45, 5, 3, 59, 57, 4, 6,
 static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 48, 4, 2, 63, 61, 4, 5, 24, 24};
 static const Size LARGER = {&METRICS_LARGER, 18, 4, 11, 48, 3, 2, 74, 72, 3, 4, 29, 29};
 #else
-static const Size SMALLER = {&METRICS_SMALLER, 11, 3, 9, 45, 6, 4, 55, 53, 6, 7, 17, 18};
-static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 48, 5, 3, 60, 58, 5, 6, 20, 22};
+static const Size SMALLER = {&METRICS_SMALLER, 11, 3, 9, 45, 6, 5, 55, 53, 6, 7, 17, 18};
+static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 48, 5, 4, 60, 58, 5, 6, 20, 22};
 static const Size LARGER = {&METRICS_LARGER, 18, 4, 11, 48, 4, 3, 69, 67, 4, 5, 25, 26};
 #endif
 #define LETTER_HALF_WIDTH 7 // of the widest day letter
@@ -62,7 +62,7 @@ static void check_larger_rows_rect(void);
 static void check_row_span(const Frame *f, int row, int top, int bottom);
 static void check_whole_rows(const Frame *f, int from, int count);
 static Frame rest_frame(int count, int selected, Header header);
-static int lowest_bar(Header header);
+static int lowest_bar(int count, Header header);
 static void check_room_in_a_move(int count, int a, int b, Header header);
 static void check_place(const Layout *place, Header header);
 static void check_roll(const Layout *start, int top, int speed);
@@ -198,7 +198,7 @@ static void check_selected_at_rest(const Frame *f, int selected, Header header) 
   CHECK(row->markers[6].top - (row->name_baseline + s_size->text_below) >= 3);
   CHECK_INT(row->bottom - row->top, s_size->metrics->selected_height);
   if (header == HEADER_DOTS) CHECK(row->top >= SAFE_TOP);
-  CHECK(row->top >= LIST_EDGE_TOP && row->bottom <= lowest_bar(header));
+  CHECK(row->top >= LIST_EDGE_TOP && row->bottom <= lowest_bar(f->count, header));
   for (int column = 0; column < WEEK_DAYS; column++) {
     const Marker *m = &row->markers[ROW_TODAY + column - s_today_column];
     CHECK(m->shown && m->letter);
@@ -279,7 +279,10 @@ static Frame rest_frame(int count, int selected, Header header) {
 }
 
 // Where the last habit's bar ends in a list that fills the screen. No selected one is lower without touch.
-static int lowest_bar(Header header) {
+// On the rectangle two lists with a title end lower, to leave it room.
+static int lowest_bar(int count, Header header) {
+  if (IS_RECT && header == HEADER_DOTS && s_size == &SMALLER && count == 5) return 222;
+  if (IS_RECT && header == HEADER_DOTS && s_size == &REGULAR && count == 4) return 218;
   if (IS_RECT && header == HEADER_NONE) return s_size == &SMALLER ? 219 : 222;
   if (IS_RECT) return s_size == &SMALLER ? 215 : s_size == &REGULAR ? 216 : 211;
   if (s_size == &SMALLER) return 214;
@@ -370,7 +373,7 @@ static void check_scrolling_regular(void) {
   check_last_two_regular();
 
   // Shorter lists stay in place, and so does the last one without a header.
-  static const int FIRST_TOPS[] = {0, BY_SHAPE(107, 93), BY_SHAPE(89, 78), BY_SHAPE(68, 63), 48};
+  static const int FIRST_TOPS[] = {0, BY_SHAPE(107, 93), BY_SHAPE(89, 78), BY_SHAPE(68, 63), 62};
   for (int count = 1; count < whole; count++) {
     for (int selected = 0; selected < count; selected++) {
       f = rest_frame(count, selected, HEADER_DOTS);
@@ -506,11 +509,11 @@ static void check_opening_rows(void) {
   };
 #else
   static const int SMALLER_TOPS[HEADER_VALUES][SLOTS] = {
-      [HEADER_DOTS] = {96, 83, 71, 62, 46, 30, 30, 30, 30, 30},
+      [HEADER_DOTS] = {96, 83, 71, 62, 62, 30, 30, 30, 30, 30},
       [HEADER_NONE] = {84, 71, 59, 46, 34, 21, 9, 9, 9, 9},
   };
   static const int REGULAR_TOPS[HEADER_VALUES][SLOTS] = {
-      [HEADER_DOTS] = {93, 78, 63, 48, 30, 30, 30, 30, 30, 30},
+      [HEADER_DOTS] = {93, 78, 63, 62, 30, 30, 30, 30, 30, 30},
       [HEADER_NONE] = {81, 66, 51, 36, 21, 6, 6, 6, 6, 6},
   };
   static const int LARGER_TOPS[HEADER_VALUES][SLOTS] = {
@@ -773,12 +776,12 @@ static void check_whole_row_steps(void) {
   }
 }
 
-// Up to three habits, or two above the smaller size, and one more on the rectangle: the large title above the
-// dots. Nothing moves but the rows' heights and the line, and the list never scrolls. The last entry of each
-// list is only the rectangle's.
+// Up to 3 / 2 / 2 habits, or 5 / 4 / 3 on the rectangle: the large title above the dots. Nothing moves but the
+// rows' heights and the line, and the list never scrolls. What comes after the round numbers is only the
+// rectangle's.
 static void check_title(void) {
-  static const int SMALLER_FIRST_ROW[] = {BY_SHAPE(110, 96), BY_SHAPE(94, 83), BY_SHAPE(78, 71), 62};
-  static const int REGULAR_FIRST_ROW[] = {BY_SHAPE(107, 93), BY_SHAPE(89, 78), 63};
+  static const int SMALLER_FIRST_ROW[] = {BY_SHAPE(110, 96), BY_SHAPE(94, 83), BY_SHAPE(78, 71), 62, 62};
+  static const int REGULAR_FIRST_ROW[] = {BY_SHAPE(107, 93), BY_SHAPE(89, 78), 63, 62};
   static const int LARGER_FIRST_ROW[] = {BY_SHAPE(102, 88), BY_SHAPE(81, 70), 62};
   const int *first_row = s_size == &SMALLER   ? SMALLER_FIRST_ROW
                          : s_size == &REGULAR ? REGULAR_FIRST_ROW
@@ -801,9 +804,11 @@ static void check_title(void) {
           CHECK_INT(f.rows[count - 1].bottom, top + closed + s_size->metrics->selected_height);
           check_title_in_edge(&f);
           if (IS_RECT) CHECK(f.title_baseline - 20 >= 10);
-          CHECK(f.rows[count - 1].bottom <= lowest_bar(HEADER_DOTS));
-          // Every row ends above a notice, which else would hide the last one whole.
-          if (IS_RECT) CHECK_INT(layout_notice_top(&f), NOTICE_TOP);
+          CHECK(f.rows[count - 1].bottom <= lowest_bar(count, HEADER_DOTS));
+          CHECK_INT(f.hidden_above, NO_ROW);
+          CHECK_INT(f.hidden_below, NO_ROW);
+          // In the shorter lists every row ends above a notice, which else would hide the last one whole.
+          if (IS_RECT && (count < most || s_size == &LARGER)) CHECK_INT(layout_notice_top(&f), NOTICE_TOP);
         }
       }
     }
@@ -858,7 +863,7 @@ static void check_staying_dots(void) {
       }
       if (count >= fit && selected == count - 1) {
         CHECK_INT(selected - first + 1, s_size->rows_at_end);
-        CHECK_INT(f.rows[selected].bottom, lowest_bar(HEADER_DOTS));
+        CHECK_INT(f.rows[selected].bottom, lowest_bar(count, HEADER_DOTS));
       }
       if (selected < count - 1) CHECK(f.rows[selected + 1].shown);
       for (int next = selected - 1; next <= selected + 1; next += 2) {
@@ -1299,7 +1304,7 @@ static void check_last_7_days(void) {
       }
     }
   }
-  CHECK_INT(hash, BY_SHAPE(366146531, 3939370941));
+  CHECK_INT(hash, BY_SHAPE(366146531, 1114261789));
 }
 
 static int row_at(int count, int selected, Header header, int x, int y) {
@@ -1384,8 +1389,9 @@ static void check_row_at(void) {
 static void check_selected_above_notice(void) {
   for (int header = 0; header < HEADER_VALUES; header++) {
     int text = BY_SHAPE(214, 209);
-    int from = lowest_bar((Header)header) > text ? lowest_bar((Header)header) : text;
     for (int count = 1; count <= SLOTS; count++) {
+      int lowest = lowest_bar(count, (Header)header);
+      int from = lowest > text ? lowest : text;
       for (int selected = 0; selected < count; selected++) {
         for (int y = from; y < SCREEN_HEIGHT; y++) {
           CHECK(row_at(count, selected, (Header)header, CENTER_X, y) != selected);
@@ -1532,7 +1538,9 @@ static void check_places(int count, int selected, Header header) {
   Frame opening = rest_frame(SLOTS, 0, header), f;
   layout_frame(&f, &place, &place, PROGRESS_ONE, header, s_today_column);
   int fit = s_size->whole_rows + (header == HEADER_NONE);
-  CHECK(f.rows[count - 1].bottom <= opening.rows[fit - 1].bottom);
+  int end = opening.rows[fit - 1].bottom;
+  if (IS_RECT && header == HEADER_DOTS && count == s_size->titled_rows) end = lowest_bar(count, header);
+  CHECK(f.rows[count - 1].bottom <= end);
   if (layout_shows_all(&place)) return;
   Layout earlier = layout_scrolled(&place, drag(&place, TOUCH_SLOP + 1).from);
   CHECK(!layout_shows(&earlier, count - 1));
@@ -1577,7 +1585,8 @@ static void check_place(const Layout *place, Header header) {
 }
 
 // A notice covers no closed row in part. On the rectangle, of a selected one that stands under it today's
-// circle stays visible, and the day letters are whole or gone.
+// circle stays visible, and the day letters are whole or gone, but for the two lists that end lowest to leave
+// their title room: there it may cut the letters.
 static void check_under_notice(const Layout *place, const Frame *f) {
   int top = layout_notice_top(f);
   CHECK(top <= NOTICE_TEXT_TOP);
@@ -1590,6 +1599,7 @@ static void check_under_notice(const Layout *place, const Frame *f) {
     }
     if (!IS_RECT) continue;
     CHECK(row->markers[ROW_TODAY].top + 14 <= top);
+    if (row->bottom > lowest_bar(SLOTS, HEADER_DOTS) && place->rows_from > 0) continue;
     CHECK(row->letters_baseline <= top || row->letters_baseline - s_size->letter_above >= top);
   }
 }
@@ -1852,7 +1862,7 @@ static void check_tap(const Layout *layout, int row, Header header) {
   const RowFrame *was = &before.rows[row], *bar = &after.rows[row];
 
   // Where a selected bar stands without touch: from the first one's top to the last one's bottom.
-  int highest = layout->opening_top, lowest = lowest_bar(header);
+  int highest = layout->opening_top, lowest = lowest_bar(layout->count, header);
   CHECK(bar->top >= highest && bar->bottom <= lowest);
   CHECK(to.first_top <= to.opening_top);
   CHECK(to.first_top >= at_rest(to.count, to.count - 1, header).first_top);
@@ -1877,15 +1887,15 @@ static void check_tap(const Layout *layout, int row, Header header) {
 
 // Each pixel belongs to the row drawn there, and the space under the selected one to it when that is the
 // lowest row: on the round screen 29 px at most, and to where the lowest row on the opening screen of a long
-// list ends; on the rectangle none.
+// list ends; on the rectangle none, and no row ends lower than the lowest bar.
 static void check_touched_rows(const Layout *layout, Header header) {
-  static const int LOWEST[][HEADER_VALUES] = {
-      [TEXT_SMALLER] = {[HEADER_DOTS] = BY_SHAPE(240, 215), [HEADER_NONE] = BY_SHAPE(243, 219)},
-      [TEXT_REGULAR] = {[HEADER_DOTS] = BY_SHAPE(226, 216), [HEADER_NONE] = BY_SHAPE(238, 222)},
-      [TEXT_LARGER] = {[HEADER_DOTS] = BY_SHAPE(212, 211), [HEADER_NONE] = BY_SHAPE(234, 222)},
+  static const int ROUND_LOWEST[][HEADER_VALUES] = {
+      [TEXT_SMALLER] = {[HEADER_DOTS] = 240, [HEADER_NONE] = 243},
+      [TEXT_REGULAR] = {[HEADER_DOTS] = 226, [HEADER_NONE] = 238},
+      [TEXT_LARGER] = {[HEADER_DOTS] = 212, [HEADER_NONE] = 234},
   };
   int size = s_size == &SMALLER ? TEXT_SMALLER : s_size == &REGULAR ? TEXT_REGULAR : TEXT_LARGER;
-  int lowest = LOWEST[size][header];
+  int lowest = IS_RECT ? lowest_bar(layout->count, header) : ROUND_LOWEST[size][header];
   Frame frame;
   layout_frame(&frame, layout, layout, PROGRESS_ONE, header, s_today_column);
   int selected = layout->selected, last = NO_ROW;
@@ -1976,6 +1986,23 @@ static void check_notice_top_rect(void) {
         CHECK(last->letters_baseline - s_size->letter_above >= 202);
       }
     }
+  }
+  // The two lists that end lowest to leave their title room: it covers a closed last habit whole, and of a
+  // selected one part of its letters, and the line. Today's circle stays visible.
+  static const struct { const Size *size; int count, closed_top, circle_bottom, letters_baseline; } TITLED[] = {
+      {&SMALLER, 5, 199, 203, 215}, {&REGULAR, 4, 190, 196, 210}};
+  for (int i = 0; i < 2; i++) {
+    s_size = TITLED[i].size;
+    int last = TITLED[i].count - 1;
+    for (int selected = 0; selected < last; selected++) {
+      Frame f = rest_frame(last + 1, selected, HEADER_DOTS);
+      CHECK_INT(f.rows[last].top, TITLED[i].closed_top);
+      CHECK_INT(layout_notice_top(&f), TITLED[i].closed_top);
+    }
+    Frame f = rest_frame(last + 1, last, HEADER_DOTS);
+    CHECK_INT(layout_notice_top(&f), 208);
+    CHECK_INT(f.rows[last].markers[ROW_TODAY].top + 14, TITLED[i].circle_bottom);
+    CHECK_INT(f.rows[last].letters_baseline, TITLED[i].letters_baseline);
   }
   // Its text is whole: capitals from its top, and what reaches below the baseline.
   CHECK_INT(NOTICE_BASELINE - METRICS_REGULAR.line_above, NOTICE_TEXT_TOP);
