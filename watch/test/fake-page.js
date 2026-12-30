@@ -6,9 +6,14 @@ const page = require('../src/pkjs/habits-page');
 const frame = require('../src/pkjs/page-frame');
 const { readBackup, missingLines } = require('../src/pkjs/backup-text');
 const { buildConfig } = require('../src/pkjs/clay-config');
-const { SEED, PALETTE } = require('../src/pkjs/settings');
+const { SLOT_COLORS, PALETTE } = require('../src/pkjs/settings');
 
-// habitsPage run from its source on a page with these names, one per slot, the rest empty.
+// Six habits in the first slots, the rest empty. The first four can be half done.
+const SAMPLE_NAMES = ['Read', 'Meditate', 'Stretch', 'Journal', 'No social media', 'Water', '', '', '', ''];
+const SAMPLE_STEPS = ['2', '2', '2', '2', '1', '1', '1', '1', '1', '1'];
+
+// habitsPage run from its source on a page with these names stored, one per slot, the rest empty; null: a page
+// that was never saved.
 // backup: the watch's, as text. copy: whether the browser copies. userData: what else the phone gives
 // the page, such as backupMissing. values: other stored values, {'Color[0]': 'red', ...}.
 // tap() is what a finger does on an element or on an item's button, choose() on a radio button; type()
@@ -22,7 +27,8 @@ function fakePage(names, backup = '', copy = () => true, userData = {}, values =
   const window = { returnTo: 'back#', location: { href: 'page' } };
   const document = fakeDocument((text) => copy() && copied.push(text) > 0);
   const form = document.body.appendChild(document.createElement('form'));
-  const stored = Object.fromEntries(SEED.map((_, i) => [`Name[${i}]`, names[i] || '']));
+  const stored = names && Object.fromEntries(SAMPLE_NAMES.flatMap((_, i) => [
+    [`Name[${i}]`, names[i] || ''], ...(names[i] ? [[`MaxLevel[${i}]`, SAMPLE_STEPS[i]]] : [])]));
   const { items, byKey } = buildItems(document, form, { ...stored, ...values }, scrolled);
   const restoreRow = items.RestoreHeading.$element[0].parentNode;
   restoreRow.getBoundingClientRect = () => ({ top: restoreRowAt, bottom: restoreRowAt, height: 0 });
@@ -32,7 +38,7 @@ function fakePage(names, backup = '', copy = () => true, userData = {}, values =
     meta: { userData: { css: 'body {}', createFrame: fromSource(frame.createFrame),
       createChanges: fromSource(frame.createChanges), weekStrip: fromSource(frame.weekStrip),
       createHabitSlots: fromSource(page.createHabitSlots),
-      describeBackup: fromSource(page.describeBackup), usedSlots: SEED.map((_, i) => Boolean(names[i])),
+      describeBackup: fromSource(page.describeBackup), usedSlots: SAMPLE_NAMES.map((_, i) => Boolean(names && names[i])),
       backup: encodeURIComponent(backup), backupMissing: [], copies: [], notSavedToday: false, readBackup, missingLines,
       restoring: false, restoreFailed: '', watch: '', ...userData } },
     getItemById: (id) => items[id],
@@ -145,7 +151,7 @@ function buildItems(document, form, stored, scrolled) {
     item.set(itemConfig.messageKey in stored ? stored[itemConfig.messageKey] : itemConfig.defaultValue);
     parent.appendChild(item.$element[0]);
   });
-  build(buildConfig(SEED, PALETTE), form);
+  build(buildConfig(SLOT_COLORS, PALETTE), form);
   return { items, byKey };
 }
 
@@ -302,4 +308,4 @@ class FakeElement {
   getBoundingClientRect() { return { top: 0, bottom: 0, height: 0 }; }
 }
 
-module.exports = { fakePage, fromSource, linesOf };
+module.exports = { fakePage, fromSource, linesOf, SAMPLE_NAMES };

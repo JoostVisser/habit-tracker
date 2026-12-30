@@ -42,6 +42,7 @@
 #define BAR_HEIGHT 3
 #define PROGRESS_ONE 1024
 #define NO_ROW (-1)
+#define HINT_LINES 2 // below the title when there are no habits
 // The days' diameters. Even, so that a ring's inside splits exactly in half.
 #define DOT_PAST 10
 #define DOT_TODAY 14
@@ -103,13 +104,12 @@ typedef struct {
 
 typedef struct {
   int count;
-  bool title; // above a few habits' dots, and above an empty list, with the date
+  bool title; // above a few habits' dots, and above an empty list's hint
   Marker header_dots[SLOTS]; // by habit
   HeaderLine header_line;
   int16_t rows_from; // no row shows above this line; 0 when only the edge cuts them
   int16_t title_baseline;
-  int16_t date_baseline; // an empty list's
-  int16_t hint_y;        // the text box of an empty list's hint
+  int16_t hint_baselines[HINT_LINES]; // an empty list's
   RowFrame rows[SLOTS];
   int8_t hidden_above; // the row whose colour the triangle takes, or NO_ROW
   int8_t hidden_below;

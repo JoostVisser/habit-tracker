@@ -3,8 +3,9 @@
 // of 2, Meditate, Stretch and Journal 0 of 2, No social media 1 of 1 and Water 1 of 1.
 #include "check.h"
 #include "state.h"
+#include "sample_habits.h"
 
-enum { READ, MEDITATE, STRETCH, JOURNAL, NO_SOCIAL_MEDIA, WATER, SAMPLE_HABITS }; // slots, and rows
+enum { READ, MEDITATE, STRETCH, JOURNAL, NO_SOCIAL_MEDIA, WATER }; // slots, and rows
 
 #define UP (-1)
 #define DOWN 1
@@ -598,7 +599,7 @@ static void start(void) {
   s_settled = s_saved = 0;
   s_saved_slots = 0;
   state_start(&s_state, december(18));
-  store_seed(&s_state.store, december(18));
+  sample_store(&s_state.store, december(18));
   CHECK(!state_refresh(&s_state));
 }
 
@@ -619,7 +620,7 @@ static void remove_habit(int slot) {
 // Read, with one done day.
 static void replace_read(int32_t added, int32_t done) {
   Habit *habit = &s_state.store.habits[READ];
-  store_default_habit(habit, READ, added);
+  *habit = sample_habit(READ, added);
   habit_set_level(habit, done, 1);
   state_refresh(&s_state);
 }

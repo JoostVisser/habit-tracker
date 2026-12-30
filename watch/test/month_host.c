@@ -1,6 +1,7 @@
 #include "check.h"
 #include "month.h"
 #include "streaks.h"
+#include "sample_habits.h"
 
 #define TODAY 20805 // Friday 2026-12-18
 #define ADDED 20814 // Sunday 2026-12-27
@@ -40,7 +41,7 @@ static Month built(const Habit *habit, const MonthView *view, int32_t today) {
 // The first sample habit: added 12 December, levels 2 1 2 2 0 2 1 up to today.
 static Habit read_habit(void) {
   static Store store;
-  store_seed(&store, TODAY);
+  sample_store(&store, TODAY);
   return store.habits[0];
 }
 

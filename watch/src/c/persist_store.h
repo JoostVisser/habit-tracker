@@ -21,16 +21,17 @@ typedef enum {
 // Reads the store. A record that can't be read sets its slot's `unreadable` bit and stays as it is.
 // Whatever is on the side that meta says isn't in use is deleted. When meta can't be read, the side
 // with habits counts, and LOAD_FAILED when both have some.
-// Without meta it's a first start: it starts with the sample habits when there is no record at all,
-// and saves that; persist_all_saved tells whether that went well.
-LoadResult persist_load(Store *store, int32_t today);
+// Without any record it's a first start: no habits. That writes meta; persist_all_saved tells whether
+// it went well. LOAD_FAILED when the load saw no habit but a second look finds a record, whether meta is
+// good, isn't there or can't be read: a watch with habits may not look new.
+// Known: habits that both looks miss look like an empty list.
+LoadResult persist_load(Store *store);
 // The slots whose bit is set in `slots`: written, or deleted with their archive when empty. An
 // unreadable slot is left alone. False when one of these isn't saved. What an earlier save couldn't
 // write is tried again too, but doesn't count here.
 bool persist_save(const Store *store, uint16_t slots);
 // The header, the week start, the list's days and the text size, with the side in use and its id. Also
-// over a meta that can't be read: the id is 0 then. False when it isn't saved: on a first launch it
-// also waits for every habit.
+// over a meta that can't be read: the id is 0 then. False when it isn't saved.
 bool persist_save_meta(const Store *store);
 // Storage holds all of the store, those four choices too.
 bool persist_all_saved(void);

@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createLink } = require('../src/pkjs/backup-link');
 const { createRestore, restoredText } = require('../src/pkjs/restore');
-const { createSender, usedSlots, SEED, PALETTE } = require('../src/pkjs/settings');
+const { createSender, usedSlots, SLOT_COLORS, PALETTE } = require('../src/pkjs/settings');
 const { readBackup } = require('../src/pkjs/backup-text');
 const { toRecords } = require('../src/pkjs/backup-records');
 const { messageKeys } = require('../package.json').pebble;
@@ -58,8 +58,8 @@ test('a restore sends begin, the parts from 0 and the end, and the page then has
   assert.deepEqual(phone.used(), [1, 8]);
   const page = phone.stored('clay-settings');
   assert.deepEqual([page['Name[1]'], page['Color[1]'], page['MaxLevel[1]']], ["Read $' more", 'green', '2']);
-  assert.deepEqual([page['Name[8]'], page['Color[8]'], page['MaxLevel[8]']], ['Swim', SEED[8].color, '1']);
-  assert.deepEqual([page['Name[0]'], page['Color[0]'], page['MaxLevel[0]']], ['', SEED[0].color, String(SEED[0].maxLevel)]);
+  assert.deepEqual([page['Name[8]'], page['Color[8]'], page['MaxLevel[8]']], ['Swim', SLOT_COLORS[8], '1']);
+  assert.deepEqual([page['Name[0]'], page['Color[0]'], page['MaxLevel[0]']], ['', SLOT_COLORS[0], '1']);
   assert.equal(page['Name[2]'], ''); // the missing one
   assert.equal(Object.keys(page).length, 34);
   assert.equal(page.Header, '1');

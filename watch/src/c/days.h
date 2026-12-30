@@ -7,7 +7,6 @@
 
 #define ROLLOVER_HOUR 4
 #define ISO_DATE_SIZE 11    // "2026-12-18" and its terminator
-#define HEADER_DATE_SIZE 11 // "FRI 18 DEC" and its terminator
 #define DAY_TEXT_SIZE 18    // "Yesterday, 17 Dec" and its terminator
 #define MONTH_TEXT_SIZE 15  // "September 2026" and its terminator
 
@@ -29,8 +28,6 @@ int week_place(int32_t day, int week_start);
 // The letter above that column.
 char week_letter(int place, int week_start);
 void format_iso_date(int32_t day, char out[ISO_DATE_SIZE]);
-int32_t parse_iso_date(const char *date);
-void format_header_date(int32_t day, char out[HEADER_DATE_SIZE]);
 // The first day of the month that `day` is in, and of the one after it.
 int32_t month_start(int32_t day);
 int32_t next_month_start(int32_t day);

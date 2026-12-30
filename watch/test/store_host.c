@@ -119,6 +119,7 @@ static void check_start_after_jump(int32_t jump) {
 
 static void check_start_codec(void) {
   Habit habit = added_habit();
+  strcpy(habit.name, "Read");
   habit_set_level(&habit, DEC_20, 1);
   uint8_t bytes[HABIT_BYTES_MAX];
   int size = encode_habit(&habit, bytes);
@@ -128,14 +129,15 @@ static void check_start_codec(void) {
   CHECK_INT(habit_since(&back), DEC_20);
 }
 
-static void check_seed_start(void) {
-  Store store;
-  store_seed(&store, DAY);
-  for (int i = 0; i < 6; i++) {
-    CHECK_INT(store.habits[i].start, DAY - 6);
-    CHECK_INT(store.habits[i].anchor, DAY);
+// A new habit gets its slot's colour. The settings page has the same ones: message-keys.test.js.
+static void check_default_habits(void) {
+  static const char *const COLORS[SLOTS] = {"purple", "teal", "orange", "blue", "pink",
+                                            "yellow", "red", "green", "purple", "teal"};
+  for (int i = 0; i < SLOTS; i++) {
+    Habit habit, expected = {.color = color_index(COLORS[i]), .max_level = 1, .start = DAY, .anchor = DAY};
+    store_default_habit(&habit, i, DAY);
+    CHECK(memcmp(&habit, &expected, sizeof(habit)) == 0);
   }
-  CHECK_INT(habit_level(&store.habits[2], DAY - 6), 0); // Stretch wasn't done that day
 }
 
 static void check_long_jump(int32_t jump, int carry) {
@@ -311,7 +313,7 @@ int main(void) {
   check_start_after_jump(365);
   check_start_after_jump(366);
   check_start_codec();
-  check_seed_start();
+  check_default_habits();
   check_long_jump(365, 20); // every day of the old window folded in, the run carried on
   check_long_jump(366, 0);
   check_long_jump(5000, 0);

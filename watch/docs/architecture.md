@@ -46,8 +46,9 @@ Below Add habit, **Habity controls** is a closed row with how to open a habit's 
 earlier day, each with the [buttons](#buttons) and by [touch](#touch). It leaves out what people can guess, such
 as marking and scrolling: change it when one of the two changes. It opens apart from the habits.
 
-Its defaults are the six sample habits (Read, Meditate, Stretch, Journal, No social media,
-Water). After a save the page shows the names as sent to the watch.
+A page that was never saved has no habits: Add habit and Habity controls are all that shows on that tab. Its first
+habit goes to slot 1, and a Save without one changes no habit. After a save the page shows the names as sent
+to the watch.
 
 Underneath are ten fixed slots, in the watch's order; the page hides the empty ones
 (`src/pkjs/habits-page.js`, which runs inside the page):
@@ -64,16 +65,14 @@ Underneath are ten fixed slots, in the watch's order; the page hides the empty o
   (`habity-used-slots`): a slot counts as used from the first send that names it, and as empty
   once the watch acknowledges a save without it. When only
   removed slots are left, the page says to save first. Four cases the phone can't see:
-  - The watch's storage is gone and it starts over with the sample habits, as it also does at the
-    first start after a build with an older record format, which it doesn't read. Save gives the
-    page's names to the sample habits, which keep their made-up week. A slot the phone knows as empty holds a
-    sample habit again, and Save doesn't remove that one; adding a habit in its place and
-    removing it does.
-  - The phone's localStorage is lost (the Pebble app reinstalled): the page starts from the
-    sample habits, the dots, Auto, Monday and the last 7 days, so slots 7 to 10 count as empty. Save renames
-    habits 1 to 6 to the sample names, with their days kept, and sets the header to dots, the text size to Auto,
-    the week start to Monday and the list to the last 7 days; it leaves 7 to 10 alone. A habit added there inherits
-    the history of one the watch still holds.
+  - The watch's storage is gone and it starts over without habits, as it also does at the first start after a
+    build with an older record format, which it doesn't read. Save gives it the page's habits again, without
+    their days.
+  - The phone's localStorage is lost (the Pebble app reinstalled): the page starts without
+    habits, with the dots, Auto, Monday and the last 7 days, and every slot counts as empty. Save sets those four
+    and leaves the watch's habits alone, but the page doesn't show them, and a habit added there takes over the
+    one in its slot, with its days: the first one habit 1. The same goes for a page that was never saved while
+    the watch has habits, such as the demo's.
   - An earlier build's page, with eight slots, was saved in between: the ninth and tenth habit stay
     on the watch, but this page no longer shows them, and a habit added there inherits their history.
   - The watch couldn't delete a removed habit ("Not saved") and the app stopped before a later save
@@ -304,7 +303,7 @@ localStorage (`src/pkjs/backup-copies.js`):
 
 - `habity-backup-newest`: the last one.
 - `habity-backup-previous`: the last one from before other habits (a reset, a fresh start or a restore), or from
-  before the first incomplete one. Without it the first backup of a watch that starts over, with its sample
+  before the first incomplete one. Without it the first backup after a watch started over, with its new
   habits, would replace the only one, and so would the first after a damaged block.
 
 Each is `{id, text}`, with the [id of the stored habits](#an-import). The date and whether it is complete
@@ -444,7 +443,7 @@ the restore failed. A page opened meanwhile says only that a backup is being res
 
 A developer tool, compiled in only on request: `HABITY_TIMING=1 pebble build` logs the time of
 every frame. `tools/hz-summary.mjs` reads these lines from a log; `tools/emu-s1` makes such a
-build, plays a fixed press sequence on the emulator and leaves a normal build behind.
+build with demo habits, plays a fixed press sequence on the emulator and leaves a normal build behind.
 
 The `HZ1` that starts a log line, and `hz` in the code, are from the app's first name. They stay: the summary, its
 sample log and CI look for them.
@@ -504,7 +503,8 @@ HZ1 error font size=<n>
 
 From the opening screen (first habit selected, list at the top), five groups
 1500 ms apart. It needs at least six habits, and one besides the sixth that isn't full today:
-otherwise G2's Selects finish the day and start celebrations, which changes the counts below.
+otherwise G2's Selects finish the day and start celebrations, which changes the counts below. The
+[demo habits](#demo-data) are like that, as Read is half done today.
 
 | Group | Presses | Period |
 |---|---|---|
@@ -518,8 +518,9 @@ That gives 26 `tw` lines, 8 of them `cut=1` (4 in G4, 4 in G5). Six Selects brin
 level back to where it started, for max level 1 or 2.
 
 - Emulator: `just watch emu-s1 <outdir> [emery]` plays it with `pebble emu-button` and summarises
-  `<outdir>/logs/emulator-s1.log`.
-- Real watch (`pebble emu-button` is emulator-only): install a timing build, press by hand with
+  `<outdir>/logs/emulator-s1.log`. Its build has 120 days of demo habits, which replace the emulator's.
+- Real watch (`pebble emu-button` is emulator-only): install a timing build, on a watch with such
+  habits, press by hand with
   `pebble logs --phone <ip>` running into a file, then `node tools/hz-summary.mjs <file>`.
 
 ## Demo data
@@ -534,7 +535,7 @@ the normal app again and [put the backup back](#putting-a-backup-back).
 The code is in `demo/`, outside `src/`, and only a build with `HABITY_DEMO_DAYS` compiles it. Both
 commands build it into `build/demo.pbw` and leave the normal app in `build/watch.pbw`.
 
-The names, colours and steps are those of the sample habits:
+The habits, with Read, Meditate, Stretch and Journal in two steps:
 
 | Habit | Days |
 |---|---|
@@ -560,11 +561,11 @@ the text size stay as they are.
 - The app itself stores the days, a year at a time, so the archive is what real use would leave.
   Known: when a block left behind by an older build can't be read, every start fails with `saved=0` and that notice.
 
-The phone's settings page doesn't know about the demo. Saving a page that was never saved before
-changes nothing. One saved with other habits gives the demo habits in the same slots its names,
-colours and steps, and they keep their demo days; its habits in slots 7 to 10 are added without days.
-A demo habit in a slot that the page has as empty stays, and the page doesn't show it. Save also sets
-the header, the week start, the list's days and the text size the page has.
+The phone's settings page doesn't know about the demo. Saving a page that was never saved before changes no
+habit, but a habit added there takes over Read with its days. One saved with other habits gives the demo habits
+in the same slots its names, colours and steps, and they keep their demo days; its habits in slots 7 to 10 are
+added without days. A demo habit in a slot that the page has as empty stays, and the page doesn't show it. Save
+also sets the header, the week start, the list's days and the text size the page has.
 
 ## Spike: answers
 
@@ -618,7 +619,7 @@ have 24 px titles at Smaller and Default and 28 px at Larger. All that differs b
 |---|---|---|---|
 | Names | Gothic 18 Bold | Gothic 24 Bold | Gothic 28 Bold |
 | Streak; the month view's other texts | Gothic 18 Bold | Gothic 24 Bold | the same as regular |
-| Date and day letters, not dimmed | Gothic 14 Bold | Gothic 18 Bold | the same as regular |
+| Day letters, not dimmed | Gothic 14 Bold | Gothic 18 Bold | the same as regular |
 | Title | Silkscreen 32 | the same | the same |
 | Messages (an empty list's hint, "Not saved", "1 habit can't be read", "Too old to change", "Wrong date? Not saved", the fixed screen when the storage can't be read) | Gothic 18 Bold | Gothic 24 Bold | the same as regular |
 
@@ -697,7 +698,11 @@ read", "Not restored, try again", "Reopen app to restore", "Close and reopen the
 - Both go by what the row has at rest, so the streak doesn't come and go while the list moves.
 - Known: once another habit is selected, the first row without a header has about 56 px for its name at
   smaller, so "Meditate" is cut there. The lowest row cuts names the same way.
-- Without habits, the title and the date show above "Add habits in Settings", whatever the choice.
+- Without habits, the title shows above "Add habits in the / Pebble app on your phone", whatever the choice. Their
+  ink, from the title's capitals to the last line's descenders, is in the middle of the screen, and the second line
+  is the font's size and 2 px below the first. When there are habits but none can be read, it says "Habits can't be
+  read / Restore a backup", so that the watch doesn't look new. Buttons and touch do nothing there, except that
+  Back and a swipe right close the app.
 - Unless a finger scrolls it away or taps it (see Touch), the selected row stays between 46 and 214/212/212 px from
   the top, where the screen is wide enough for its week strip; without a header the first rows stand
   higher. At regular with dots the last of four habits or more stands lower, from 154 to 226 px, so that
@@ -1028,7 +1033,7 @@ too, from the watch's own date and settings.
 
 ### Storage
 
-The records, in `persist_*` keys, little-endian; 674 B for the six sample habits (the `HZ1 store` log
+The records, in `persist_*` keys, little-endian; 674 B for six habits (the `HZ1 store` log
 line, which doesn't count the archive):
 
 | Key | Record | Bytes | Holds |
@@ -1110,8 +1115,7 @@ yet". It is worked out each time, so clearing an earlier day needs nothing undon
 
 - The start day is the day the habit was added, which can't be worked out later. Changing the habit on
   the settings page keeps it. Removed and added again, it starts on the new day, if the page was saved in
-  between: emptied and filled in one save, the watch sees only a new name. The sample habits start six
-  days before the first launch, with their first sample day.
+  between: emptied and filled in one save, the watch sees only a new name.
 - The start moves only when a done day before it leaves the window: it moves to that day, in the write
   that moves the window. The day can't be changed from then on, and the first day stays the same.
 - The days that leave go to the archive from the first day on, and a removal deletes the blocks from
@@ -1158,23 +1162,21 @@ It stays until Back closes the app; the other buttons and 04:00 do nothing. That
 nothing and takes no settings: AppMessage stays closed, so the phone keeps a save (see
 [The phone's retry](#the-phones-retry)). The next start tries again.
 
-**The first start** is one without meta. When no slot has a record it starts with the sample habits;
-otherwise the slots keep what they have. It writes the habits first and meta last, so a first launch cut
-off before its first write starts over, and one cut off later keeps only the sample habits it wrote.
-While a sample habit can't be written, meta waits for it, and so does a header, a week start, a list or a
-text size chosen meanwhile. Known: that choice is lost when the app closes first. Once meta is written, it waits for no
-habit. When meta got lost later, the habits stay, the header is the dots, weeks start on Monday,
-the list has the last 7 days and the text size is Auto again.
+**The first start** is one without meta. When no slot has a record it has no habits, and writes only meta;
+otherwise the slots keep what they have. When meta can't be written, the next save of anything writes it, with
+what was chosen meanwhile. When a start sees no habit, whatever meta says, it looks for every record again: when
+there is one after all, the storage can't be read, and the start says so. A removed habit's record goes last, so
+a removal that was cut off leaves the habit or an empty list, never that message. Known: a habit that both looks
+miss looks like an empty list. When meta got lost later, the habits stay, the header is the dots, weeks start on
+Monday, the list has the last 7 days and the text size is Auto again.
 
 **A failed write** shows "Not saved". The change stays in memory, and the next save of anything tries it
 again. Select tells it only for its own habit, so the others keep their buzz and the celebration. A
 start and a settings message tell it while anything isn't saved, also when the same settings come again.
-The header, the week start, the list's days and the text size don't wait for a habit, except on a first launch (above).
+The header, the week start, the list's days and the text size don't wait for a habit.
 Known: a removal or one of these four that isn't saved has no habit to press, so only the 3 s notice after a
 settings message tells it, though every save tries it again. When Stretch is removed on the phone and
-its delete keeps failing, later presses feel normal and Stretch is back at the next start. A sample
-habit that can't be written on a first launch is told at that start, and later only when it is pressed
-or by a settings message.
+its delete keeps failing, later presses feel normal and Stretch is back at the next start.
 
 #### An import
 
@@ -1199,7 +1201,6 @@ phone said that it wasn't restored.
 - **The id** tells one set of stored habits from another: the import's, or the time of the first start. When
   that start couldn't save it, the next one that finds a habit takes 0. The phone sees by it that an import
   arrived.
-- An import isn't taken while a first launch still has something to save.
 - Known: when meta gets lost while both sides hold habits, which takes a failed clearing too, the storage
   can't be read any more, and there is no app to restore a backup with. Reinstalling is what is left.
 - Known: a build from before there were sides reads only side 0. After an import to side 1 it shows an empty

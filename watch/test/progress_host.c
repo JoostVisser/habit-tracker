@@ -1,5 +1,6 @@
 #include "check.h"
 #include "progress.h"
+#include "sample_habits.h"
 
 #define TODAY 20805
 
@@ -49,7 +50,7 @@ static void check_all_full(void) {
 
   // A habit that can't be read doesn't keep the day from being finished.
   static Store store;
-  store_seed(&store, TODAY);
+  sample_store(&store, TODAY);
   for (int i = 1; i < 6; i++) CHECK(habit_set_level(&store.habits[i], TODAY, store.habits[i].max_level));
   overview_build(&overview, &store, TODAY);
   CHECK(!all_full(&overview));
@@ -82,7 +83,7 @@ static void check_glance_of_the_store(void) {
   static Store store;
   static Overview overview;
   // The sample habits: No social media and Water are full, Read is half.
-  store_seed(&store, TODAY);
+  sample_store(&store, TODAY);
   overview_build(&overview, &store, TODAY);
   check_texts(&overview, "2 of 6", "0 of 6");
   // The next day nothing is done yet.

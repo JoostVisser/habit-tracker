@@ -1,11 +1,12 @@
 #include "check.h"
 #include "settings.h"
+#include "sample_habits.h"
 
 #define TODAY 20805
 
 static Store seeded(void) {
   Store store;
-  store_seed(&store, TODAY);
+  sample_store(&store, TODAY);
   return store;
 }
 
@@ -18,7 +19,21 @@ static SettingsMessage message(void) {
   return (SettingsMessage){.has_format = true, .format = 1};
 }
 
+// What the page sends for "Run" with its own defaults, to a watch without habits.
+static void check_first_habit(void) {
+  Store store = {0};
+  SettingsMessage m = message();
+  m.slots[0] = (SlotSettings){.name = "Run", .color = "red", .has_max_level = true, .max_level = 1};
+  SettingsResult r = settings_apply(&store, &m, TODAY);
+  CHECK_INT(r.added, 1);
+  CHECK_INT(store.mask, 1);
+  Habit expected = {.name = "Run", .color = color_index("red"), .max_level = 1, .start = TODAY, .anchor = TODAY};
+  CHECK(memcmp(&store.habits[0], &expected, sizeof(expected)) == 0);
+  CHECK_INT(habit_since(&store.habits[0]), TODAY);
+}
+
 int main(void) {
+  check_first_habit();
   const Store seed = seeded();
 
   // A new name keeps the slot's levels; other slots don't change.

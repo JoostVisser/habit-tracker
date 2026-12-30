@@ -195,7 +195,7 @@ static bool load_store(void) {
 #ifdef HABITY_DEMO_DAYS
   demo_saved = demo_seed(s_state.today, HABITY_DEMO_DAYS, HABITY_DEMO_BUILD);
 #endif
-  LoadResult result = persist_load(&s_state.store, s_state.today);
+  LoadResult result = persist_load(&s_state.store);
   if (result == LOAD_FAILED) return false;
   if (!demo_saved) show_notice("Demo not saved");
   check_all_saved();

@@ -12,26 +12,9 @@
 const char *const PALETTE[PALETTE_COUNT] = {"red",  "orange", "yellow", "green",
                                             "teal", "blue",   "purple", "pink"};
 
-typedef struct {
-  const char *name;
-  const char *color;
-  uint8_t max_level;
-  uint8_t week[7]; // oldest first, ending today
-} SeedHabit;
-
-// The design's sample data. The last four slots start empty.
-static const SeedHabit SEED[SLOTS] = {
-    {"Read", "purple", 2, {2, 1, 2, 2, 0, 2, 1}},
-    {"Meditate", "teal", 2, {2, 2, 0, 1, 2, 2, 0}},
-    {"Stretch", "orange", 2, {0, 1, 1, 2, 2, 1, 0}},
-    {"Journal", "blue", 2, {2, 2, 2, 0, 1, 2, 0}},
-    {"No social media", "pink", 1, {1, 0, 1, 1, 1, 1, 1}},
-    {"Water", "yellow", 1, {1, 1, 1, 0, 1, 1, 1}},
-    {"", "red", 1, {0}},
-    {"", "green", 1, {0}},
-    {"", "purple", 1, {0}},
-    {"", "teal", 1, {0}},
-};
+// A new habit's, by slot. The settings page has the same ones (SLOT_COLORS in settings.js).
+static const char *const SLOT_COLORS[SLOTS] = {"purple", "teal", "orange", "blue",   "pink",
+                                               "yellow", "red",  "green",  "purple", "teal"};
 
 static bool before_window(const Habit *habit, int32_t day);
 static void move_window(Habit *habit, int32_t to);
@@ -40,23 +23,10 @@ static void fold_into_carry(Habit *habit, bool done);
 static void put_u16(uint8_t *out, uint16_t value);
 static uint16_t get_u16(const uint8_t *in);
 
-void store_seed(Store *store, int32_t today) {
-  memset(store, 0, sizeof(*store));
-  for (int i = 0; i < SLOTS; i++) {
-    if (SEED[i].name[0] == '\0') continue;
-    store_default_habit(&store->habits[i], i, today - 6);
-    store->mask |= (uint16_t)(1u << i);
-    for (int k = 0; k < 7; k++) {
-      habit_set_level(&store->habits[i], today - 6 + k, SEED[i].week[k]);
-    }
-  }
-}
-
 void store_default_habit(Habit *habit, int slot, int32_t today) {
   memset(habit, 0, sizeof(*habit));
-  strcpy(habit->name, SEED[slot].name);
-  habit->color = color_index(SEED[slot].color);
-  habit->max_level = SEED[slot].max_level;
+  habit->color = color_index(SLOT_COLORS[slot]);
+  habit->max_level = 1;
   habit->anchor = today;
   habit->start = today;
 }

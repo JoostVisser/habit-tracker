@@ -25,8 +25,7 @@ static bool add_habit(Store *store, int slot, int32_t today, int days);
 static int32_t start_day(int slot, int32_t today, int days);
 static int demo_level(int slot, int32_t day, int32_t today);
 
-// The settings page's own defaults, so saving an untouched page changes nothing. Only the first
-// isn't full today: one Select on the opening screen finishes the day.
+// Only the first isn't full today: one Select on the opening screen finishes the day.
 static const DemoHabit HABITS[DEMO_HABITS] = {
     {"Read", "purple", 2},  {"Meditate", "teal", 2},        {"Stretch", "orange", 2},
     {"Journal", "blue", 2}, {"No social media", "pink", 1}, {"Water", "yellow", 1},
@@ -35,7 +34,7 @@ static const DemoHabit HABITS[DEMO_HABITS] = {
 bool demo_seed(int32_t today, int days, int32_t build) {
   if (is_seeded(build)) return true;
   static Store store;
-  bool saved = persist_load(&store, today) != LOAD_FAILED && clear_seeded() &&
+  bool saved = persist_load(&store) != LOAD_FAILED && clear_seeded() &&
                replace_all(&store, today, days) &&
                persist_write_data(KEY_DEMO, &build, sizeof(build)) == sizeof(build);
   APP_LOG(APP_LOG_LEVEL_INFO, "HZ1 demo days=%d saved=%d", days, saved);

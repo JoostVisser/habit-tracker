@@ -15,6 +15,7 @@ void overview_build(Overview *overview, const Store *store, int32_t today) {
     overview->letters[k][0] = weekday_letter(today - ROW_TODAY + k);
     overview->letters[k][1] = '\0';
   }
+  overview->unreadable = store->unreadable != 0;
   overview->count = 0;
   for (int i = 0; i < SLOTS; i++) {
     if (store_has(store, i)) build_habit(&overview->habits[overview->count++], store, i, today);

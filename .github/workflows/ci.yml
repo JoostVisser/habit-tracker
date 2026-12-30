@@ -152,9 +152,14 @@ jobs:
           for platform in gabbro emery; do
             unzip -p demo.pbw $platform/pebble-app.bin > demo.bin
             unzip -p watch.pbw $platform/pebble-app.bin > normal.bin
-            grep -aq 'HZ1 demo' demo.bin
-            if grep -aq 'HZ1 demo' normal.bin; then exit 1; fi
+            for text in 'HZ1 demo' 'No social media'; do
+              grep -aq "$text" demo.bin
+              if grep -aq "$text" normal.bin; then exit 1; fi
+            done
           done
+          unzip -p watch.pbw pebble-js-app.js > page.js
+          grep -q 'Add habit' page.js
+          if grep -q 'No social media' page.js; then exit 1; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: watch.pbw
