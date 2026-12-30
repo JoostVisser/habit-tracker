@@ -1274,8 +1274,9 @@ static void check_day_moves(void) {
   }
 }
 
-// Below the dots: the rows of every frame of every move, as the build before "This week" (0a27336)
-// placed them.
+// Below the dots: the rows of every frame of every move. On the round screen they are as the build before
+// "This week" (0a27336) placed them. The rectangle's hash was recorded from the code that added its numbers:
+// it catches later changes, not wrong numbers.
 static void check_last_7_days(void) {
   uint32_t hash = HASH_START;
   for (int count = 1; count <= SLOTS; count++) {

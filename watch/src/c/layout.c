@@ -135,7 +135,7 @@ Layout layout_at_rest(int count, int selected, Header header, const Metrics *met
 static int top_below_dots(int count, const Metrics *metrics) {
   int height = HEADER_HEIGHT + ROW_GAP + rows_height(count, metrics);
   int centered = LIST_TOP + max(0, LIST_BOTTOM - LIST_TOP - height) / 2;
-  // Both: on the Round 2 safe_bottom is never the larger one, but on the Time 2 it is, at two sizes.
+  // Both: on the Round 2 safe_bottom is never the larger one, but on the Time 2 it always is.
   int lowest = min(metrics->safe_bottom, metrics->dots_safe_bottom);
   int header_top = max(LIST_TOP, min(centered, lowest - height));
   return header_top + HEADER_HEIGHT + ROW_GAP;

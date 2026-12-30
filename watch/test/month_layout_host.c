@@ -353,8 +353,9 @@ static uint32_t hash_opening(uint32_t hash, const OpeningFrame *f) {
   return hash;
 }
 
-// From "Last 7 days". At the smaller size, below the dots, every frame is as the build before "This
-// week" (0a27336) gave it.
+// From "Last 7 days". At the smaller size, below the dots, every frame on the round screen is as the build
+// before "This week" (0a27336) gave it. The rectangle's hashes were recorded from the code that added its
+// numbers: they catch later changes, not wrong numbers.
 static void check_every_opening(int week_start, Header header, const uint32_t *expected) {
   uint32_t hash = HASH_START;
   const int32_t todays[] = {TODAY, day_number(2027, 1, 2), day_number(2026, 11, 30),
