@@ -1585,10 +1585,11 @@ static void check_place(const Layout *place, Header header) {
 }
 
 // A notice covers no closed row in part. On the rectangle, of a selected one that stands under it today's
-// circle stays visible, and the day letters are whole or gone, but for the two lists that end lowest to leave
-// their title room: there it may cut the letters.
+// circle stays visible, and the day letters are whole or gone, but for the two lists with a title that end
+// below dots_safe_bottom to leave it room: there it may cut the letters.
 static void check_under_notice(const Layout *place, const Frame *f) {
   int top = layout_notice_top(f);
+  bool title_needs_room = place->rows_from > 0 && f->count == s_size->titled_rows && s_size != &LARGER;
   CHECK(top <= NOTICE_TEXT_TOP);
   for (int i = 0; i < f->count; i++) {
     const RowFrame *row = &f->rows[i];
@@ -1599,7 +1600,7 @@ static void check_under_notice(const Layout *place, const Frame *f) {
     }
     if (!IS_RECT) continue;
     CHECK(row->markers[ROW_TODAY].top + 14 <= top);
-    if (row->bottom > lowest_bar(SLOTS, HEADER_DOTS) && place->rows_from > 0) continue;
+    if (title_needs_room) continue;
     CHECK(row->letters_baseline <= top || row->letters_baseline - s_size->letter_above >= top);
   }
 }
@@ -1987,8 +1988,8 @@ static void check_notice_top_rect(void) {
       }
     }
   }
-  // The two lists that end lowest to leave their title room: it covers a closed last habit whole, and of a
-  // selected one part of its letters, and the line. Today's circle stays visible.
+  // The two lists with a title that end below dots_safe_bottom to leave it room: it covers a closed last habit
+  // whole, and of a selected one part of its letters, and the line. Today's circle stays visible.
   static const struct { const Size *size; int count, closed_top, circle_bottom, letters_baseline; } TITLED[] = {
       {&SMALLER, 5, 199, 203, 215}, {&REGULAR, 4, 190, 196, 210}};
   for (int i = 0; i < 2; i++) {
