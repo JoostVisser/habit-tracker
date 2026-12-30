@@ -17,22 +17,34 @@ var TEXT_SIZES = ['0', '1', '2', '3']; // Auto, Smaller, Regular and Larger, as 
 var PENDING_KEY = 'habity-pending';
 var USED_KEY = 'habity-used-slots';
 var CLAY_KEY = 'clay-settings'; // where Clay keeps the last saved values
+// In place of a name that Save must leave out: "" would delete a habit that the page didn't show.
+var LEAVE_OUT = '\u0002';
 var TRIES = 3;
 var RETRY_MS = 1000;
 
-// values: Clay's getSettings(response, false), {"Name[0]": {value: "Read"}, ...}.
-// keys: the build's message_keys, {Name: 10100, Color: 10116, ...}. used: usedSlots.
+// The page's answer in a webviewclosed response: Clay's {"Name[0]": {value: "Read"}, ...}, or {Import: text}
+// for a backup to put back; null when it was closed without either. The phone gives the response decoded,
+// the emulator doesn't.
+function readAnswer(response) {
+  if (!response) return null;
+  try {
+    return JSON.parse(response.charAt(0) === '{' ? response : decodeURIComponent(response));
+  } catch (e) {
+    return null;
+  }
+}
+
+// values: the page's answer (readAnswer). keys: the build's message_keys, {Name: 10100, Color: 10116, ...}.
 // Returns {10100: "Read", ..., 10148: 1, 10149: 0, 10158: 0, 10159: 0, 10160: 0}.
 // A slot is all or nothing: without its Name[i] its three keys are left out, so the watch
-// keeps the slot as it is. So is an empty slot that isn't in use as far as the phone knows: "" would
-// delete a habit there that the page didn't show. And so is a name of which nothing can be sent.
-function toMessage(values, keys, used) {
+// keeps the slot as it is. The same with LEAVE_OUT, or a name of which nothing can be sent. "" empties it.
+function toMessage(values, keys) {
   var msg = {};
   for (var i = 0; i < SLOTS; i++) {
     var typed = valueOf(values, 'Name[' + i + ']');
-    if (typed === undefined) continue;
+    if (typed === undefined || typed === LEAVE_OUT) continue;
     var name = cleanName(typed);
-    if (name === '' && (!used[i] || String(typed).trim() !== '')) continue;
+    if (name === '' && String(typed).trim() !== '') continue;
     msg[keys.Name + i] = name;
     msg[keys.Color + i] = cleanColor(valueOf(values, 'Color[' + i + ']'), SLOT_COLORS[i]);
     msg[keys.MaxLevel + i] = cleanMaxLevel(valueOf(values, 'MaxLevel[' + i + ']'));
@@ -49,11 +61,33 @@ function toMessage(values, keys, used) {
   return msg;
 }
 
-// The message for a webviewclosed response, or null when the page was closed without saving.
-// getSettings: clay.getSettings bound to the Clay instance.
-function messageFromResponse(response, getSettings, keys, used) {
-  if (!response) return null;
-  return toMessage(getSettings(response, false), keys, used);
+// What the watch shows (backup-records.js, readShown) once it has this Save too, which it may have already.
+// msg: toMessage's, or null. A slot that the Save empties stays used until the watch says otherwise.
+function withSave(shown, msg, keys) {
+  if (!msg) return shown;
+  var habits = [];
+  var used = [];
+  var unreadable = [];
+  SLOT_COLORS.forEach(function (color, i) {
+    var name = msg[keys.Name + i];
+    used.push(shown.used[i] || name !== undefined);
+    if (shown.unreadable.indexOf(i) >= 0) {
+      if (name !== '') unreadable.push(i); // the watch ignores another name for it
+    } else if (name === undefined) {
+      habits = habits.concat(shown.habits.filter(function (habit) { return habit.slot === i; }));
+    } else if (name !== '') {
+      habits.push({ slot: i, name: name, color: msg[keys.Color + i], maxLevel: msg[keys.MaxLevel + i] });
+    }
+  });
+  return {
+    habits: habits,
+    header: keys.Header in msg ? (msg[keys.Header] === 1 ? 'none' : 'dots') : shown.header,
+    weekStart: keys.WeekStart in msg ? msg[keys.WeekStart] : shown.weekStart,
+    listDays: keys.ListDays in msg ? msg[keys.ListDays] : shown.listDays,
+    textSize: keys.TextSize in msg ? msg[keys.TextSize] : shown.textSize,
+    used: used,
+    unreadable: unreadable
+  };
 }
 
 // The names as sent, {"Name[0]": "Read", ...}, for clay.setSettings: Clay stores them as typed,
@@ -112,8 +146,7 @@ function setUsedSlots(storage, slots) {
   storage.setItem(USED_KEY, JSON.stringify(SLOT_COLORS.map(function (color, i) { return slots.indexOf(i) >= 0; })));
 }
 
-// A backup's habits and choices (backup-text.js) as the page's values, all of them, for
-// clay.setSettings. A grey habit gets its slot's own colour: the page has no grey.
+// A backup's habits and choices (backup-text.js), or what the watch shows, as the page's values, all of them. A grey habit gets its slot's own colour: the page has no grey.
 function pageValues(backup) {
   var values = {
     Header: backup.header === 'none' ? '1' : '0',
@@ -154,16 +187,16 @@ function createSender(deps) {
   }
 
   function resendPending() {
-    var stored = deps.storage.getItem(PENDING_KEY);
-    if (!stored) return;
-    var msg;
+    save(pending());
+  }
+
+  // The save that the watch hasn't acknowledged, or null.
+  function pending() {
     try {
-      msg = JSON.parse(stored);
+      return JSON.parse(deps.storage.getItem(PENDING_KEY));
     } catch (e) {
-      deps.storage.removeItem(PENDING_KEY);
-      return;
+      return null;
     }
-    save(msg);
   }
 
   // While a backup goes to the watch: the save stays stored and isn't sent, until resendPending.
@@ -207,7 +240,7 @@ function createSender(deps) {
     deps.storage.setItem(USED_KEY, JSON.stringify(used));
   }
 
-  return { save: save, resendPending: resendPending, rest: rest, dropPending: dropPending };
+  return { save: save, pending: pending, resendPending: resendPending, rest: rest, dropPending: dropPending };
 }
 
 function valueOf(values, key) {
@@ -251,8 +284,10 @@ module.exports = {
   SLOT_COLORS: SLOT_COLORS,
   NAME_MAX: NAME_MAX,
   PENDING_KEY: PENDING_KEY,
+  LEAVE_OUT: LEAVE_OUT,
+  readAnswer: readAnswer,
   toMessage: toMessage,
-  messageFromResponse: messageFromResponse,
+  withSave: withSave,
   sentNames: sentNames,
   oddNames: oddNames,
   escapeName: escapeName,

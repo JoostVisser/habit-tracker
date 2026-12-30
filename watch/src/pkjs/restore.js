@@ -1,7 +1,6 @@
-// Puts a backup back on the watch, and makes the settings page tell the same. The app can close at any
-// moment, so the backup is stored from before its first message until its last step on the phone, and
-// goes on at the next `ready`. Pure CommonJS with no Pebble globals, like settings.js. The rules are in
-// docs/architecture.md, Putting a backup back.
+// Puts a backup back on the watch. The app can close at any moment, so the backup is stored from before its
+// first message until its last step on the phone, and goes on at the next `ready`. Pure CommonJS with no
+// Pebble globals, like settings.js. The rules are in docs/architecture.md, Putting a backup back.
 var readBackup = require('./backup-text').readBackup;
 var settings = require('./settings');
 var NO_ANSWER = require('./backup-link').NO_ANSWER;
@@ -13,9 +12,9 @@ var REFUSED = 'refused';
 var KEEP_MS = 120000; // an older one would replace days that the user has set since
 var ID_MAX = 2147483647;
 
-// storage: localStorage. link: backup-link.js. sender: settings.js, createSender. setSettings: Clay's.
-// now(): the time, a Date. makeBackupDue(): backup-copies.js, makeDue. settled(): called when a restore
-// has ended, well or not, and nothing of it is left to do here.
+// storage: localStorage. link: backup-link.js. sender: settings.js, createSender. now(): the time, a Date.
+// makeBackupDue(): backup-copies.js, makeDue. settled(): called when a restore has ended, well or not, and
+// nothing of it is left to do here.
 function createRestore(deps) {
   var busy = false; // waiting for the watch
 
@@ -62,7 +61,6 @@ function createRestore(deps) {
     deps.storage.removeItem(FAILED_KEY);
     deps.sender.dropPending();
     settings.setUsedSlots(deps.storage, backup.habits.map(function (habit) { return habit.slot; }));
-    deps.setSettings(settings.pageValues(backup));
     deps.makeBackupDue();
     deps.storage.removeItem(IMPORT_KEY);
     deps.settled();
@@ -114,16 +112,4 @@ function createRestore(deps) {
   };
 }
 
-// The backup's text in a webviewclosed response, or null for any other. The phone gives the response
-// decoded, the emulator doesn't (Clay's getSettings has the same rule).
-function restoredText(response) {
-  if (!response) return null;
-  try {
-    var values = JSON.parse(response.charAt(0) === '{' ? response : decodeURIComponent(response));
-    return typeof values.Import === 'string' ? values.Import : null;
-  } catch (e) {
-    return null;
-  }
-}
-
-module.exports = { createRestore: createRestore, restoredText: restoredText };
+module.exports = { createRestore: createRestore };

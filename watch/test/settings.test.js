@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const {
-  PALETTE, SLOT_COLORS, PENDING_KEY, toMessage, messageFromResponse, sentNames, usedSlots, keepUsedSlots, oddNames, escapeName,
+  PALETTE, SLOT_COLORS, PENDING_KEY, LEAVE_OUT, readAnswer, toMessage, withSave, sentNames, usedSlots, keepUsedSlots, oddNames, escapeName,
   createSender
 } = require('../src/pkjs/settings');
 const { buildConfig } = require('../src/pkjs/clay-config');
@@ -11,48 +11,38 @@ const { buildConfig } = require('../src/pkjs/clay-config');
 const KEYS = require('../package.json').pebble.messageKeys;
 const OLD_NAME = 10000; // the numbers of earlier builds, now retired
 const OLD_FORMAT = 10024;
-const ALL_USED = SLOT_COLORS.map(() => true);
-
-test('a page that was never saved sends no habit, only the choices for the whole app and Format 1', () => {
-  const msg = toMessage(clayDefaults(buildConfig(SLOT_COLORS, PALETTE)), KEYS, usedSlots(fakeEnv([]).storage));
-  // Dots, Monday, Last 7 days and Auto.
-  assert.deepEqual(msg, { 10148: 1, 10149: 0, 10158: 0, 10159: 0, 10160: 0 });
-});
 
 test('Header is sent as 0 or 1, and left out when the page has no value', () => {
-  const header = (value) => toMessage({ Header: { value } }, KEYS, ALL_USED)[10149];
+  const header = (value) => toMessage({ Header: { value } }, KEYS)[10149];
   assert.deepEqual(['0', '1', 0, 1].map(header), [0, 1, 0, 1]);
   assert.deepEqual(['2', '', null, undefined, 'none'].map(header), Array(5).fill(undefined));
-  assert.ok(!(10149 in toMessage({}, KEYS, ALL_USED)));
+  assert.ok(!(10149 in toMessage({}, KEYS)));
 });
 
 test('the week start is sent as 0, 5 or 6, and left out when the page has no value', () => {
-  const start = (value) => toMessage({ WeekStart: { value } }, KEYS, ALL_USED)[10158];
+  const start = (value) => toMessage({ WeekStart: { value } }, KEYS)[10158];
   assert.deepEqual(['0', '5', '6', 5].map(start), [0, 5, 6, 5]);
   assert.deepEqual(['1', '7', '-1', '', null, undefined, 'Sunday'].map(start), Array(7).fill(undefined));
-  assert.ok(!(10158 in toMessage({}, KEYS, ALL_USED)));
+  assert.ok(!(10158 in toMessage({}, KEYS)));
 });
 
 test('the list\'s days are sent as 0 or 1, and left out when the page has no value', () => {
-  const days = (value) => toMessage({ ListDays: { value } }, KEYS, ALL_USED)[10159];
+  const days = (value) => toMessage({ ListDays: { value } }, KEYS)[10159];
   assert.deepEqual(['0', '1', 0, 1].map(days), [0, 1, 0, 1]);
   assert.deepEqual(['2', '-1', '', null, undefined, 'This week'].map(days), Array(6).fill(undefined));
-  assert.ok(!(10159 in toMessage({}, KEYS, ALL_USED)));
+  assert.ok(!(10159 in toMessage({}, KEYS)));
 });
 
 test('the text size is sent as 0 to 3, and left out when the page has no value', () => {
-  const size = (value) => toMessage({ TextSize: { value } }, KEYS, ALL_USED)[10160];
+  const size = (value) => toMessage({ TextSize: { value } }, KEYS)[10160];
   assert.deepEqual(['0', '1', '2', '3', 3].map(size), [0, 1, 2, 3, 3]);
   assert.deepEqual(['4', '-1', '', null, undefined, 'Larger'].map(size), Array(6).fill(undefined));
-  assert.ok(!(10160 in toMessage({}, KEYS, ALL_USED)));
+  assert.ok(!(10160 in toMessage({}, KEYS)));
 });
 
-test('an empty slot is sent only when the watch may hold a habit there', () => {
-  const values = Object.fromEntries(SLOT_COLORS.map((_, i) => [`Name[${i}]`, { value: '' }]));
-  const used = SLOT_COLORS.map((_, i) => i === 2 || i === 9);
-  const msg = toMessage(values, KEYS, used);
-  assert.deepEqual(Object.keys(msg), ['10102', '10109', '10118', '10125', '10134', '10141', '10148']);
-  assert.deepEqual([msg[10102], msg[10109]], ['', '']);
+test('an empty name is sent, and a slot with the mark is left out whole', () => {
+  const msg = toMessage({ 'Name[2]': { value: '' }, 'Name[3]': { value: LEAVE_OUT }, 'Color[3]': { value: 'red' } }, KEYS);
+  assert.deepEqual(msg, { 10102: '', 10118: 'orange', 10134: 1, 10148: 1 });
 });
 
 test('the largest message is 866 bytes, within the watch\'s inbox', () => {
@@ -63,7 +53,7 @@ test('the largest message is 866 bytes, within the watch\'s inbox', () => {
     values[`Color[${i}]`] = { value: 'yellow' };
     values[`MaxLevel[${i}]`] = { value: '2' };
   });
-  const msg = toMessage(values, KEYS, ALL_USED);
+  const msg = toMessage(values, KEYS);
   assert.equal(Object.keys(msg).length, 35);
   const bytes = 1 + Object.values(msg).reduce((sum, value) =>
     sum + 7 + (typeof value === 'string' ? Buffer.byteLength(value) + 1 : 4), 0);
@@ -73,7 +63,7 @@ test('the largest message is 866 bytes, within the watch\'s inbox', () => {
 });
 
 test('names are trimmed and cut to 24 characters', () => {
-  const name = (value) => toMessage({ 'Name[0]': { value } }, KEYS, ALL_USED)[10100];
+  const name = (value) => toMessage({ 'Name[0]': { value } }, KEYS)[10100];
   assert.equal(name('  Read  '), 'Read');
   assert.equal(name('   '), '');
   assert.equal(name('abcdefghijklmnopqrstuvwxyz1234'), 'abcdefghijklmnopqrstuvwx');
@@ -82,7 +72,7 @@ test('names are trimmed and cut to 24 characters', () => {
 });
 
 test('half an emoji is dropped from a name, and never empties a slot', () => {
-  const name = (value) => toMessage({ 'Name[0]': { value } }, KEYS, ALL_USED)[10100];
+  const name = (value) => toMessage({ 'Name[0]': { value } }, KEYS)[10100];
   assert.equal(name('Run \ud83d'), 'Run');
   assert.equal(name('\udc4dR\ud83dun 👍'), 'Run 👍');
   assert.equal(name('\ud83d' + 'a'.repeat(24)), 'a'.repeat(24)); // it doesn't count
@@ -90,13 +80,13 @@ test('half an emoji is dropped from a name, and never empties a slot', () => {
 });
 
 test('a slot without a name is left out whole, so the watch keeps it', () => {
-  const msg = toMessage({ 'Color[3]': { value: 'red' }, 'MaxLevel[3]': { value: '2' } }, KEYS, ALL_USED);
+  const msg = toMessage({ 'Color[3]': { value: 'red' }, 'MaxLevel[3]': { value: '2' } }, KEYS);
   assert.ok(!(10103 in msg) && !(10119 in msg) && !(10135 in msg));
   assert.deepEqual(Object.keys(msg), ['10148']);
 });
 
 test('names are also cut to 48 UTF-8 bytes at a character boundary', () => {
-  const name = (value) => toMessage({ 'Name[0]': { value } }, KEYS, ALL_USED)[10100];
+  const name = (value) => toMessage({ 'Name[0]': { value } }, KEYS)[10100];
   assert.equal(name('水'.repeat(20)), '水'.repeat(16)); // 3 bytes each: 16 fit in 48
   assert.equal(name('é'.repeat(24)), 'é'.repeat(24)); // 2 bytes each: exactly 48
   assert.equal(name('a' + '水'.repeat(16)), 'a' + '水'.repeat(15)); // 49 bytes → drop the last
@@ -116,8 +106,7 @@ test('steps "2" and "1" pass, anything else is 1; an unknown colour is the slot 
       'Color[6]': { value: '' },
       'Color[1]': { value: 'pink' }
     },
-    KEYS,
-    ALL_USED
+    KEYS
   );
   assert.deepEqual([msg[10132], msg[10133], msg[10134], msg[10135], msg[10136]], [2, 1, 1, 1, 2]);
   assert.deepEqual([msg[10116], msg[10122], msg[10117]], ['purple', 'red', 'pink']);
@@ -227,12 +216,38 @@ test('sender: a save the eight-slot page left pending is sent as it was', () => 
   assert.deepEqual(usedSlots(env.storage), [true, ...Array(9).fill(false)]);
 });
 
-test('a page closed without saving gives no message, so nothing is sent', () => {
-  const getSettings = () => assert.fail('getSettings called');
-  assert.equal(messageFromResponse('', getSettings, KEYS, ALL_USED), null);
-  assert.equal(messageFromResponse(undefined, getSettings, KEYS, ALL_USED), null);
-  const saved = messageFromResponse('{}', () => ({ 'Name[0]': { value: 'Read' } }), KEYS, ALL_USED);
-  assert.equal(saved[10100], 'Read');
+test('the page\'s answer is read decoded or not, and is null when it was closed without one', () => {
+  const answer = { Import: '100% %41\n' };
+  assert.deepEqual(readAnswer(JSON.stringify(answer)), answer);
+  assert.deepEqual(readAnswer(encodeURIComponent(JSON.stringify(answer))), answer);
+  for (const other of ['', undefined, null, '%', 'CANCELLED', 'null']) assert.equal(readAnswer(other), null);
+});
+
+test('a Save laid over what the watch shows: its names, its removals and its choices count, and other slots stay', () => {
+  const habit = (slot, name) => ({ slot, name, color: 'red', maxLevel: 2 });
+  const shown = { habits: [habit(0, 'Read'), habit(1, 'Water'), habit(4, 'Run')], header: 'none', weekStart: 0, listDays: 0, textSize: 3,
+    used: SLOT_COLORS.map((_, i) => i < 6), unreadable: [2, 3] };
+  assert.equal(withSave(shown, null, KEYS), shown);
+  const msg = { 10100: 'Books', 10116: 'blue', 10132: 1, 10101: '', 10102: 'Stretch', 10103: '', 10106: 'Swim', 10122: 'pink', 10138: 2,
+    10148: 1, 10149: 0, 10158: 5, 10159: 1 };
+  assert.deepEqual(withSave(shown, msg, KEYS), {
+    habits: [{ slot: 0, name: 'Books', color: 'blue', maxLevel: 1 }, habit(4, 'Run'), { slot: 6, name: 'Swim', color: 'pink', maxLevel: 2 }],
+    header: 'dots', weekStart: 5, listDays: 1, textSize: 3,
+    used: SLOT_COLORS.map((_, i) => i < 7),
+    unreadable: [2] // the watch ignores a name for it
+  });
+});
+
+test('sender: pending is the save that the watch hasn\'t acknowledged, also after a restart, or null', () => {
+  const env = fakeEnv([false, false, false, true]);
+  assert.equal(env.sender.pending(), null);
+  env.sender.save({ 10100: 'Read', 10148: 1 });
+  env.run();
+  assert.deepEqual(env.newSender().pending(), { 10100: 'Read', 10148: 1 });
+  env.sender.resendPending();
+  assert.equal(env.sender.pending(), null);
+  env.storage.setItem(PENDING_KEY, '{oops');
+  assert.equal(env.sender.pending(), null);
 });
 
 test('sender: a late failure of an older save does not replace a newer one', () => {
@@ -302,7 +317,7 @@ test('sender: an empty message or nothing pending sends nothing', () => {
 
 test('sentNames gives the names as the watch gets them, for the page to show', () => {
   const msg = toMessage({ 'Name[0]': { value: ' Read ' }, 'Name[2]': { value: '水'.repeat(20) }, 'Name[9]': { value: 'Draw ' } },
-    KEYS, ALL_USED);
+    KEYS);
   assert.deepEqual(sentNames(msg, KEYS),
     { 'Name[0]': 'Read', 'Name[2]': '水'.repeat(16), 'Name[9]': 'Draw' });
 });
@@ -389,17 +404,6 @@ test('escapeName leaves no $ or <, and other names alone', () => {
 // A label without its circles or the rest of its HTML.
 function words(label) {
   return label.replace(/<[^>]*>/g, '');
-}
-
-// The response Clay gives when the page is saved untouched: each item's default.
-function clayDefaults(config) {
-  const values = {};
-  for (const section of config.filter((item) => item.type === 'section')) {
-    for (const item of section.items) {
-      if (item.messageKey) values[item.messageKey] = { value: item.defaultValue };
-    }
-  }
-  return values;
 }
 
 // A fake clock, send and localStorage. results[k] says whether send k is acknowledged.

@@ -6,30 +6,35 @@ const page = require('../src/pkjs/habits-page');
 const frame = require('../src/pkjs/page-frame');
 const { readBackup, missingLines } = require('../src/pkjs/backup-text');
 const { buildConfig } = require('../src/pkjs/clay-config');
-const { SLOT_COLORS, PALETTE } = require('../src/pkjs/settings');
+const { SLOT_COLORS, PALETTE, LEAVE_OUT, pageValues } = require('../src/pkjs/settings');
 
 // Six habits in the first slots, the rest empty. The first four can be half done.
 const SAMPLE_NAMES = ['Read', 'Meditate', 'Stretch', 'Journal', 'No social media', 'Water', '', '', '', ''];
-const SAMPLE_STEPS = ['2', '2', '2', '2', '1', '1', '1', '1', '1', '1'];
+const SAMPLE_STEPS = [2, 2, 2, 2, 1, 1, 1, 1, 1, 1];
 
-// habitsPage run from its source on a page with these names stored, one per slot, the rest empty; null: a page
-// that was never saved.
+// habitsPage run from its source on a watch with habits of these names, one per slot, the rest empty.
 // backup: the watch's, as text. copy: whether the browser copies. userData: what else the phone gives
-// the page, such as backupMissing. values: other stored values, {'Color[0]': 'red', ...}.
+// the page, such as backupMissing. values: other values from the watch, {'Color[0]': 'red', ...}. used: the slots
+// that are taken without a habit that shows, unreadable: those with a habit that can't be read.
 // tap() is what a finger does on an element or on an item's button, choose() on a radio button; type()
-// fills in a habit's name, paste() the field to put a backup back, press() a key in a field. Every
+// fills in a habit's name, answer() is what Clay sends of the fields after Save, paste() the field to put a backup back, press() a key in a field. Every
 // function here goes through the page's own events. copied: what the page copied. scrolled: the ids of
 // the items that were scrolled into view. location is the window's. restoreRowAt: how far below the top
 // the restore row stands.
-function fakePage(names, backup = '', copy = () => true, userData = {}, values = {}, { restoreRowAt = 0 } = {}) {
+function fakePage(names, backup = '', copy = () => true, userData = {}, values = {},
+  { restoreRowAt = 0, used = [], unreadable = [] } = {}) {
   const scrolled = [];
   const copied = [];
   const window = { returnTo: 'back#', location: { href: 'page' } };
   const document = fakeDocument((text) => copy() && copied.push(text) > 0);
   const form = document.body.appendChild(document.createElement('form'));
-  const stored = names && Object.fromEntries(SAMPLE_NAMES.flatMap((_, i) => [
-    [`Name[${i}]`, names[i] || ''], ...(names[i] ? [[`MaxLevel[${i}]`, SAMPLE_STEPS[i]]] : [])]));
-  const { items, byKey } = buildItems(document, form, { ...stored, ...values }, scrolled);
+  const habits = names.flatMap((name, slot) => (name ? [{ slot, name, maxLevel: SAMPLE_STEPS[slot] }] : []));
+  const shown = {
+    values: { ...pageValues({ habits, header: 'dots', weekStart: 0, listDays: 0, textSize: 0 }), ...values },
+    used: SAMPLE_NAMES.map((_, i) => Boolean(names[i]) || used.includes(i) || unreadable.includes(i)),
+    unreadable
+  };
+  const { items, byKey } = buildItems(document, form, scrolled);
   const restoreRow = items.RestoreHeading.$element[0].parentNode;
   restoreRow.getBoundingClientRect = () => ({ top: restoreRowAt, bottom: restoreRowAt, height: 0 });
   const clayConfig = {
@@ -38,7 +43,7 @@ function fakePage(names, backup = '', copy = () => true, userData = {}, values =
     meta: { userData: { css: 'body {}', createFrame: fromSource(frame.createFrame),
       createChanges: fromSource(frame.createChanges), weekStrip: fromSource(frame.weekStrip),
       createHabitSlots: fromSource(page.createHabitSlots),
-      describeBackup: fromSource(page.describeBackup), usedSlots: SAMPLE_NAMES.map((_, i) => Boolean(names && names[i])),
+      describeBackup: fromSource(page.describeBackup), habits: encodeURIComponent(JSON.stringify(shown)), leaveOut: LEAVE_OUT,
       backup: encodeURIComponent(backup), backupMissing: [], copies: [], notSavedToday: false, readBackup, missingLines,
       restoring: false, restoreFailed: '', watch: '', ...userData } },
     getItemById: (id) => items[id],
@@ -85,6 +90,7 @@ function fakePage(names, backup = '', copy = () => true, userData = {}, values =
     // The Save button; true when the page lets Clay send its values.
     save: () => !tap('Save').defaultPrevented,
     nameField,
+    answer: () => Object.fromEntries(Object.keys(byKey).map((key) => [key, { value: byKey[key].get() }])),
     // What Save would send of a habit: its name, colour and steps.
     valuesOf: (i) => ['Name', 'Color', 'MaxLevel'].map((field) => byKey[`${field}[${i}]`].get()),
     tabs: () => all('button').filter((button) => button.getAttribute('role') === 'tab'),
@@ -134,8 +140,8 @@ function isSeen(element) {
   return true;
 }
 
-// Clay's build: an element per item, sections around them, each with its stored value or its default.
-function buildItems(document, form, stored, scrolled) {
+// Clay's build: an element per item, sections around them, each with its default.
+function buildItems(document, form, scrolled) {
   const items = {};
   const byKey = {};
   const build = (config, parent) => config.forEach((itemConfig) => {
@@ -148,7 +154,7 @@ function buildItems(document, form, stored, scrolled) {
     if (itemConfig.id) items[itemConfig.id] = item;
     if (itemConfig.messageKey) byKey[itemConfig.messageKey] = item;
     item.$element[0].scrollIntoView = () => scrolled.push(itemConfig.id);
-    item.set(itemConfig.messageKey in stored ? stored[itemConfig.messageKey] : itemConfig.defaultValue);
+    item.set(itemConfig.defaultValue);
     parent.appendChild(item.$element[0]);
   });
   build(buildConfig(SLOT_COLORS, PALETTE), form);

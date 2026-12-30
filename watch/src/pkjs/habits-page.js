@@ -32,7 +32,7 @@ function habitsPage() {
   };
   var ABOUT_INCOMPLETE = 'The habits and days that the watch could read and save. Copy this text ' +
     'and keep it somewhere safe, such as a note or an e-mail to yourself.';
-  var NO_BACKUP = 'The watch didn\'t send its habits. Close this page and open it again.';
+  var NO_BACKUP = 'The watch didn\'t send the backup in time. Close this page and open it again.';
   var RESTORING = 'A backup is being restored. Close this page and open it again in a moment.';
   var RESTORE_FAILED = {
     late: 'The last restore didn\'t reach the watch. Nothing was changed. Restore the backup again to retry.',
@@ -53,9 +53,13 @@ function habitsPage() {
     var userData = clayConfig.meta.userData;
     if (userData.restoring) return showOnly(clayConfig.getItemById('TopNote'), RESTORING);
     addStyle(userData.css);
-    var sections = findSections(userData.usedSlots.length);
+    var watch = userData.habits === '' ? { values: {}, used: [] } : JSON.parse(decodeURIComponent(userData.habits));
+    Object.keys(watch.values).forEach(function (key) {
+      clayConfig.getItemByMessageKey(key).set(watch.values[key]);
+    });
+    var sections = findSections();
     var frame = createFrame(sections);
-    var habits = showHabits(sections, frame, update);
+    var habits = showHabits(watch, sections, frame, update);
     var backup = showBackup(decodeURIComponent(userData.backup), userData.backupMissing, frame.backupRow);
     var restore = showRestore(frame.restoreRow, update);
     showNotSaved(userData.notSavedToday, userData.backup !== '', frame.savedRow);
@@ -237,19 +241,16 @@ function habitsPage() {
     frame.restoreRow.show();
   }
 
-  // Returns what the page needs of them: {render, state}. update: to call after a change made here.
-  function showHabits(sections, frame, update) {
+  // Returns what the page needs of them: {render, state}. watch: index.js, shownHabits. update: to call after a
+  // change made here.
+  function showHabits(watch, sections, frame, update) {
     var userData = clayConfig.meta.userData;
     sections.forEach(function (section, i) {
-      section.name.set(unescapeName(section.name.get()));
-      // A value that no button has, such as a grey of an earlier build: as the phone would send it.
-      if (section.color.get() === undefined) section.color.set(section.color.config.defaultValue);
-      if (section.steps.get() === undefined) section.steps.set('1');
       var note = section.nameNote.$manipulatorTarget[0];
       note.id = 'name-note-' + i;
       nameField(section).setAttribute('aria-describedby', note.id);
     });
-    var slots = userData.createHabitSlots(typedNames(), userData.usedSlots);
+    var slots = userData.createHabitSlots(typedNames(), watch.used, userData.leaveOut);
     var addButton = clayConfig.getItemById('AddHabit');
     var addNote = clayConfig.getItemById('AddNote');
     var asking = -1; // the slot whose Remove button asks for the second tap
@@ -643,14 +644,9 @@ function habitsPage() {
     }
   }
 
-  // The other half of settings.js, escapeName.
-  function unescapeName(name) {
-    return name.charAt(0) === '\u0001' ? decodeURIComponent(name.slice(1)) : name;
-  }
-
-  function findSections(count) {
+  function findSections() {
     var sections = [];
-    for (var i = 0; i < count; i++) {
+    for (var i = 0; clayConfig.getItemById('Heading' + i); i++) {
       sections.push({
         element: elementOf('Heading' + i).parentNode,
         heading: clayConfig.getItemById('Heading' + i),
@@ -703,16 +699,17 @@ function describeBackup(backup, missingLines, today) {
 }
 
 // The page's decisions, without the page. savedNames: the slots' names when the page opened.
-// usedSlots: per slot, whether the watch may still hold a habit there (settings.js, usedSlots).
-function createHabitSlots(savedNames, usedSlots) {
+// used: per slot, whether the watch has something there, also a habit that is only half removed.
+// leaveOut: settings.js, LEAVE_OUT.
+function createHabitSlots(savedNames, used, leaveOut) {
   var slots = savedNames.map(function (savedName, i) {
     var name = savedName.trim();
     return {
       name: name,
       shown: name !== '',
       // The watch keeps a slot's history when its name changes, so a new habit only goes where
-      // there is none: not in a slot removed on this page, or removed but not yet on the watch.
-      free: name === '' && !usedSlots[i]
+      // there is none: not in a slot removed on this page, or not yet or only half removed on the watch.
+      free: !used[i]
     };
   });
 
@@ -748,10 +745,11 @@ function createHabitSlots(savedNames, usedSlots) {
     }).indexOf(true);
   }
 
-  // Removed: ''.
+  // '' for what is removed, also when the watch did only half of it.
   function namesToSave(typedNames) {
     return slots.map(function (slot, i) {
-      return slot.shown ? typedNames[i].trim() : '';
+      if (slot.shown) return typedNames[i].trim();
+      return slot.free ? leaveOut : '';
     });
   }
 
@@ -771,7 +769,7 @@ function createHabitSlots(savedNames, usedSlots) {
     namesToSave: namesToSave,
     heading: heading,
     isShown: function (i) { return slots[i].shown; },
-    isNew: function (i) { return slots[i].name === ''; }
+    isNew: function (i) { return slots[i].free; }
   };
 }
 
