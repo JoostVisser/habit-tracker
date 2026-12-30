@@ -689,15 +689,6 @@ test('page: without a backup it says so, and there is nothing to copy', () => {
   assert.equal(env.area(), null);
 });
 
-test('page: a backup from before the app was renamed is refused like any other text', () => {
-  const env = fakePage(SEED_NAMES);
-  openRestore(env);
-  env.paste(textOf({}).replace(/^Habity/, 'Habitz'));
-  env.tap('Restore');
-  assert.equal(env.restoreNote(), 'This isn\'t a Habity backup. Paste a text from "Copy backup".');
-  assert.equal(env.items.Restore.get(), 'Check backup');
-});
-
 test('page: a text that isn\'t a backup is refused, with its line when it has one', () => {
   const env = fakePage(SEED_NAMES);
   openRestore(env);

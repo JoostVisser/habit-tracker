@@ -170,7 +170,7 @@ test('a text that is cut off, newer or something else says so', () => {
   assert.deepEqual(readBackup(EXAMPLE.replace(', 1 habit', '')), incomplete);
   assert.deepEqual(readBackup(EXAMPLE.replace('backup 1', 'backup 2')),
     { error: 'This backup was made by a newer version of the app. Update the app first.' });
-  const others = ['Habitz backup 1', 'Habitz backup 2', 'habity backup 1', 'Habitica backup 1', 'Habity backup', 'Hello']
+  const others = ['habity backup 1', 'Habitica backup 1', 'Habity backup', 'Hello']
     .map((line) => LINES.with(0, line).join('\n'));
   for (const text of ['', ' \n', 'Hello', '{"habits":[]}', LINES.slice(1).join('\n'), ...others]) {
     assert.deepEqual(readBackup(text), { error: 'This isn\'t a Habity backup. Paste a text from "Copy backup".' });

@@ -220,8 +220,6 @@ The other exception is one new value: `Header: none` came in place of `date` and
 as nothing was released yet. `Header` is `dots` or `none`. Texts from when the date was a header say `date`,
 which reads as `none`; such an older build refuses `none`.
 
-Texts from before the app was renamed start with `Habitz backup 1` and aren't read.
-
 - **A month is a line** with a mark for each of its days, in fives: `0`, `1` or `2` for the stored level,
   `.` for no day (before the habit's first one, or after its last), `?` for a day that can't be read. Every
   month from the habit's first day to its anchor is there. A month that is left out has no days.

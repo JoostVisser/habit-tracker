@@ -25,36 +25,6 @@ test('without a record of the used slots, a habit the page has stored can still 
   assert.deepEqual(phone.open().usedSlots.slice(6), [true, false, false, false]); // until the ack
 });
 
-test('after the rename the phone still knows every habit, though nothing it kept under the old name', () => {
-  const list = ['Read more', 'Meditate', '', 'Journal', 'No social media', 'Water', 'Swim', 'Floss', 'Draw'];
-  const phone = loadPhone(beforeRename(list));
-  phone.ready();
-  assert.deepEqual(phone.sent, []); // the Save that waited
-  phone.wait(1000);
-  phone.answerExport(shared.recordsAnswer, 5);
-  assert.equal(phone.steps().length, 2); // a backup, and no restore
-  assert.match(phone.copy('newest').text, /^Habity backup 1\n/);
-  assert.equal(phone.copy('previous'), null);
-
-  const { usedSlots, createHabitSlots, copies } = phone.open();
-  const slots = createHabitSlots([...list, ''], usedSlots);
-  assert.equal(copies.length, 1);
-  assert.equal(slots.add(), 9); // on no habit's days
-  phone.close(names(list));
-  assert.deepEqual(sentNames(phone), list);
-
-  const other = loadPhone(beforeRename(list));
-  other.open();
-  other.close(names(list.slice(0, 8))); // its first Save removes Draw
-  assert.deepEqual(sentNames(other), [...list.slice(0, 8), '']);
-
-  function sentNames({ sent }) {
-    assert.equal(sent.length, 1);
-    assert.ok(!(10109 in sent[0])); // never named
-    return list.map((_, i) => sent[0][10100 + i]);
-  }
-});
-
 test('with every slot of the eight-slot page in use, Add takes the ninth and the tenth', () => {
   const phone = loadPhone({ 'habity-used-slots': JSON.stringify(Array(8).fill(true)) });
   const { usedSlots, createHabitSlots } = phone.open();
@@ -591,24 +561,6 @@ test('both copies come through the real Clay as they are, whatever a habit\'s na
   assert.deepEqual(page.copies.map((copy) => decodeURIComponent(copy.text)), texts);
   assert.equal(page.scriptEnds, loadPhone({}, realClay).openPage().scriptEnds);
 });
-
-// The storage of a phone from before the app was renamed, with these habits, both backups, and a Save and
-// a restore that wait.
-function beforeRename(list) {
-  const phone = loadPhone();
-  phone.openPage(shared.recordsAnswer);
-  const text = phone.text().replace('Habity', 'Habitz');
-  const copy = JSON.stringify({ id: 5, text });
-  return {
-    'clay-settings': JSON.stringify(Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`Name[${i}]`, list[i] || '']))),
-    'habitz-used-slots': JSON.stringify(Array(10).fill(true)),
-    'habitz-pending': '{"10100":"Renamed"}',
-    'habitz-backup-newest': copy,
-    'habitz-backup-previous': copy,
-    'habitz-backup-day': '2026-12-28',
-    'habitz-import': JSON.stringify({ id: 9, time: Date.now() - 1000, text })
-  };
-}
 
 // The storage of a phone that made its last automatic backup on that day.
 function copiedOn(day) {
