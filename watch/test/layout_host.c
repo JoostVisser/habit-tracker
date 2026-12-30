@@ -1087,9 +1087,9 @@ static void check_empty_list(void) {
     CHECK_INT(f.rows_from, 0);
     CHECK_INT(f.hidden_above, NO_ROW);
     CHECK_INT(f.hidden_below, NO_ROW);
-    CHECK_INT(f.title_baseline, small ? BY_SHAPE(117, 101) : BY_SHAPE(111, 95));
-    CHECK_INT(f.hint_baselines[0], small ? BY_SHAPE(140, 124) : BY_SHAPE(139, 123));
-    CHECK_INT(f.hint_baselines[1], small ? BY_SHAPE(160, 144) : BY_SHAPE(165, 149));
+    CHECK_INT(f.title_baseline, small ? BY_SHAPE(114, 98) : BY_SHAPE(108, 92));
+    CHECK_INT(f.hint_baselines[0], small ? BY_SHAPE(143, 127) : BY_SHAPE(142, 126));
+    CHECK_INT(f.hint_baselines[1], small ? BY_SHAPE(163, 147) : BY_SHAPE(168, 152));
     const int top = f.title_baseline - 20, bottom = f.hint_baselines[1] + s_size->text_below;
     CHECK_INT(top + bottom, 2 * CENTER_Y);
     check_title_in_edge(&f);
