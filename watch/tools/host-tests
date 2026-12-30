@@ -19,10 +19,11 @@ for test in test/*_host.c; do
   if [ "$test" = test/persist_store_host.c ]; then sources+=({src/c/persist_store,demo/demo}.c); fi
   if [ "$test" = test/backup_host.c ]; then sources+=(src/c/{persist_store,backup}.c); fi
   if [ "$test" = test/main_host.c ]; then
-    # SDK handlers have parameters main.c doesn't use, and only a real `main` may end without return.
+    # SDK handlers have parameters the app doesn't use, and so have hzlog.h's empty functions. Only a
+    # real `main` may end without return.
     cc "${flags[@]}" -Dmain=app_main -Wno-unused-parameter -Wno-return-type \
       -c src/c/main.c -o "$out/main.o"
-    sources=("$test" test/fakes/app.c "$out/main.o")
+    sources=(-Wno-unused-parameter "$test" test/fakes/app.c "$out/main.o")
     for source in src/c/*.c; do
       case "$source" in */main.c | */draw.c | */hzlog.c | */storage_error.c) continue ;; esac
       sources+=("$source")
