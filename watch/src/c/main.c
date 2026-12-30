@@ -5,12 +5,10 @@
 #include "backup.h"
 #include "backup_message.h"
 #include "draw.h"
-#include "gesture.h"
 #include "hzlog.h"
 #include "layout.h"
 #include "metrics.h"
 #include "moment.h"
-#include "month_layout.h"
 #include "motion.h"
 #include "overview.h"
 #include "persist_store.h"
@@ -20,12 +18,12 @@
 #include "state.h"
 #include "stopwatch.h"
 #include "storage_error.h"
+#include "touch.h"
 #ifdef HABITZ_DEMO_DAYS // a demo build (wscript)
 #include "../../demo/demo.h"
 _Static_assert(HABITZ_DEMO_DAYS >= 60 && HABITZ_DEMO_DAYS <= 1500, "60 to 1500 demo days");
 #endif
 
-#define HOLD_OPEN_MS 500 // Select or a finger held, before the month opens
 // Between the steps of a held Up or Down; the firmware waits 400 ms before the first one.
 #define HOLD_ROW_MS 150
 #define HOLD_DAY_MS 100 // while editing
@@ -42,8 +40,6 @@ _Static_assert(HABITZ_DEMO_DAYS >= 60 && HABITZ_DEMO_DAYS <= 1500, "60 to 1500 d
 #define INBOX_BYTES 1024 // the largest settings message is 866 B (docs/architecture.md)
 #define OUTBOX_BYTES 636 // the largest answer to a backup message is 634 B; always available
 
-#define NO_SLOT (-1)
-
 static const Saver SAVER = {.settle = persist_settle, .save = persist_save};
 
 static Window *s_window;
@@ -51,18 +47,6 @@ static Layer *s_screen;
 
 static const Metrics *s_watch_metrics; // of the watch's own text size, at the start
 static State s_state;
-
-static Touch s_touch;
-static Stopwatch s_since_touch;
-static AppTimer *s_hold_timer; // while the finger is down, for HOLD_OPEN_MS at most
-static int s_touched_slot;     // the habit under the finger when it came down, or NO_SLOT
-static int32_t s_touched_day;  // the day it was then
-static int32_t s_month_day;    // in the month: the day nearest to the finger when it came down, or NO_DAY
-static int32_t s_edited_day;   // and the one under the cursor then, or NO_DAY
-static bool s_touched_notice;  // it came down on a notice
-static bool s_covered;         // by a notification: the touches are its own
-// In the list, and its release or hold can still act; also in the month, where it only blocks touches.
-static bool s_select_is_down;
 
 static const char *s_notice; // or NULL
 static AppTimer *s_notice_timer;
@@ -88,18 +72,6 @@ static void on_up_or_down(ClickRecognizerRef recognizer, void *context);
 static void on_back(ClickRecognizerRef recognizer, void *context);
 
 static void on_touch(const TouchEvent *event, void *context);
-static void on_touch_down(int x, int y);
-static void find_touched(int x, int y);
-static void find_touched_day(int x, int y);
-static void on_touch_held(void *data);
-static void on_touch_move(int x, int y);
-static Press tap_list(void);
-static void on_touch_up(void);
-static void swipe_month(int step, Stopwatch pressed);
-static void on_will_focus(bool in_focus);
-static void on_did_focus(bool in_focus);
-static void cancel_touch(void);
-static void stop_hold_timer(void);
 
 static void carry_out(Press press, int step, Stopwatch pressed);
 static void set_buttons(void);
@@ -118,6 +90,8 @@ static void show_restored(void);
 static void check_all_saved(void);
 static void show_notice(const char *text);
 static void clear_notice(void *data);
+
+static const TouchActions TOUCH_ACTIONS = {.carry_out = carry_out, .set_buttons = set_buttons};
 
 int main(void) {
   s_watch_metrics = watch_metrics();
@@ -152,12 +126,13 @@ static void init(void) {
   layer_set_update_proc(s_screen, draw_screen);
   layer_add_child(root, s_screen);
   motion_start(s_screen, &s_state);
+  touch_start(&s_state, &SAVER, &TOUCH_ACTIONS);
   rebuild();
   window_stack_push(s_window, true);
 
   touch_service_subscribe(on_touch, NULL);
   app_focus_service_subscribe_handlers(
-      (AppFocusHandlers){.will_focus = on_will_focus, .did_focus = on_did_focus});
+      (AppFocusHandlers){.will_focus = touch_on_will_focus, .did_focus = touch_on_did_focus});
   tick_timer_service_subscribe(MINUTE_UNIT, on_minute);
   app_message_register_inbox_received(on_message);
   AppMessageResult opened = app_message_open(INBOX_BYTES, OUTBOX_BYTES);
@@ -169,7 +144,7 @@ static void init(void) {
 }
 
 static void deinit(void) {
-  cancel_touch();
+  touch_cancel();
   touch_service_unsubscribe();
   app_focus_service_unsubscribe();
   tick_timer_service_unsubscribe();
@@ -244,7 +219,7 @@ static int32_t local_habit_day(void) {
 // The buttons act on the press itself. Only Select in the list waits for its release: until then it
 // can still become a hold.
 static void configure_buttons(void *context) {
-  s_select_is_down = false; // the firmware forgets it, and its release never comes
+  touch_select_is_down(false); // the firmware forgets it, and its release never comes
   uint16_t month_repeat_ms = state_editing(&s_state) ? HOLD_DAY_MS : HOLD_MONTH_MS;
   uint16_t repeat_ms = s_state.in_month ? month_repeat_ms : HOLD_ROW_MS;
   window_single_repeating_click_subscribe(BUTTON_ID_UP, repeat_ms, on_up_or_down);
@@ -264,38 +239,38 @@ static void configure_buttons(void *context) {
 static void on_select_down(ClickRecognizerRef recognizer, void *context) {
   Stopwatch pressed = moment_now();
   bool rolled = motion_rolls(); // then it only goes back, whatever is in view
-  cancel_touch();
+  touch_cancel();
   motion_end_celebration();
   int step = s_state.selected <= motion_list()->hidden_above ? -1 : 1;
   bool in_view = !rolled && layout_shows(motion_list(), s_state.selected);
   carry_out(state_select_down(&s_state, in_view), step, pressed);
-  s_select_is_down = true;
+  touch_select_is_down(true);
 }
 
 static void on_select_down_in_month(ClickRecognizerRef recognizer, void *context) {
-  s_select_is_down = true;
+  touch_select_is_down(true);
 }
 
 static void on_select_up(ClickRecognizerRef recognizer, void *context) {
-  s_select_is_down = false;
+  touch_select_is_down(false);
 }
 
 static void on_select(ClickRecognizerRef recognizer, void *context) {
   Stopwatch pressed = moment_now();
-  cancel_touch();
+  touch_cancel();
   carry_out(state_select(&s_state, &SAVER), 0, pressed);
 }
 
 static void on_select_held(ClickRecognizerRef recognizer, void *context) {
   Stopwatch pressed = moment_now();
-  cancel_touch();
+  touch_cancel();
   carry_out(state_hold_select(&s_state), 0, pressed);
 }
 
 static void on_up_or_down(ClickRecognizerRef recognizer, void *context) {
   Stopwatch pressed = moment_now();
   bool rolled = motion_rolls();
-  cancel_touch();
+  touch_cancel();
   motion_end_celebration();
   int step = click_recognizer_get_button_id(recognizer) == BUTTON_ID_DOWN ? 1 : -1;
   // A roll goes on from where it was seen.
@@ -308,7 +283,7 @@ static void on_up_or_down(ClickRecognizerRef recognizer, void *context) {
 
 static void on_back(ClickRecognizerRef recognizer, void *context) {
   Stopwatch pressed = moment_now();
-  cancel_touch();
+  touch_cancel();
   motion_end_celebration();
   carry_out(state_back(&s_state), 0, pressed);
 }
@@ -316,149 +291,7 @@ static void on_back(ClickRecognizerRef recognizer, void *context) {
 // The touch service goes on when the window is gone, until the app ends.
 static void on_touch(const TouchEvent *event, void *context) {
   if (event->non_navigational || window_stack_get_top_window() != s_window) return;
-  switch (event->type) {
-    case TouchEvent_Touchdown:
-      on_touch_down(event->x, event->y);
-      break;
-    case TouchEvent_PositionUpdate:
-      on_touch_move(event->x, event->y);
-      break;
-    case TouchEvent_Liftoff:
-      on_touch_up();
-      break;
-  }
-}
-
-// A touch that ends the celebration does nothing else. One under a held Select does nothing at all, or
-// that one press could step the level twice. One that stops a roll can only drag the list on, or go back.
-static void on_touch_down(int x, int y) {
-  if (motion_rolls()) {
-    motion_catch_roll();
-  } else {
-    cancel_touch(); // one whose lift never came
-  }
-  if (s_covered || s_select_is_down) return;
-  if (motion_end_celebration()) return;
-  gesture_down(&s_touch, x, y);
-  s_since_touch = moment_now();
-  find_touched(x, y);
-  s_hold_timer = app_timer_register(HOLD_OPEN_MS, on_touch_held, NULL);
-}
-
-// No habit or day while the rows or the months move: the finger was meant for another place.
-static void find_touched(int x, int y) {
-  static Frame frame;
-  s_touched_slot = NO_SLOT;
-  s_touched_day = s_state.today;
-  s_month_day = s_edited_day = NO_DAY;
-  if (!motion_stands_still()) return;
-  if (s_state.in_month) {
-    find_touched_day(x, y);
-    return;
-  }
-  layout_frame(&frame, motion_list(), motion_list(), PROGRESS_ONE, s_state.store.header,
-               s_state.overview.today_column);
-  int row = layout_touched_row(motion_list(), &frame, x, y);
-  if (row != NO_ROW) s_touched_slot = s_state.overview.habits[row].id;
-  s_touched_notice = s_notice && y >= layout_notice_top(&frame);
-}
-
-// The cursor's day counts from anywhere inside the circle.
-static void find_touched_day(int x, int y) {
-  int left = x, right = x + 1;
-  if (!clip_to_edge(y, &left, &right)) return;
-  s_edited_day = s_state.view.edited;
-  int day = month_day_at(motion_month(), x, y);
-  if (day != NO_DAY) s_month_day = s_state.view.first + day;
-}
-
-// Runs for every touch, also one that moves: the stopwatch needs a reading in the first second.
-static void on_touch_held(void *data) {
-  s_hold_timer = NULL;
-  moment_since(&s_since_touch);
-  if (!s_touch.still) return;
-  Stopwatch pressed = moment_now();
-  Press press = s_state.in_month ? state_hold_day(&s_state, s_edited_day, &SAVER)
-                                 : state_hold(&s_state, s_touched_slot, s_touched_day);
-  // After either, the finger's way off the screen is no swipe.
-  if (press.result == PRESS_OPENED || s_edited_day != NO_DAY) cancel_touch();
-  carry_out(press, 0, pressed);
-}
-
-// In the month a swipe shows only once the finger is off.
-static void on_touch_move(int x, int y) {
-  Gesture gesture = gesture_move(&s_touch, x, y, moment_since(&s_since_touch));
-  if (gesture.kind == GESTURE_DRAG && !s_state.in_month) motion_drag(gesture.distance);
-}
-
-static void on_touch_up(void) {
-  Stopwatch pressed = moment_now();
-  Gesture gesture = gesture_up(&s_touch, moment_since(&s_since_touch));
-  stop_hold_timer();
-  int selected = s_state.selected;
-  Press press;
-  if (motion_drags() && gesture.kind != GESTURE_SWIPE_RIGHT) {
-    motion_let_go(&gesture, pressed);
-    return;
-  }
-  switch (gesture.kind) {
-    case GESTURE_TAP:
-      press = s_state.in_month ? state_tap_day(&s_state, s_month_day) : tap_list();
-      carry_out(press, s_state.selected - selected, pressed);
-      break;
-    case GESTURE_SWIPE_RIGHT:
-      cancel_touch(); // a roll that it caught
-      carry_out(state_back(&s_state), 0, pressed);
-      break;
-    case GESTURE_DRAG_END:
-      // The months follow the finger: up brings the later one.
-      if (gesture.swipe != 0) swipe_month(-gesture.swipe, pressed);
-      break;
-    default:
-      break;
-  }
-}
-
-// On a notice the selected habit is hidden, when it stands that low: no level changes unseen.
-static Press tap_list(void) {
-  if (s_touched_notice && s_touched_slot == state_slot(&s_state)) {
-    return (Press){.result = PRESS_NOTHING};
-  }
-  return state_tap(&s_state, s_touched_slot, s_touched_day, &SAVER);
-}
-
-static void swipe_month(int step, Stopwatch pressed) {
-  bool was_editing = state_editing(&s_state);
-  carry_out(state_swipe_month(&s_state, step), step, pressed);
-  if (was_editing && !state_editing(&s_state)) set_buttons();
-}
-
-// A notification keeps the lift to itself: without this, its touch would become a long press. It can
-// keep Select's release too. A list that a finger drags, or that rolls on, goes back to its selected habit.
-static void on_will_focus(bool in_focus) {
-  if (in_focus) return; // it still slides away
-  s_covered = true;
-  bool was_dragging = motion_drags() || motion_rolls();
-  cancel_touch();
-  if (was_dragging) motion_rest();
-  s_select_is_down = false;
-}
-
-// Only now, so that the second of two taps that dismiss a notification can't check in a habit.
-static void on_did_focus(bool in_focus) {
-  if (in_focus) s_covered = false;
-}
-
-// What is left of the touch does nothing. A dragged or rolling list goes to the nearest place to rest.
-static void cancel_touch(void) {
-  gesture_cancel(&s_touch);
-  stop_hold_timer();
-  motion_end_scroll();
-}
-
-static void stop_hold_timer(void) {
-  if (s_hold_timer) app_timer_cancel(s_hold_timer);
-  s_hold_timer = NULL;
+  touch_event(event, s_notice != NULL);
 }
 
 // `step`: below 0 when it goes up or to an earlier month, above 0 for the other way, else 0. The save
@@ -525,7 +358,7 @@ static const Metrics *chosen_metrics(void) {
 static void on_minute(struct tm *local, TimeUnits changed) {
   int32_t today = local_habit_day();
   if (today == s_state.today) return;
-  cancel_touch();
+  touch_cancel();
   motion_end();
   s_state.today = today;
   rebuild();
@@ -544,7 +377,7 @@ static void on_message(DictionaryIterator *message, void *context) {
     }
     return;
   }
-  cancel_touch();
+  touch_cancel();
   motion_end();
   persist_save(&s_state.store, result.touched);
   if (result.meta_changed) persist_save_meta(&s_state.store);
@@ -585,7 +418,7 @@ static void on_quiet(void *data) {
 
 // The habits that are stored now, as at a start: the list, on its first habit.
 static void show_restored(void) {
-  cancel_touch();
+  touch_cancel();
   motion_end();
   state_start(&s_state, s_state.today);
   show_notice("Backup restored"); // a notice of the load goes before it
