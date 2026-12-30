@@ -31,7 +31,8 @@ The demo commands take a number of days, 60 to 1500 and 120 by default (docs/arc
 Demo data). `emu-s1` and `emulator-demo` also take `emery` as their last argument, for the Time 2's
 emulator: `just watch emulator-demo 120 emery`.
 
-`emu-s1` measures frame times; its build replaces the emulator's habits with demo habits. For a developer build by hand, from `watch/`:
+`emu-s1` measures frame times; its build replaces the emulator's habits with demo habits. For a
+developer build by hand, from `watch/`:
 
 ```sh
 HABITY_TIMING=1 pebble build     # logs every frame (docs/architecture.md, Measuring frames)

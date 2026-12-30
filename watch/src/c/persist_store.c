@@ -71,8 +71,8 @@ LoadResult persist_load(Store *store) {
     stored = side_empty(0) ? read_habits(store) : 0;
     if (!stored) return load_failed(store);
   }
-  // Without meta and without a habit it would be a first start, unless the look above missed a record.
-  if (!meta_there && !stored && !side_empty(s_side)) return load_failed(store);
+  // Without meta and without a habit the watch looks new, unless the look above missed a record.
+  if (!meta_read && !stored && !side_empty(s_side)) return load_failed(store);
   s_id = meta.id;
   store->header = meta.header;
   store->week_start = meta.week_start;

@@ -3,7 +3,8 @@
 # summarises the log:
 #   tools/emu-s1 <outdir> [emery]   writes <outdir>/logs/emulator-s1.log (outdir relative to watch/)
 # The build has demo habits (HABITY_DEMO_DAYS), which replace the emulator's: S1 starts on the opening screen
-# and needs six habits, one besides the sixth not full today (or the Selects start the celebration). Groups 1.5 s apart:
+# and needs six habits, one besides the sixth not full today (or the Selects start the celebration). Groups
+# 1.5 s apart:
 # Down ×5, Select ×6 and Up ×5 at 600 ms (each tween runs out), then Down ×5 and Up ×5 at
 # 150 ms (each press cuts the running tween short). 26 tweens, 8 of them cut.
 # It also has the frame timer in (HABITY_TIMING); afterwards build/ holds the normal app again

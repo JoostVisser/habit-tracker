@@ -24,8 +24,8 @@ function createCopies(deps) {
   }
 
   // text, backup: what backup-link.js, exportAll gives. A cut-off text, or one without habits, changes
-  // nothing. The app can close after any of these writes, and each can fail: the newest is put aside before
-  // it is replaced, and the day goes last, so that it is done again.
+  // nothing. The app can close after any of these writes, and each can fail: a newest that is put
+  // aside is so before it is replaced, and the day goes last, so that it is done again.
   function keep(text, backup) {
     var made = readBackup(text).backup;
     if (!made || made.habits.length === 0) return;

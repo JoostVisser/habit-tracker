@@ -579,27 +579,30 @@ static void check_first_launch_without_meta(void) {
   CHECK_INT(store.mask, 1);
 }
 
-// Meta is gone, and the start misses the only habit there is: not a first start. The next one finds
-// the habit.
+// Meta is gone or can't be read, and the start misses the only habit there is: not a first start. The next
+// one finds the habit.
 static void check_first_launch_missed_record(void) {
-  empty_storage();
-  put_records();
-  for (int key = 40; key < 46; key++) {
-    if (key != 41) s_keys[key].size = 0;
+  for (int damaged = 0; damaged < 2; damaged++) {
+    empty_storage();
+    put_records();
+    for (int key = 40; key < 46; key++) {
+      if (key != 41) s_keys[key].size = 0;
+    }
+    s_keys[3].size = 0;
+    if (damaged) put(3, (const uint8_t[]){9, 9}, 2);
+    static uint8_t before[sizeof(s_keys)];
+    memcpy(before, s_keys, sizeof(s_keys));
+    static Store store;
+    s_missed = 41;
+    s_misses = 1;
+    CHECK_INT(persist_load(&store), LOAD_FAILED);
+    CHECK(!persist_all_saved());
+    CHECK(!persist_save(&store, 1));
+    CHECK_INT(s_writes, 0);
+    CHECK(same_keys(before, 0, KEYS - 1));
+    CHECK_INT(persist_load(&store), LOADED);
+    check_habits(&store, 1 << 1);
   }
-  s_keys[3].size = 0;
-  static uint8_t before[sizeof(s_keys)];
-  memcpy(before, s_keys, sizeof(s_keys));
-  static Store store;
-  s_missed = 41;
-  s_misses = 1;
-  CHECK_INT(persist_load(&store), LOAD_FAILED);
-  CHECK(!persist_all_saved());
-  CHECK(!persist_save(&store, 1));
-  CHECK_INT(s_writes, 0);
-  CHECK(same_keys(before, 0, KEYS - 1));
-  CHECK_INT(persist_load(&store), LOADED);
-  check_habits(&store, 1 << 1);
 }
 
 // Records of earlier builds don't count as data, and stay: the trial build's (keys 1, 10-17 and

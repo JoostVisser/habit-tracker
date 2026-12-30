@@ -122,6 +122,23 @@ test('stopped after any write, no copy is lost that would have stayed, and the n
   }
 });
 
+test('stopped after any write, the complete previous one stays when an incomplete newest is replaced', () => {
+  for (const what of [OTHER, { ...OTHER, ...DAMAGED }]) {
+    for (const writes of [0, 1, 2]) {
+      const phone = withPrevious();
+      const complete = phone.keep(27);
+      const damaged = phone.keep(28, DAMAGED);
+      phone.failFrom(writes + 1);
+      const next = phone.keep(29, what);
+      assert.deepEqual(phone.texts(), [writes ? next : damaged, complete], `after ${writes} writes`);
+      assert.equal(phone.copies.isDue(), writes < 2);
+      phone.failFrom(Infinity);
+      const again = phone.keep(29, { ...what, name: 'Again' });
+      assert.deepEqual(phone.texts(), [again, complete], `after ${writes} writes`);
+    }
+  }
+});
+
 test('a newest that can\'t be read isn\'t listed, makes a backup due, and never becomes the previous one', () => {
   const cutOff = JSON.stringify({ id: 77, text: cut(textOf(27)) });
   for (const damaged of ['{', 'null', '{}', '7', cutOff]) {

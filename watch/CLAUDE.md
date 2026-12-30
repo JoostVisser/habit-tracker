@@ -21,14 +21,13 @@ The app for the Pebble Round 2 (`gabbro`) and the Pebble Time 2 (`emery`): C on 
 Commands (need the Pebble SDK): `just watch build|emulator|phone` (`phone` takes the phone's IP;
 both installs build first) and `just watch emu-s1 <outdir>` (press sequence S1 on the emulator in a
 timing build with demo habits, which replace the emulator's, then `tools/hz-summary.mjs` on its log).
-`just watch emulator-demo [days]` replaces the emulator's habits with demo habits. All three emulator commands take the Round 2's, or the Time 2's with
-`emery` as the last argument (`emulator-demo 120 emery`). Agents never run `phone-demo`, which
-deletes every habit and day on the watch. `just watch test` needs only Node, a C
-compiler and `unzip`; its first run fetches the npm packages. It runs `main.c`,
-`motion.c`, `touch.c` and `moment.c` on a fake of the SDK: a new SDK call in any of them needs its fake
-in `test/fakes`. For a screenshot halfway through a
-tween, build with `TWEEN_MS=12000`; end with a plain `pebble build`. The project layout is in
-`README.md`.
+`just watch emulator-demo [days]` replaces the emulator's habits with demo habits. All three
+emulator commands take the Round 2's, or the Time 2's with `emery` as the last argument
+(`emulator-demo 120 emery`). Agents never run `phone-demo`, which deletes every habit and day on the
+watch. `just watch test` needs only Node, a C compiler and `unzip`; its first run fetches the npm
+packages. It runs `main.c`, `motion.c`, `touch.c` and `moment.c` on a fake of the SDK: a new SDK
+call in any of them needs its fake in `test/fakes`. For a screenshot halfway through a tween, build
+with `TWEEN_MS=12000`; end with a plain `pebble build`. The project layout is in `README.md`.
 
 CI (`.github/workflows/ci.yml`) runs `just watch test` in the job `watch`, and `just watch build` in
 `watch-build`, which installs the SDK and keeps the built `watch.pbw` with the run for 7 days. It
