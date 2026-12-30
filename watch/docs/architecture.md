@@ -413,15 +413,16 @@ it waits, it asks for the watch's head first:
 
 Whenever the phone drops a restore, also after the watch refused or couldn't save it, it sends give up, three
 times at most, so that the restore ends with a notice on the watch. A page opened meanwhile doesn't stop that:
-its export comes after it. The next page says it too, once, also when that message didn't arrive: it opens on
-"Restore a backup", with a line at its top that says to restore the backup again: the text of the restore
-itself is gone from the phone.
+its export comes after it. The next page that has the watch's habits says it
+too, once, also when that message didn't arrive: it opens on "Restore a backup", with a line at its top that
+says to restore the backup again: the text of the restore itself is gone from the phone.
 
 The watch shows nothing in three cases:
 
 - Begin never arrives: the restore still waits on the phone, for the next `ready` or page.
 - None of the three tries of give up arrives, or the app closes before one does. If the app is still open it
-  can then say "Reopen app to restore", with nothing left to restore. The page tells it.
+  can then say "Reopen app to restore", with nothing left to restore. The next page that has
+  the watch's habits tells it.
 - The stored text can't be read any more, which takes damaged storage on the phone: it is dropped, and the
   page doesn't tell it either.
 

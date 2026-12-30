@@ -352,6 +352,16 @@ test('a page opened during a restore only says so, and a Save from it sends noth
   assert.deepEqual(later.sent, []);
 });
 
+test('a page that was already open saves nothing after a restore from another page', () => {
+  const phone = loadPhone();
+  phone.openPage(shared.recordsAnswer); // page 1
+  phone.openPage(shared.recordsAnswer); // page 2
+  phone.closeWith(JSON.stringify({ Import: phone.text() })); // from page 1
+  phone.answerAll();
+  phone.close(names(['Read', 'Walk', 'Swim']));
+  assert.deepEqual(phone.sent, []);
+});
+
 test('after a restore the page shows what the watch has then, never what it told before', () => {
   const phone = loadPhone();
   phone.openPage(shared.recordsAnswer);
@@ -394,7 +404,7 @@ test('a restore that failed is told on the next page, once', () => {
   phone.show();
   phone.wait(6000);
   assert.equal(phone.userData().restoreFailed, ''); // no answer: that page doesn't show it
-assert.deepEqual([phone.open().restoreFailed, phone.open().restoreFailed], ['late', '']);
+  assert.deepEqual([phone.open().restoreFailed, phone.open().restoreFailed], ['late', '']);
 });
 
 test('a second page that still waits for its backup doesn\'t stop a restore', () => {

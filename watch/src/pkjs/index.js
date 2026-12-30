@@ -182,6 +182,7 @@ Pebble.addEventListener('webviewclosed', function (e) {
   if (!answer) return;
   if (typeof answer.Import === 'string') {
     report = null; // of the habits that are replaced now
+    hasForm = false; // nor may a page that is open save its old ones
     return restore.start(answer.Import);
   }
   if (!hasForm || restore.isWaiting()) return;
