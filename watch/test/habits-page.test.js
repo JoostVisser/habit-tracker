@@ -790,7 +790,7 @@ test('page: no answer from the watch: only what to do, the saved backups and Res
   const SEEN = ['TopNote', 'BackupsHeading', 'SavedHeading', 'RestoreHeading'];
   assert.deepEqual(Object.keys(env.items).filter((id) => env.isSeen(env.items[id].$element[0])), SEEN);
   assert.equal(env.shownText('TopNote'),
-    'Your watch didn\'t answer. Open Habity on your watch, then close this page and open it again.');
+    'Your watch didn\'t answer. Close Habity on your watch and open it again, then reopen this page.');
   assert.equal(env.isSeen(env.all('.tabs')[0]), false);
   assert.equal(env.isSeen(env.all('.save-bar')[0]), false);
   env.openRow('SavedHeading');

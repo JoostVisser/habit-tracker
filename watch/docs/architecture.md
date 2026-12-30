@@ -107,8 +107,13 @@ a field to [put one back](#putting-a-backup-back). "Saved backups" between them 
 phone makes the backup first, and the page opens when that is done, or after 6 s with what is there by then:
 
 - The watch's first answer has the habits and the settings, so with that only "Make a backup" is "Not available".
-- Without any answer the page says "Your watch didn't answer. Open Habity on your watch, then close this page and
-  open it again.", and has only "Saved backups" and "Restore a backup": no habits, no settings and no Save.
+- Without any answer the page says "Your watch didn't answer. Close Habity on your watch and open it again, then
+  reopen this page.", and has only "Saved backups" and "Restore a backup": no habits, no settings and no Save.
+  Without a connected watch the Pebble app opens no settings page at all (read in its public source, d71ceaed4,
+  and seen on a phone), so this page is for a connected watch whose Habity can't or won't answer.
+
+When the page shows no habits (one that can't be read counts as one) and the phone has a saved backup, the Habits
+tab starts with "Had habits before? Restore a backup under Settings." It doesn't follow changes made on the page.
 
 When the backup lacks something, a line above **Copy backup** says what, and the introduction no longer
 promises all habits with all their days: the habits that can't be read, by their places; the number of

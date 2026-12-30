@@ -62,6 +62,36 @@ test('a watch that started over shows no habits, whatever the phone still has of
   assert.equal(page.isHidden(0), false);
 });
 
+test('a page without habits points to a saved backup, and no other page does', () => {
+  const isTold = (userData) => {
+    const page = pageOf(userData);
+    return page.isSeen(page.items.HadNote.$element[0]);
+  };
+  const withCopy = () => loadPhone(copiedOn('2026-12-20'));
+  assert.equal(isTold(withCopy().open()), true);
+  assert.equal(isTold(loadPhone().open()), false); // no saved backup
+  assert.equal(isTold(withCopy().open(headOf(SIX))), false);
+  assert.equal(isTold(withCopy().open(headOf([], { unreadable: [2] }))), false);
+  const silent = withCopy();
+  silent.show();
+  silent.wait(6000);
+  assert.equal(isTold(silent.userData()), false);
+  const restoring = loadPhone(waitingImport());
+  restoring.show();
+  assert.equal(isTold(restoring.userData()), false);
+});
+
+test('a watch that refuses to send its habits, as after a restore it can\'t load, gets the no-answer page', () => {
+  const phone = loadPhone();
+  phone.show();
+  phone.refuse();
+  assert.equal(phone.opened(), 1);
+  assert.equal(phone.userData().habits, '');
+  const page = pageOf(phone.userData());
+  assert.match(page.shownText('TopNote'), /^Your watch didn't answer\./);
+  assert.equal(page.isSeen(page.items.Save.$element[0]), false);
+});
+
 test('a Save that still waits is on the page, also when the watch gets it before the page opens', () => {
   const phone = loadPhone();
   let page = pageOf(phone.open(headOf(SIX)));
@@ -772,6 +802,11 @@ function loadPhone(stored = {}, loadClay = null) {
     listeners.appmessage({ payload });
   }
 
+  // BackupResult 3: the watch refuses the last question.
+  function refuse() {
+    listeners.appmessage({ payload: { ...asked.at(-1), [messageKeys.BackupResult]: 3 } });
+  }
+
   // The watch's answers to an export: a head with the habits of these records and this store id, and them.
   function answerExport(records, id = null) {
     const habits = [];
@@ -812,6 +847,7 @@ function loadPhone(stored = {}, loadClay = null) {
     asked,
     show,
     answer,
+    refuse,
     answerExport,
     copy: (name) => JSON.parse(store.get(`habity-backup-${name}`) || 'null'),
     storage: () => Object.fromEntries(store),

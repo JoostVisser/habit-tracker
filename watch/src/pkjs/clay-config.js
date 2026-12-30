@@ -52,6 +52,8 @@ function buildConfig(colors, palette, nameMax) {
   });
   // A restore that is going on, alone on the page, or one that failed, at the top of the restore row.
   config.unshift({ type: 'text', id: 'TopNote', defaultValue: '' });
+  // Before the habits' button, so at the top of their tab when there are none.
+  config.push({ type: 'text', id: 'HadNote', defaultValue: 'Had habits before? Restore a backup under Settings.' });
   config.push({ type: 'button', id: 'AddHabit', defaultValue: 'Add habit' });
   config.push({ type: 'text', id: 'AddNote', defaultValue: '' });
   config.push({

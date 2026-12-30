@@ -71,6 +71,7 @@ var HABITS = [
   '#main-form .habit .panel { padding-top: 14px; background: #2e2e2e; }',
   '#main-form .add button { min-height: 48px; border: 2px dashed #8a8a8a; background: none; }',
   '#main-form .hint p { margin: 8px 0 0; font-size: 14px; line-height: 1.4; color: #bdbdbd; }',
+  '#main-form .add-note p { margin-bottom: 14px; }',
   '#main-form .component-text, #main-form .component-button { scroll-margin-bottom: 14px; }',
   '#main-form .warn p { color: #ffb59c; }',
   '#main-form .help { margin-top: 22px; }',

@@ -35,7 +35,7 @@ function habitsPage() {
   var ABOUT_INCOMPLETE = 'The habits and days that the watch could read and save. Copy this text ' +
     'and keep it somewhere safe, such as a note or an e-mail to yourself.';
   var NO_BACKUP = 'The watch didn\'t send the backup in time. Close this page and open it again.';
-  var NO_ANSWER = 'Your watch didn\'t answer. Open Habity on your watch, then close this page and open it again.';
+  var NO_ANSWER = 'Your watch didn\'t answer. Close Habity on your watch and open it again, then reopen this page.';
   var RESTORING = 'A backup is being restored. Close this page and open it again in a moment.';
   var RESTORE_FAILED = {
     late: 'The last restore didn\'t reach the watch. Nothing was changed. Restore the backup again to retry.',
@@ -74,6 +74,9 @@ function habitsPage() {
     document.addEventListener('change', update, true);
     document.addEventListener('keydown', keepFromSaving, true);
     update();
+    // Only with a saved backup and no habit on the page; it stays as it is after that.
+    var hasHabit = sections.some(function (section) { return !section.element.classList.contains('hide'); });
+    if (hasHabit || userData.copies.length === 0) clayConfig.getItemById('HadNote').hide();
     if (userData.habits === '') showNoAnswer(frame);
     else showTopNote(RESTORE_FAILED[userData.restoreFailed], frame); // last: it scrolls
 
@@ -136,7 +139,7 @@ function habitsPage() {
     var frame = clayConfig.meta.userData.createFrame(document, clayConfig.$rootContainer[0], [
       {
         title: 'Habits',
-        elements: habitElements.concat(elementOf('AddHabit'), elementOf('AddNote'), help)
+        elements: [elementOf('HadNote')].concat(habitElements, elementOf('AddHabit'), elementOf('AddNote'), help)
       },
       {
         title: 'Settings',
@@ -178,6 +181,7 @@ function habitsPage() {
     ['TopNote', 'BackupUnsaved', 'NotSaved', 'RestoreUnsaved'].forEach(function (id) {
       elementOf(id).classList.add('warn');
     });
+    elementOf('HadNote').classList.add('hint', 'add-note');
     elementOf('AddHabit').classList.add('add');
     elementOf('RestoreAskNote').classList.add('hint');
     return frame;
