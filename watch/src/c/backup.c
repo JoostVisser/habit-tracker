@@ -5,8 +5,8 @@
 #include "archive.h"
 #include "persist_store.h"
 
-#define HEAD_VERSION 1
-#define HEAD_BYTES 16
+#define HEAD_VERSION 2
+#define HEAD_BYTES 20 // then a record for each habit on the screen
 // The header, the slots, the number of records, the week start, the list's days and the text size.
 #define END_BYTES 8
 // A cursor after the head is 1 + 256 * slot + part: part 0 is the habit's record, 1 + b its block b.
@@ -14,8 +14,11 @@
 #define LAST_CURSOR (PARTS * SLOTS)
 #define ALL_PARTS (-1)
 #define RECORD_HEADER_BYTES 3 // kind, slot, and the length of what follows
+#define SHOWN_FIXED_BYTES 2   // colour and max level, before the name
 
 _Static_assert(1 + LAST_BLOCK < PARTS, "every block has a part");
+_Static_assert(HEAD_BYTES + SLOTS * (RECORD_HEADER_BYTES + SHOWN_FIXED_BYTES + NAME_BYTES) <=
+               BACKUP_DATA_BYTES, "the head has room for every habit");
 
 // The import that is going on: what storage doesn't tell. An app that closes forgets it.
 static struct {
@@ -27,7 +30,8 @@ static struct {
 
 static void answer_read(const BackupRequest *request, const Store *store, int32_t today,
                         BackupAnswer *answer);
-static void add_head(BackupAnswer *answer, int32_t today);
+static void add_head(BackupAnswer *answer, const Store *store, int32_t today);
+static void add_shown(BackupAnswer *answer, int slot, const Habit *habit);
 static int32_t add_records(BackupAnswer *answer, int32_t cursor);
 static int add_slot(BackupAnswer *answer, int slot, int part, bool unreadable);
 static bool add_habit(BackupAnswer *answer, int slot);
@@ -70,7 +74,7 @@ static void answer_read(const BackupRequest *request, const Store *store, int32_
   if (known) answer->result = BACKUP_OK;
   if (known && request->at == 0) {
     persist_save(store, 0); // tries again what isn't saved
-    add_head(answer, today);
+    add_head(answer, store, today);
     answer->next = 1;
   } else if (known) {
     answer->next = add_records(answer, request->at);
@@ -78,7 +82,9 @@ static void answer_read(const BackupRequest *request, const Store *store, int32_
   }
 }
 
-static void add_head(BackupAnswer *answer, int32_t today) {
+// What is stored, for the backup, and then what is on the screen, for the settings page. They differ
+// when a change isn't saved, or a removal failed.
+static void add_head(BackupAnswer *answer, const Store *store, int32_t today) {
   const Store *saved = persist_saved();
   uint32_t id = persist_id();
   uint8_t *head = answer->data;
@@ -94,6 +100,21 @@ static void add_head(BackupAnswer *answer, int32_t today) {
   head[13] = saved->week_start;
   head[14] = saved->list_days;
   head[15] = saved->text_size;
+  head[16] = store->header;
+  head[17] = store->week_start;
+  head[18] = store->list_days;
+  head[19] = store->text_size;
+  for (int i = 0; i < SLOTS; i++) {
+    if (store_has(store, i)) add_shown(answer, i, &store->habits[i]);
+  }
+}
+
+static void add_shown(BackupAnswer *answer, int slot, const Habit *habit) {
+  size_t length = strlen(habit->name);
+  uint8_t *bytes = add_record(answer, RECORD_SHOWN, slot, SHOWN_FIXED_BYTES + (int)length);
+  bytes[0] = habit->color;
+  bytes[1] = habit->max_level;
+  memcpy(bytes + SHOWN_FIXED_BYTES, habit->name, length);
 }
 
 // Returns the cursor of the first record that didn't fit.

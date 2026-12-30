@@ -596,7 +596,7 @@ function names(list) {
 
 // The head of a watch with habits in these slots, in hex.
 function headOf(slots) {
-  const head = Buffer.from(shared.headAnswer, 'hex');
+  const head = Buffer.from(shared.headAnswer, 'hex').subarray(0, 20);
   head.writeUInt16LE(slots.reduce((mask, slot) => mask | (1 << slot), 0), 4);
   return head.toString('hex');
 }

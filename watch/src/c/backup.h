@@ -33,6 +33,7 @@ typedef enum {
   RECORD_BLOCK,           // the block's number, and its days
   RECORD_NO_HABIT,        // a habit that can't be read; no bytes
   RECORD_NO_BLOCK,        // the number of a block that can't be read, or isn't known to be there
+  RECORD_SHOWN,           // only in the head: a habit on the screen; its colour, max level and name
 } BackupRecord;
 
 typedef struct {

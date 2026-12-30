@@ -136,11 +136,8 @@ test('a refusal or bytes that make no sense give no text', () => {
   noResult.link.received(without);
   assert.equal(noResult.results[0].error, 'refused');
   const heads = {
-    'another version': [2, ...head().slice(1)],
-    "#37's watch app": head().slice(0, 13),
-    "#38's": [2, ...head().slice(1, 14)],
-    'a byte short': head().slice(0, 14),
-    'a byte more': [...head(), 0]
+    'another version': [3, ...head().slice(1)],
+    'a byte short': head().slice(0, 19)
   };
   for (const [name, data] of Object.entries(heads)) {
     const other = start();
@@ -354,7 +351,8 @@ function answer(message, { data, next = -1, state = 0, result = 1 }) {
 function head({ slots = [0], missing = [], unsaved = 0, weekStart = 0, listDays = 0, textSize = 0 } = {}) {
   const mask = (list) => list.reduce((bits, slot) => bits | (1 << slot), 0);
   const u16 = (value) => [value & 255, value >> 8];
-  return [1, 0, 69, 81, ...u16(mask(slots)), ...u16(mask(missing)), 0, 0, 0, 0, unsaved, weekStart, listDays, textSize];
+  return [2, 0, 69, 81, ...u16(mask(slots)), ...u16(mask(missing)), 0, 0, 0, 0, unsaved, weekStart, listDays, textSize,
+    0, weekStart, listDays, textSize];
 }
 
 // Its record, in a window that ends on 18 December 2026.

@@ -33,6 +33,8 @@ static void check_blocks_after_their_habit(void);
 static void check_damaged_block(void);
 static void check_damaged_habit(void);
 static void check_missed_habit(void);
+static void check_failed_removal(void);
+static void check_unsaved_shown(void);
 static void check_day_leaves_between_messages(void);
 static void check_state(void);
 static void check_unsaved(void);
@@ -57,6 +59,7 @@ static void ask(int32_t step, int32_t at);
 static Record record(int index);
 static int count_records(void);
 static void check_record(int index, int kind, int slot);
+static void check_shown(int index, int slot, const char *name);
 static void check_block(int index, int kind, int block);
 static void start(void);
 static void add_long_habit(int slot, bool in_54);
@@ -79,6 +82,8 @@ int main(void) {
   check_damaged_block();
   check_damaged_habit();
   check_missed_habit();
+  check_failed_removal();
+  check_unsaved_shown();
   check_day_leaves_between_messages();
   check_state();
   check_unsaved();
@@ -138,11 +143,17 @@ static void check_head(void) {
   CHECK_INT(s_answer.request.run, 77);
   CHECK_INT(s_answer.request.at, 0);
   CHECK_INT(s_answer.next, 1);
-  const uint8_t head[] = {1, HEADER_NONE, TODAY & 0xff, TODAY >> 8, 0x3f, 0, 0, 0,
+  const uint8_t head[] = {2, HEADER_NONE, TODAY & 0xff, TODAY >> 8, 0x3f, 0, 0, 0,
                           0x00, 0xe8, 0x24, 0x6b, // the id: the time of the first start
-                          0, WEEK_FROM_MONDAY, LIST_LAST_DAYS, TEXT_AUTO};
-  CHECK_INT(s_answer.size, sizeof(head));
+                          0, WEEK_FROM_MONDAY, LIST_LAST_DAYS, TEXT_AUTO,
+                          HEADER_NONE, WEEK_FROM_MONDAY, LIST_LAST_DAYS, TEXT_AUTO};
   CHECK(memcmp(s_answer.data, head, sizeof(head)) == 0);
+  CHECK_INT(count_records(), SAMPLE_HABITS);
+  for (int i = 0; i < SAMPLE_HABITS; i++) {
+    check_shown(i, i, SAMPLES[i].name);
+    CHECK_INT(record(i).bytes[0], color_index(SAMPLES[i].color));
+    CHECK_INT(record(i).bytes[1], SAMPLES[i].max_level);
+  }
 }
 
 // Six records of 110 to 121 bytes: the fifth doesn't fit with the first four.
@@ -221,9 +232,47 @@ static void check_missed_habit(void) {
   ask(BACKUP_READ, 0);
   CHECK_INT(s_answer.data[4], 0x3b);
   CHECK_INT(s_answer.data[6], 0x04);
+  check_shown(2, 3, "Journal");
   ask(BACKUP_READ, 1);
   check_record(2, RECORD_NO_HABIT, 2);
   check_record(3, RECORD_HABIT, 3);
+}
+
+// The head keeps the slot's bit until the habit's last key is gone, but doesn't show the habit. The next
+// start finds it again, also when only its record is left.
+static void check_failed_removal(void) {
+  const int failing[] = {22054, 42}; // Stretch's block 54, and its record
+  for (int i = 0; i < 2; i++) {
+    start();
+    add_long_habit(2, true);
+    s_failing_write = failing[i];
+    settings(2, "", NULL);
+    ask(BACKUP_READ, 0);
+    CHECK_INT(s_answer.data[4], 0x3f);
+    CHECK_INT(count_records(), 5);
+    check_shown(1, 1, "Meditate");
+    check_shown(2, 3, "Journal");
+
+    CHECK_INT(persist_load(&s_store), LOADED);
+    ask(BACKUP_READ, 0);
+    CHECK_INT(s_answer.data[4], 0x3f);
+    CHECK_INT(count_records(), 6);
+    check_shown(2, 2, "Stretch");
+  }
+}
+
+// What the head shows is what is on the screen, also when it can't be stored.
+static void check_unsaved_shown(void) {
+  start();
+  s_failing_write = 47;
+  settings(7, "Swim", "blue");
+  s_store.week_start = WEEK_FROM_SUNDAY;
+  ask(BACKUP_READ, 0);
+  CHECK_INT(s_answer.data[4], 0x3f);
+  CHECK_INT(s_answer.data[5], 0);
+  CHECK_INT(s_answer.data[13], WEEK_FROM_MONDAY);
+  CHECK_INT(s_answer.data[17], WEEK_FROM_SUNDAY);
+  check_shown(6, 7, "Swim");
 }
 
 // The habit and its first block are in one message, the last block in the next. In between, Select on
@@ -358,6 +407,7 @@ static void check_no_habits(void) {
   CHECK_INT(persist_load(&s_store), LOADED);
   ask(BACKUP_READ, 0);
   CHECK_INT(s_answer.data[4], 0);
+  CHECK_INT(s_answer.size, 20);
   ask(BACKUP_READ, s_answer.next);
   CHECK_INT(s_answer.result, BACKUP_OK);
   CHECK_INT(s_answer.size, 0);
@@ -693,10 +743,10 @@ static void ask(int32_t step, int32_t at) {
   CHECK(s_answer.size >= 0 && s_answer.size <= BACKUP_DATA_BYTES);
 }
 
-// A size of -1 when there is none.
+// A size of -1 when there is none. The head's come after its own bytes.
 static Record record(int index) {
   static const uint8_t NOTHING[1 + DAYS_BYTES];
-  int at = 0;
+  int at = s_answer.request.at == 0 ? 20 : 0;
   while (at + 3 <= s_answer.size) {
     const uint8_t *bytes = s_answer.data + at;
     if (index-- == 0) return (Record){bytes[0], bytes[1], bytes[2], bytes + 3};
@@ -714,6 +764,14 @@ static int count_records(void) {
 static void check_record(int index, int kind, int slot) {
   CHECK_INT(record(index).kind, kind);
   CHECK_INT(record(index).slot, slot);
+}
+
+// A habit in the head.
+static void check_shown(int index, int slot, const char *name) {
+  Record shown = record(index);
+  check_record(index, RECORD_SHOWN, slot);
+  CHECK_INT(shown.size, 2 + (int)strlen(name));
+  CHECK(memcmp(shown.bytes + 2, name, strlen(name)) == 0);
 }
 
 static void check_block(int index, int kind, int block) {

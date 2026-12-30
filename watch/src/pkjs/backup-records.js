@@ -9,8 +9,8 @@ var NO_BLOCK = 4;
 
 var PART_BYTES = 560; // the most that a message holds
 
-var HEAD_VERSION = 1;
-var HEAD_BYTES = 16;
+var HEAD_VERSION = 2;
+var HEAD_BYTES = 20; // then the habits on the screen
 var HABIT_VERSION = 3;
 var NAME_AT = 103; // in a habit's bytes, after its days
 var DAYS_AT = 11;
@@ -24,7 +24,7 @@ var COUNT_MAX = 65535; // of days in a streak, in two bytes
 // can't be read, the id of what is stored, whether something isn't saved, the weekday that a week starts
 // on, the list's days and the text size. Throws when it can't be right.
 function readHead(head) {
-  if (head.length !== HEAD_BYTES || head[0] !== HEAD_VERSION) throw new Error('unknown head');
+  if (head.length < HEAD_BYTES || head[0] !== HEAD_VERSION) throw new Error('unknown head');
   return {
     header: head[1] === 1 ? 'none' : 'dots',
     habits: u16(head, 4),

@@ -3171,6 +3171,9 @@ static void backup_answer_fits(void) {
     CHECK(data && data->type == TUPLE_BYTE_ARRAY && data->length > 0);
   }
   CHECK_INT(count, 4); // three habits of 154 bytes in each
+  ask_backup(0); // the head has all ten names
+  CHECK_INT(sent_field(MESSAGE_KEY_BackupData)->length, 550);
+  CHECK_INT(sent.size, 624);
   ask_backup(-1);
   CHECK_INT(sent_number(MESSAGE_KEY_BackupResult), 3);
   CHECK(sent_field(MESSAGE_KEY_BackupData) == NULL);

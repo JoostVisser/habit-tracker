@@ -457,7 +457,8 @@ function answerOf(watch, message) {
   const answer = (result, next = -1, bytes) => ({ BackupStep: step, BackupRun: run, BackupAt: at,
     BackupNext: next, BackupState: 1, BackupResult: result, ...(bytes && { BackupData: bytes }) });
   if (step === READ) {
-    return answer(1, 1, [1, watch.header, 0, 0, 0, 0, 0, 0, ...[0, 8, 16, 24].map((n) => (watch.id >> n) & 255), 0, watch.weekStart, watch.listDays, watch.textSize]);
+    return answer(1, 1, [2, watch.header, 0, 0, 0, 0, 0, 0, ...[0, 8, 16, 24].map((n) => (watch.id >> n) & 255), 0, watch.weekStart, watch.listDays, watch.textSize,
+      watch.header, watch.weekStart, watch.listDays, watch.textSize]);
   }
   if (step !== PART && run === watch.id) return answer(2);
   if (step === GIVE_UP) {
