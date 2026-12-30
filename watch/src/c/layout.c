@@ -16,8 +16,6 @@
 #define SMALL_DOTS_Y 17
 #define EIGHT_DOTS_GAP 4 // closer together, and for more habits also smaller: more would not fit the circle
 #define SMALL_DOTS_GAP 4
-// Centred together with an empty list's date and hint.
-#define EMPTY_TITLE_BASELINE 138
 #define NAME_KEEPS 64 // of a cut name beside a streak, in the first row without a header
 #else
 #define LIST_TOP 0
@@ -29,11 +27,11 @@
 #define SMALL_DOTS_Y 11
 #define EIGHT_DOTS_GAP DOTS_GAP // ten fit as far apart as seven
 #define SMALL_DOTS_GAP DOTS_GAP
-#define EMPTY_TITLE_BASELINE 122
 #define NAME_KEEPS 0 // every row is as wide as the others
 #endif
 
 #define DOTS_GAP 8
+#define HINT_GAP 2 // between an empty list's two lines, beside the font's size
 #define HEADER_LINE_GAP 3 // from the dots to the line below them
 #define TITLE_TO_DOTS 11 // from its baseline
 // The title's baseline at the earliest: its capitals are 20 px high. Only the rectangle's fullest lists with
@@ -108,7 +106,7 @@ Layout layout_at_rest(int count, int selected, Header header, const Metrics *met
                    .hidden_above = NO_ROW,
                    .hidden_below = NO_ROW};
   if (count == 0) {
-    layout.title_baseline = EMPTY_TITLE_BASELINE;
+    layout.title_baseline = metrics->empty_title_baseline;
     return layout;
   }
   int opening_top;
@@ -234,8 +232,9 @@ void layout_frame(Frame *frame, const Layout *from, const Layout *to, int32_t pr
   frame->title =
       to->count == 0 || (header == HEADER_DOTS && to->count <= metrics->title_count_max);
   frame->title_baseline = to->title_baseline;
-  frame->hint_y = metrics->empty_hint_y;
-  frame->date_baseline = metrics->empty_date_baseline;
+  for (int i = 0; i < HINT_LINES; i++) {
+    frame->hint_baselines[i] = (int16_t)(metrics->empty_hint_baseline + i * (metrics->line_size + HINT_GAP));
+  }
   if (to->count > 0 && header == HEADER_DOTS) {
     place_header_dots(frame, to->dots_y);
     // From one dot to the next with the list; its colour switches when the rows do.

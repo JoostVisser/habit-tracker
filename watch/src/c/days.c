@@ -4,13 +4,11 @@
 #include <string.h>
 
 static const char WEEKDAYS[] = "MONTUEWEDTHUFRISATSUN";
-static const char MONTHS[] = "JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC";
 static const char *const MONTH_NAMES[] = {"January",   "February", "March",    "April",
                                           "May",       "June",     "July",     "August",
                                           "September", "October",  "November", "December"};
 
 static void put_digits(char *out, int value, int width);
-static int read_digits(const char *in, int width);
 
 int32_t habit_day(int year, int month, int day, int hour) {
   return day_number(year, month, day) - (hour < ROLLOVER_HOUR ? 1 : 0);
@@ -70,24 +68,6 @@ void format_iso_date(int32_t day, char out[ISO_DATE_SIZE]) {
   out[10] = '\0';
 }
 
-int32_t parse_iso_date(const char *date) {
-  return day_number(read_digits(date, 4), read_digits(date + 5, 2), read_digits(date + 8, 2));
-}
-
-void format_header_date(int32_t day, char out[HEADER_DATE_SIZE]) {
-  Date date = date_from_day(day);
-  char *p = out;
-  memcpy(p, WEEKDAYS + 3 * weekday(day), 3);
-  p += 3;
-  *p++ = ' ';
-  int digits = date.day < 10 ? 1 : 2;
-  put_digits(p, date.day, digits);
-  p += digits;
-  *p++ = ' ';
-  memcpy(p, MONTHS + 3 * (date.month - 1), 3);
-  p[3] = '\0';
-}
-
 int32_t month_start(int32_t day) {
   return day - date_from_day(day).day + 1;
 }
@@ -127,10 +107,4 @@ static void put_digits(char *out, int value, int width) {
     out[i] = (char)('0' + value % 10);
     value /= 10;
   }
-}
-
-static int read_digits(const char *in, int width) {
-  int value = 0;
-  for (int i = 0; i < width; i++) value = value * 10 + (in[i] - '0');
-  return value;
 }

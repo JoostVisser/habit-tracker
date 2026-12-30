@@ -9,7 +9,7 @@ typedef struct {
   int16_t name_size;    // names, cut with "…" where they don't fit
   int16_t name_above;   // how far a name's capitals reach above their baseline
   int16_t line_size;    // streaks, messages and the month's other texts
-  int16_t small_size;   // the date and the day letters
+  int16_t small_size;   // the day letters, and a centred line that is too wide
   int16_t line_above;   // how far a line's capitals reach above their baseline
   int16_t letters_above; // the day letters' box, from their baseline
   int16_t widest_line;  // a centred line wider than this is drawn in the small font
@@ -28,8 +28,9 @@ typedef struct {
   int16_t bar_top;          // from there too
   bool names_go_first;      // a name that fits its line alone is never cut for its streak
   int16_t title_count_max;  // more habits leave no room for the title
-  int16_t empty_date_baseline;
-  int16_t empty_hint_y;
+  // Without habits: the title and the two lines of the hint, their ink in the middle of the screen.
+  int16_t empty_title_baseline;
+  int16_t empty_hint_baseline; // the first line's
 
   // The month view.
   int16_t month_name_baseline;

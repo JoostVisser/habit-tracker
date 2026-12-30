@@ -12,7 +12,6 @@ typedef struct {
   int name_above;
   int text_below;
   int letter_above;
-  int date_half;    // of "WED 30 MAR", the widest
   int whole_rows;   // that fit on the opening screen
   int titled_rows;  // the most that leave room for the title
   int bar_y;        // in the selected row, as the next one
@@ -24,13 +23,13 @@ typedef struct {
 } Size;
 
 #if defined(PBL_ROUND)
-static const Size SMALLER = {&METRICS_SMALLER, 11, 3, 9, 45, 5, 3, 59, 57, 4, 6, 21, 21};
-static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 48, 4, 2, 63, 61, 4, 5, 24, 24};
-static const Size LARGER = {&METRICS_LARGER, 18, 4, 11, 48, 3, 2, 74, 72, 3, 4, 29, 29};
+static const Size SMALLER = {&METRICS_SMALLER, 11, 3, 9, 5, 3, 59, 57, 4, 6, 21, 21};
+static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 4, 2, 63, 61, 4, 5, 24, 24};
+static const Size LARGER = {&METRICS_LARGER, 18, 4, 11, 3, 2, 74, 72, 3, 4, 29, 29};
 #else
-static const Size SMALLER = {&METRICS_SMALLER, 11, 3, 9, 45, 6, 5, 55, 53, 6, 7, 17, 18};
-static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 48, 5, 4, 60, 58, 5, 6, 20, 22};
-static const Size LARGER = {&METRICS_LARGER, 18, 4, 11, 48, 4, 3, 69, 67, 4, 5, 25, 26};
+static const Size SMALLER = {&METRICS_SMALLER, 11, 3, 9, 6, 5, 55, 53, 6, 7, 17, 18};
+static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 5, 4, 60, 58, 5, 6, 20, 22};
+static const Size LARGER = {&METRICS_LARGER, 18, 4, 11, 4, 3, 69, 67, 4, 5, 25, 26};
 #endif
 #define LETTER_HALF_WIDTH 7 // of the widest day letter
 #define LIST_EDGE_TOP BY_SHAPE(8, 6) // a whole row starts here at the earliest
@@ -52,7 +51,7 @@ static int s_place_count;
 static void check_staying_frame(const Frame *f, const Frame *open);
 static void check_line_place(const Frame *f, int row);
 static void check_title_in_edge(const Frame *f);
-static void check_date(const Frame *f);
+static void check_line_in_edge(int half, int baseline);
 static void check_last_two_regular(void);
 static void check_gaps(const Frame *f, const Layout *from, const Layout *to);
 static void check_still_rows(const Frame *f);
@@ -429,9 +428,6 @@ static void check_scrolling_larger(void) {
   } else {
     check_larger_rows();
   }
-
-  // An empty list's hint is where the regular size has it.
-  CHECK_INT(rest_frame(0, 0, HEADER_DOTS).hint_y, BY_SHAPE(168, 152));
 
   // The name, and with it the streak.
   Frame f = rest_frame(3, 0, HEADER_DOTS);
@@ -1079,26 +1075,34 @@ static void check_headers(Header header) {
   }
 }
 
-// Without habits: the title, the date and the hint, clear of each other, whatever the header.
+// Without habits: the title and the two lines of the hint, whatever the header. Their ink stands in the
+// middle of the screen, and the widest lines stay inside the edge.
 static void check_empty_list(void) {
+  const bool small = s_size == &SMALLER;
+  const int first_half = small ? 67 : 74; // of "Habits can't be read"
+  const int second_half = small ? 86 : 94; // of "Pebble app on your phone"
   for (int header = 0; header < HEADER_VALUES; header++) {
     Frame f = rest_frame(0, 0, (Header)header);
     CHECK(f.title && !f.header_dots[0].shown && !f.header_line.shown);
     CHECK_INT(f.rows_from, 0);
     CHECK_INT(f.hidden_above, NO_ROW);
     CHECK_INT(f.hidden_below, NO_ROW);
-    check_date(&f);
+    CHECK_INT(f.title_baseline, small ? BY_SHAPE(117, 101) : BY_SHAPE(111, 95));
+    CHECK_INT(f.hint_baselines[0], small ? BY_SHAPE(140, 124) : BY_SHAPE(139, 123));
+    CHECK_INT(f.hint_baselines[1], small ? BY_SHAPE(160, 144) : BY_SHAPE(165, 149));
+    const int top = f.title_baseline - 20, bottom = f.hint_baselines[1] + s_size->text_below;
+    CHECK_INT(top + bottom, 2 * CENTER_Y);
     check_title_in_edge(&f);
-    CHECK(f.date_baseline - s_size->letter_above - f.title_baseline >= 10);
-    CHECK(f.hint_y - f.date_baseline >= 9);
-    // Its baseline is the font's size below the box's top.
-    CHECK(f.hint_y + s_size->metrics->line_size + s_size->text_below <= SCREEN_HEIGHT);
+    check_line_in_edge(first_half, f.hint_baselines[0]);
+    check_line_in_edge(second_half, f.hint_baselines[1]);
   }
 }
 
-static void check_date(const Frame *f) {
-  const int half = s_size->date_half;
-  CHECK(pixels_in_edge(CENTER_X - half, CENTER_X + half, f->date_baseline - s_size->letter_above));
+// From its capitals to its descenders.
+static void check_line_in_edge(int half, int baseline) {
+  const int above = s_size->metrics->line_above;
+  CHECK(pixels_in_edge(CENTER_X - half, CENTER_X + half, baseline - above));
+  CHECK(pixels_in_edge(CENTER_X - half, CENTER_X + half, baseline + s_size->text_below - 1));
 }
 
 // The streak stands above today's marker, which comes up from the row's first line in a tween: it

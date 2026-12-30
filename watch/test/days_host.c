@@ -1,14 +1,10 @@
 #include "check.h"
 #include "days.h"
 
-static void check_dates(int32_t day, const char *iso, const char *header) {
+static void check_date(int32_t day, const char *iso) {
   char text[ISO_DATE_SIZE];
   format_iso_date(day, text);
   CHECK_STR(text, iso);
-  CHECK_INT(parse_iso_date(iso), day);
-  char label[HEADER_DATE_SIZE];
-  format_header_date(day, label);
-  CHECK_STR(label, header);
 }
 
 static void check_months(int32_t day, int32_t today, const char *name, int32_t start,
@@ -36,9 +32,9 @@ int main(void) {
   CHECK_INT(habit_day(2026, 12, 19, 4), day_number(2026, 12, 19));
   CHECK_INT(habit_day(2027, 1, 1, 3), day_number(2026, 12, 31));
 
-  check_dates(20805, "2026-12-18", "FRI 18 DEC");
-  check_dates(21243, "2028-02-29", "TUE 29 FEB");
-  check_dates(day_number(2027, 1, 3), "2027-01-03", "SUN 3 JAN");
+  check_date(20805, "2026-12-18");
+  check_date(21243, "2028-02-29");
+  check_date(day_number(2027, 1, 3), "2027-01-03");
 
   CHECK_INT(weekday_letter(20805), 'F');
 

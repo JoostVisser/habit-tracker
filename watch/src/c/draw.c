@@ -4,6 +4,8 @@
 #define MARKER_RING 2
 #define MARKER_SIZE_MAX 14
 #define HEADER_LETTER_SPACING 1
+#define TITLE "Habity"
+#define TITLE_SIZE sizeof(TITLE)
 
 // The Pebble font engine puts the baseline `size` px below a text box's top.
 typedef struct {
@@ -29,22 +31,22 @@ static const uint8_t HUES[PALETTE_COUNT] = {
 
 static Font s_name;  // names
 static Font s_line;  // streaks, messages and the month's other texts
-static Font s_small; // the date and the day letters
+static Font s_small; // the day letters, and a line too wide for its own
 static Font s_title;
 
-// A header line. The design spaces its letters 1 px wider, which the text API can't do, so
-// they are placed one by one.
+// The title. The design spaces its letters 1 px wider, which the text API can't do, so they are placed
+// one by one.
 typedef struct {
   Font font;
-  char text[HEADER_DATE_SIZE];
-  uint8_t advances[HEADER_DATE_SIZE];
+  char text[TITLE_SIZE];
+  uint8_t advances[TITLE_SIZE];
   int16_t width;
 } SpacedText;
 
 static const Metrics *s_metrics;
 static const Overview *s_overview;
 static RowStyle s_styles[SLOTS];
-static SpacedText s_title_line, s_date_line;
+static SpacedText s_title_line;
 
 // Half widths of the outline's inner side, by pixel row.
 static uint8_t s_inner[SCREEN_HEIGHT];
@@ -66,6 +68,7 @@ static void draw_header_line(GBitmap *fb, const HeaderLine *line);
 static void draw_triangles(GBitmap *fb, const Frame *frame);
 static void draw_triangle(GBitmap *fb, bool up, uint8_t color);
 static void draw_header(GContext *ctx, const Frame *frame);
+static void draw_hint(GContext *ctx, const Frame *frame);
 static void draw_spaced(GContext *ctx, const SpacedText *line, int baseline, uint8_t argb);
 static void draw_notice(GContext *ctx, const Frame *frame, const char *notice);
 static void fill_shape(GBitmap *fb, int top, int bottom, int reach, uint8_t color);
@@ -88,7 +91,7 @@ void draw_init(void) {
     s_inner[y] = (uint8_t)half_width(y, EDGE_REACH - OUTLINE);
   }
   fill_disc_insets();
-  s_title_line = space_text("Habity", s_title);
+  s_title_line = space_text(TITLE, s_title);
 }
 
 void draw_set_metrics(const Metrics *metrics) {
@@ -123,10 +126,7 @@ static void fill_disc_insets(void) {
 }
 
 void draw_set_overview(const Overview *overview) {
-  char date[HEADER_DATE_SIZE];
   s_overview = overview;
-  format_header_date(parse_iso_date(overview->today), date);
-  s_date_line = space_text(date, s_small);
   for (int i = 0; i < overview->count; i++) {
     RowStyle *style = &s_styles[i];
     style->color = hue_argb(overview->habits[i].color);
@@ -143,9 +143,7 @@ static SpacedText space_text(const char *text, Font font) {
   SpacedText line = {.font = font};
   strcpy(line.text, text);
   for (int i = 0; text[i]; i++) {
-    // A lone space measures 0, so measure it between two letters.
-    int advance = text[i] == ' ' ? text_width("I I", font.font) - text_width("II", font.font)
-                                 : text_width((char[]){text[i], '\0'}, font.font);
+    int advance = text_width((char[]){text[i], '\0'}, font.font);
     line.advances[i] = (uint8_t)(advance + HEADER_LETTER_SPACING);
     line.width += line.advances[i];
   }
@@ -310,11 +308,20 @@ static void draw_row_text(GContext *ctx, const RowFrame *row, int index) {
 
 static void draw_header(GContext *ctx, const Frame *frame) {
   if (frame->title) draw_spaced(ctx, &s_title_line, frame->title_baseline, GColorWhiteARGB8);
-  if (frame->count > 0) return;
-  draw_spaced(ctx, &s_date_line, frame->date_baseline, GColorLightGrayARGB8);
-  draw_line(ctx, "Add habits in Settings", s_line.font,
-            GRect(0, frame->hint_y, SCREEN_WIDTH, s_line.size + 6), GTextAlignmentCenter,
-            GColorLightGrayARGB8);
+  if (frame->count == 0) draw_hint(ctx, frame);
+}
+
+// What to do on a screen without habits. One with only habits that can't be read may not look new. Both
+// lines fit in their own font at every size (check_empty_list in test/layout_host.c).
+static void draw_hint(GContext *ctx, const Frame *frame) {
+  static const char *const ADD[HINT_LINES] = {"Add habits in the", "Pebble app on your phone"};
+  static const char *const RESTORE[HINT_LINES] = {"Habits can't be read", "Restore a backup"};
+  const char *const *lines = s_overview->unreadable ? RESTORE : ADD;
+  for (int i = 0; i < HINT_LINES; i++) {
+    draw_line(ctx, lines[i], s_line.font,
+              GRect(0, frame->hint_baselines[i] - s_line.size, SCREEN_WIDTH, s_line.size + 6),
+              GTextAlignmentCenter, GColorLightGrayARGB8);
+  }
 }
 
 static void draw_spaced(GContext *ctx, const SpacedText *line, int baseline, uint8_t argb) {
