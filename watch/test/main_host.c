@@ -919,7 +919,7 @@ static void quick_drag_goes_one_row_on(void) {
   check_list_rests_on(READ);
 }
 
-// Selected, Water stands past the end (14 px on the Round 2); a drag goes back to the end only.
+// Selected, Water stands right at the end: a drag up changes nothing, and one down and back returns there.
 static void drag_to_both_ends(void) {
   scroll_to_end();
   check_scrolled(READ);
