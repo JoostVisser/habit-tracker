@@ -16,6 +16,8 @@ function habitsPage() {
   var REMOVE_ASK_NEW = 'Remove this new habit?';
   var NAME_NOTE = 'Short names fit best on the watch.';
   var NAMELESS = 'Give this habit a name.';
+  var UNREADABLE = 'The watch can\'t read this habit. Close Habity on your watch, open it again, then reopen this ' +
+    'page. If that doesn\'t help, restore a backup or remove the habit.';
   var STEPS_NOTES = {
     1: 'Press Select once when it\'s done.',
     2: 'Press Select once for half, twice for full. Half counts for the streak.'
@@ -33,6 +35,7 @@ function habitsPage() {
   var ABOUT_INCOMPLETE = 'The habits and days that the watch could read and save. Copy this text ' +
     'and keep it somewhere safe, such as a note or an e-mail to yourself.';
   var NO_BACKUP = 'The watch didn\'t send the backup in time. Close this page and open it again.';
+  var NO_ANSWER = 'Your watch didn\'t answer. Open Habity on your watch, then close this page and open it again.';
   var RESTORING = 'A backup is being restored. Close this page and open it again in a moment.';
   var RESTORE_FAILED = {
     late: 'The last restore didn\'t reach the watch. Nothing was changed. Restore the backup again to retry.',
@@ -53,7 +56,7 @@ function habitsPage() {
     var userData = clayConfig.meta.userData;
     if (userData.restoring) return showOnly(clayConfig.getItemById('TopNote'), RESTORING);
     addStyle(userData.css);
-    var watch = userData.habits === '' ? { values: {}, used: [] } : JSON.parse(decodeURIComponent(userData.habits));
+    var watch = userData.habits === '' ? { values: {}, used: [], unreadable: [] } : JSON.parse(decodeURIComponent(userData.habits));
     Object.keys(watch.values).forEach(function (key) {
       clayConfig.getItemByMessageKey(key).set(watch.values[key]);
     });
@@ -69,7 +72,8 @@ function habitsPage() {
     document.addEventListener('change', update, true);
     document.addEventListener('keydown', keepFromSaving, true);
     update();
-    showTopNote(RESTORE_FAILED[userData.restoreFailed], frame); // last: it scrolls
+    if (userData.habits === '') showNoAnswer(frame);
+    else showTopNote(RESTORE_FAILED[userData.restoreFailed], frame); // last: it scrolls
 
     // What the page shows, from its values: after each change of one.
     function update() {
@@ -95,6 +99,20 @@ function habitsPage() {
       child.classList.toggle('hide', child !== element);
     });
     item.set(text);
+  }
+
+  // Without the watch's habits and settings only its saved backups are left, and putting one back.
+  function showNoAnswer(frame) {
+    var note = clayConfig.getItemById('TopNote');
+    var backups = elementOf('BackupsHeading');
+    var root = clayConfig.$rootContainer[0];
+    [root.querySelector('.tabs'), root.querySelector('.save-bar'), elementOf('WatchHeading'),
+      clayConfig.getItemByMessageKey('Header').$element[0].parentNode, elementOf('BackupHeading').parentNode
+    ].forEach(function (element) { element.classList.add('hide'); });
+    backups.parentNode.insertBefore(note.$element[0], backups);
+    note.set(NO_ANSWER);
+    note.show();
+    frame.showTab(1);
   }
 
   function addStyle(css) {
@@ -250,12 +268,19 @@ function habitsPage() {
       note.id = 'name-note-' + i;
       nameField(section).setAttribute('aria-describedby', note.id);
     });
-    var slots = userData.createHabitSlots(typedNames(), watch.used, userData.leaveOut);
+    var slots = userData.createHabitSlots(typedNames(), watch.used, watch.unreadable, userData.leaveOut);
     var addButton = clayConfig.getItemById('AddHabit');
     var addNote = clayConfig.getItemById('AddNote');
     var asking = -1; // the slot whose Remove button asks for the second tap
     var nameless = -1; // the slot that kept Save from going on
     addNote.$manipulatorTarget[0].setAttribute('tabindex', '-1'); // for focusBelow
+
+    watch.unreadable.forEach(function (i) {
+      var section = sections[i];
+      section.row.addNote('Can\'t be read'); // its title stays "Habit 3"
+      [section.name, section.color, section.steps, section.stepsNote].forEach(function (item) { item.hide(); });
+      section.nameNote.set(UNREADABLE);
+    });
 
     sections.forEach(function (section, i) {
       section.remove.on('click', function () {
@@ -347,6 +372,11 @@ function habitsPage() {
       if (nameless >= 0 && sections[nameless].name.get().trim() !== '') nameless = -1;
       sections.forEach(function (section, i) {
         section.element.classList.toggle('hide', !slots.isShown(i));
+        var question = slots.isNew(i) ? REMOVE_ASK_NEW : REMOVE_ASK;
+        section.remove.set(asking === i ? question : REMOVE);
+        section.remove.$manipulatorTarget[0].classList.toggle('primary', asking === i);
+        renderRemoveNote(section, i);
+        if (slots.isUnreadable(i)) return;
         // Not heading.set(): that writes HTML, and a name is any text.
         section.row.title.textContent = slots.heading(i, section.name.get());
         colorsOf(section).forEach(function (color) {
@@ -356,10 +386,6 @@ function habitsPage() {
         section.nameNote.$element[0].classList.toggle('warn', nameless === i);
         nameField(section).setAttribute('aria-invalid', String(nameless === i));
         section.stepsNote.set(STEPS_NOTES[section.steps.get()]);
-        var question = slots.isNew(i) ? REMOVE_ASK_NEW : REMOVE_ASK;
-        section.remove.set(asking === i ? question : REMOVE);
-        section.remove.$manipulatorTarget[0].classList.toggle('primary', asking === i);
-        renderRemoveNote(section, i);
       });
       var state = slots.addState();
       addNote.set(NOTES[state]);
@@ -700,10 +726,10 @@ function describeBackup(backup, missingLines, today) {
 
 // The page's decisions, without the page. savedNames: the slots' names when the page opened.
 // used: per slot, whether the watch has something there, also a habit that is only half removed.
-// leaveOut: settings.js, LEAVE_OUT.
-function createHabitSlots(savedNames, used, leaveOut) {
+// unreadable: the slots with a habit that the watch can't read. leaveOut: settings.js, LEAVE_OUT.
+function createHabitSlots(savedNames, used, unreadable, leaveOut) {
   var slots = savedNames.map(function (savedName, i) {
-    var name = savedName.trim();
+    var name = isUnreadable(i) ? 'Habit ' + (i + 1) : savedName.trim();
     return {
       name: name,
       shown: name !== '',
@@ -741,20 +767,24 @@ function createHabitSlots(savedNames, used, leaveOut) {
   // The first habit without a name, also one that had a name, or -1.
   function firstNameless(typedNames) {
     return slots.map(function (slot, i) {
-      return slot.shown && typedNames[i].trim() === '';
+      return slot.shown && !isUnreadable(i) && typedNames[i].trim() === '';
     }).indexOf(true);
   }
 
   // '' for what is removed, also when the watch did only half of it.
   function namesToSave(typedNames) {
     return slots.map(function (slot, i) {
-      if (slot.shown) return typedNames[i].trim();
+      if (slot.shown) return isUnreadable(i) ? leaveOut : typedNames[i].trim();
       return slot.free ? leaveOut : '';
     });
   }
 
   function heading(i, typedName) {
     return typedName.trim() || slots[i].name || 'New habit';
+  }
+
+  function isUnreadable(i) {
+    return unreadable.indexOf(i) >= 0;
   }
 
   function isAddable(slot) {
@@ -769,7 +799,8 @@ function createHabitSlots(savedNames, used, leaveOut) {
     namesToSave: namesToSave,
     heading: heading,
     isShown: function (i) { return slots[i].shown; },
-    isNew: function (i) { return slots[i].free; }
+    isNew: function (i) { return slots[i].free; },
+    isUnreadable: isUnreadable
   };
 }
 

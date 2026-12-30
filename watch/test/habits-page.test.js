@@ -784,6 +784,57 @@ test('page: a backup can be put back when the watch didn\'t send its habits', ()
   assert.equal(env.items.Restore.get(), 'Replace everything on the watch');
 });
 
+test('page: no answer from the watch: only what to do, the saved backups and Restore', () => {
+  const copies = [{ title: '28 December 2026', kind: 'Newest', text: encodeURIComponent(textOf({})) }];
+  const env = fakePage(SAMPLE_NAMES, '', undefined, { habits: '', copies });
+  const SEEN = ['TopNote', 'BackupsHeading', 'SavedHeading', 'RestoreHeading'];
+  assert.deepEqual(Object.keys(env.items).filter((id) => env.isSeen(env.items[id].$element[0])), SEEN);
+  assert.equal(env.shownText('TopNote'),
+    'Your watch didn\'t answer. Open Habity on your watch, then close this page and open it again.');
+  assert.equal(env.isSeen(env.all('.tabs')[0]), false);
+  assert.equal(env.isSeen(env.all('.save-bar')[0]), false);
+  env.openRow('SavedHeading');
+  assert.equal(env.savedCopies().length, 1);
+  env.openRow('RestoreHeading');
+  env.paste(textOf({}));
+  env.tap('Restore');
+  env.tap('Restore');
+  env.tap('Restore');
+  assert.match(env.location.href, /^back#/);
+});
+
+test('page: a habit that can\'t be read has a row that says so, with only its Remove button', () => {
+  const env = fakePage(SAMPLE_NAMES, 'text', undefined, {}, {}, { unreadable: [6] });
+  assert.equal(env.heading(6), 'Habit 7, Can\'t be read');
+  env.openRow('Heading6');
+  const inRow = ['Name[6]', 'NameNote6', 'Color[6]', 'MaxLevel[6]', 'StepsNote6', 'Remove6', 'RemoveNote6'];
+  assert.deepEqual(inRow.filter((id) => env.isSeen(env.items[id].$element[0])), ['NameNote6', 'Remove6']);
+  assert.equal(env.shownText('NameNote6'), 'The watch can\'t read this habit. Close Habity on your watch, open it ' +
+    'again, then reopen this page. If that doesn\'t help, restore a backup or remove the habit.');
+  assert.equal(env.status(), 'No changes');
+  env.tap('AddHabit');
+  assert.equal(env.isHidden(7), false); // never its place
+  env.type(7, 'Swim');
+  assert.equal(env.heading(6), 'Habit 7, Can\'t be read');
+  assert.equal(env.save(), true);
+  const msg = sentBy(env);
+  assert.ok(!(messageKeys.Name + 6 in msg) && !(messageKeys.Color + 6 in msg));
+  assert.equal(msg[messageKeys.Name + 7], 'Swim');
+});
+
+test('page: a habit that can\'t be read is removed like any other, after a question', () => {
+  const env = fakePage(SAMPLE_NAMES, 'text', undefined, {}, {}, { unreadable: [6] });
+  env.openRow('Heading6');
+  env.tap('Remove6');
+  assert.equal(env.shownText('RemoveNote6'),
+    'Remove "Habit 7"? All its days go, also those of earlier years. After Save this can\'t be undone.');
+  env.tap('Remove6');
+  assert.equal(env.isHidden(6), true);
+  assert.equal(env.status(), 'Unsaved changes');
+  assert.equal(env.save(), true);
+  assert.equal(sentBy(env)[messageKeys.Name + 6], '');
+});
+
 test('page: while a backup is being restored there is only that message', () => {
   const env = fakePage(SAMPLE_NAMES, '', undefined, { restoring: true });
   assert.equal(env.items.TopNote.get(), 'A backup is being restored. Close this page and open it again in a moment.');
@@ -1306,7 +1357,7 @@ function styleOf(selector) {
 
 // The page opened on these habits. used: the slots that are taken without one.
 function open(names, used = []) {
-  return createHabitSlots(names, names.map((name, i) => name !== '' || used.includes(i)), LEAVE_OUT);
+  return createHabitSlots(names, names.map((name, i) => name !== '' || used.includes(i)), [], LEAVE_OUT);
 }
 
 // A backup of one habit, unless `habits` says otherwise, whose last day is 18 December 2026.

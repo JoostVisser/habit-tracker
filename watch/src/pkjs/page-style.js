@@ -63,10 +63,11 @@ var FRAME = [
 ];
 
 var HABITS = [
+  '#main-form .habit { --hue: #bdbdbd; }', // of one that can't be read; the others get a hue's below
   '#main-form .habit { border: 2px solid var(--hue); background: none; }',
   '#main-form .habit .arrow { color: var(--hue); }',
   '#main-form .habit [aria-expanded="true"] { background: var(--hue); color: #111; }',
-  '#main-form .habit [aria-expanded="true"] .arrow { color: #111; }',
+  '#main-form .habit [aria-expanded="true"] .arrow, #main-form .habit [aria-expanded="true"] .note { color: #111; }',
   '#main-form .habit .panel { padding-top: 14px; background: #2e2e2e; }',
   '#main-form .add button { min-height: 48px; border: 2px dashed #8a8a8a; background: none; }',
   '#main-form .hint p { margin: 8px 0 0; font-size: 14px; line-height: 1.4; color: #bdbdbd; }',
