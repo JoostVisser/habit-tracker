@@ -24,7 +24,7 @@ typedef struct {
   int16_t bottom;
   int16_t reach;
   int16_t name_x;
-  int16_t name_width; // from a row high on the round screen, the row's until the whole name is inside the colour
+  int16_t name_width; // from a row high on the round screen, the row's until it is all inside the colour
   int16_t name_baseline;
   Marker week[ROW_DAYS];       // the row's days, today at ROW_TODAY
   Marker days[MONTH_DAYS_MAX]; // the month's other days

@@ -115,7 +115,8 @@ static void check_edge(void) {
       CHECK(y >= 0 && y < SCREEN_HEIGHT);
     }
     left = CENTER_X - 5, right = CENTER_X + 5;
-    if (y >= BY_SHAPE(21, 0) && y < BY_SHAPE(240, 228)) CHECK(clip_to_edge(y, &left, &right) && right - left == 10);
+    bool whole = y >= BY_SHAPE(21, 0) && y < BY_SHAPE(240, 228);
+    if (whole) CHECK(clip_to_edge(y, &left, &right) && right - left == 10);
     left = SCREEN_WIDTH - 3, right = SCREEN_WIDTH;
     CHECK(!clip_to_edge(y, &left, &right));
   }
@@ -137,13 +138,13 @@ static void check_frame(const Frame *f, Header header) {
     if (i > 0 && f->rows[i - 1].shown) CHECK(row->top - f->rows[i - 1].bottom >= ROW_GAP);
     if (row->name_right > row->name_x) { // the streak's box ends here too
       CHECK(pixels_in_edge(row->name_x, row->name_right, row->name_baseline - s_size->name_above));
-      // A selected row that slides off the bottom may lose a pixel of its letters there, at the smaller
-      // size without a header and at the regular one below the dots: black on black. One that a finger scrolls there loses a bit more, up to
-      // 2 px above the baseline, at the ends of its line.
+      // A selected row that slides off the round screen's bottom may lose a pixel of its letters there, at
+      // the smaller size without a header and at the regular one below the dots: black on black. One that a
+      // finger scrolls there loses a bit more, up to 2 px above the baseline, at the ends of its line. The
+      // rectangle's sides are straight: there it loses nothing.
       bool slides_off = ((s_size == &SMALLER && header == HEADER_NONE) ||
                          (s_size == &REGULAR && header == HEADER_DOTS)) &&
                         row->bottom > EDGE_BOTTOM;
-      // The circle does; the rectangle's sides are straight.
       int below = row->filled ? s_size->text_below - slides_off : 1;
       if (s_scrolled && row->filled && row->bottom > EDGE_BOTTOM) below = -2;
       CHECK(pixels_in_edge(row->name_x, row->name_right, row->name_baseline + below));
@@ -506,14 +507,15 @@ static void check_centered_without_header(void) {
 // rectangle 1 px.
 static void check_triangles(void) {
   CHECK_INT(TRIANGLE_UP_Y, SCREEN_HEIGHT - 1 - TRIANGLE_DOWN_Y);
+  const int up_end = TRIANGLE_UP_Y + TRIANGLE_HEIGHT, down_start = TRIANGLE_DOWN_Y - TRIANGLE_HEIGHT + 1;
   for (int header = 0; header < HEADER_VALUES; header++) {
     for (int count = 1; count <= SLOTS; count++) {
       for (int selected = 0; selected < count; selected++) {
         Frame f = rest_frame(count, selected, (Header)header);
         for (int i = 0; i < count; i++) {
           if (!f.rows[i].shown) continue;
-          if (f.hidden_above != NO_ROW) CHECK(f.rows[i].top >= TRIANGLE_UP_Y + TRIANGLE_HEIGHT + TRIANGLE_CLEAR);
-          if (f.hidden_below != NO_ROW) CHECK(f.rows[i].bottom + TRIANGLE_CLEAR <= TRIANGLE_DOWN_Y - TRIANGLE_HEIGHT + 1);
+          if (f.hidden_above != NO_ROW) CHECK(f.rows[i].top >= up_end + TRIANGLE_CLEAR);
+          if (f.hidden_below != NO_ROW) CHECK(f.rows[i].bottom + TRIANGLE_CLEAR <= down_start);
         }
       }
     }
@@ -638,8 +640,8 @@ static void check_name_room_scrolled_up(void) {
 }
 
 // At the larger size a name that fits its line only without the streak has it alone, on every row. At the
-// other sizes only the round screen's first row without a header lets a streak go. What a row has is what it has at rest,
-// also while it moves.
+// other sizes only the round screen's first row without a header lets a streak go. What a row has is what it
+// has at rest, also while it moves.
 static void check_streak_gives_way(void) {
   const bool larger = s_size == &LARGER;
   const int streak = 68;
