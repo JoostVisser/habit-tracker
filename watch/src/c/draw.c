@@ -12,6 +12,9 @@ typedef struct {
   int16_t size;
 } Font;
 
+// What a shape is cut to: clip_to_edge or clip_to_screen.
+typedef bool (*Clip)(int y, int *left, int *right);
+
 typedef struct {
   uint8_t color;
   int16_t name_width;
@@ -45,7 +48,7 @@ static RowStyle s_styles[SLOTS];
 static SpacedText s_title_line, s_date_line;
 
 // Half widths of the outline's inner side, by pixel row.
-static uint8_t s_inner[SCREEN_SIZE];
+static uint8_t s_inner[SCREEN_HEIGHT];
 // Empty pixels on the left of each row of a disc, by diameter.
 static uint8_t s_disc_inset[MARKER_SIZE_MAX + 1][MARKER_SIZE_MAX];
 
@@ -57,7 +60,7 @@ static int text_width(const char *text, GFont font);
 static void draw_row_shapes(GBitmap *fb, const RowFrame *row, int index);
 static void draw_row_text(GContext *ctx, const RowFrame *row, int index);
 static void draw_marker(GBitmap *fb, const Marker *marker, int level, int max_level, uint8_t ink,
-                        int radius);
+                        Clip clip);
 static void clear_above_rows(GContext *ctx, const Frame *frame);
 static void draw_header_dots(GBitmap *fb, const Frame *frame);
 static void draw_header_line(GBitmap *fb, const HeaderLine *line);
@@ -66,7 +69,7 @@ static void draw_triangle(GBitmap *fb, bool up, uint8_t color);
 static void draw_header(GContext *ctx, const Frame *frame);
 static void draw_spaced(GContext *ctx, const SpacedText *line, int baseline, uint8_t argb);
 static void draw_notice(GContext *ctx, const Frame *frame, const char *notice);
-static void fill_round(GBitmap *fb, int top, int bottom, int radius, uint8_t color);
+static void fill_shape(GBitmap *fb, int top, int bottom, int reach, uint8_t color);
 static void draw_month_days(GBitmap *fb, const Month *month, const Marker days[MONTH_DAYS_MAX],
                             int max_level);
 static void draw_edit_frame(GBitmap *fb, const Marker *frame);
@@ -77,13 +80,13 @@ static void draw_centered(GContext *ctx, const char *text, int baseline, uint8_t
 static void draw_line(GContext *ctx, const char *text, GFont font, GRect box,
                       GTextAlignment alignment, uint8_t argb);
 static void fill_edge_span(GBitmap *fb, int y, int left, int right, uint8_t argb);
-static void fill_circle_span(GBitmap *fb, int y, int left, int right, int radius, uint8_t argb);
+static void fill_clipped_span(GBitmap *fb, int y, int left, int right, Clip clip, uint8_t argb);
 static void fill_span(GBitmap *fb, int y, int left, int right, uint8_t argb);
 
 void draw_init(void) {
   s_title = (Font){fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_PIXEL_32)), 32};
-  for (int y = 0; y < SCREEN_SIZE; y++) {
-    s_inner[y] = (uint8_t)half_width(y, EDGE_RADIUS - OUTLINE);
+  for (int y = 0; y < SCREEN_HEIGHT; y++) {
+    s_inner[y] = (uint8_t)half_width(y, EDGE_REACH - OUTLINE);
   }
   fill_disc_insets();
   s_title_line = space_text("Habitz", s_title);
@@ -157,7 +160,7 @@ static uint8_t hue_argb(const char *hue) {
 
 // On one line, however long: in a narrower box a wide name would wrap and measure less.
 static int text_width(const char *text, GFont font) {
-  return graphics_text_layout_get_content_size(text, font, GRect(0, 0, 4 * SCREEN_SIZE, 40),
+  return graphics_text_layout_get_content_size(text, font, GRect(0, 0, 4 * SCREEN_WIDTH, 40),
                                                GTextOverflowModeFill, GTextAlignmentLeft).w;
 }
 
@@ -187,14 +190,14 @@ static void draw_row_shapes(GBitmap *fb, const RowFrame *row, int index) {
   const OverviewHabit *habit = &s_overview->habits[index];
   uint8_t color = s_styles[index].color;
   int first = row->top < 0 ? 0 : row->top;
-  int last = row->bottom > SCREEN_SIZE ? SCREEN_SIZE : row->bottom;
+  int last = row->bottom > SCREEN_HEIGHT ? SCREEN_HEIGHT : row->bottom;
   for (int y = first; y < last; y++) {
     bool whole = row->filled || y < row->top + OUTLINE || y >= row->bottom - OUTLINE;
     if (whole) {
-      fill_edge_span(fb, y, 0, SCREEN_SIZE, color);
+      fill_edge_span(fb, y, 0, SCREEN_WIDTH, color);
     } else {
-      fill_edge_span(fb, y, 0, CENTER - s_inner[y], color);
-      fill_edge_span(fb, y, CENTER + s_inner[y], SCREEN_SIZE, color);
+      fill_edge_span(fb, y, 0, CENTER_X - s_inner[y], color);
+      fill_edge_span(fb, y, CENTER_X + s_inner[y], SCREEN_WIDTH, color);
     }
   }
 
@@ -202,7 +205,7 @@ static void draw_row_shapes(GBitmap *fb, const RowFrame *row, int index) {
   for (int k = 0; k < ROW_DAYS; k++) {
     if (row->markers[k].shown) {
       draw_marker(fb, &row->markers[k], overview_level(habit, k), habit->max_level, ink,
-                  EDGE_RADIUS);
+                  clip_to_edge);
     }
   }
   if (row->bar) {
@@ -217,7 +220,7 @@ static void draw_row_shapes(GBitmap *fb, const RowFrame *row, int index) {
 // A ring; its inside is filled for a full day, and the left half of it for a half one. A day without
 // a level is solid.
 static void draw_marker(GBitmap *fb, const Marker *marker, int level, int max_level, uint8_t ink,
-                        int radius) {
+                        Clip clip) {
   int size = marker->size;
   int left = marker->left;
   int hole_size = size - 2 * MARKER_RING;
@@ -228,13 +231,13 @@ static void draw_marker(GBitmap *fb, const Marker *marker, int level, int max_le
     int inset = s_disc_inset[size][row];
     int hole_row = row - MARKER_RING;
     if (full || hole_row < 0 || hole_row >= hole_size) {
-      fill_circle_span(fb, y, left + inset, left + size - inset, radius, ink);
+      fill_clipped_span(fb, y, left + inset, left + size - inset, clip, ink);
       continue;
     }
     int hole_inset = MARKER_RING + s_disc_inset[hole_size][hole_row];
     int hole_left = half ? MARKER_RING + hole_size / 2 : hole_inset;
-    fill_circle_span(fb, y, left + inset, left + hole_left, radius, ink);
-    fill_circle_span(fb, y, left + size - hole_inset, left + size - inset, radius, ink);
+    fill_clipped_span(fb, y, left + inset, left + hole_left, clip, ink);
+    fill_clipped_span(fb, y, left + size - hole_inset, left + size - inset, clip, ink);
   }
 }
 
@@ -242,7 +245,7 @@ static void draw_marker(GBitmap *fb, const Marker *marker, int level, int max_le
 static void clear_above_rows(GContext *ctx, const Frame *frame) {
   if (frame->rows_from == 0) return;
   graphics_context_set_fill_color(ctx, GColorBlack);
-  graphics_fill_rect(ctx, GRect(0, 0, SCREEN_SIZE, frame->rows_from), 0, GCornerNone);
+  graphics_fill_rect(ctx, GRect(0, 0, SCREEN_WIDTH, frame->rows_from), 0, GCornerNone);
 }
 
 // Today's level of every habit.
@@ -251,7 +254,7 @@ static void draw_header_dots(GBitmap *fb, const Frame *frame) {
     const OverviewHabit *habit = &s_overview->habits[i];
     if (!frame->header_dots[i].shown) continue;
     draw_marker(fb, &frame->header_dots[i], habit->level, habit->max_level, s_styles[i].color,
-                CENTER);
+                clip_to_screen);
   }
 }
 
@@ -272,7 +275,7 @@ static void draw_triangle(GBitmap *fb, bool up, uint8_t color) {
   for (int row = 0; row < TRIANGLE_HEIGHT; row++) {
     int y = up ? TRIANGLE_UP_Y + row : TRIANGLE_DOWN_Y - row;
     int half = (row + 1) * TRIANGLE_WIDTH / 2 / TRIANGLE_HEIGHT;
-    fill_span(fb, y, CENTER - half, CENTER + half, color);
+    fill_span(fb, y, CENTER_X - half, CENTER_X + half, color);
   }
 }
 
@@ -311,13 +314,13 @@ static void draw_header(GContext *ctx, const Frame *frame) {
   if (frame->count > 0) return;
   draw_spaced(ctx, &s_date_line, frame->date_baseline, GColorLightGrayARGB8);
   draw_line(ctx, "Add habits in Settings", s_line.font,
-            GRect(0, frame->hint_y, SCREEN_SIZE, s_line.size + 6), GTextAlignmentCenter,
+            GRect(0, frame->hint_y, SCREEN_WIDTH, s_line.size + 6), GTextAlignmentCenter,
             GColorLightGrayARGB8);
 }
 
 static void draw_spaced(GContext *ctx, const SpacedText *line, int baseline, uint8_t argb) {
   int y = baseline - line->font.size;
-  int x = CENTER - line->width / 2;
+  int x = CENTER_X - line->width / 2;
   for (int i = 0; line->text[i]; i++) {
     char glyph[] = {line->text[i], '\0'};
     draw_line(ctx, glyph, line->font.font, GRect(x, y, line->advances[i] + 4, line->font.size + 4),
@@ -332,7 +335,7 @@ static void draw_spaced(GContext *ctx, const SpacedText *line, int baseline, uin
 static void draw_notice(GContext *ctx, const Frame *frame, const char *notice) {
   int top = layout_notice_top(frame);
   graphics_context_set_fill_color(ctx, GColorBlack);
-  graphics_fill_rect(ctx, GRect(0, top, SCREEN_SIZE, NOTICE_Y + 15 - top), 0, GCornerNone);
+  graphics_fill_rect(ctx, GRect(0, top, SCREEN_WIDTH, NOTICE_Y + 15 - top), 0, GCornerNone);
   draw_centered(ctx, notice, NOTICE_Y + 4, GColorWhiteARGB8);
 }
 
@@ -344,7 +347,7 @@ void draw_month(GContext *ctx, int row, const Month *from, const Month *to, bool
   bool sliding = progress < PROGRESS_ONE;
   GBitmap *fb = graphics_capture_frame_buffer(ctx);
   if (!fb) return;
-  fill_round(fb, 0, SCREEN_SIZE, SCREEN_SIZE, color);
+  fill_shape(fb, 0, SCREEN_HEIGHT, SCREEN_WIDTH, color);
   int offset = sliding ? month_offset(progress, earlier, true) : 0;
   month_days(days, to, offset);
   draw_month_days(fb, to, days, max_level);
@@ -353,8 +356,8 @@ void draw_month(GContext *ctx, int row, const Month *from, const Month *to, bool
   if (sliding) {
     month_days(days, from, month_offset(progress, earlier, false));
     draw_month_days(fb, from, days, max_level);
-    fill_round(fb, 0, MONTH_DAYS_TOP, SCREEN_SIZE, color);
-    fill_round(fb, MONTH_DAYS_BOTTOM, SCREEN_SIZE, SCREEN_SIZE, color);
+    fill_shape(fb, 0, MONTH_DAYS_TOP, SCREEN_WIDTH, color);
+    fill_shape(fb, MONTH_DAYS_BOTTOM, SCREEN_HEIGHT, SCREEN_WIDTH, color);
   }
   if (to->earlier) draw_triangle(fb, true, GColorBlackARGB8);
   if (to->later) draw_triangle(fb, false, GColorBlackARGB8);
@@ -362,7 +365,7 @@ void draw_month(GContext *ctx, int row, const Month *from, const Month *to, bool
 
   const Month *named = progress * 2 < PROGRESS_ONE ? from : to;
   int name_width = s_styles[row].month_name_width;
-  draw_month_name(ctx, row, CENTER - name_width / 2, name_width, s_metrics->month_name_baseline);
+  draw_month_name(ctx, row, CENTER_X - name_width / 2, name_width, s_metrics->month_name_baseline);
   draw_month_line(ctx, named->title, s_metrics->month_title_baseline);
   draw_month_letters(ctx, to);
   draw_month_line(ctx, notice ? notice : named->summary, s_metrics->month_summary_baseline);
@@ -377,12 +380,12 @@ void draw_opening(GContext *ctx, const Frame *list, int row, const Month *month,
                 s_metrics);
   GBitmap *fb = graphics_capture_frame_buffer(ctx);
   if (!fb) return;
-  fill_round(fb, frame.top, frame.bottom, frame.radius, s_styles[row].color);
+  fill_shape(fb, frame.top, frame.bottom, frame.reach, s_styles[row].color);
   draw_month_days(fb, month, frame.days, habit->max_level);
   for (int k = 0; k < ROW_DAYS; k++) {
     if (!frame.week[k].shown) continue;
     draw_marker(fb, &frame.week[k], overview_level(habit, k), habit->max_level, GColorBlackARGB8,
-                EDGE_RADIUS);
+                clip_to_edge);
   }
   graphics_release_frame_buffer(ctx, fb);
 
@@ -394,13 +397,13 @@ void draw_opening(GContext *ctx, const Frame *list, int row, const Month *month,
   }
 }
 
-// The pixel rows from top to bottom, inside a circle; with SCREEN_SIZE as its radius, whole.
-static void fill_round(GBitmap *fb, int top, int bottom, int radius, uint8_t color) {
+// The pixel rows from top to bottom, `reach` px to the sides (see half_width); with SCREEN_WIDTH, whole.
+static void fill_shape(GBitmap *fb, int top, int bottom, int reach, uint8_t color) {
   if (top < 0) top = 0;
-  if (bottom > SCREEN_SIZE) bottom = SCREEN_SIZE;
+  if (bottom > SCREEN_HEIGHT) bottom = SCREEN_HEIGHT;
   for (int y = top; y < bottom; y++) {
-    int half = half_width(y, radius);
-    fill_span(fb, y, CENTER - half, CENTER + half, color);
+    int half = half_width(y, reach);
+    fill_span(fb, y, CENTER_X - half, CENTER_X + half, color);
   }
 }
 
@@ -408,7 +411,7 @@ static void draw_month_days(GBitmap *fb, const Month *month, const Marker days[M
                             int max_level) {
   for (int i = 0; i < month->count; i++) {
     if (!days[i].shown) continue;
-    draw_marker(fb, &days[i], month->levels[i], max_level, GColorBlackARGB8, EDGE_RADIUS);
+    draw_marker(fb, &days[i], month->levels[i], max_level, GColorBlackARGB8, clip_to_edge);
   }
 }
 
@@ -446,11 +449,11 @@ static void draw_month_line(GContext *ctx, const char *text, int baseline) {
   draw_centered(ctx, text, baseline, GColorBlackARGB8);
 }
 
-// In the small font when the circle has no room for the line in its own.
+// In the small font when the screen has no room for the line in its own.
 static void draw_centered(GContext *ctx, const char *text, int baseline, uint8_t argb) {
   bool fits = text_width(text, s_line.font) <= s_metrics->widest_line;
   Font font = fits ? s_line : s_small;
-  draw_line(ctx, text, font.font, GRect(0, baseline - font.size, SCREEN_SIZE, font.size + 6),
+  draw_line(ctx, text, font.font, GRect(0, baseline - font.size, SCREEN_WIDTH, font.size + 6),
             GTextAlignmentCenter, argb);
 }
 
@@ -461,11 +464,11 @@ static void draw_line(GContext *ctx, const char *text, GFont font, GRect box,
 }
 
 static void fill_edge_span(GBitmap *fb, int y, int left, int right, uint8_t argb) {
-  fill_circle_span(fb, y, left, right, EDGE_RADIUS, argb);
+  fill_clipped_span(fb, y, left, right, clip_to_edge, argb);
 }
 
-static void fill_circle_span(GBitmap *fb, int y, int left, int right, int radius, uint8_t argb) {
-  if (clip_to_circle(y, radius, &left, &right)) fill_span(fb, y, left, right, argb);
+static void fill_clipped_span(GBitmap *fb, int y, int left, int right, Clip clip, uint8_t argb) {
+  if (clip(y, &left, &right)) fill_span(fb, y, left, right, argb);
 }
 
 static void fill_span(GBitmap *fb, int y, int left, int right, uint8_t argb) {

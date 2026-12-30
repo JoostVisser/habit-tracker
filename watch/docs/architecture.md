@@ -947,6 +947,7 @@ shown and felt. Drawing isn't part of that.
 | `gesture` | What a finger does: a tap, a drag or a swipe | yes |
 | `draw` | Draws a frame: shapes straight into the frame buffer, then the text | no |
 | `layout` | Positions: the layout at rest for a selection, any frame between two, and the row at a point | yes |
+| `screen` | The screen's size, centre and edge, and what lies inside it | yes |
 | `metrics` | The sizes that differ between the three text sizes: fonts, rows and what moves with them | yes |
 | `month` | One habit's month: how far back it goes and what shows of it | yes |
 | `month_layout` | Positions in the month view, and any frame of its opening | yes |

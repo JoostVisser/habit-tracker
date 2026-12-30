@@ -805,9 +805,9 @@ static void finger_held_too_short_or_moved(void) {
 
 // The lift between them never came.
 static void second_finger_down_starts_the_hold_again(void) {
-  touch_down(CENTER, row_y(MEDITATE));
+  touch_down(CENTER_X, row_y(MEDITATE));
   wait_ms(300);
-  touch_down(CENTER, row_y(MEDITATE));
+  touch_down(CENTER_X, row_y(MEDITATE));
   wait_ms(400);
   CHECK_INT(shown.view, LIST);
   wait_ms(600);
@@ -997,7 +997,7 @@ static void drag_beside_a_month(void) {
 
   // Another one's, by touch.
   scroll_to_end();
-  touch_down(CENTER, row_y(WATER));
+  touch_down(CENTER_X, row_y(WATER));
   wait_ms(1000);
   touch_up();
   CHECK_INT(shown.view, MONTH);
@@ -1010,13 +1010,13 @@ static void drag_beside_a_month(void) {
 // The habit under the finger grows where it is, so a second tap there checks it in.
 static void second_tap_in_the_same_place(void) {
   int writes = s_writes;
-  tap(CENTER, 210); // Journal, the lowest one
+  tap(CENTER_X, 210); // Journal, the lowest one
   wait_ms(1000);
   CHECK_INT(shown.row, JOURNAL);
   CHECK_INT(shown.list.rows[JOURNAL].top, 154);
   CHECK_INT(shown.list.rows[JOURNAL].bottom, 226);
   CHECK_INT(s_writes, writes);
-  tap(CENTER, 210);
+  tap(CENTER_X, 210);
   wait_ms(1000);
   CHECK_INT(shown.row, JOURNAL);
   CHECK_INT(s_writes, writes + 1);
@@ -1026,7 +1026,7 @@ static void second_tap_in_the_same_place(void) {
   press(UP);
   wait_ms(1000);
   check_list_rests_on(STRETCH);
-  tap(CENTER, 210);
+  tap(CENTER_X, 210);
   wait_ms(1000);
   CHECK_INT(shown.row, JOURNAL);
   press(DOWN);
@@ -1040,21 +1040,21 @@ static void touches_under_the_lowest_bar(void) {
   send_header(HEADER_NONE);
   wait_ms(1000);
   int writes = s_writes;
-  tap(CENTER, 237);
+  tap(CENTER_X, 237);
   wait_ms(1000);
   CHECK_INT(shown.row, NO_SOCIAL_MEDIA);
   CHECK_INT(shown.list.rows[NO_SOCIAL_MEDIA].bottom, 212);
   CHECK_INT(s_writes, writes);
-  tap(CENTER, 237);
+  tap(CENTER_X, 237);
   wait_ms(1000);
   CHECK_INT(shown.row, NO_SOCIAL_MEDIA);
   CHECK_INT(s_writes, writes + 1);
-  tap(CENTER, 238);
+  tap(CENTER_X, 238);
   tap(40, 237); // outside the circle
   wait_ms(1000);
   CHECK_INT(s_writes, writes + 1);
 
-  touch_down(CENTER, 237);
+  touch_down(CENTER_X, 237);
   wait_ms(1000);
   touch_up();
   CHECK_INT(shown.view, MONTH);
@@ -1065,7 +1065,7 @@ static void touches_under_the_lowest_bar(void) {
   // A notice there still wins.
   press_times(UP, SLOTS);
   wait_ms(1000);
-  tap(CENTER, 237);
+  tap(CENTER_X, 237);
   wait_ms(1000);
   CHECK_INT(shown.list.rows[NO_SOCIAL_MEDIA].bottom, 212);
   s_failing_write = KEY_HABITS + NO_SOCIAL_MEDIA;
@@ -1073,7 +1073,7 @@ static void touches_under_the_lowest_bar(void) {
   CHECK_STR(shown.notice, "Not saved");
   s_failing_write = 0;
   int level = shown.overview.habits[NO_SOCIAL_MEDIA].level;
-  tap(CENTER, 237);
+  tap(CENTER_X, 237);
   wait_ms(500);
   CHECK_INT(shown.row, NO_SOCIAL_MEDIA);
   CHECK_INT(shown.overview.habits[NO_SOCIAL_MEDIA].level, level);
@@ -1084,7 +1084,7 @@ static void tap_in_a_scrolled_list(void) {
   int writes = s_writes;
   CHECK_INT(row_y(STRETCH), 98);
   for (int level = 0; level <= 2; level++) {
-    tap(CENTER, 98); // where Read was
+    tap(CENTER_X, 98); // where Read was
     wait_ms(1000);
     CHECK_INT(shown.row, STRETCH);
     CHECK_INT(shown.list.rows[MEDITATE].top, 46);
@@ -1217,8 +1217,8 @@ static void button_during_a_drag(void) {
 
 // Read is out of view: it goes on from the middle row of where the list comes to rest.
 static void down_during_a_long_drag(void) {
-  touch_down(CENTER, 200);
-  touch_move(CENTER, 100);
+  touch_down(CENTER_X, 200);
+  touch_move(CENTER_X, 100);
   press(DOWN);
   touch_up();
   wait_ms(1000);
@@ -1232,7 +1232,7 @@ static void taps_on_a_notice_in_a_scrolled_list(void) {
   wait_ms(1000);
   CHECK_INT(shown.list.rows[WATER].bottom, 226);
   int writes = s_writes;
-  tap(CENTER, ON_NOTICE_Y); // without a notice
+  tap(CENTER_X, ON_NOTICE_Y); // without a notice
   CHECK_INT(s_writes, writes + 1);
   wait_ms(1000);
 
@@ -1240,11 +1240,11 @@ static void taps_on_a_notice_in_a_scrolled_list(void) {
   wait_ms(QUIET_MS + 100);
   CHECK_STR(shown.notice, INTERRUPTED);
   writes = s_writes;
-  tap(CENTER, ON_NOTICE_Y);
+  tap(CENTER_X, ON_NOTICE_Y);
   wait_ms(500);
   CHECK_INT(s_writes, writes);
   CHECK_INT(shown.row, WATER);
-  tap(CENTER, 180); // above it
+  tap(CENTER_X, 180); // above it
   CHECK_INT(s_writes, writes + 1);
   wait_ms(500);
 
@@ -1254,7 +1254,7 @@ static void taps_on_a_notice_in_a_scrolled_list(void) {
   scroll_to_end();
   CHECK_STR(shown.notice, INTERRUPTED);
   writes = s_writes;
-  tap(CENTER, ON_NOTICE_Y);
+  tap(CENTER_X, ON_NOTICE_Y);
   wait_ms(500);
   CHECK_INT(shown.row, WATER);
   CHECK_INT(s_writes, writes);
@@ -1268,12 +1268,12 @@ static void tap_where_a_notice_was(void) {
   wait_ms(QUIET_MS + 100);
   CHECK_STR(shown.notice, INTERRUPTED);
   int writes = s_writes;
-  tap(CENTER, ON_NOTICE_Y);
+  tap(CENTER_X, ON_NOTICE_Y);
   wait_ms(500);
   CHECK_INT(s_writes, writes);
   wait_ms(3000);
   CHECK_STR(shown.notice, "");
-  tap(CENTER, ON_NOTICE_Y);
+  tap(CENTER_X, ON_NOTICE_Y);
   CHECK_INT(s_writes, writes + 1);
 }
 
@@ -1287,7 +1287,7 @@ static void roll_goes_on_from_the_finger(void) {
   int writes = s_writes;
   for (int i = 0; i < 3; i++) {
     flick(-ROLLS[i].speed);
-    int top = first_top(), step = SCREEN_SIZE, elapsed = 0;
+    int top = first_top(), step = SCREEN_HEIGHT, elapsed = 0;
     CHECK_INT(top, -4); // no jump at the lift: 60 px, 10 of them to get off its start
     while (elapsed < 2000) {
       int frames = shown.frames, before = top;
@@ -1360,7 +1360,7 @@ static void finger_stops_a_roll(void) {
     wait_ms(120);
     int top = first_top();
     CHECK(top < -30 && top > -174);
-    touch_down(CENTER, 138);
+    touch_down(CENTER_X, 138);
     wait_ms(held ? 1000 : 60);
     CHECK_INT(first_top(), top);
     touch_up();
@@ -1380,11 +1380,11 @@ static void finger_stops_a_roll(void) {
   flick(-1000);
   wait_ms(120);
   int top = first_top();
-  touch_down(CENTER, 100);
+  touch_down(CENTER_X, 100);
   wait_ms(200);
-  touch_move(CENTER, 120);
+  touch_move(CENTER_X, 120);
   CHECK_INT(first_top(), top + 10);
-  touch_move(CENTER, 80);
+  touch_move(CENTER_X, 80);
   CHECK_INT(first_top(), top - 10);
   wait_ms(200);
   touch_up();
@@ -1459,7 +1459,7 @@ static void up_and_down_in_a_roll(void) {
     int middle = 0;
     for (int i = 0; i < SLOTS; i++) {
       const RowFrame *row = &shown.list.rows[i];
-      if (row->shown && row->top <= CENTER && row->bottom >= CENTER) middle = i;
+      if (row->shown && row->top <= CENTER_Y && row->bottom >= CENTER_Y) middle = i;
     }
     CHECK(middle > STRETCH);
     press(down ? DOWN : UP);
@@ -1727,12 +1727,12 @@ static void touches_under_a_notification(void) {
   tap_row(MEDITATE);
   swipe(0, -100, 100);
   swipe(60, 0, 100);
-  touch_down(CENTER, row_y(MEDITATE));
+  touch_down(CENTER_X, row_y(MEDITATE));
   wait_ms(1000);
   touch_up();
   uncover();
   tap_row(READ); // the second tap of two that dismiss it
-  touch_down(CENTER, row_y(READ));
+  touch_down(CENTER_X, row_y(READ));
   regain_focus();
   touch_up();
   wait_ms(1000);
@@ -1766,11 +1766,11 @@ static void touch_under_a_held_select(void) {
   }
   // One that goes on after the release stays ignored.
   button_down(SELECT);
-  touch_down(CENTER, row_y(MEDITATE));
+  touch_down(CENTER_X, row_y(MEDITATE));
   button_up(SELECT);
   int writes = s_writes;
   wait_ms(1000);
-  touch_move(CENTER, CENTER - 100);
+  touch_move(CENTER_X, CENTER_Y - 100);
   touch_up();
   wait_ms(1000);
   CHECK_INT(shown.view, LIST);
@@ -1821,10 +1821,10 @@ static void touches_on_a_notice(void) {
   s_failing_write = KEY_HABITS + READ;
   press(SELECT);
   CHECK_STR(shown.notice, "Not saved");
-  int row = layout_row_at(&shown.list, CENTER, ON_NOTICE_Y);
+  int row = layout_row_at(&shown.list, CENTER_X, ON_NOTICE_Y);
   CHECK(row != NO_ROW && row != READ);
   int level = shown.overview.habits[row].level;
-  tap(CENTER, ON_NOTICE_Y);
+  tap(CENTER_X, ON_NOTICE_Y);
   wait_ms(500);
   CHECK_STR(shown.notice, "Not saved");
   CHECK_INT(shown.row, row);
@@ -1833,9 +1833,9 @@ static void touches_on_a_notice(void) {
   // It is the selected one now, and the list may have moved it: another is under the notice, or none.
   press_times(UP, SLOTS);
   wait_ms(500);
-  row = layout_row_at(&shown.list, CENTER, ON_NOTICE_Y);
+  row = layout_row_at(&shown.list, CENTER_X, ON_NOTICE_Y);
   int writes = s_writes;
-  touch_down(CENTER, ON_NOTICE_Y);
+  touch_down(CENTER_X, ON_NOTICE_Y);
   wait_ms(1000);
   touch_up();
   CHECK_INT(shown.view, MONTH);
@@ -1854,7 +1854,7 @@ static void touches_without_habits(void) {
   for (int slot = 0; slot < SAMPLE_HABITS; slot++) send_name(slot, "");
   CHECK_INT(shown.overview.count, 0);
   int writes = s_writes;
-  for (int y = 10; y < SCREEN_SIZE; y += 40) tap(130, y);
+  for (int y = 10; y < SCREEN_HEIGHT; y += 40) tap(130, y);
   touch_down(130, 138);
   wait_ms(1000);
   touch_up();
@@ -2072,8 +2072,8 @@ static void other_touches_change_no_day(void) {
   wait_ms(1000);
   check_nothing_since(seen);
   CHECK_INT(shown.month.edited, 15);
-  for (int y = 1; y < SCREEN_SIZE; y += 12) {
-    for (int x = 1; x < SCREEN_SIZE; x += 12) {
+  for (int y = 1; y < SCREEN_HEIGHT; y += 12) {
+    for (int x = 1; x < SCREEN_WIDTH; x += 12) {
       tap(x, y);
       tap(x, y);
     }
@@ -3716,7 +3716,7 @@ static int row_y(int row) {
 }
 
 static void tap_row(int row) {
-  tap(CENTER, row_y(row));
+  tap(CENTER_X, row_y(row));
 }
 
 static void hold_at(int x, int y, uint32_t ms) {
@@ -3741,10 +3741,10 @@ static void check_nothing_saved_since(Seen seen) {
 
 // From the middle of the screen, in 10 steps.
 static void swipe(int across, int up_down, uint32_t ms) {
-  touch_down(CENTER, CENTER);
+  touch_down(CENTER_X, CENTER_Y);
   for (int i = 1; i <= 10; i++) {
     wait_ms(ms / 10);
-    touch_move(CENTER + across * i / 10, CENTER + up_down * i / 10);
+    touch_move(CENTER_X + across * i / 10, CENTER_Y + up_down * i / 10);
   }
   touch_up();
 }
@@ -3762,17 +3762,17 @@ static int first_top(void) {
     const RowFrame *row = &shown.list.rows[i];
     if (row->shown && row->bottom <= 170) return row->top - i * 36 - 40;
   }
-  return SCREEN_SIZE;
+  return SCREEN_HEIGHT;
 }
 
 // 60 px at `speed` px/s, below 0 is up, and off the screen without a stop.
 static void flick(int speed) {
   int step = speed / 100, moved = 0;
-  touch_down(CENTER, CENTER);
+  touch_down(CENTER_X, CENTER_Y);
   while (abs(moved) < 60) {
     wait_ms(10);
     moved += step;
-    touch_move(CENTER, CENTER + moved);
+    touch_move(CENTER_X, CENTER_Y + moved);
   }
   touch_up();
 }
@@ -3805,13 +3805,13 @@ static void check_list_rests_on(int row) {
 // does nothing; the next one works.
 static void check_ends_touch(int (*interrupt)(void)) {
   for (int rest = 0; rest < 4; rest++) { // a long press, a tap, a swipe up and one to the right
-    touch_down(CENTER, row_y(shown.row == 0 ? 1 : 0));
+    touch_down(CENTER_X, row_y(shown.row == 0 ? 1 : 0));
     wait_ms(rest == 1 ? 50 : 200);
     int selected = interrupt();
     int writes = s_writes, buzzes = buzzed.started;
     if (rest == 0) wait_ms(700);
-    if (rest == 2) touch_move(CENTER, CENTER - 100);
-    if (rest == 3) touch_move(CENTER + 60, CENTER);
+    if (rest == 2) touch_move(CENTER_X, CENTER_Y - 100);
+    if (rest == 3) touch_move(CENTER_X + 60, CENTER_Y);
     wait_ms(30);
     touch_up();
     wait_ms(1000);

@@ -4,7 +4,7 @@
 static const int WEEK_STARTS[] = {WEEK_FROM_MONDAY, WEEK_FROM_SATURDAY, WEEK_FROM_SUNDAY};
 
 #define TODAY 20805 // Friday 2026-12-18
-#define SCREEN_RADIUS (SCREEN_SIZE / 2)
+#define SCREEN_RADIUS CENTER_X
 #define BELOW 4 // how far a text's letters reach from its baseline, at most
 
 // use_size() changes them; main() runs most checks for each size.
@@ -21,13 +21,13 @@ static void use_size(const Metrics *metrics, int name_above) {
 }
 
 static bool in_circle(int left, int right, int top, int bottom, int radius) {
-  int x = CENTER - left > right - CENTER ? CENTER - left : right - CENTER;
-  int y = CENTER - top > bottom - CENTER ? CENTER - top : bottom - CENTER;
+  int x = CENTER_X - left > right - CENTER_X ? CENTER_X - left : right - CENTER_X;
+  int y = CENTER_Y - top > bottom - CENTER_Y ? CENTER_Y - top : bottom - CENTER_Y;
   return x * x + y * y <= radius * radius;
 }
 
 static bool text_in_circle(int width, int baseline, int radius) {
-  return in_circle(CENTER - width / 2, CENTER + (width + 1) / 2, baseline - s_above,
+  return in_circle(CENTER_X - width / 2, CENTER_X + (width + 1) / 2, baseline - s_above,
                    baseline + BELOW, radius);
 }
 
@@ -140,19 +140,19 @@ static void check_inside_circle(int week_start) {
         const Marker *day = &days[i];
         CHECK(day->shown);
         CHECK(in_circle(day->left, day->left + day->size, day->top, day->top + day->size,
-                        EDGE_RADIUS));
+                        EDGE_REACH));
         CHECK(day->top >= MONTH_DAYS_TOP && day->top + day->size <= MONTH_DAYS_BOTTOM);
         if (i > month.today) continue; // can't be edited
         month.edited = (int8_t)i;
         Marker frame = month_edit_frame(&month, 0);
         CHECK(in_circle(frame.left, frame.left + EDIT_FRAME_WIDTH, frame.top,
-                        frame.top + EDIT_FRAME_HEIGHT, EDGE_RADIUS));
+                        frame.top + EDIT_FRAME_HEIGHT, EDGE_REACH));
       }
     }
   }
   int half_name = s_metrics->month_name_width / 2, name = s_metrics->month_name_baseline;
-  CHECK(in_circle(CENTER - half_name, CENTER + half_name, name - s_name_above, name + BELOW,
-                  EDGE_RADIUS));
+  CHECK(in_circle(CENTER_X - half_name, CENTER_X + half_name, name - s_name_above, name + BELOW,
+                  EDGE_REACH));
   CHECK(text_in_circle(s_widest, s_metrics->month_title_baseline, SCREEN_RADIUS));
   CHECK(text_in_circle(166, MONTH_LETTERS_BASELINE, SCREEN_RADIUS));
   // The month stands nearer to its days than to the name.
@@ -162,7 +162,7 @@ static void check_inside_circle(int week_start) {
   CHECK_INT(below_month, s_metrics == &METRICS_REGULAR ? 20 : 18);
   // Only its comma, in the middle, reaches below the baseline.
   int baseline = s_metrics->month_summary_baseline;
-  CHECK(in_circle(CENTER - s_widest / 2, CENTER + (s_widest + 1) / 2, baseline - s_above,
+  CHECK(in_circle(CENTER_X - s_widest / 2, CENTER_X + (s_widest + 1) / 2, baseline - s_above,
                   baseline, SCREEN_RADIUS));
 }
 
@@ -211,7 +211,7 @@ static void check_opening_ends(void) {
   CHECK(!f.title && !f.letters && !f.summary);
 
   opening_frame(&f, &row, &month, 40, PROGRESS_ONE, s_metrics);
-  CHECK(f.top <= 0 && f.bottom >= SCREEN_SIZE && f.radius >= SCREEN_RADIUS);
+  CHECK(f.top <= 0 && f.bottom >= SCREEN_HEIGHT && f.reach >= SCREEN_RADIUS);
   CHECK_INT(f.name_x, 110);
   CHECK_INT(f.name_baseline, s_metrics == &METRICS_LARGER ? 40 : 37);
   for (int i = 0; i < month.count; i++) {
@@ -294,11 +294,11 @@ static void check_opening_today_before_start(void) {
 }
 
 static bool in_color(const OpeningFrame *f, int left, int right, int top, int bottom) {
-  return top >= f->top && bottom <= f->bottom && in_circle(left, right, top, bottom, f->radius);
+  return top >= f->top && bottom <= f->bottom && in_circle(left, right, top, bottom, f->reach);
 }
 
 static bool text_in_color(const OpeningFrame *f, int width, int baseline) {
-  return in_color(f, CENTER - width / 2, CENTER + (width + 1) / 2, baseline - s_above,
+  return in_color(f, CENTER_X - width / 2, CENTER_X + (width + 1) / 2, baseline - s_above,
                   baseline + BELOW);
 }
 
@@ -332,7 +332,7 @@ static uint32_t hash_marker(uint32_t hash, const Marker *m) {
 }
 
 static uint32_t hash_opening(uint32_t hash, const OpeningFrame *f) {
-  const int numbers[] = {f->top, f->bottom, f->radius, f->name_x, f->name_baseline,
+  const int numbers[] = {f->top, f->bottom, f->reach, f->name_x, f->name_baseline,
                          f->title, f->letters, f->summary};
   for (int i = 0; i < 8; i++) hash = hash_number(hash, numbers[i]);
   for (int k = 0; k < WEEK_DAYS; k++) hash = hash_marker(hash, &f->week[k]);
@@ -614,7 +614,7 @@ static void check_day_at_its_place(int week_start) {
 
 int main(void) {
   static const uint32_t OPENINGS[] = {2808867821, 2071756341, 318911278};
-  CHECK(METRICS_SMALLER.widest_line >= SCREEN_SIZE); // no line gets the small font
+  CHECK(METRICS_SMALLER.widest_line >= SCREEN_WIDTH); // no line gets the small font
   check_week_over_new_year();
   check_places();
   check_place_of_today();

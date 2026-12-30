@@ -321,7 +321,7 @@ void layer_destroy(Layer *layer) {
 
 GRect layer_get_bounds(const Layer *layer) {
   (void)layer;
-  return (GRect){.size = {SCREEN_SIZE, SCREEN_SIZE}};
+  return (GRect){.size = {SCREEN_WIDTH, SCREEN_HEIGHT}};
 }
 
 void layer_add_child(Layer *parent, Layer *child) {
