@@ -933,8 +933,8 @@ Known limits:
 
 ## Layout
 
-"Pure" modules don't use the Pebble SDK, so their tests run on the computer. `main.c` runs there too, on
-a fake of the SDK (`test/fakes`): its tests press buttons, send messages and move the clock, and check
+"Pure" modules don't use the Pebble SDK, so their tests run on the computer. The whole app, `main.c`,
+`motion`, `touch` and `moment` included, runs there too, on a fake of the SDK (`test/fakes`): its tests press buttons, send messages and move the clock, and check
 what was saved, shown and felt. Drawing isn't part of that.
 
 | Module in `src/c/` | What | Pure |
