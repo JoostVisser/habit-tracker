@@ -1114,7 +1114,7 @@ static void tap_in_a_scrolled_list(void) {
     CHECK_INT(stored_level(STRETCH, december(18)), level);
     CHECK_INT(s_writes, writes + level);
   }
-  // The selected one stays where it is, for Select too.
+  // The selected one stays where it is, for Select too. On the Time 2 the list is already at its end.
   swipe(0, -30, 200);
   wait_ms(1000);
   CHECK_INT(shown.list.rows[STRETCH].top, BY_SHAPE(46, 60));
