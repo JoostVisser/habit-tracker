@@ -7,9 +7,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out=build/host
-pure=(src/c/{days,store,archive,streaks,settings,overview,progress,metrics,layout,month,month_layout,state,stopwatch,gesture}.c)
+pure=(src/c/{days,store,archive,streaks,settings,overview,progress,metrics,layout,month,month_layout,screen,state,stopwatch,gesture}.c)
+# PBL_ROUND: the Round 2's screen, as the SDK defines it.
 # -O1: the layout tests go through every progress of every move, at every text size.
-flags=(-std=c11 -O1 -Wall -Wextra -Werror -Isrc/c -Itest -Itest/fakes -I.)
+flags=(-std=c11 -DPBL_ROUND -O1 -Wall -Wextra -Werror -Isrc/c -Itest -Itest/fakes -I.)
 
 node tools/gen-cases.mjs "$out"
 failed=0

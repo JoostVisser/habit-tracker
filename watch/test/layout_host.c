@@ -73,8 +73,8 @@ static Layout at_rest(int count, int selected, Header header) {
 }
 
 static bool in_circle(int x, int y) {
-  int dx = x - CENTER, dy = y - CENTER;
-  return dx * dx + dy * dy <= EDGE_RADIUS * EDGE_RADIUS;
+  int dx = x - CENTER_X, dy = y - CENTER_Y;
+  return dx * dx + dy * dy <= EDGE_REACH * EDGE_REACH;
 }
 
 static bool pixels_in_circle(int left, int right, int y) {
@@ -83,23 +83,23 @@ static bool pixels_in_circle(int left, int right, int y) {
 }
 
 static void check_edge(void) {
-  for (int y = -5; y < SCREEN_SIZE + 5; y++) {
-    int half = half_width(y, EDGE_RADIUS);
+  for (int y = -5; y < SCREEN_HEIGHT + 5; y++) {
+    int half = half_width(y, EDGE_REACH);
     if (half == 0) continue;
-    CHECK(pixels_in_circle(CENTER - half, CENTER + half, y));
-    CHECK(!pixels_in_circle(CENTER - half - 1, CENTER + half + 1, y));
+    CHECK(pixels_in_circle(CENTER_X - half, CENTER_X + half, y));
+    CHECK(!pixels_in_circle(CENTER_X - half - 1, CENTER_X + half + 1, y));
   }
   // Whatever is asked for, what is left to draw lies inside the circle.
-  for (int y = -10; y < SCREEN_SIZE + 10; y++) {
-    int left = 0, right = SCREEN_SIZE;
+  for (int y = -10; y < SCREEN_HEIGHT + 10; y++) {
+    int left = 0, right = SCREEN_WIDTH;
     if (clip_to_edge(y, &left, &right)) CHECK(pixels_in_circle(left, right, y));
-    left = CENTER - 5, right = CENTER + 5;
+    left = CENTER_X - 5, right = CENTER_X + 5;
     if (y > 20 && y < 240) CHECK(clip_to_edge(y, &left, &right) && right - left == 10);
-    left = SCREEN_SIZE - 3, right = SCREEN_SIZE;
+    left = SCREEN_WIDTH - 3, right = SCREEN_WIDTH;
     CHECK(!clip_to_edge(y, &left, &right));
   }
-  CHECK_INT(half_width(CENTER - EDGE_RADIUS, EDGE_RADIUS), 0);
-  CHECK_INT(half_width(CENTER, EDGE_RADIUS), 123);
+  CHECK_INT(half_width(EDGE_TOP, EDGE_REACH), 0);
+  CHECK_INT(half_width(CENTER_Y, EDGE_REACH), 123);
 }
 
 // draw.c cuts every shape to the circle (clip_to_edge); the rows' text it can't, so its boxes
@@ -116,9 +116,9 @@ static void check_frame(const Frame *f, Header header) {
       // 2 px above the baseline, at the ends of its line.
       bool slides_off = ((s_size == &SMALLER && header == HEADER_NONE) ||
                          (s_size == &REGULAR && header == HEADER_DOTS)) &&
-                        row->bottom > CENTER + EDGE_RADIUS;
+                        row->bottom > EDGE_BOTTOM;
       int below = row->filled ? s_size->text_below - slides_off : 1;
-      if (s_scrolled && row->filled && row->bottom > CENTER + EDGE_RADIUS) below = -2;
+      if (s_scrolled && row->filled && row->bottom > EDGE_BOTTOM) below = -2;
       CHECK(pixels_in_circle(row->name_x, row->name_right, row->name_baseline + below));
     }
     if (!row->filled) CHECK(row->name_right <= row->markers[4].left - 8);
@@ -170,7 +170,7 @@ static void check_selected_at_rest(const Frame *f, int selected, Header header) 
   }
   CHECK_INT(row->markers[ROW_TODAY].size, BAR_WIDTH); // the bar is right under today's marker
   // The strip is 176 px wide and centred: its outer slots are half a slot from its ends.
-  CHECK_INT(strip_center_x2(0) + strip_center_x2(6), 2 * 2 * CENTER - 1);
+  CHECK_INT(strip_center_x2(0) + strip_center_x2(6), 2 * 2 * CENTER_X - 1);
   int slot_x2 = 2 * STRIP_WIDTH / WEEK_DAYS;
   CHECK_INT((strip_center_x2(6) - strip_center_x2(0) + slot_x2 + 2) / 2, STRIP_WIDTH);
 }
@@ -241,7 +241,7 @@ static void check_collapsed_dots(void) {
   CHECK_INT(m[6].size, 14);
   CHECK_INT(m[5].left - m[4].left, 14);
   CHECK_INT(m[6].left - m[5].left, 14);
-  CHECK_INT(m[6].left + 14, CENTER + half_width(162 + 5, EDGE_RADIUS) - 7);
+  CHECK_INT(m[6].left + 14, CENTER_X + half_width(162 + 5, EDGE_REACH) - 7);
 }
 
 // Six habits below the dots at the regular size.
@@ -390,14 +390,14 @@ static void check_centered_without_header(void) {
     const bool off = s_size == &LARGER && count == 3;
     Frame f = rest_frame(count, 0, HEADER_NONE);
     const int above = f.rows[0].top;
-    const int below = SCREEN_SIZE - f.rows[(count < fit ? count : fit) - 1].bottom;
+    const int below = SCREEN_HEIGHT - f.rows[(count < fit ? count : fit) - 1].bottom;
     CHECK_INT(below - above, off ? 2 : 0);
   }
 }
 
 // The triangles are equally far from the screen's edges, and at least 3 px from the nearest row.
 static void check_triangles(void) {
-  CHECK_INT(TRIANGLE_UP_Y, SCREEN_SIZE - 1 - TRIANGLE_DOWN_Y);
+  CHECK_INT(TRIANGLE_UP_Y, SCREEN_HEIGHT - 1 - TRIANGLE_DOWN_Y);
   for (int header = 0; header < HEADER_VALUES; header++) {
     for (int count = 1; count <= SLOTS; count++) {
       for (int selected = 0; selected < count; selected++) {
@@ -632,7 +632,7 @@ static void check_title(void) {
 }
 
 static void check_title_in_circle(const Frame *f) { // "Habitz": 130 px wide, 20 px high
-  CHECK(pixels_in_circle(CENTER - 65, CENTER + 65, f->title_baseline - 20));
+  CHECK(pixels_in_circle(CENTER_X - 65, CENTER_X + 65, f->title_baseline - 20));
 }
 
 // Ten dots just fit between the edge and the first row.
@@ -747,7 +747,7 @@ static void check_staying_frame(const Frame *f, const Frame *open) {
   CHECK_INT(f->title, f->count <= s_size->titled_rows);
   CHECK_INT(f->rows_from, 46); // draw.c clears everything above it
   for (int i = 0; i < f->count; i++) {
-    CHECK_INT(f->rows[i].shown, f->rows[i].bottom > 46 && f->rows[i].top < CENTER + EDGE_RADIUS);
+    CHECK_INT(f->rows[i].shown, f->rows[i].bottom > 46 && f->rows[i].top < EDGE_BOTTOM);
     // A short list's dots are lower, but its rows never come near them.
     if (f->rows[i].shown) CHECK(f->rows[i].top >= f->header_dots[0].top + 12 || full);
   }
@@ -824,7 +824,7 @@ static void check_disc_on_screen(const Marker *m) {
     while ((2 * inset + 1 - m->size) * (2 * inset + 1 - m->size) + dy * dy > m->size * m->size) inset++;
     int left = m->left + inset, right = m->left + m->size - inset;
     int width = right - left;
-    CHECK(clip_to_circle(m->top + row, CENTER, &left, &right) && right - left == width);
+    CHECK(clip_to_screen(m->top + row, &left, &right) && right - left == width);
   }
 }
 
@@ -860,11 +860,11 @@ static void check_header_dots(const Frame *f) {
     if (i > 0) CHECK_INT(m->left - (f->header_dots[i - 1].left + size), gap);
     if (f->rows[0].shown) CHECK(f->rows[0].top - (m->top + m->size) >= 9);
     // The whole disc, not its box: the corners are empty.
-    int dx = 2 * m->left + size - 2 * CENTER, dy = 2 * m->top + size - 2 * CENTER;
-    int reach = 2 * EDGE_RADIUS - size;
+    int dx = 2 * m->left + size - 2 * CENTER_X, dy = 2 * m->top + size - 2 * CENTER_Y;
+    int reach = 2 * EDGE_REACH - size;
     CHECK(dx * dx + dy * dy <= reach * reach);
   }
-  CHECK_INT(f->header_dots[0].left + f->header_dots[f->count - 1].left + size, 2 * CENTER);
+  CHECK_INT(f->header_dots[0].left + f->header_dots[f->count - 1].left + size, 2 * CENTER_X);
 }
 
 // The dots fit the circle at rest, clear of the first row. Without a header nothing stands above the list.
@@ -900,7 +900,7 @@ static void check_empty_list(void) {
 
 static void check_date(const Frame *f) {
   const int half = s_size->date_half;
-  CHECK(pixels_in_circle(CENTER - half, CENTER + half, f->date_baseline - s_size->letter_above));
+  CHECK(pixels_in_circle(CENTER_X - half, CENTER_X + half, f->date_baseline - s_size->letter_above));
 }
 
 // The streak stands above today's marker, which comes up from the row's first line in a tween: it
@@ -1121,7 +1121,7 @@ static void check_row_at(void) {
                                 {30, NO_ROW}, {138, 1}, {170, 2}, {225, 3}, {226, NO_ROW},
                                 {235, NO_ROW}, {-1, NO_ROW}, {260, NO_ROW}};
   for (size_t i = 0; i < sizeof(ROWS) / sizeof(ROWS[0]); i++) {
-    CHECK_INT(row_at(6, 0, HEADER_DOTS, CENTER, ROWS[i][0]), ROWS[i][1]);
+    CHECK_INT(row_at(6, 0, HEADER_DOTS, CENTER_X, ROWS[i][0]), ROWS[i][1]);
   }
   // The edge circle at y = 60.
   CHECK_INT(row_at(6, 0, HEADER_DOTS, 20, 60), NO_ROW);
@@ -1131,27 +1131,27 @@ static void check_row_at(void) {
   CHECK_INT(row_at(6, 0, HEADER_DOTS, 232, 60), NO_ROW);
 
   // Other rows lie at y = 130 with other sizes and headers.
-  CHECK_INT(row_at(6, 0, HEADER_NONE, CENTER, 129), 1);
-  CHECK_INT(row_at(6, 0, HEADER_NONE, CENTER, 130), NO_ROW); // the gap below it
+  CHECK_INT(row_at(6, 0, HEADER_NONE, CENTER_X, 129), 1);
+  CHECK_INT(row_at(6, 0, HEADER_NONE, CENTER_X, 130), NO_ROW); // the gap below it
   s_size = &SMALLER;
-  CHECK_INT(row_at(6, 0, HEADER_DOTS, CENTER, 130), 1);
-  CHECK_INT(row_at(6, 0, HEADER_NONE, CENTER, 130), 2);
+  CHECK_INT(row_at(6, 0, HEADER_DOTS, CENTER_X, 130), 1);
+  CHECK_INT(row_at(6, 0, HEADER_NONE, CENTER_X, 130), 2);
   s_size = &LARGER;
-  CHECK_INT(row_at(6, 0, HEADER_NONE, CENTER, 130), 1);
-  CHECK_INT(row_at(6, 0, HEADER_DOTS, CENTER, 130), NO_ROW);
-  CHECK_INT(row_at(6, 0, HEADER_DOTS, CENTER, 127), 0);
-  CHECK_INT(row_at(6, 0, HEADER_DOTS, CENTER, 132), 1);
+  CHECK_INT(row_at(6, 0, HEADER_NONE, CENTER_X, 130), 1);
+  CHECK_INT(row_at(6, 0, HEADER_DOTS, CENTER_X, 130), NO_ROW);
+  CHECK_INT(row_at(6, 0, HEADER_DOTS, CENTER_X, 127), 0);
+  CHECK_INT(row_at(6, 0, HEADER_DOTS, CENTER_X, 132), 1);
 
   // The last one selected: the first rows are scrolled off.
   s_size = &REGULAR;
-  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER, 45), NO_ROW);
-  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER, 46), 2);
-  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER, 77), 2);
-  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER, 154), 5);
-  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER, 225), 5);
-  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER, 226), NO_ROW);
+  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER_X, 45), NO_ROW);
+  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER_X, 46), 2);
+  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER_X, 77), 2);
+  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER_X, 154), 5);
+  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER_X, 225), 5);
+  CHECK_INT(row_at(6, 5, HEADER_DOTS, CENTER_X, 226), NO_ROW);
 
-  CHECK_INT(row_at(0, 0, HEADER_DOTS, CENTER, CENTER), NO_ROW);
+  CHECK_INT(row_at(0, 0, HEADER_DOTS, CENTER_X, CENTER_Y), NO_ROW);
 }
 
 // The selected habit is above a notice, whose text is below 214. Only the last one at the regular size can
@@ -1161,8 +1161,8 @@ static void check_selected_above_notice(void) {
     int from = lowest_bar((Header)header) > 214 ? lowest_bar((Header)header) : 214;
     for (int count = 1; count <= SLOTS; count++) {
       for (int selected = 0; selected < count; selected++) {
-        for (int y = from; y < SCREEN_SIZE; y++) {
-          CHECK(row_at(count, selected, (Header)header, CENTER, y) != selected);
+        for (int y = from; y < SCREEN_HEIGHT; y++) {
+          CHECK(row_at(count, selected, (Header)header, CENTER_X, y) != selected);
         }
       }
     }
@@ -1312,7 +1312,7 @@ static void check_place(const Layout *place, Header header) {
 }
 
 static int off_middle(const RowFrame *row) {
-  return abs((row->top + row->bottom) / 2 - CENTER);
+  return abs((row->top + row->bottom) / 2 - CENTER_Y);
 }
 
 // From one place to the next every pixel of the finger is one of the list; only a row that comes from or
@@ -1446,7 +1446,7 @@ static void check_tap_example(void) {
   layout_frame(&f, &tapped, &tapped, PROGRESS_ONE, HEADER_DOTS, s_today_column);
   check_row_span(&f, 2, 118, 150);
   check_row_span(&f, 3, 154, 226);
-  CHECK_INT(layout_row_at(&f, CENTER, 210), 3);
+  CHECK_INT(layout_row_at(&f, CENTER_X, 210), 3);
   // Stretch keeps its bottom, and the rows below it stay.
   tapped = layout_tapped(&start, 2);
   layout_frame(&f, &tapped, &tapped, PROGRESS_ONE, HEADER_DOTS, s_today_column);
@@ -1487,8 +1487,8 @@ static void check_space_under_short_lists(void) {
         Layout layout = at_rest(count, count - 1, (Header)header);
         Frame frame = rest_frame(count, count - 1, (Header)header);
         int end = ENDS[size][header][count - 1];
-        CHECK_INT(layout_touched_row(&layout, &frame, CENTER, end), count - 1);
-        CHECK_INT(layout_touched_row(&layout, &frame, CENTER, end + 1), NO_ROW);
+        CHECK_INT(layout_touched_row(&layout, &frame, CENTER_X, end), count - 1);
+        CHECK_INT(layout_touched_row(&layout, &frame, CENTER_X, end + 1), NO_ROW);
       }
     }
   }
@@ -1542,7 +1542,7 @@ static void check_tap(const Layout *layout, int row, Header header) {
   CHECK(to.first_top >= at_rest(to.count, to.count - 1, header).first_top);
   // The finger is still on it, or on the empty space right under it when it came down lower than that.
   for (int y = was->top; y < was->bottom; y++) {
-    CHECK_INT(layout_touched_row(&to, &after, CENTER, y), row);
+    CHECK_INT(layout_touched_row(&to, &after, CENTER_X, y), row);
     if (y >= highest && y < lowest) CHECK(y >= bar->top && y < bar->bottom);
   }
   // With the other one in view it has room by itself: only the rows between them move.
@@ -1577,8 +1577,8 @@ static void check_touched_rows(const Layout *layout, Header header) {
     last = row;
     if (row != selected) CHECK(frame.rows[row].bottom <= lowest); // no row ends lower
   }
-  for (int y = 0; y < SCREEN_SIZE; y++) {
-    for (int x = 10; x < SCREEN_SIZE; x += 40) {
+  for (int y = 0; y < SCREEN_HEIGHT; y++) {
+    for (int x = 10; x < SCREEN_WIDTH; x += 40) {
       int left = x, right = x + 1;
       int row = layout_row_at(&frame, x, y);
       int bottom = frame.rows[selected].bottom;
@@ -1624,7 +1624,7 @@ static void check_lowest_bar(void) {
     const Marker *today = &row->markers[ROW_TODAY];
     int left = today->left + today->size / 2 - BAR_WIDTH / 2; // as draw.c places it
     for (int y = row->bar_y; y < row->bar_y + BAR_HEIGHT; y++) {
-      int row_left = 0, row_right = SCREEN_SIZE;
+      int row_left = 0, row_right = SCREEN_WIDTH;
       CHECK(clip_to_edge(y, &row_left, &row_right));
       CHECK(left - row_left >= 2);
       CHECK(row_right - (left + BAR_WIDTH) >= 3);

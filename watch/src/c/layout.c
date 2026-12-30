@@ -117,7 +117,8 @@ Layout layout_at_rest(int count, int selected, Header header, const Metrics *met
 static int top_below_dots(int count, const Metrics *metrics) {
   int height = HEADER_HEIGHT + ROW_GAP + rows_height(count, metrics);
   int centered = LIST_TOP + max(0, LIST_BOTTOM - LIST_TOP - height) / 2;
-  int header_top = max(LIST_TOP, min(centered, metrics->safe_bottom - height));
+  int lowest = min(metrics->safe_bottom, metrics->dots_safe_bottom);
+  int header_top = max(LIST_TOP, min(centered, lowest - height));
   return header_top + HEADER_HEIGHT + ROW_GAP;
 }
 
@@ -126,7 +127,7 @@ static int top_below_dots(int count, const Metrics *metrics) {
 static int top_without_header(int count, const Metrics *metrics) {
   int others = (LIST_BOTTOM - ROWS_TOP - metrics->selected_height) / (metrics->row_height + ROW_GAP);
   int height = rows_height(min(count, 1 + others), metrics);
-  int centered = (SCREEN_SIZE - height) / 2;
+  int centered = (SCREEN_HEIGHT - height) / 2;
   return count <= others ? min(centered, metrics->safe_bottom - height) : centered;
 }
 
@@ -164,7 +165,7 @@ static void push_hidden_rows(Layout *layout) {
   for (int i = 0; i < layout->count; i++) {
     int top = row_top(layout, i);
     if (!row_fits(layout, top, height_at_rest(layout, i))) {
-      if (top < CENTER) {
+      if (top < CENTER_Y) {
         layout->hidden_above = (int8_t)i;
       } else if (layout->hidden_below == NO_ROW) {
         layout->hidden_below = (int8_t)i;
@@ -173,13 +174,13 @@ static void push_hidden_rows(Layout *layout) {
   }
   // Every row beyond the nearest hidden one moves with it, so they never overlap.
   if (layout->hidden_above != NO_ROW) {
-    int outside = max(layout->rows_from, CENTER - EDGE_RADIUS) -
+    int outside = max(layout->rows_from, EDGE_TOP) -
                   height_at_rest(layout, layout->hidden_above);
     int push = min(0, outside - row_top(layout, layout->hidden_above));
     for (int i = 0; i <= layout->hidden_above; i++) layout->push[i] = (int16_t)push;
   }
   if (layout->hidden_below != NO_ROW) {
-    int push = max(0, CENTER + EDGE_RADIUS - row_top(layout, layout->hidden_below));
+    int push = max(0, EDGE_BOTTOM - row_top(layout, layout->hidden_below));
     for (int i = layout->hidden_below; i < layout->count; i++) layout->push[i] = (int16_t)push;
   }
 }
@@ -259,7 +260,7 @@ static void row_frame(RowFrame *row, const Metrics *metrics, int top, int height
                       bool filled, int today_column) {
   row->top = (int16_t)top;
   row->bottom = (int16_t)(top + height);
-  row->shown = row->bottom > CENTER - EDGE_RADIUS && top < CENTER + EDGE_RADIUS;
+  row->shown = row->bottom > EDGE_TOP && top < EDGE_BOTTOM;
   if (!row->shown) return;
   row->filled = filled;
 
@@ -268,8 +269,8 @@ static void row_frame(RowFrame *row, const Metrics *metrics, int top, int height
   int line = top + metrics->row_height / 2;
   int marker_y = lerp(line, top + metrics->markers_y, expansion);
   int half_name = lerp(half_at(line, 10), name_half_width(line), expansion);
-  int dots_right = CENTER + half_at(marker_y, 6) - 7;
-  row->name_x = (int16_t)(CENTER - half_name + NAME_INSET);
+  int dots_right = CENTER_X + half_at(marker_y, 6) - 7;
+  row->name_x = (int16_t)(CENTER_X - half_name + NAME_INSET);
   row->name_baseline = (int16_t)(top + metrics->name_baseline);
   row->letters_baseline = (int16_t)(marker_y + metrics->letters_baseline);
   row->bar_y = (int16_t)(marker_y + metrics->bar_top);
@@ -282,7 +283,7 @@ static void row_frame(RowFrame *row, const Metrics *metrics, int top, int height
                                  metrics->letters_above);
   }
   row->streak = filled && row->markers[ROW_TODAY].top >= row->name_baseline + STREAK_CLEAR;
-  row->name_right = (int16_t)(filled ? CENTER + half_name - NAME_INSET
+  row->name_right = (int16_t)(filled ? CENTER_X + half_name - NAME_INSET
                                      : row->markers[ROW_TODAY - DOTS + 1].left - 8);
 }
 
@@ -326,7 +327,7 @@ static HeaderDots header_dots(int count) {
 static void place_header_dots(Frame *frame, int top) {
   HeaderDots dots = header_dots(frame->count);
   int pitch = dots.size + dots.gap;
-  int left = CENTER - ((frame->count - 1) * pitch + dots.size) / 2;
+  int left = CENTER_X - ((frame->count - 1) * pitch + dots.size) / 2;
   for (int i = 0; i < frame->count; i++) {
     frame->header_dots[i] = (Marker){.shown = true,
                                      .left = (int16_t)(left + i * pitch),
@@ -374,14 +375,14 @@ static int hop_height(int32_t ms) {
 }
 
 int strip_center_x2(int column) {
-  return 2 * CENTER - STRIP_WIDTH + (2 * column + 1) * STRIP_WIDTH / WEEK_DAYS;
+  return 2 * CENTER_X - STRIP_WIDTH + (2 * column + 1) * STRIP_WIDTH / WEEK_DAYS;
 }
 
 static bool letter_fits(int center_x, int baseline, int above) {
-  int reach = center_x - CENTER;
+  int reach = center_x - CENTER_X;
   if (reach < 0) reach = -reach;
-  return reach + LETTERS_HALF_WIDTH <= min(half_width(baseline - above, EDGE_RADIUS),
-                                           half_width(baseline - 1, EDGE_RADIUS));
+  return reach + LETTERS_HALF_WIDTH <= min(half_width(baseline - above, EDGE_REACH),
+                                           half_width(baseline - 1, EDGE_REACH));
 }
 
 int32_t ease_in_out(int32_t elapsed, int32_t duration) {
@@ -485,9 +486,9 @@ bool layout_shows_all(const Layout *layout) {
 }
 
 int layout_middle_row(const Layout *layout) {
-  int nearest = NO_ROW, least = SCREEN_SIZE;
+  int nearest = NO_ROW, least = SCREEN_HEIGHT;
   for (int i = 0; i < layout->count; i++) {
-    int off = row_top(layout, i) + height_at_rest(layout, i) / 2 - CENTER;
+    int off = row_top(layout, i) + height_at_rest(layout, i) / 2 - CENTER_Y;
     if (off < 0) off = -off;
     if (!layout_shows(layout, i) || off >= least) continue;
     nearest = i;
@@ -540,32 +541,9 @@ int layout_notice_top(const Frame *frame) {
   return top;
 }
 
-bool clip_to_edge(int y, int *left, int *right) {
-  return clip_to_circle(y, EDGE_RADIUS, left, right);
-}
-
-bool clip_to_circle(int y, int radius, int *left, int *right) {
-  int half = half_width(y, radius);
-  *left = max(*left, CENTER - half);
-  *right = min(*right, CENTER + half);
-  return *left < *right;
-}
-
-int half_width(int y, int radius) {
-  // The far side of the pixel row, so its corners are inside too.
-  int far = y < CENTER ? CENTER - y : y + 1 - CENTER;
-  int square = radius * radius - far * far;
-  if (square <= 0) return 0;
-  int root = 0;
-  for (int bit = 128; bit > 0; bit >>= 1) {
-    if ((root + bit) * (root + bit) <= square) root += bit;
-  }
-  return root;
-}
-
-// Half the width of the edge circle over the lines y - margin to y + margin.
+// Half the width inside the edge over the lines y - margin to y + margin.
 static int half_at(int y, int margin) {
-  return min(half_width(y - margin, EDGE_RADIUS), half_width(y + margin - 1, EDGE_RADIUS));
+  return min(half_width(y - margin, EDGE_REACH), half_width(y + margin - 1, EDGE_REACH));
 }
 
 int32_t lerp(int32_t from, int32_t to, int32_t progress) {
