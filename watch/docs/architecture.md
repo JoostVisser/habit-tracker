@@ -1168,10 +1168,11 @@ nothing and takes no settings: AppMessage stays closed, so the phone keeps a sav
 
 **The first start** is one without meta. When no slot has a record it has no habits, and writes only meta;
 otherwise the slots keep what they have. When meta can't be written, the next save of anything writes it, with
-what was chosen meanwhile. Before a start without readable meta counts as one without habits, every record is
-looked up again: when there is one after all, the storage can't be read, and the start says so. Known: when meta reads well and every look for a
-habit misses it, the app can't tell that from a list without habits. When meta got lost later, the habits stay,
-the header is the dots, weeks start on Monday, the list has the last 7 days and the text size is Auto again.
+what was chosen meanwhile. When a start sees no habit, whatever meta says, it looks for every record again: when
+there is one after all, the storage can't be read, and the start says so. A removed habit's record goes last, so
+a removal that was cut off leaves the habit or an empty list, never that message. Known: a habit that both looks
+miss looks like an empty list. When meta got lost later, the habits stay, the header is the dots, weeks start on
+Monday, the list has the last 7 days and the text size is Auto again.
 
 **A failed write** shows "Not saved". The change stays in memory, and the next save of anything tries it
 again. Select tells it only for its own habit, so the others keep their buzz and the celebration. A

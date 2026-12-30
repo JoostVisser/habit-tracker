@@ -28,7 +28,8 @@ static void check_first_launch(void);
 static void check_first_launch_cut_off(void);
 static void check_first_launch_without_storage(void);
 static void check_first_launch_without_meta(void);
-static void check_first_launch_missed_record(void);
+static void check_only_habit_missed(void);
+static void check_last_habit_removed(void);
 static void check_old_records(void);
 static void put_trial_records(void);
 static void put_version_2_records(void);
@@ -82,6 +83,9 @@ static void check_seeds_again(int32_t today, int days, int32_t build, const void
 
 static void check_writes(uint32_t first, uint32_t second, uint32_t third);
 static bool rename_slot(Store *store, int slot, const char *name, int32_t today);
+static void add_read(Store *store, int32_t day);
+static void press_daily(Store *store, int32_t first, int32_t last);
+static int archive_records(int slot);
 
 time_t fake_time(time_t *tloc) {
   (void)tloc; // persist_store.c passes none
@@ -102,7 +106,8 @@ int main(void) {
   check_first_launch_cut_off();
   check_first_launch_without_storage();
   check_first_launch_without_meta();
-  check_first_launch_missed_record();
+  check_only_habit_missed();
+  check_last_habit_removed();
   check_old_records();
   check_failed_writes();
   check_one_unsaved_habit();
@@ -579,17 +584,17 @@ static void check_first_launch_without_meta(void) {
   CHECK_INT(store.mask, 1);
 }
 
-// Meta is gone or can't be read, and the start misses the only habit there is: not a first start. The next
-// one finds the habit.
-static void check_first_launch_missed_record(void) {
-  for (int damaged = 0; damaged < 2; damaged++) {
+// The start misses the only habit there is, with meta gone, unreadable or good: that is no empty list. The
+// next one finds the habit.
+static void check_only_habit_missed(void) {
+  for (int meta = 0; meta < 3; meta++) {
     empty_storage();
     put_records();
     for (int key = 40; key < 46; key++) {
       if (key != 41) s_keys[key].size = 0;
     }
-    s_keys[3].size = 0;
-    if (damaged) put(3, (const uint8_t[]){9, 9}, 2);
+    if (meta == 0) s_keys[3].size = 0;
+    if (meta == 1) put(3, (const uint8_t[]){9, 9}, 2);
     static uint8_t before[sizeof(s_keys)];
     memcpy(before, s_keys, sizeof(s_keys));
     static Store store;
@@ -602,6 +607,40 @@ static void check_first_launch_missed_record(void) {
     CHECK(same_keys(before, 0, KEYS - 1));
     CHECK_INT(persist_load(&store), LOADED);
     check_habits(&store, 1 << 1);
+  }
+}
+
+// The last habit's removal, stopped after any of its deletes: the next start has the habit, until its record
+// is gone, or an empty list. What stays behind elsewhere is no habit either.
+static void check_last_habit_removed(void) {
+  static Store store;
+  bool gone = false;
+  for (int deletes = 0; !gone; deletes++) {
+    add_read(&store, TODAY);
+    press_daily(&store, TODAY, TODAY + 800);
+    CHECK(archive_records(0) >= 2);
+    s_writes_left = deletes;
+    gone = rename_slot(&store, 0, "", TODAY + 800);
+    s_writes_left = NO_LIMIT;
+    CHECK_INT(persist_load(&store), LOADED);
+    CHECK_INT(store.mask, gone ? 0 : 1);
+    CHECK_INT(store.unreadable, 0);
+    CHECK(persist_all_saved());
+    CHECK(deletes < 10);
+  }
+
+  // A block without its habit, and a habit on the side that isn't in use, which can't be deleted.
+  put(20056, "what", 4);
+  put_records();
+  for (int key = 40; key < 46; key++) {
+    s_keys[key + 10] = s_keys[key];
+    s_keys[key].size = 0;
+  }
+  s_failing_write = 50;
+  for (int start = 0; start < 2; start++) {
+    CHECK_INT(persist_load(&store), LOADED);
+    CHECK_INT(store.mask | store.unreadable, 0);
+    CHECK(persist_exists(50) && persist_exists(20056));
   }
 }
 

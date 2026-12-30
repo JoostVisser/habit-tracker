@@ -22,9 +22,9 @@ typedef enum {
 // Whatever is on the side that meta says isn't in use is deleted. When meta can't be read, the side
 // with habits counts, and LOAD_FAILED when both have some.
 // Without any record it's a first start: no habits. That writes meta; persist_all_saved tells whether
-// it went well. LOAD_FAILED when meta isn't there and a habit's record is, but the load missed it: a
-// watch with habits may not look new.
-// Known: with meta there, habits whose lookups all fail look like an empty list.
+// it went well. LOAD_FAILED when the load saw no habit but a second look finds a record, whether meta is
+// good, isn't there or can't be read: a watch with habits may not look new.
+// Known: habits that both looks miss look like an empty list.
 LoadResult persist_load(Store *store);
 // The slots whose bit is set in `slots`: written, or deleted with their archive when empty. An
 // unreadable slot is left alone. False when one of these isn't saved. What an earlier save couldn't
