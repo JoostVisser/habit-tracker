@@ -304,8 +304,7 @@ localStorage (`src/pkjs/backup-copies.js`):
 - `habity-backup-newest`: the last one.
 - `habity-backup-previous`: the last one from before other habits (a reset, a fresh start or a restore), or from
   before the first incomplete one. Without it the first backup after a watch started over, with its new
-  habits, would replace the only one, and so would the first after a damaged block. A complete one there
-  isn't replaced by an incomplete one.
+  habits, would replace the only one, and so would the first after a damaged block.
 
 Each is `{id, text}`, with the [id of the stored habits](#an-import). The date and whether it is complete
 (`missingLines`) come from the text itself.
@@ -326,10 +325,8 @@ is kept only once the watch has saved everything: until then their id can still 
 as two and push the real habits out of `previous`. The backup stays due. The writes go in this order, as
 the app can close between them and each can fail:
 
-1. `newest` goes to `previous` in two cases: the new one has another id, or it is incomplete and `newest` is
-   complete. Not when `newest` is incomplete and `previous` complete: then the complete one stays, such as
-   after a fresh start and a restore of the incomplete one. Otherwise `previous` stays too, also when `newest`
-   can't be read.
+1. `newest` goes to `previous`, whatever is there, in two cases: the new one has another id, or it is incomplete
+   and `newest` is complete. Otherwise `previous` stays, also when `newest` can't be read.
 2. The new one goes to `newest`.
 3. The day. Until that is written the backup is still due, and doing all of it again gives the same.
 
@@ -350,9 +347,8 @@ Known:
 - What is marked later on a day is in the next backup.
 - The copies are on this phone only. Removing Habity from the phone may delete them, and an update of the app
   should leave them; neither was tried on a phone.
-- The next such change, however much later, replaces the previous copy, such as a second wrong restore. Accepted.
-- After damaged days and then other habits, the complete backup from before the damage stays and the last
-  incomplete one goes, with the days that were marked only after the damage. Accepted.
+- The next such change, however much later, replaces the previous copy: a second wrong restore, or a reset after
+  damaged days, which leaves the last incomplete backup and not the complete one from before the damage. Accepted.
 - When meta can't be read at one start and can at the next, the id is 0 in between. A backup kept then counts as
   other habits twice, and the previous copy is lost. It takes two failed reads in a row.
 - An app update puts nothing aside: when one changes days without visible damage, no older copy is left. Accepted.
