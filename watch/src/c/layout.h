@@ -16,7 +16,7 @@
 #define ROW_GAP 4
 #define HEADER_LINE_HEIGHT 2
 #define NAME_TO_STREAK 6
-#define BAR_WIDTH 18
+#define BAR_WIDTH 14 // as wide as today's marker
 #define BAR_HEIGHT 3
 #define TRIANGLE_WIDTH 12
 #define TRIANGLE_HEIGHT 7

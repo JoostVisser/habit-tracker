@@ -21,7 +21,7 @@ typedef struct {
 } Size;
 
 static const Size SMALLER = {&METRICS_SMALLER, 11, 3, 9, 45, 5, 3, 59, 57, 4, 6};
-static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 48, 4, 2, 65, 63, 4, 5};
+static const Size REGULAR = {&METRICS_REGULAR, 14, 4, 11, 48, 4, 2, 63, 61, 4, 5};
 static const Size LARGER = {&METRICS_LARGER, 18, 4, 11, 48, 3, 2, 74, 72, 3, 4};
 #define LETTER_HALF_WIDTH 7 // of the widest day letter
 #define LIST_EDGE_TOP 8 // a whole row starts here at the earliest
@@ -168,6 +168,7 @@ static void check_selected_at_rest(const Frame *f, int selected, Header header) 
     CHECK(pixels_in_circle(m->left, m->left + m->size, m->top));
     CHECK(pixels_in_circle(m->left, m->left + m->size, m->top + m->size - 1));
   }
+  CHECK_INT(row->markers[ROW_TODAY].size, BAR_WIDTH); // the bar is right under today's marker
   // The strip is 176 px wide and centred: its outer slots are half a slot from its ends.
   CHECK_INT(strip_center_x2(0) + strip_center_x2(6), 2 * 2 * CENTER - 1);
   int slot_x2 = 2 * STRIP_WIDTH / WEEK_DAYS;
@@ -1611,13 +1612,34 @@ static void check_one_more_row(void) {
   CHECK_INT(f.hidden_below, 6);
 }
 
+// Under the letter of today in a row that stands as low as any: whole, with the row's colour beside it.
+static void check_lowest_bar(void) {
+  s_size = &REGULAR;
+  for (s_today_column = 0; s_today_column < WEEK_DAYS; s_today_column++) {
+    Frame f = rest_frame(6, 5, HEADER_DOTS);
+    const RowFrame *row = &f.rows[5];
+    check_row_span(&f, 5, 154, 226);
+    CHECK(row->bar);
+    CHECK_INT(row->bar_y, 217);
+    const Marker *today = &row->markers[ROW_TODAY];
+    int left = today->left + today->size / 2 - BAR_WIDTH / 2; // as draw.c places it
+    for (int y = row->bar_y; y < row->bar_y + BAR_HEIGHT; y++) {
+      int row_left = 0, row_right = SCREEN_SIZE;
+      CHECK(clip_to_edge(y, &row_left, &row_right));
+      CHECK(left - row_left >= 2);
+      CHECK(row_right - (left + BAR_WIDTH) >= 3);
+    }
+  }
+  s_today_column = ROW_TODAY;
+}
+
 // It covers the end of a selected row that stands that low, and starts at the end of any other.
 static void check_notice_top(void) {
   s_size = &REGULAR;
   Frame f = rest_frame(6, 0, HEADER_DOTS); // Journal: 194 to 226
   CHECK_INT(layout_notice_top(&f), 194);
-  f = rest_frame(6, 5, HEADER_DOTS); // Water: 154 to 226, today's marker to 203
-  CHECK_INT(f.rows[5].markers[ROW_TODAY].top + 14, 203);
+  f = rest_frame(6, 5, HEADER_DOTS); // Water: 154 to 226, today's marker to 201
+  CHECK_INT(f.rows[5].markers[ROW_TODAY].top + 14, 201);
   CHECK_INT(layout_notice_top(&f), 212);
   f = rest_frame(6, 5, HEADER_NONE); // 140 to 212
   CHECK_INT(layout_notice_top(&f), 212);
@@ -1687,6 +1709,7 @@ int main(void) {
   check_one_more_row();
   check_tap_example();
   check_space_under_short_lists();
+  check_lowest_bar();
   check_notice_top();
   CHECK_INT(ease_in_out(0, 250), 0);
   CHECK_INT(ease_in_out(125, 250), PROGRESS_ONE / 2);
