@@ -1,7 +1,8 @@
 # Habit Tracker
 
-Habit trackers that are always at hand, without reaching for the phone: a Pebble Round 2 and
-Time 2 watch app and a dedicated 4" ESP32 touch panel, both backed by a small self-hosted API.
+Habit trackers that are always at hand, without reaching for the phone: a dedicated 4" ESP32
+touch panel, backed by a small self-hosted API, and a Pebble Round 2 and Time 2 watch app, which
+works without it.
 
 | Folder     | What                                                                 |
 | ---------- | -------------------------------------------------------------------- |
