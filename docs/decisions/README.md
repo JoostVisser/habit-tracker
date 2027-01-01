@@ -24,6 +24,10 @@ rejected. They stay short and are not rewritten once accepted.
 
 ### Watch ([habity](https://github.com/JoostVisser/habity), `docs/decisions/`)
 
+The watch app's records from before it moved to its own repo. Habity numbers its own from 0017 on,
+apart from the numbers here, and lists them in
+[its own index](https://github.com/JoostVisser/habity/blob/main/docs/decisions/README.md).
+
 - [0002](https://github.com/JoostVisser/habity/blob/main/docs/decisions/0002-alloy-on-pebble.md): Alloy on the Pebble. Superseded by 0012.
 - [0012](https://github.com/JoostVisser/habity/blob/main/docs/decisions/0012-c-for-the-watch.md): C on the Pebble, after a spike of both. Accepted.
 - [0014](https://github.com/JoostVisser/habity/blob/main/docs/decisions/0014-backup-is-readable-text.md): The watch's backup is readable text, made and read on the phone. Accepted.
@@ -48,8 +52,8 @@ Everything else goes elsewhere:
 
 ## Rules
 
-- **Numbers are global**, across all folders: the next one is one higher than the highest
-  in the index. File name: `NNNN-short-title.md`.
+- **Numbers are global in this repo**, across all its folders: the next one is one higher than
+  the highest in the index. Habity's own numbers don't count. File name: `NNNN-short-title.md`.
 - **Location:** system-wide decisions go in `docs/decisions/`. A decision that concerns
   one module goes in `<module>/docs/decisions/`. A decision that changes how modules talk
   to each other is system-wide.
