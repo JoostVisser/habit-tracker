@@ -1,6 +1,6 @@
 # 0013: Resource and view endpoints; the standalone watch app computes streaks on the watch
 
-- Status: accepted
+- Status: superseded by 0017
 - Date: 2026-12-22
 - Supersedes: [0010](0010-streaks-on-the-server-and-in-a-standalone-watch.md)
 

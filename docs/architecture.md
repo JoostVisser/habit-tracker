@@ -24,12 +24,12 @@ the big choices were made is in the decision records ([index](decisions/README.m
                          (Tailscale)
 ```
 
-| Component   | Folder      | Hardware                                            | Stack                                            | Decision                                                            |
-| ----------- | ----------- | --------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------- |
-| Backend     | `backend/`  | OpenClaw server                                     | Python, uv, FastAPI, SQLAlchemy, Alembic, SQLite | [0001](../backend/docs/decisions/0001-fastapi-sqlalchemy-sqlite.md) |
-| Watch app   | `watch/`    | Pebble Round 2, Pebble Time 2                       | C (Pebble SDK), JavaScript for its settings page | [0012](../watch/docs/decisions/0012-c-for-the-watch.md)             |
-| Display app | `display/`  | Guition ESP32-4848S040 (ESP32-S3, 4" 480×480 touch) | Rust, ESP-IDF, Slint                             | [0004](../display/docs/decisions/0004-rust-esp-idf-slint.md)        |
-| LAN gateway | `infra/pi/` | Raspberry Pi on the panel's network                 | Reverse proxy or Tailscale subnet router         | [0003](decisions/0003-panel-via-raspberry-pi.md)                    |
+| Component   | Folder                                          | Hardware                                            | Stack                                            | Decision                                                                                       |
+| ----------- | ----------------------------------------------- | --------------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| Backend     | `backend/`                                      | OpenClaw server                                     | Python, uv, FastAPI, SQLAlchemy, Alembic, SQLite | [0001](../backend/docs/decisions/0001-fastapi-sqlalchemy-sqlite.md)                            |
+| Watch app   | [habity](https://github.com/JoostVisser/habity) | Pebble Round 2, Pebble Time 2                       | C (Pebble SDK), JavaScript for its settings page | [0012](https://github.com/JoostVisser/habity/blob/main/docs/decisions/0012-c-for-the-watch.md) |
+| Display app | `display/`                                      | Guition ESP32-4848S040 (ESP32-S3, 4" 480×480 touch) | Rust, ESP-IDF, Slint                             | [0004](../display/docs/decisions/0004-rust-esp-idf-slint.md)                                   |
+| LAN gateway | `infra/pi/`                                     | Raspberry Pi on the panel's network                 | Reverse proxy or Tailscale subnet router         | [0003](decisions/0003-panel-via-raspberry-pi.md)                                               |
 
 ## Build order
 
@@ -51,7 +51,7 @@ uses, then grow both.
   yesterday while today has no check-in yet: today is still open. The longest streak is
   the longest such run up to `today`, over all history.
 - **Where the watch's habits come from:** the standalone watch app has no backend; its habits
-  are made on a settings page on the phone ([watch](../watch/docs/architecture.md#settings)).
+  are made on a settings page on the phone ([watch](https://github.com/JoostVisser/habity/blob/main/docs/architecture.md#settings)).
   Once the app has a backend, a setting chooses the source, local or remote, never both: with
   the backend chosen, its habits are the ones shown and the page's are not used.
 - **Freshness:** with a backend, the watch fetches when the app opens. The panel polls on a
@@ -63,7 +63,7 @@ uses, then grow both.
 
 ## API
 
-Resources, plus one view per screen ([0013](decisions/0013-streaks-on-the-watch-itself.md)).
+Resources, plus one view per screen ([0017](decisions/0017-habity-has-its-own-repo.md)).
 JSON is camelCase. Every request carries the device's bearer token,
 except `GET /health` (liveness, `{"status": "ok"}`), `/docs` and `/openapi.json`.
 

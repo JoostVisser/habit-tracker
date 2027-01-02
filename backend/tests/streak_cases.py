@@ -1,4 +1,4 @@
-"""The streak cases of streak_cases.json, which the watch app's tests run a copy of."""
+"""The streak cases of streak_cases.json."""
 
 import datetime as dt
 import json
